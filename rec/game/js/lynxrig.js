@@ -1370,7 +1370,7 @@ function kbXYZ(pts) { skinMinY(pts); const C = pts._c, n = C.bones.length, R = n
 function kbTh(u, K) { const A = K.a ?? 79, s = A / 87, kn = K.kn || [[0.1, 0, 0], [0.25, 20, 160], [0.5, 65, 150], [0.68, 85, 30]], w = K.wd ?? 16; if (u <= kn[0][0]) return s * kn[0][1];
   for (let i = 1; i < kn.length; i++) if (u <= kn[i][0]) { const [t0, a0, v0] = kn[i - 1], [t1, a1, v1] = kn[i], h = t1 - t0, x = (u - t0) / h, x2 = x * x, x3 = x2 * x; return s * ((2 * x3 - 3 * x2 + 1) * a0 + (x3 - 2 * x2 + x) * h * v0 + (-2 * x3 + 3 * x2) * a1 + (x3 - x2) * h * v1); }
   const [tL, aL, vL] = kn[kn.length - 1], tt = u - tL, x0 = aL - 87; return s * (87 + (x0 + (vL + w * x0) * tt) * Math.exp(-w * tt)); }
-function kbRoll(u, dt, side) { const K = OPT.kdB.rv, A = K.a ?? 79, s5 = x => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 10); }, b16 = v => { v = clamp(v, 0, 1); return 16 * v * v * (1 - v) * (1 - v); };
+function kbRoll(u, dt, side) { const K = OPT.kdB.rv, A = K.a ?? 79, SC = stage.getWorldScale(V()).x || 1, s5 = x => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 10); }, b16 = v => { v = clamp(v, 0, 1); return 16 * v * v * (1 - v) * (1 - v); };
   const put = S => { bones.forEach((b, i) => { b.quaternion.copy(S.q[i]); b.position.copy(S.p[i]); }); root.position.copy(S.P0); root.quaternion.copy(S.Q0); root.updateMatrixWorld(true); };
   let S = ctl.rv; const first = !S;
   if (first) { S = ctl.rv = { q: bones.map((b, i) => ctl.lastQ[i].clone()), p: bones.map((b, i) => ctl.lastP[i].clone()), P0: ctl.lastR.clone(), Q0: ctl.lastRq.clone() }; put(S);
@@ -1382,20 +1382,20 @@ function kbRoll(u, dt, side) { const K = OPT.kdB.rv, A = K.a ?? 79, s5 = x => { 
     S.m0 = m0; for (const e of tb) { const th = tb.indexOf(e) * 0.5; e.P.y -= e.m - m0 * (1 - sm(0, 0.8, th / A)); }
     S.L = {}; const n0 = axes().right; for (const L of LEGS) if (L.kind === 'F') { const W0 = wp(L.w), E0 = wp(L.e), S0 = wp(L.s); S.L[L.id] = { W0, dn: Math.sign(L.anchor.x) !== side, sg: Math.sign(n0.dot(S0.clone().sub(E0).cross(W0.clone().sub(E0)))) || 1, Qw: GQ(L.w, Q()).clone(), T0: wp(L.t) }; }
     const Pf = S.tb[S.tb.length - 1].P.clone().lerp(S.tb[S.tb.length - 2].P, 0), qf = Q().setFromAxisAngle(ax, side * (A + 4) * D2R), up = V(0, 1, 0);
-    for (const id in S.L) { const R = S.L[id]; if (!R.dn) continue; const Wf = R.W0.clone().sub(S.P0).applyQuaternion(qf).add(Pf); R.G = V(Wf.x, 0, Wf.z).addScaledVector(ax, K.fd ?? 0.2); R.G.y = gAt(R.G) + (K.wy ?? 0.07); S.Gd = R.G; }
-    for (const id in S.L) { const R = S.L[id]; if (R.dn) continue; R.G = S.Gd.clone().addScaledVector(up, K.uh ?? 0.12).addScaledVector(ax, K.uf ?? 0.08); } }
+    for (const id in S.L) { const R = S.L[id]; if (!R.dn) continue; const Wf = R.W0.clone().sub(S.P0).applyQuaternion(qf).add(Pf); R.G = V(Wf.x, 0, Wf.z).addScaledVector(ax, (K.fd ?? 0.2) / SC); R.G.y = gAt(R.G) + (K.wy ?? 0.14) / SC; S.Gd = R.G; }
+    for (const id in S.L) { const R = S.L[id]; if (R.dn) continue; R.G = S.Gd.clone().addScaledVector(up, (K.uh ?? 0.12) / SC).addScaledVector(ax, (K.uf ?? 0.12) / SC); } }
   else put(S);
   const th = kbTh(u, K), fi = clamp(th / 0.5, 0, S.tb.length - 1.001), i0 = Math.floor(fi), P = S.tb[i0].P.clone().lerp(S.tb[i0 + 1].P, fi - i0), rho = th / A;
   root.quaternion.copy(Q().setFromAxisAngle(S.ax, side * th * D2R).multiply(S.Q0)); root.position.copy(P); root.updateMatrixWorld(true);
   const D = { th: +th.toFixed(2) }, cm = v => [+(v.x * 100).toFixed(1), +(v.y * 100).toFixed(1), +(v.z * 100).toFixed(1)];
   for (const L of LEGS) if (L.kind === 'F') D[L.id] = [cm(wp(L.t))];
   for (const L of LEGS) { if (L.kind !== 'F') continue; const R = S.L[L.id]; let T, e;
-    if (R.dn) { const v = (rho - 0.34) / (0.92 - 0.34); e = s5(v); T = R.W0.clone().lerp(R.G, e); T.y += (K.hd ?? 0.06) * b16(v); }
-    else { const v = u / (K.ut ?? 0.62); e = s5(v); T = R.W0.clone().lerp(R.G, e); T.y += (K.hu ?? 0.08) * b16(v); }
-    const qc = GQ(L.w, Q()).clone(); kbIK(L, T, R.sg); const qb = GQ(L.w, Q()).clone(); setW(L.w, R.Qw.clone().slerp(qb, e)); root.updateMatrixWorld(true); D[L.id].push(cm(wp(L.t))); }
-  const PT = kdPts(), dH = K.dH ?? 25;
-  for (const L of LEGS) { if (L.kind !== 'H') continue; if (Math.sign(L.anchor.x) === side) rotW(L.s, S.ax, -side * dH * sm(0.45, 0.95, rho) * D2R); liftOff(L.s, S.ax, PT[L.id], -0.01, 60, -side, 1); }
-  liftOff(HEAD.neck, S.ax, PT.head, -0.03, 40, -side, 1); root.updateMatrixWorld(true);
+    if (R.dn) { const W = K.dw || [0.3, 0.95], v = (rho - W[0]) / (W[1] - W[0]); e = s5(v); T = R.W0.clone().lerp(R.G, e); T.y += (K.hd ?? 0.06) / SC * b16(v); }
+    else { const v = u / (K.ut ?? 0.62); e = s5(v); T = R.W0.clone().lerp(R.G, e); T.y += (K.hu ?? 0.08) / SC * b16(v); }
+    const qc = GQ(L.w, Q()).clone(); kbIK(L, T, R.sg); const qb = GQ(L.w, Q()).clone(); setW(L.w, R.Qw.clone().slerp(qb, e)); root.updateMatrixWorld(true); D[L.id].push(cm(wp(L.t)), L.kbE); }
+  const PT = kdPts(), dH = K.dH ?? [35, 20], eH = s5((rho - 0.35) / 0.65), uB = V(0, 1, 0).applyQuaternion(root.quaternion);
+  for (const L of LEGS) { if (L.kind !== 'H') continue; rotW(L.s, S.ax, -side * dH[Math.sign(L.anchor.x) === side ? 0 : 1] * eH * D2R); liftOff(L.s, S.ax, PT[L.id], -0.01, 60, side, 1); }      /* 後腳往地面垂（−side），穿地就往上收（+side） */
+  rotW(HEAD.neck, uB, -side * (K.hn ?? 20) * eH * D2R); liftOff(HEAD.neck, uB, PT.head, -0.01, 40, side, 1); liftOff(HEAD.neck, S.ax, PT.head, -0.01, 40, -side, 1); root.updateMatrixWorld(true);      /* 頭往地面側彎垂下（−side 繞身體上方向），碰地就停 */
   for (const L of LEGS) if (L.kind === 'F') { const f = wp(L.t); D[L.id].push(cm(f)); const p = (S.pt || (S.pt = {}))[L.id]; if (p) ctl.rvM[L.id] = Math.max(ctl.rvM[L.id] || 0, +(f.distanceTo(p) * 100).toFixed(1)); S.pt[L.id] = f; }
   if (!ctl.rvM) ctl.rvM = {};
   if (first) { let mj = 0; bones.forEach((b, i) => { const d = wp(b).distanceTo(S.w0[i]); if (d > mj) mj = d; }); S.j = +(mj * 1000).toFixed(2); }
