@@ -1347,8 +1347,8 @@ function kdBison(t, dt, side) { const K = OPT.kdB, s5 = x => { x = clamp(x, 0, 1
   if (K.bz) { ctl.kbZ = K.bz * sm(DW[0], DW[1], t); root.position.addScaledVector(axes().fwd, ctl.kbZ); root.updateMatrixWorld(true); }      /* 11-30 N7 kdB.bz（公尺）：前腳跪的同時身體往前移（GPT：肩相對蹄位前移 15～25cm、跟下降同時做；原本肩往後下轉，腕的著地點搆不到、肘拉直） */
   if (OPT.kdG) headFloor(0.03);
   const HL = LEGS.filter(L => L.kind === 'H').sort((a, b) => (Math.sign(a.anchor.x) === side) - (Math.sign(b.anchor.x) === side));      /* 下側那隻先 */
-  for (const L of LEGS) { const j = HL.indexOf(L), RW = K.rw || [[0.32, 0.44], [0.44, 0.55]], t0 = j < 0 ? 0 : RW[j][0], t1 = j < 0 ? 0 : RW[j][1];      /* 11-30 N6 kdB.rw：兩後蹄解除的時間窗；dsS：前腳跪下用 smoothstep（五次曲線中段太快，肘一格 31～32°） */
-    if (j < 0 && K.fk && L.kind === 'F') { kbFront(L, t, side); continue; }      /* 11-30 N7 kdB.fk：前腳跪（腕著地） */
+  for (const L of (K.fk ? [...LEGS].sort((a, b) => (a.kind === 'F') - (b.kind === 'F')) : LEGS)) { const j = HL.indexOf(L), RW = K.rw || [[0.32, 0.44], [0.44, 0.55]], t0 = j < 0 ? 0 : RW[j][0], t1 = j < 0 ? 0 : RW[j][1];      /* 11-30 N6 kdB.rw：兩後蹄解除的時間窗；dsS：前腳跪下用 smoothstep（五次曲線中段太快，肘一格 31～32°） */
+    if (j < 0 && K.fk && L.kind === 'F') { kbFront(L, t, side); continue; }      /* 11-30 N7 kdB.fk：前腳跪（腕著地）；有 fk 時後腳先解（bYd 身體讓步在第一次 footC 時做，前腳要在讓步之後才解，不然腕被讓步量壓進地裡） */
     if (j < 0 || t < t0) { footC(L, ctl, { hold: true }); continue; }
     let R = ctl.kbR[L.id]; if (!R) { const p0 = L.fin && L.fin.n === ctl.fc - 1 ? L.fin.p.clone() : (q => V(q.x, q.y + HY, q.z))(ctLocal(L)); R = ctl.kbR[L.id] = { p0, T: V(L.anchor.x * (K.fx ?? 0.85), p0.y, L.anchor.z + (K.fz ?? 0.22)) }; L.c.air = true; L.c.stp = false; }
     const u = clamp((t - t0) / (t1 - t0), 0, 1), e = K.dsS ? sm(0, 0.9, u) : s5(u / 0.85), p = V(lerp(R.p0.x, R.T.x, e), lerp(R.p0.y, R.T.y, s5(u)) + (K.lh ?? 0.06) * Math.sin(Math.PI * u), lerp(R.p0.z, R.T.z, e));
