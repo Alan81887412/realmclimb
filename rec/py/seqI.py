@@ -52,8 +52,8 @@ with sync_playwright() as p:
     page.fill('#nameIn', '測試員'); page.click('#enterBtn'); page.wait_for_function('__game.input.creator === true'); page.click('#crDone'); page.wait_for_function('__game.input.started === true')
     print('setup', page.evaluate(SETUP, [typ, elite]), flush=True)
     import time as _tm; _t0 = _tm.time()      # 12-01 A10：錄影可重現（rv41：__waitlx 等雲端載模型時遊戲一直跑，段開始的遊戲時間不固定 4.61～6.9 秒）→ 先用真實時間等模型（不步進遊戲），之後步進次數固定
-    while not page.evaluate("() => !!(window.__lynx20 && window.__lynx20.ready())") and _tm.time() - _t0 < 300: page.wait_for_timeout(100)
-    print('READY', round(_tm.time() - _t0, 2), flush=True)
+    while not page.evaluate("() => !!(window.__lynx20 && window.__lynx20.ready()) && window.__q.length > 0") and _tm.time() - _t0 < 300: page.wait_for_timeout(100)      # 12-01 A10 根因：SETUP 換掉 requestAnimationFrame 時，遊戲主迴圈那一幀還掛在瀏覽器真的 rAF 上，要等它真的觸發（真實時間，雲端慢時 1～25 秒）才進 __q；在那之前 adv() 全是空轉（遊戲完全沒跑），所以「遊戲從第幾步開始跑」每次不同
+    print('READY', round(_tm.time() - _t0, 2), page.evaluate("() => window.__q.length"), flush=True)
     DRES = '''(sd) => { const v = __v, w = __w, g = __game, sim = g.debug.sim, mons = g.mons;
   sim.forEach((o, i) => { if (o === w) return; const m = mons[i], x = 4000 + (i % 40) * 40, z = 4000 + Math.floor(i / 40) * 40; for (const q of [o, m]) { if (!q) continue; q.x = q.hx = x; q.z = q.hz = z; } o.wx = x; o.wz = z; if (m) { m.tx = m.lx = x; m.tz = m.lz = z; } o.st = 6; o.t = -1e9; o.target = null; o.provoked = false; o.fleeFrom = null; o.M = null; o.mvc = 0; o.chain = null; });
   Object.assign(w, { cd: 0, mcd: {}, seen: {}, provoked: false, fleeFrom: null, kx: 0, kz: 0, immune: 0, chain: null, bo: null, boP: 0, boCd: 0, hits: 0, retreat: 0, sprung: false, enr: 0, calm: 0, rammed: false, wanderT: 0, wx: w.x, wz: w.z });
@@ -161,6 +161,10 @@ with sync_playwright() as p:
     if 'i' in SC:
         settle(seg='i'); pin('i')
         for _ in range(int(os.environ.get('IHOLD', '150'))): J("() => { const w = __w; w.st = 0; w.t = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; }"); adv()      # 11-27 A2：被打前先站定 1.25 秒（原本 settle 後還在閒晃轉向，遊戲朝向剛轉、外觀還在追，被打第 0～9 格看起來原地轉 90°）
+        nwk_ = int(os.environ.get('IWK_i', '0'))      # 12-01 A10 IWK_i=n：站定後先朝正前方走 n 步才被打（換真的不同的起始狀態：走路中、腳在不同相位被打；XPRE 只改釘位置前的歷史，站定 2.5 秒後收斂回同一站姿）
+        if nwk_: J("() => { const w = __w; w.st = 0; w.t = 0; w.target = null; w.wx = w.x + Math.sin(w.f) * 12; w.wz = w.z + Math.cos(w.f) * 12; w.wanderT = 99; }")
+        for _ in range(nwk_): J("() => { __w.wanderT = 99; }"); adv()
+        if nwk_: print('IWK', nwk_, J('() => JSON.stringify([+__w.x.toFixed(3), +__w.z.toFixed(3), +(__w.f * 57.3).toFixed(1), +__v.speed.toFixed(2)])'), flush=True)
         J("() => { window.__t8 = 0; window.__fl = 0; }"); J('window.__fyFix = __v.model.root.rotation.y' if os.environ.get('FIXCAM') else '0'); J("(o) => { const X = __v.model.lx, p = X.stage.getWorldPosition(new X.root.position.constructor()), f = __v.model.root.rotation.y; window.__camW = [p.x - Math.sin(f) * o, __v.model.root.position.y, p.z - Math.cos(f) * o]; }", float(os.environ['CAMW'])) if os.environ.get('CAMW') else 0; run('i_stagger', int(os.environ.get('IN', '150')), each="() => { const w = __w, v = __v; window.__t8 += 1 / 120; if (window.__t8 < 0.9) { w.st = 5; w.t = window.__t8; w.stagDur = 1.0; v.st = 5; v.stT = window.__t8; } else if (!window.__fl) { window.__fl = 1; const g = __game; g.me.x = v.x + Math.sin(v.f) * 4; g.me.z = v.z + Math.cos(v.f) * 4; w.st = 7; w.t = 0; w.target = null; w.fleeFrom = 'self'; w.provoked = true; w.cd = 9; w.seen = {}; } }")      # 被打完一定接逃跑（玩家在正前方 4 公尺：要轉 180° 才跑得掉，遊戲裡最常見的情況）; J('window.__fyFix = null')      # FIXCAM：被打接逃跑時鏡頭固定在世界（原本鏡頭跟著遊戲邏輯朝向一格轉 180°，看起來像身體一下轉過去）
     if 'j' in SC: settle(seg='j'); pin('j'); J("() => { const w = __w; w.hp = 0; w.st = 6; w.t = 0; }"); run('j_dead', 200)
     if os.environ.get('RB'): print('RB', J('JSON.stringify(__v.model.lx && __v.model.lx.RB)'), flush=True)
