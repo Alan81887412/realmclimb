@@ -7,6 +7,7 @@ exec('\n'.join(src[:56]))
 INIT += '; { const d0 = Date.now(), b = (Math.floor(d0 / 1000 / 4608) * 4608 + 3000) * 1000, RN = Date.now.bind(Date); Date.now = () => b + (window.__t != null ? window.__t - (window.__tD0 ??= window.__t) : 0); }'      # 11-27 Q1：Date.now 跟著遊戲步進時間走（原本跟真實時鐘走，錄 20～30 分鐘會跨進下一段天氣，前後段亮度差到一倍）      # 錄影用：遊戲天氣照現實時鐘排雨（weather08），固定在每段的無雨時段，畫面亮度、野獸察覺距離每次都一樣
 SETUP = SETUP.replace("new TH.MeshStandardMaterial({ color: 0x5f8a3c, roughness: 1 })", "new TH.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#5f8a3c'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#527a33'; x.fillRect(0, 0, 32, 32); x.fillRect(32, 32, 32, 32); const t = new TH.CanvasTexture(c); t.wrapS = t.wrapT = TH.RepeatWrapping; t.repeat.set(60, 60); t.colorSpace = TH.SRGBColorSpace; window.__gtex = t; return t; })() })").replace("gm.position.set(px, py + 0.02, pz);", "gm.position.set(px, py + 0.02, pz); if (window.__gtex) window.__gtex.offset.set(px / 2, -pz / 2);")      # 錄影地面：2 公尺一格的棋盤格，格子固定在世界上（鏡頭跟著平移時看得出移動、腳有沒有滑）
 SETUP = SETUP.replace('fy = root.rotation.y', 'fy = (window.__fyFix != null ? window.__fyFix : root.rotation.y)')      # FIXCAM：鏡頭方向固定在世界（看得到回身）          # 沿用 seq2 的 INIT／SETUP（確定性步進、棚拍鏡頭）
+if os.environ.get('PREM'): INIT += '; window.__mqX = true;'      # 11-27 M3 PREM=1：整段錄影果脊猴走跑用 M2 之前的步態（引擎 window.__mqX，遊戲不會設）＝重現通過版 M1 錄影的歷史，用來證明招式本身沒變樣
 if os.environ.get('TGND'):      # 11-27 M2 TGND=1（照 seqD D2）：錄影地面改成照真實地形起伏的棋盤格（錄影點有橫坡，平面棋盤上坡側的腳看起來浮空、下坡側插進棋盤）
     INIT += '; window.__TGon = true;'
     SETUP = SETUP.replace("window.__shot = (view, D) =>", """if (window.__TGon) { const CH = (await import('/js/core.js')).height, N = 120, geo = new TH.PlaneGeometry(1, 1, N, N); geo.rotateX(-Math.PI / 2); const pos = geo.attributes.position, uv = geo.attributes.uv, base = []; for (let i = 0; i < pos.count; i++) base.push([pos.getX(i), pos.getZ(i)]);
@@ -126,18 +127,17 @@ with sync_playwright() as p:
     if 'f' in SC: settle(); flee('f_flee', int(os.environ.get('FN', '60')))
     SUNMV = os.environ.get('SUNMV', '').split(',')      # 11-27 M3 SUNMV=k,u,i：這些招式段先把朝向轉到向陽（同 j 段 SUNF；審核 rv27 比亮度要同朝向）
     def mpre(seg):      # 11-27 M3：招式段的前置（settle＋可選向陽朝向＋PREM）
-        if os.environ.get('PREM'): J('() => { if (__v.model && __v.model.lx) __v.model.lx.ctl.mqX = true; }')      # PREM=1：招式前閒晃用原本小跑（引擎 ctl.mqX，只有錄影會設），重現通過版 M1 錄影的招式起始站姿；hx／rlUp 的 m1G 條件不動
         settle()
         if seg in SUNMV:
             f = '() => { const w = __w, v = __v; const W = __game.W; let D = null; W.scene.traverse(x => { if (x.isDirectionalLight && (!D || x.intensity > D.intensity)) D = x; }); const sx = D ? D.position.x - D.target.position.x : 1, sz = D ? D.position.z - D.target.position.z : 0, h = Math.atan2(-sz, sx); w.f = v.f = h; w.wanderT = 99; if (v.model && v.model.lx) v.model.lx.ctl.vyW = null; }'
             J(f)
             for i in range(60): adv(); J(f)
-    if 's' in SC: mpre('s'); print('force steal', J(FORCEC, ['monkey_steal', 3.6, 0.8, 0.6, 0.6, None, 2])); J('() => { __v.model.lx.ctl.mqX = false; }'); run('s_steal', 260)
+    if 's' in SC: mpre('s'); print('force steal', J(FORCEC, ['monkey_steal', 3.6, 0.8, 0.6, 0.6, None, 2])); run('s_steal', 260)
     if 't' in SC: settle(); print('force sit', J(FORCEC, ['monkey_st', 6.0, 0.1, 0.1, 3600, None, 4])); run('t_sit', int(os.environ.get('TN', '1120')))
-    if 'k' in SC: mpre('k'); print('force bite', J(FORCEC, ['monkey_bite', 1.6, 0.45, 0.2, 0.6, None, 2])); J('() => { __v.model.lx.ctl.mqX = false; }'); run('k_bite', 170)
-    if 'u' in SC: mpre('u'); print('force tug', J(FORCEC, ['monkey_tug', 1.8, 0.55, 0.25, 0.7, None, 2])); J('() => { __v.model.lx.ctl.mqX = false; }'); run('u_tug', 210)
+    if 'k' in SC: mpre('k'); print('force bite', J(FORCEC, ['monkey_bite', 1.6, 0.45, 0.2, 0.6, None, 2])); run('k_bite', 170)
+    if 'u' in SC: mpre('u'); print('force tug', J(FORCEC, ['monkey_tug', 1.8, 0.55, 0.25, 0.7, None, 2])); run('u_tug', 210)
     if 'w' in SC: settle(); J("() => { window.__t8 = 0; }"); run('w_warn', 150, each="() => { const w = __w, v = __v; window.__t8 += 1 / 120; w.st = 8; w.t = window.__t8; v.st = 8; v.stT = window.__t8; w.target = null; }")
-    if 'i' in SC: mpre('i'); J("() => { window.__t8 = 0; __v.model.lx.ctl.mqX = false; }"); run('i_stagger', 150, each="() => { const w = __w, v = __v; window.__t8 += 1 / 120; if (window.__t8 < 0.9) { w.st = 5; w.t = window.__t8; w.stagDur = 1.0; v.st = 5; v.stT = window.__t8; } }")
+    if 'i' in SC: mpre('i'); J("() => { window.__t8 = 0; }"); run('i_stagger', 150, each="() => { const w = __w, v = __v; window.__t8 += 1 / 120; if (window.__t8 < 0.9) { w.st = 5; w.t = window.__t8; w.stagDur = 1.0; v.st = 5; v.stT = window.__t8; } }")
     SUNF = '() => { const w = __w, v = __v; const W = __game.W; let D = null; W.scene.traverse(x => { if (x.isDirectionalLight && (!D || x.intensity > D.intensity)) D = x; }); const sx = D ? D.position.x - D.target.position.x : 1, sz = D ? D.position.z - D.target.position.z : 0, h = Math.atan2(-sz, sx); w.f = v.f = h; w.wanderT = 99; if (v.model && v.model.lx) v.model.lx.ctl.vyW = null; }'      # 朝向：右側（側面鏡頭那側）向陽
     if 'j' in SC:
         settle()
