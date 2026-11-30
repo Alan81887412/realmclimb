@@ -485,6 +485,7 @@ function swQy(u) { if (u <= 0 || u >= 1) return 0; const Q = OPT.swQ === true ? 
 /* 11-27 A1 OPT.rmStop（岩羊）：衝撞收招時步態速度不超過身體實際速度（×1.15）。原本步態速度 0.7 秒才降到 0，身體約 0.25 秒就停住，停住後前蹄還在原地擺盪 0.5 秒（踮蹄尖刮地、兩前腳交叉）；改成身體停、腳步也跟著收 */
 function rmCap(i, vT, x) { if (OPT.rmPl) ctl.rmI = i; if (!OPT.rmStop || i !== 2 || !INR.ok) return x; const ms = Math.max(INR.vf || 0, Math.hypot(INR.vw.x, INR.vw.z) / Math.max(1e-6, INR.sW || 1)); return Math.max(vT, Math.min(x, 1.15 * ms)); }
 function rmStill(i) { if (!OPT.rmStop || i !== 2 || !INR.ok) return false; const ms = Math.max(INR.vf || 0, Math.hypot(INR.vw.x, INR.vw.z) / Math.max(1e-6, INR.sW || 1)), on = ctl.rmSt === ctl.fc - 1 || ctl.rmSt === ctl.fc; if (!on && !(ms < 0.12 * FIT.walk.v && (ctl.rv ?? 0) < 0.35 * FIT.walk.v)) return false; if (!on) startBlend(0.3); ctl.rmSt = ctl.fc; return true; }
+const GPR = typeof location !== 'undefined' && /[?&]gpr=1(&|$)/.test(location.search);      /* 12-01 A6：步態探針（只記錄） */
 const DBGL = typeof location !== 'undefined' && /[?&]dbgL=1(&|$)/.test(location.search);      /* 11-27 A3：網址加 &dbgL=1 時，每次讓腳離地都記一筆到 window.__dbgLift（只記錄，不改任何行為；查岩羊四腳同時起步用） */
 function dbgL(L, tag, x) { if (!DBGL || typeof window === 'undefined') return; const s = (new Error().stack || '').split('\n').slice(2, 4).map(l => (l.match(/:(\d+):\d+\)?$/) || [])[1]).join('<'); (window.__dbgLift || (window.__dbgLift = [])).push([ctl.fc || 0, L.id, tag, s, ctl.mode, +(L.rr || 0).toFixed(3), +(L.grm || 0).toFixed(4), ctl.cuW ? 1 : 0, ctl.cuFT == null ? -1 : +ctl.cuFT.toFixed(3), ctl.cuSt, LEGS.filter(M => M !== L && M.c && M.c.air).map(M => M.id).join(''), +((L.c && L.c.h) || 0).toFixed(3), ...(x || [])]); }
 function smq(u) { u = clamp(u, 0, 1); return u * u * u * (u * (6 * u - 15) + 10); }
@@ -991,6 +992,7 @@ function loco(v, dt) { const mLo = ctl.mLo = /^(loco|idle)$/.test(ctl.mode), mq 
     if (!cc.air && L.dbg) { cc.rp2 = cc.rp; cc.rp = L.dbg.r; } else cc.rp = cc.rp2 = null; }      /* 記下這條腿伸了幾成（解腿時量的，含肩胛滑動）：下一格會伸過頭就先抬腳，不等被拖 */      /* 剛落地那一格如果腿搆不到預定落點：就釘在腳實際踩到的地方（不要下一格再滑過去） */
   if (OPT.rnQ) OPT.swQ = undefined;      /* 11-27 R2：棕熊本身沒有 swQ，迴圈後還原 */
   if (OPT.wQF || OPT.wQH) OPT.swQ = OPT.rmKu = OPT.rmKw = undefined; if (OPT.wQF && OPT.wQF.pc) OPT.rmPc = undefined;      /* 11-27 D3：野鹿本身沒有 swQ，迴圈後還原；OPT.wQH＝後腳同樣做法（落地前水平先到位 hx，最後只往下放） */
+  if (GPR) { ctl.gQ = [+v.toFixed(3), +vn.toFixed(3), +cad.toFixed(3), +Sx.toFixed(3), +ra.toFixed(3), +G.duty.toFixed(3), +G.T.toFixed(3), a[0] + b[0], +u.toFixed(3), +(dph / Math.max(dt, 1e-6)).toFixed(3), +wG.toFixed(2)]; for (const L of LEGS) { const ar = !!L.c.air, pr = ph + lerp(gOff(a)[L.id], gOff(b)[L.id], u), pp = pr - Math.floor(pr); if (ar !== L._gpA) { (L._gpE || (L._gpE = [])).push([+st.t.toFixed(4), ar ? 1 : 0, ar ? (L.c.why || '?') : '', +pp.toFixed(3), +(L.rr || 0).toFixed(3)]); L._gpA = ar; } } }      /* 12-01 A6 量測用（網址 &gpr=1 才記，不改任何行為）：步態速度、vn、步頻倍率 cad、步幅 Sx、ra、duty、T、步態、混合、時鐘速率（每秒週期數）、wG；每腳撐地／擺盪切換事件 [時間, 擺盪?, 抬腳原因, 相位, 伸長比] */
   tail(i => Math.sin(c - i * 0.55) * lerp(0.10, 0.09, wG) * Math.max(0.3, amp), lerp(0.12, -0.04 + 0.10 * Math.sin(c + 1.2), wG), dt); }
 /* ---------- 倒地（第四版：軀幹剛體＋肢體粒子，單向帶動）----------
    前幾版的問題：
