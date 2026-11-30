@@ -1,1 +1,1 @@
-[{"name":"N8_bison_o_1","script":"seqN.py","animal":"bison","env":{"NOFADE":"1","FIXCAM":"1","LD":"1","WX":"1","LA":"1","YAW":"1","QS":"?bison=20","BY":"1","SC":"o","PHOLD":"150","MHOLD":"1","KFACE":"o","HQ":"1","HV":"1","HCM":"1","HP":"1","NZ":"1"}}]
+[{"name":"N8_bison_j_1","script":"seqN.py","animal":"bison","env":{"NOFADE":"1","FIXCAM":"1","LD":"1","WX":"1","LA":"1","YAW":"1","BY":"1","SC":"j","PHOLD":"150","KFACE":"j","HP":"1","LG":"1","JN":"240","QS":"?bison=20","RV":"1"}}]
