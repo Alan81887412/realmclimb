@@ -30,6 +30,24 @@ if os.environ.get('HCM'):      # 11-30 N6 HCM=1: horn tip / horn distal part to 
   const P = i => { const v = new TH(); M.getVertexPosition(i, v); return v.applyMatrix4(M.matrixWorld); }, MH = I.MH.map(P), MB = I.MB.map(P), MA = MH.concat(MB);
   const md = (A, B) => { let m = 1e9; for (const a of A) for (const b of B) { const d = a.distanceToSquared(b); if (d < m) m = d; } return +(Math.sqrt(m) * 100).toFixed(1); };
   const T = I.T.map(a => a.map(P)), D = I.D.map(a => a.map(P)); return JSON.stringify([md(T[0], MA), md(T[1], MA), md(D[0], MA), md(D[1], MA), md(T[0], MB), md(T[1], MB)]); })()"""
+HVJS = None
+if os.environ.get('HV'):      # 11-30 N6 HV=1: horn visibility in the side / d45 shot (same camera math as __shot): share of horn distal vertices (DIST) and tip vertices (TIP) not covered by other (non-horn) triangles, %: [side L dist, side L tip, side R dist, side R tip, d45 L dist, d45 L tip, d45 R dist, d45 R tip]
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import bisonHM as _HM
+    HVJS = "((GD) => { const I = " + _json.dumps({'T': _HM.TIP, 'D': _HM.DIST}) + r""", X = __v.model.lx, root = __v.model.root, TH = X.root.position.constructor; let M = null; X.root.traverse(o => { if (o.isSkinnedMesh && !M) M = o; });
+  const g = M.geometry, n = g.attributes.position.count, idx = g.index.array, W = new Float32Array(n * 3), v = new TH();
+  for (let i = 0; i < n; i++) { M.getVertexPosition(i, v); v.applyMatrix4(M.matrixWorld); W[3 * i] = v.x; W[3 * i + 1] = v.y; W[3 * i + 2] = v.z; }
+  if (!window.__hvH) { window.__hvH = new Uint8Array(n); for (const a of [I.D, I.T]) for (const s of a) for (const i of s) window.__hvH[i] = 1;
+    const ad = []; for (let t = 0; t < idx.length; t += 3) if (window.__hvH[idx[t]] || window.__hvH[idx[t + 1]] || window.__hvH[idx[t + 2]]) ad.push(t); window.__hvT = new Set(ad); }
+  const fy = window.__fyFix != null ? window.__fyFix : root.rotation.y, px = root.position.x, py = root.position.y, pz = root.position.z, sc = root.scale.x, rt = [Math.cos(fy), -Math.sin(fy)], fw = [Math.sin(fy), Math.cos(fy)], s2 = Math.SQRT1_2, out = [];
+  for (const view of ['side', 'd45']) { const dir = view === 'side' ? rt : [(fw[0] + rt[0]) * s2, (fw[1] + rt[1]) * s2], cp = [px + dir[0] * GD, py + 1.6 + GD * 0.04, pz + dir[1] * GD], tg = [px, py + 0.5 * sc, pz];
+    let f = [tg[0] - cp[0], tg[1] - cp[1], tg[2] - cp[2]]; let l = Math.hypot(...f); f = f.map(a => a / l); let r = [f[1] * 0 - f[2] * 1, f[2] * 0 - f[0] * 0, f[0] * 1 - f[1] * 0]; l = Math.hypot(...r); r = r.map(a => a / l); const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+    const S = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const dx = W[3 * i] - cp[0], dy = W[3 * i + 1] - cp[1], dz = W[3 * i + 2] - cp[2], z = dx * f[0] + dy * f[1] + dz * f[2]; S[3 * i] = (dx * r[0] + dy * r[1] + dz * r[2]) / z; S[3 * i + 1] = (dx * u[0] + dy * u[1] + dz * u[2]) / z; S[3 * i + 2] = z; }
+    for (const s of [0, 1]) { const all = I.D[s].concat(I.T[s]); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const i of all) { x0 = Math.min(x0, S[3 * i]); x1 = Math.max(x1, S[3 * i]); y0 = Math.min(y0, S[3 * i + 1]); y1 = Math.max(y1, S[3 * i + 1]); }
+      const tri = []; for (let t = 0; t < idx.length; t += 3) { if (window.__hvT.has(t)) continue; const a = 3 * idx[t], b = 3 * idx[t + 1], c = 3 * idx[t + 2]; if (Math.max(S[a], S[b], S[c]) < x0 || Math.min(S[a], S[b], S[c]) > x1 || Math.max(S[a + 1], S[b + 1], S[c + 1]) < y0 || Math.min(S[a + 1], S[b + 1], S[c + 1]) > y1) continue; tri.push(a, b, c); }
+      const vis = i => { const qx = S[3 * i], qy = S[3 * i + 1], qz = S[3 * i + 2] - 0.01; for (let k = 0; k < tri.length; k += 3) { const a = tri[k], b = tri[k + 1], c = tri[k + 2], d = (S[b + 1] - S[c + 1]) * (S[a] - S[c]) + (S[c] - S[b]) * (S[a + 1] - S[c + 1]); if (Math.abs(d) < 1e-12) continue;
+          const w1 = ((S[b + 1] - S[c + 1]) * (qx - S[c]) + (S[c] - S[b]) * (qy - S[c + 1])) / d, w2 = ((S[c + 1] - S[a + 1]) * (qx - S[c]) + (S[a] - S[c]) * (qy - S[c + 1])) / d, w3 = 1 - w1 - w2; if (w1 < 0 || w2 < 0 || w3 < 0) continue; if (w1 * S[a + 2] + w2 * S[b + 2] + w3 * S[c + 2] < qz) return 0; } return 1; };
+      const pc = A => Math.round(100 * A.reduce((a, i) => a + vis(i), 0) / A.length); out.push(pc(I.D[s]), pc(I.T[s])); } }
+  return JSON.stringify(out); })"""
 def grab(page, name, k, D=None):
     D = D or GD
     if os.environ.get('STAT'): print('STAT', name, k, page.evaluate(STATJS), flush=True)
@@ -76,6 +94,7 @@ with sync_playwright() as p:
                 if os.environ.get('DBGL'): print('DL', name, k, J("(() => { const a = window.__dbgLift || []; window.__dbgLift = []; return JSON.stringify([a, __v.model.lx.ctl.mode, __v.model.lx.ctl.rmI]); })()"), flush=True)      # 11-27 N2：上一格到這一格讓腳離地的記錄（網址加 &dbgL=1；同 seqI A3）
                 if os.environ.get('HCL'): print('HC', name, k, J(HCLJS), flush=True)
                 if HMJS: print('HM', name, k, J(HMJS), flush=True)      # 11-30 N6
+                if HVJS: print('HV', name, k, J(HVJS + '(' + str(GD) + ')'), flush=True)      # 11-30 N6
                 if os.environ.get('BY'): print('BY', name, k, J('+((__v.model.lx.ctl.byD || 0) * 100).toFixed(2)'), flush=True)      # 11-30 N5：身體讓步量 cm（bYd）
                 grab(page, name, k); k += 1
         print(name, 'frames', k, 'last', {a: r.get(a) for a in ('st', 'stT', 'd')}, flush=True)
