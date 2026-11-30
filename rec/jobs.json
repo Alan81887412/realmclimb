@@ -1,1 +1,1 @@
-[{"name":"N6_bison_iza_9","script":"seqN.py","animal":"bison","env":{"NOFADE":"1","FIXCAM":"1","LD":"1","WX":"1","LA":"1","YAW":"1","QS":"?bison=20","BY":"1","ZB":"1","SC":"i,z,a","AN":"720"}}]
+[{"name":"N6_bison_zil_9","script":"seqN.py","animal":"bison","env":{"NOFADE":"1","FIXCAM":"1","LD":"1","WX":"1","LA":"1","YAW":"1","QS":"?bison=20","BY":"1","ZB":"1","SC":"z,i,l"}}]
