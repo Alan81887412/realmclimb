@@ -7,6 +7,11 @@ exec('\n'.join(src[:56]))
 INIT += '; { const d0 = Date.now(), b = (Math.floor(d0 / 1000 / 4608) * 4608 + 3000) * 1000, RN = Date.now.bind(Date); Date.now = () => b + (window.__t != null ? window.__t - (window.__tD0 ??= window.__t) : 0); }'      # 11-27 Q1：Date.now 跟著遊戲步進時間走（原本跟真實時鐘走，錄 20～30 分鐘會跨進下一段天氣，前後段亮度差到一倍）      # 錄影用：遊戲天氣照現實時鐘排雨（weather08），固定在每段的無雨時段，畫面亮度、野獸察覺距離每次都一樣
 SETUP = SETUP.replace("new TH.MeshStandardMaterial({ color: 0x5f8a3c, roughness: 1 })", "new TH.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#5f8a3c'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#527a33'; x.fillRect(0, 0, 32, 32); x.fillRect(32, 32, 32, 32); const t = new TH.CanvasTexture(c); t.wrapS = t.wrapT = TH.RepeatWrapping; t.repeat.set(60, 60); t.colorSpace = TH.SRGBColorSpace; window.__gtex = t; return t; })() })").replace("gm.position.set(px, py + 0.02, pz);", "gm.position.set(px, py + 0.02, pz); if (window.__gtex) window.__gtex.offset.set(px / 2, -pz / 2);")      # 錄影地面：2 公尺一格的棋盤格，格子固定在世界上（鏡頭跟著平移時看得出移動、腳有沒有滑）
 SETUP = SETUP.replace('fy = root.rotation.y', 'fy = (window.__fyFix != null ? window.__fyFix : root.rotation.y)')      # FIXCAM：鏡頭方向固定在世界（看得到回身）          # 沿用 seq2 的 INIT／SETUP（確定性步進、棚拍鏡頭）
+DET = bool(os.environ.get('DET'))      # 12-01 M4 DET=1：確定性錄影（同 build 連錄兩次逐格相同）。①Date.now 基準固定（原本照真實時鐘每 4608 秒換一格）②頁面載入到 SETUP 之前不跑真實時間畫格（原本載入多久，世界就模擬多久）③等模型載入時只跑「極小 dt＋獨立亂數」的畫格，畫格數補到 12 的倍數（隔格更新的野獸奇偶不變），世界時間與主亂數都不前進
+if DET:
+    INIT = INIT.replace('b = (Math.floor(d0 / 1000 / 4608) * 4608 + 3000) * 1000', 'b = (1764547200 + 3000) * 1000')
+    INIT += '; window.__q = []; window.requestAnimationFrame = cb => { window.__q.push(cb); return 1; }; { let s2 = 424242; window.__rW = () => { s2 |= 0; s2 = s2 + 0x6D2B79F5 | 0; let t = Math.imul(s2 ^ s2 >>> 15, 1 | s2); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }'
+    SETUP = SETUP.replace('window.__q = [];', 'window.__q = window.__q || [];')
 if os.environ.get('PREM'): INIT += '; window.__mqX = true;'      # 11-27 M3 PREM=1：整段錄影果脊猴走跑用 M2 之前的步態（引擎 window.__mqX，遊戲不會設）＝重現通過版 M1 錄影的歷史，用來證明招式本身沒變樣
 if os.environ.get('TGND'):      # 11-27 M2 TGND=1（照 seqD D2）：錄影地面改成照真實地形起伏的棋盤格（錄影點有橫坡，平面棋盤上坡側的腳看起來浮空、下坡側插進棋盤）
     INIT += '; window.__TGon = true;'
@@ -65,19 +70,34 @@ with sync_playwright() as p:
     page.evaluate("async () => { window.__fx = (await import('/js/actors.js')).fx; window.__nohs = %s; window.__gt = 0; }" % ('true' if os.environ.get('NOHS') else 'false'))      # Q1HS：NOHS=1 關掉遊戲的命中停頓（hitstop＝挨打時整個遊戲 dt 變 0.06 倍，畫面連地面都幾乎不動）；HSP=1 每格印停頓量與遊戲時間
     adv = lambda: page.evaluate('() => { if (window.__fx) { if (window.__nohs) window.__fx.hitstop = 0; window.__hs = window.__fx.hitstop; } const r = window.__adv(); window.__gt += window.__hs > 0 ? 0.06 * 8.333 : 8.333; return r; }'); J = page.evaluate
     J(RESET)
-    for i in range(240): adv()
+    def waitW():      # 12-01 M4（DET）：等模型時只跑極小 dt 畫格（亂數換獨立序列），補到 12 的倍數
+        n = 0
+        while n < 30000 and not J('!!(__v.model && __v.model.lx)'):
+            J('() => { const R = Math.random; Math.random = window.__rW; window.__t += 0.001; const c = window.__q.splice(0); window.__noRender = true; c.forEach(cb => cb(window.__t)); Math.random = R; }'); n += 1
+        while n % 12: J('() => { const R = Math.random; Math.random = window.__rW; window.__t += 0.001; const c = window.__q.splice(0); window.__noRender = true; c.forEach(cb => cb(window.__t)); Math.random = R; }'); n += 1
+        return n
+    if DET:
+        adv(); print('WAITW init', waitW(), flush=True)
+        for i in range(239): adv()
+    else:
+        for i in range(240): adv()
     def settle(n=90):
         __waitlx()      # 11-27 A1：雲端載模型慢
         J(RESET)
         J('() => { if (__v.model && __v.model.lx) __v.model.lx.ctl.vyW = null; }')      # 外觀朝向直接對齊遊戲朝向（不然下一段開頭還在慢慢轉回來）
         for i in range(n): adv()
     def __waitlx():      # 雲端機器載模型比較慢：等新模型（lx）建好才開始錄（原本第一格就讀 __v.model.lx 會出錯）
+        if DET:
+            n = waitW()
+            if n: print('WAITW', n, flush=True)
+            return
         for _ in range(3000):
             if J('!!(__v.model && __v.model.lx)'): return
             adv()
     def run(name, steps, every=4, each=None):
         __waitlx()
         k = 0; J('window.__mvS = 0')
+        print('SEG', name, J("JSON.stringify([+(window.__gt || 0).toFixed(1), +((window.__t || 0) - (window.__tD0 || 0)).toFixed(1), +__game.mons.reduce((a, o) => a + (o.x || 0) * 1.37 + (o.z || 0), 0).toFixed(4), +__v.x.toFixed(4), +__v.z.toFixed(4), +(__v.f * 57.3).toFixed(2)])"), flush=True)      # 12-01 M4：段開始的遊戲累積毫秒、Date 時間、全部野獸位置指紋、猴子位置朝向（比對兩次錄影是否同一世界狀態）
         cn0 = J('JSON.stringify([__v.model.lx.ctl.rlN || 0, __v.model.lx.ctl.hxN || 0])')      # 11-27 M1：rlUp／swQ.hx 生效次數（段落前後）
         if os.environ.get('FIXALL'): J('window.__fyFix = __v.model.root.rotation.y')      # FIXALL=1：每段鏡頭朝向都固定在世界（遊戲邏輯朝向一格轉很多時，鏡頭不跟著甩）
         for i in range(steps):
