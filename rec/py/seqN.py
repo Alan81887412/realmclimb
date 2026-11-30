@@ -22,6 +22,14 @@ HCLJS = r"""(() => { const X = __v.model.lx, TH = X.root.position.constructor, s
   if (!window.__hcI) { const H = []; for (let i = 0; i < n; i += 3) if (hB.has(dom(i))) H.push([i, P(i).x]); H.sort((a, b) => a[1] - b[1]); window.__hcI = [H.slice(0, 12).map(a => a[0]), H.slice(-12).map(a => a[0])];
     const B = []; for (let i = 0; i < n; i += 5) { const b = dom(i); if (!hB.has(b) && !legB.has(b)) B.push(i); } window.__hcB = B; }
   const BP = window.__hcB.map(P); return JSON.stringify(window.__hcI.map(I => { let m = 1e9; for (const i of I) { const p = P(i); for (const q of BP) { const d = p.distanceToSquared(q); if (d < m) m = d; } } return +(Math.sqrt(m) * 100).toFixed(1); })); })()"""
+import json as _json
+HMJS = None
+if os.environ.get('HCM'):      # 11-30 N6 HCM=1: horn tip / horn distal part to mane surface (vertex indices from bisonHM.py, offline from the glb), world cm: [tipL, tipR, distL, distR, tipL->bodyMane, tipR->bodyMane]; L = ear.L
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import bisonHM as _HM
+    HMJS = "(() => { const I = " + _json.dumps({'T': _HM.TIP, 'D': _HM.DIST, 'MH': _HM.MH, 'MB': _HM.MB}) + r""", X = __v.model.lx, TH = X.root.position.constructor; let M = null; X.root.traverse(o => { if (o.isSkinnedMesh && !M) M = o; });
+  const P = i => { const v = new TH(); M.getVertexPosition(i, v); return v.applyMatrix4(M.matrixWorld); }, MH = I.MH.map(P), MB = I.MB.map(P), MA = MH.concat(MB);
+  const md = (A, B) => { let m = 1e9; for (const a of A) for (const b of B) { const d = a.distanceToSquared(b); if (d < m) m = d; } return +(Math.sqrt(m) * 100).toFixed(1); };
+  const T = I.T.map(a => a.map(P)), D = I.D.map(a => a.map(P)); return JSON.stringify([md(T[0], MA), md(T[1], MA), md(D[0], MA), md(D[1], MA), md(T[0], MB), md(T[1], MB)]); })()"""
 def grab(page, name, k, D=None):
     D = D or GD
     if os.environ.get('STAT'): print('STAT', name, k, page.evaluate(STATJS), flush=True)
@@ -67,6 +75,7 @@ with sync_playwright() as p:
                 if os.environ.get('LA'): print('LA', name, k, J(LAJS), flush=True)
                 if os.environ.get('DBGL'): print('DL', name, k, J("(() => { const a = window.__dbgLift || []; window.__dbgLift = []; return JSON.stringify([a, __v.model.lx.ctl.mode, __v.model.lx.ctl.rmI]); })()"), flush=True)      # 11-27 N2：上一格到這一格讓腳離地的記錄（網址加 &dbgL=1；同 seqI A3）
                 if os.environ.get('HCL'): print('HC', name, k, J(HCLJS), flush=True)
+                if HMJS: print('HM', name, k, J(HMJS), flush=True)      # 11-30 N6
                 if os.environ.get('BY'): print('BY', name, k, J('+((__v.model.lx.ctl.byD || 0) * 100).toFixed(2)'), flush=True)      # 11-30 N5：身體讓步量 cm（bYd）
                 grab(page, name, k); k += 1
         print(name, 'frames', k, 'last', {a: r.get(a) for a in ('st', 'stT', 'd')}, flush=True)
