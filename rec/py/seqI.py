@@ -59,7 +59,7 @@ with sync_playwright() as p:
   sim.forEach((o, i) => { if (o === w) return; const m = mons[i], x = 4000 + (i % 40) * 40, z = 4000 + Math.floor(i / 40) * 40; for (const q of [o, m]) { if (!q) continue; q.x = q.hx = x; q.z = q.hz = z; } o.wx = x; o.wz = z; if (m) { m.tx = m.lx = x; m.tz = m.lz = z; } o.st = 6; o.t = -1e9; o.target = null; o.provoked = false; o.fleeFrom = null; o.M = null; o.mvc = 0; o.chain = null; });
   Object.assign(w, { cd: 0, mcd: {}, seen: {}, provoked: false, fleeFrom: null, kx: 0, kz: 0, immune: 0, chain: null, bo: null, boP: 0, boCd: 0, hits: 0, retreat: 0, sprung: false, enr: 0, calm: 0, rammed: false, wanderT: 0, wx: w.x, wz: w.z });
   v.adt = 0; const m = v.model; if (m && m.lx) { const X = m.lx; if (X.stage && X.stage.parent) X.stage.parent.remove(X.stage); for (const o of X.hide || []) o.visible = true; m.lx = null; }
-  if (m) { if (m.root.parent) m.root.parent.remove(m.root); v.model = null; }      /* 舊模型也重建（lx 會讀它的狀態；出生前真實時間跑的歷史不同） */
+  if (window.__DRM && m) { if (m.root.parent) m.root.parent.remove(m.root); v.model = null; }      /* DRM＝舊模型也重建：試過（A10_R4）反而兩次錄影整段不同，預設不開 */
   window.__rs = sd; return sim.length; }'''      # 12-01 A10 DRES（每段 settle 時）：其他野獸全部移到 4km 外並設成死亡（不模擬、不用亂數、不擠路線）；岩羊 AI 暫存歸零；新模型 lx 拆掉重建（引擎歷史從這裡開始）；Math.random 重設種子（SEED_<段>，預設 7）。DRES=0 關掉＝舊行為
     if os.environ.get('STCAM'): page.evaluate("window.__stcam = 1")
     page.evaluate("async () => { window.__fx = (await import('/js/actors.js')).fx; window.__nohs = %s; window.__gt = 0; }" % ('true' if os.environ.get('NOHS') else 'false'))      # Q1HS：NOHS=1 關掉遊戲的命中停頓（hitstop＝挨打時整個遊戲 dt 變 0.06 倍，畫面連地面都幾乎不動）；HSP=1 每格印停頓量與遊戲時間
