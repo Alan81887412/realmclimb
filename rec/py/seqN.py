@@ -28,6 +28,7 @@ FORCE = """async ([name, dist, wd, sd, rd]) => { const C = await import('/js/cor
 FORCEC = """async ([name, dist, wd, sd, rd, ch, st]) => { const C = await import('/js/core.js'), v = __v, w = __w, g = __game; g.me.x = v.x + Math.sin(v.f) * dist; g.me.z = v.z + Math.cos(v.f) * dist;
   w.target = 'self'; w.provoked = true; w.seen = {}; w.M = C.MOVES[name]; w.arg = 0; w.chain = ch ? ch.slice() : null; w.mvc = (w.M.i + 1) | (ch && ch.length ? 256 : 0); w.st = st || 2; w.t = 0; w.wd = wd; w.sd = sd; w.rd = rd; w.cd = 9; return !!w.M; }"""
 port = random.randint(11900, 12400); srv = serve(port, site)
+import hashlib; print('BUILD', hashlib.md5(open(os.path.join(site, 'js', 'lynxrig.js'), 'rb').read()).hexdigest()[:8], flush=True)      # 11-30 N5：run.log 印 build 號（＝bld.sh 的 BUILD_OK 號，rig.js 的 md5 前 8 碼）
 with sync_playwright() as p:
     b = launch(p); ctx = b.new_context(viewport={'width': 960, 'height': 540}); route_cdn(ctx); ctx.add_init_script(INIT)
     page = ctx.new_page(); page.set_default_timeout(300000); errors = []; watch(page, 'p', errors)
