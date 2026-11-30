@@ -157,6 +157,10 @@ with sync_playwright() as p:
     if 's' in SC: mpre('s'); print('force steal', J(FORCEC, ['monkey_steal', 3.6, 0.8, 0.6, 0.6, None, 2])); run('s_steal', 260)
     if 't' in SC: settle(); print('force sit', J(FORCEC, ['monkey_st', 6.0, 0.1, 0.1, 3600, None, 4])); run('t_sit', int(os.environ.get('TN', '1120')))
     if 'k' in SC: mpre('k'); print('force bite', J(FORCEC, ['monkey_bite', 1.6, 0.45, 0.2, 0.6, None, 2])); run('k_bite', 170)
+    if 'u' in SC and os.environ.get('XW_u'):      # 12-01 M4 XW_u＝扯披肩前先讓猴子朝玩家走／跑 N 步（玩家在前方 8 公尺），在跨步中途強制出招＝不同起始狀態（腳的相位、身體速度都不同）
+        mpre('u'); J('() => { const v = __v, w = __w, g = __game; g.me.x = v.x + Math.sin(v.f) * 8; g.me.z = v.z + Math.cos(v.f) * 8; w.st = 1; w.t = 0; w.target = "self"; w.provoked = true; w.cd = 9; w.seen = {}; }')
+        for _ in range(int(os.environ['XW_u'])): adv()
+        SUNMV = [x for x in SUNMV if x != 'u']; _mpre0 = mpre; mpre = lambda seg: None if seg == 'u' else _mpre0(seg)
     if 'u' in SC: mpre('u'); [adv() for _ in range(int(os.environ.get('XPRE_u', '0')))]; print('force tug', J(FORCEC, ['monkey_tug', float(os.environ.get('UD', '1.8')), 0.55, 0.25, 0.7, None, 2])); run('u_tug', 210)
     if 'w' in SC: settle(); J("() => { window.__t8 = 0; }"); run('w_warn', 150, each="() => { const w = __w, v = __v; window.__t8 += 1 / 120; w.st = 8; w.t = window.__t8; v.st = 8; v.stT = window.__t8; w.target = null; }")
     if 'i' in SC: mpre('i'); J("() => { window.__t8 = 0; }"); run('i_stagger', 150, each="() => { const w = __w, v = __v; window.__t8 += 1 / 120; if (window.__t8 < 0.9) { w.st = 5; w.t = window.__t8; w.stagDur = 1.0; v.st = 5; v.stT = window.__t8; } }")
