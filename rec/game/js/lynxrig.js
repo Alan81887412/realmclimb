@@ -451,7 +451,7 @@ function bodyReachApply(terrOnly) { if (terrOnly && !GND) return; const r = body
 function bodyFloor() { if (!BF.on) return; const p2 = v => Math.hypot(v.y, v.z); let need = 0;
   if (!(OPT.kdB && OPT.kdB.fk && ctl.mode === 'dead')) for (const L of LEGS) { if (L.cDm == null) { const l1 = p2(L.V0[0]), l2 = p2(L.V0[1]); L.cDm = Math.sqrt(Math.max(0, l1 * l1 + l2 * l2 - 2 * l1 * l2 * Math.cos(Math.PI - L.maxE - BF.m * D2R))); L.cW = L.P0[2].clone().sub(L.P0[3]); }
     const s = wp(L.s), wT = toWorld(V(L.anchor.x, 0, L.anchor.z)); wT.y = L.P0[3].y; wT.add(L.cW.clone().applyQuaternion(root.quaternion)); const dy = s.y - wT.y, dz = s.clone().sub(wT).dot(axes().fwd), r2 = L.cDm * L.cDm - dz * dz; if (r2 > 0) need = Math.max(need, Math.sqrt(r2) - dy); }
-  const T = torsoPts(); let mn = 1; if (T.length) { mn = skinMinY(T); need = Math.max(need, (OPT.crocM && OPT.crocM.bfY != null ? OPT.crocM.bfY : 0.025) - mn); }      /* 11-27 C1 OPT.crocM.bfY（鱷魚）：肚皮最低點的下限（鱷魚走跑時肚皮本來就貼地，出招時照預設 2.5 公分把整隻撐高 8～17 公分） */
+  const T = torsoPts(); let mn = 1; if (T.length) { mn = skinMinY(T); need = Math.max(need, (OPT.crocM && OPT.crocM.bfY != null ? OPT.crocM.bfY : OPT.kdB && OPT.kdB.bf != null && ctl.mode === 'dead' && ctl.kdP === 0 ? OPT.kdB.bf : 0.025) - mn); }      /* 12-01 N9 OPT.kdB.bf（野牛跪下，模型單位）：軀幹最低點（胸前垂下的鬃毛）的下限；預設 2.5cm 時前身降到 7 成鬃毛就碰地，整隻被往上頂（後軀先升 6.7cm 再降、前身 14→15 格一下停住＝審核「中途煞停」那類） */      /* 11-27 C1 OPT.crocM.bfY（鱷魚）：肚皮最低點的下限（鱷魚走跑時肚皮本來就貼地，出招時照預設 2.5 公分把整隻撐高 8～17 公分） */
   BF.mn = mn; BF.need = need; BF.up = Math.max(0, need); if (BF.up > 1e-5) { root.position.y += BF.up; root.updateMatrixWorld(true); } }
 // 腳：planted＝固定在世界座標（第一次著地時記下），否則跟身體走
 /* ================= 第三代：接觸層（2026-11-25 下午）=================
