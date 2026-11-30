@@ -57,13 +57,27 @@ with sync_playwright() as p:
     DRES = '''(sd) => { const v = __v, w = __w, g = __game, sim = g.debug.sim, mons = g.mons;
   sim.forEach((o, i) => { if (o === w) return; const m = mons[i], x = 4000 + (i % 40) * 40, z = 4000 + Math.floor(i / 40) * 40; for (const q of [o, m]) { if (!q) continue; q.x = q.hx = x; q.z = q.hz = z; } o.wx = x; o.wz = z; if (m) { m.tx = m.lx = x; m.tz = m.lz = z; } o.st = 6; o.t = -1e9; o.target = null; o.provoked = false; o.fleeFrom = null; o.M = null; o.mvc = 0; o.chain = null; });
   Object.assign(w, { cd: 0, mcd: {}, seen: {}, provoked: false, fleeFrom: null, kx: 0, kz: 0, immune: 0, chain: null, bo: null, boP: 0, boCd: 0, hits: 0, retreat: 0, sprung: false, enr: 0, calm: 0, rammed: false, wanderT: 0, wx: w.x, wz: w.z });
-  const m = v.model; if (m && m.lx) { const X = m.lx; if (X.stage && X.stage.parent) X.stage.parent.remove(X.stage); for (const o of X.hide || []) o.visible = true; m.lx = null; }
+  v.adt = 0; const m = v.model; if (m && m.lx) { const X = m.lx; if (X.stage && X.stage.parent) X.stage.parent.remove(X.stage); for (const o of X.hide || []) o.visible = true; m.lx = null; }
   let s = sd; Math.random = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return sim.length; }'''      # 12-01 A10 DRES（每段 settle 時）：其他野獸全部移到 4km 外並設成死亡（不模擬、不用亂數、不擠路線）；岩羊 AI 暫存歸零；新模型 lx 拆掉重建（引擎歷史從這裡開始）；Math.random 重設種子（SEED_<段>，預設 7）。DRES=0 關掉＝舊行為
     if os.environ.get('STCAM'): page.evaluate("window.__stcam = 1")
     page.evaluate("async () => { window.__fx = (await import('/js/actors.js')).fx; window.__nohs = %s; window.__gt = 0; }" % ('true' if os.environ.get('NOHS') else 'false'))      # Q1HS：NOHS=1 關掉遊戲的命中停頓（hitstop＝挨打時整個遊戲 dt 變 0.06 倍，畫面連地面都幾乎不動）；HSP=1 每格印停頓量與遊戲時間
     adv = lambda: page.evaluate('() => { if (window.__fx) { if (window.__nohs) window.__fx.hitstop = 0; window.__hs = window.__fx.hitstop; } const r = window.__adv(); window.__gt += window.__hs > 0 ? 0.06 * 8.333 : 8.333; return r; }'); J = page.evaluate
     J(RESET)
     for i in range(240): adv()
+    SYNCJ = '''async (Cs) => { const g = __game, fx = window.__fx, F = new Float64Array(1), I = new BigInt64Array(F.buffer), nx = (x, d) => { F[0] = x; I[0] += BigInt(d); return F[0]; };
+  const step = tn => { window.__t = tn; const cbs = window.__q.splice(0); window.__noRender = true; g.me.hp = g.me.hpMax || 9999; if (fx) fx.hitstop = 0; cbs.forEach(cb => cb(tn)); };
+  let c = g.getClock(); const need = Cs - c; if (!(need > 0.5)) return ['FAIL', c]; let n = Math.ceil(need / 0.09); n = Math.ceil(n / 4) * 4; const d = need / n;
+  for (let i = 0; i < n - 1; i++) step(window.__t + d * 1000);
+  c = g.getClock(); let tn = window.__t + (Cs - c) * 1000, k = 0; for (; k < 200; k++) { const r = c + (tn - window.__t) / 1000; if (r === Cs) break; tn = nx(tn, r < Cs ? 1 : -1); }
+  step(tn); window.__gt = 0; window.__tD0 = window.__t - 10000; return [n, k, c, g.getClock()]; }'''      # 12-01 A10 SYNC：遊戲時鐘 clock 精準設成 Cs（動作用 clock 當時間，出生前真實時間跑的幀數每次不同）、幀數 animN 對齊 4 的倍數（野獸動作 LOD 降頻相位）、Date.now／__gt 歸零
+    if os.environ.get('DRES', '1') != '0':      # 12-01 A10：錄影可重現
+        J("() => { const v = __v, w = __w, g = __game; w.st = 0; w.t = 0; w.wanderT = 99; w.target = null; w.wx = w.x; w.wz = w.z; g.me.x = v.x; g.me.z = v.z - 100; }")      # 玩家 100m 外＝岩羊閒置 LOD 4：找牠模型更新的那一格（(animN+id)%4==0）
+        ph_ = -1
+        for i_ in range(12):
+            adv()
+            if i_ >= 1 and J('() => __v.model && __v.adt === 0'): ph_ = i_; break
+        J("() => { const v = __v, g = __game; g.me.x = v.x; g.me.z = v.z - 200; }")      # 玩家 200m 外：岩羊模型不更新、模擬也略過，SYNC 期間牠完全不動
+        print('SYNC', ph_, J(SYNCJ, float(os.environ.get('SYNCC', '120'))), flush=True)
     SEGN = [None]
     def settle(n=90, seg=None):
         __waitlx()      # 11-27 A1：雲端載模型慢，第一段開頭 __v.model 還是 null（被打段的 FIXCAM 讀 root 會出錯）
