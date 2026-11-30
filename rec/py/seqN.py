@@ -48,6 +48,22 @@ if os.environ.get('HV'):      # 11-30 N6 HV=1: horn visibility in the side / d45
           const w1 = ((S[b + 1] - S[c + 1]) * (qx - S[c]) + (S[c] - S[b]) * (qy - S[c + 1])) / d, w2 = ((S[c + 1] - S[a + 1]) * (qx - S[c]) + (S[a] - S[c]) * (qy - S[c + 1])) / d, w3 = 1 - w1 - w2; if (w1 < 0 || w2 < 0 || w3 < 0) continue; if (w1 * S[a + 2] + w2 * S[b + 2] + w3 * S[c + 2] < qz) return 0; } return 1; };
       const pc = A => Math.round(100 * A.reduce((a, i) => a + vis(i), 0) / A.length); out.push(pc(I.D[s]), pc(I.T[s])); } }
   return JSON.stringify(out); })"""
+HSJS = None
+if os.environ.get('HSV'):      # 11-30 N7 HSV=<JSON [[er,ep,hy,hr],...]>（度）：只量不改。每格對每組暫時把兩支角（ear.L +er／ear.R −er 繞前後軸、兩支 ep 繞左右軸）與頭（hy 繞上、hr 繞前後軸）多轉，量 d45 近側角（ear.L）投影長度 px、遠側角長度，量完還原
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import bisonHM as _HM
+    HSJS = "((GD, VS) => { const I = " + _json.dumps({'T': _HM.TIP, 'B': _HM.BASE}) + r""", X = __v.model.lx, root = __v.model.root, TH = X.root.position.constructor, QT = X.root.quaternion.constructor; let M = null; X.root.traverse(o => { if (o.isSkinnedMesh && !M) M = o; });
+  const hd = X.root.getObjectByName('head'), eLb = X.root.getObjectByName('ear.L') || X.root.getObjectByName('earL'), eRb = X.root.getObjectByName('ear.R') || X.root.getObjectByName('earR'), q0 = [hd, eLb, eRb].map(b => b.quaternion.clone());
+  const rq = new QT(); X.root.getWorldQuaternion(rq); const FW = new TH(0, 0, 1).applyQuaternion(rq), RT = new TH(-1, 0, 0).applyQuaternion(rq), UP = new TH(0, 1, 0);
+  const rotW = (b, ax, a) => { if (!a) return; const q = new QT().setFromAxisAngle(ax, a * Math.PI / 180), wq = new QT(); b.getWorldQuaternion(wq); wq.premultiply(q); const pq = new QT(); b.parent.getWorldQuaternion(pq); b.quaternion.copy(pq.invert().multiply(wq)); b.updateMatrixWorld(true); };
+  const P = i => { const v = new TH(); M.getVertexPosition(i, v); return v.applyMatrix4(M.matrixWorld); }, FP = 270 / Math.tan(20 * Math.PI / 180);
+  const fy = window.__fyFix != null ? window.__fyFix : root.rotation.y, px = root.position.x, py = root.position.y, pz = root.position.z, sc = root.scale.x, rt = [Math.cos(fy), -Math.sin(fy)], fw = [Math.sin(fy), Math.cos(fy)], s2 = Math.SQRT1_2;
+  const dir = [(fw[0] + rt[0]) * s2, (fw[1] + rt[1]) * s2], cp = [px + dir[0] * GD, py + 1.6 + GD * 0.04, pz + dir[1] * GD], tg = [px, py + 0.5 * sc, pz];
+  let f = [tg[0] - cp[0], tg[1] - cp[1], tg[2] - cp[2]]; let l = Math.hypot(...f); f = f.map(a => a / l); let r = [-f[2], 0, f[0]]; l = Math.hypot(...r); r = r.map(a => a / l); const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  const pr = w => { const dx = w.x - cp[0], dy = w.y - cp[1], dz = w.z - cp[2], z = dx * f[0] + dy * f[1] + dz * f[2]; return [FP * (dx * r[0] + dy * r[1] + dz * r[2]) / z, FP * (dx * u[0] + dy * u[1] + dz * u[2]) / z]; };
+  const c = A => { const S = A.map(i => pr(P(i))); return [S.reduce((a, q) => a + q[0], 0) / S.length, S.reduce((a, q) => a + q[1], 0) / S.length]; }, len = s => { const a = c(I.T[s]), b = c(I.B[s]); return +Math.hypot(a[0] - b[0], a[1] - b[1]).toFixed(1); };
+  const out = []; for (const [er, ep, hy, hr] of VS) { rotW(hd, UP, hy || 0); rotW(hd, FW, hr || 0); rotW(eLb, FW, er || 0); rotW(eRb, FW, -(er || 0)); rotW(eLb, RT, ep || 0); rotW(eRb, RT, ep || 0); out.push([len(0), len(1)]);
+    [hd, eLb, eRb].forEach((b, k) => b.quaternion.copy(q0[k])); hd.updateMatrixWorld(true); }
+  return JSON.stringify(out); })"""
 HQJS = None
 if os.environ.get('HQ'):      # 11-30 N6 HQ=1: screen-space (960x540, fov 40, same camera as __shot) per view (side, d45) per horn (L, R): [px gap from tip to nearest mane vertex that is in front of the tip or less than HQD m behind it (HQD default 0.15), projected horn length px (base->tip centers)]
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import bisonHM as _HM
@@ -109,6 +125,7 @@ with sync_playwright() as p:
                 if os.environ.get('HCL'): print('HC', name, k, J(HCLJS), flush=True)
                 if HMJS: print('HM', name, k, J(HMJS), flush=True)      # 11-30 N6
                 if HVJS: print('HV', name, k, J(HVJS + '(' + str(GD) + ')'), flush=True)      # 11-30 N6
+                if HSJS and name == os.environ.get('HSS', 'o_hook'): print('HS', name, k, J(HSJS + '(' + str(GD) + ',' + os.environ['HSV'] + ')'), flush=True)      # 11-30 N7
                 if HQJS: print('HQ', name, k, J(HQJS + '(' + str(GD) + ',' + os.environ.get('HQD', '0.15') + ')'), flush=True)      # 11-30 N6
                 if os.environ.get('HP'): print('HP', name, k, J("JSON.stringify((() => { const X = __v.model.lx, TH = X.root.position.constructor, g = X.stage.getWorldPosition(new TH()).y, h = X.root.getObjectByName('hips'), c = X.root.getObjectByName('chest'); return [h, c].map(b => +((b.getWorldPosition(new TH()).y - g) * 100).toFixed(1)); })())"), flush=True)      # 11-30 N6 HP=1: hips / chest bone height above ground, world cm
                 if os.environ.get('BY'): print('BY', name, k, J('+((__v.model.lx.ctl.byD || 0) * 100).toFixed(2)'), flush=True)      # 11-30 N5：身體讓步量 cm（bYd）
