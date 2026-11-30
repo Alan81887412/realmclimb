@@ -67,6 +67,7 @@ with sync_playwright() as p:
                 if os.environ.get('LA'): print('LA', name, k, J(LAJS), flush=True)
                 if os.environ.get('DBGL'): print('DL', name, k, J("(() => { const a = window.__dbgLift || []; window.__dbgLift = []; return JSON.stringify([a, __v.model.lx.ctl.mode, __v.model.lx.ctl.rmI]); })()"), flush=True)      # 11-27 N2：上一格到這一格讓腳離地的記錄（網址加 &dbgL=1；同 seqI A3）
                 if os.environ.get('HCL'): print('HC', name, k, J(HCLJS), flush=True)
+                if os.environ.get('BY'): print('BY', name, k, J('+((__v.model.lx.ctl.byD || 0) * 100).toFixed(2)'), flush=True)      # 11-30 N5：身體讓步量 cm（bYd）
                 grab(page, name, k); k += 1
         print(name, 'frames', k, 'last', {a: r.get(a) for a in ('st', 'stT', 'd')}, flush=True)
     J('window.__dy = 0.2')
@@ -87,7 +88,7 @@ with sync_playwright() as p:
     if 'a' in SC: settle(); J('() => { const w = __w; w.wx = w.x; w.wz = w.z + 16; w.wanderT = 99; }'); run('a_walk', int(os.environ.get('AN', '720')), each='() => { __w.wanderT = 99; }')
     if 'r' in SC: settle(); chase('r_run', int(os.environ.get('RN', '40')))      # 11-27 N4：RN＝奔跑錄幾格（比對步態統計用）
     # 11-27 N4：MHOLD=1＝甩角／後踢招式結束後原地站穩（不接 AI 下一招／追擊），片尾錄得到動作停住。PHOLD＝甩角（o）、後踢（k）、倒地（j）出招前先原地站定幾步（settle 後還在閒晃、腳還在跨，出招第 1～3 格只剩一隻腳撐地）
-    def face(deg):      # 11-30 N5：KFACE=1＝甩角（o）／後踢（k）／倒地（j）出招前也先 face() 釘朝向站定（PHOLD 150 步在 N4_FA 後踢開頭還在跨步）      # 11-27 N1：固定出生朝向（每次錄影朝向隨機，衝的路線上有時有樹石＝撞暈，前後版本沒法比）；轉完先站定讓外觀朝向追上
+    def face(deg):      # 11-30 N5：KFACE=o,j（逗號分隔段名）＝那些段出招前也先 face() 釘朝向站定（PHOLD 150 步在 N4_FA 後踢開頭還在跨步）      # 11-27 N1：固定出生朝向（每次錄影朝向隨機，衝的路線上有時有樹石＝撞暈，前後版本沒法比）；轉完先站定讓外觀朝向追上
         for _ in range(150): J("(f) => { const w = __w, v = __v; w.f = v.f = f; w.st = 0; w.t = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; }", deg / 57.2958); adv()
     if 'g' in SC: settle(); os.environ.get('GF') and face(float(os.environ['GF'])); print('force gore', J(FORCEC, ['bison_gore', 12.0, 1.35, 1.15, 2.4, ['bison_regore'], 2])); os.environ.get('FIXCAM') and J('window.__fyFix = __v.model.root.rotation.y'); run('g_gore', int(os.environ.get('GN', '1000'))); J('window.__fyFix = null')
     if 'q' in SC: settle(); os.environ.get('FIXCAM') and J('window.__fyFix = __v.model.root.rotation.y'); print('force regore', J(FORCEC, ['bison_regore', -9.0, 1.0, 1.0, 1.1, None, 2])); run('q_regore', 420); J('window.__fyFix = null')
