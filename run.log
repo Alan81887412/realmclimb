@@ -1,0 +1,9 @@
+BUILD a86dc558
+setup {'n': 12, 'id': 532}
+Traceback (most recent call last):
+  File "/home/runner/work/realmclimb/realmclimb/rec/py/seqI.py", line 55, in <module>
+    while not J("() => !!(window.__lynx20 && window.__lynx20.ready())") and _tm.time() - _t0 < 300: page.wait_for_timeout(100)
+              ^
+NameError: name 'J' is not defined
+EXIT 1
+DONE
