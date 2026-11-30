@@ -75,7 +75,7 @@ with sync_playwright() as p:
             if k >= nmax or r.get('d', 99) < 9: break
         print(name, 'frames', k, flush=True)
     if 'a' in SC: settle(); J('() => { const w = __w; w.wx = w.x; w.wz = w.z + 16; w.wanderT = 99; }'); run('a_walk', int(os.environ.get('AN', '720')), each='() => { __w.wanderT = 99; }')
-    if 'r' in SC: settle(); chase('r_run', 40)
+    if 'r' in SC: settle(); chase('r_run', int(os.environ.get('RN', '40')))      # 11-27 N4：RN＝奔跑錄幾格（比對步態統計用）
     # 11-27 N4：MHOLD=1＝甩角／後踢招式結束後原地站穩（不接 AI 下一招／追擊），片尾錄得到動作停住。PHOLD＝甩角（o）、後踢（k）、倒地（j）出招前先原地站定幾步（settle 後還在閒晃、腳還在跨，出招第 1～3 格只剩一隻腳撐地）
     def face(deg):      # 11-27 N1：固定出生朝向（每次錄影朝向隨機，衝的路線上有時有樹石＝撞暈，前後版本沒法比）；轉完先站定讓外觀朝向追上
         for _ in range(150): J("(f) => { const w = __w, v = __v; w.f = v.f = f; w.st = 0; w.t = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; }", deg / 57.2958); adv()
