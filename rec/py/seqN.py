@@ -14,6 +14,14 @@ STATJS = r'''() => { const m = __v.model, X = m.lx; if (!X) return null; const s
   X.root.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, bs = o.skeleton.bones;
     for (let i = 0; i < g.attributes.position.count; i += 7) { let k = 0; for (let q = 1; q < 4; q++) if (SW.getComponent(i, q) > SW.getComponent(i, k)) k = q; const b = bs[SI.getComponent(i, k)]; o.getVertexPosition(i, v); o.localToWorld(v); const y = (v.y - gy) / sc; const c = legB.has(b) ? 'leg' : headB.has(b) ? 'head' : tailB.has(b) ? 'tail' : 'body'; if (y < out[c]) out[c] = y; if (c === 'leg' && fB.has(b) && y < out.fleg) out.fleg = y; } });
   for (const k in out) out[k] = +out[k].toFixed(3); return out; }'''
+HCLJS = r"""(() => { const X = __v.model.lx, TH = X.root.position.constructor, st = X.stage, v = new TH();      // 11-30 N5 HCL=1：兩支角尖到身體（非頭部骨頭的頂點＝鬃毛／肩）的最近距離 cm；角尖＝第一次呼叫時頭部頂點裡最往左／右外側的各 12 點
+  const hd = X.root.getObjectByName('head'), hB = new Set(); hd.traverse(o => { if (o.isBone) hB.add(o); }); const legB = new Set(); for (const L of X.LEGS) L.ch[0].traverse(o => { if (o.isBone) legB.add(o); });
+  let M = null; X.root.traverse(o => { if (o.isSkinnedMesh && !M) M = o; }); const g = M.geometry, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, bs = M.skeleton.bones, n = g.attributes.position.count;
+  const dom = i => { let k = 0; for (let q = 1; q < 4; q++) if (SW.getComponent(i, q) > SW.getComponent(i, k)) k = q; return bs[SI.getComponent(i, k)]; };
+  const P = i => { M.getVertexPosition(i, v); M.localToWorld(v); return st.worldToLocal(v.clone()); };
+  if (!window.__hcI) { const H = []; for (let i = 0; i < n; i += 3) if (hB.has(dom(i))) H.push([i, P(i).x]); H.sort((a, b) => a[1] - b[1]); window.__hcI = [H.slice(0, 12).map(a => a[0]), H.slice(-12).map(a => a[0])];
+    const B = []; for (let i = 0; i < n; i += 5) { const b = dom(i); if (!hB.has(b) && !legB.has(b)) B.push(i); } window.__hcB = B; }
+  const BP = window.__hcB.map(P); return JSON.stringify(window.__hcI.map(I => { let m = 1e9; for (const i of I) { const p = P(i); for (const q of BP) { const d = p.distanceToSquared(q); if (d < m) m = d; } } return +(Math.sqrt(m) * 100).toFixed(1); })); })()"""
 def grab(page, name, k, D=None):
     D = D or GD
     if os.environ.get('STAT'): print('STAT', name, k, page.evaluate(STATJS), flush=True)
@@ -58,6 +66,7 @@ with sync_playwright() as p:
                 if os.environ.get('LD'): print('LD', name, k, J("JSON.stringify(__v.model.lx.LEGS.map(L => L.dbg ? [L.id, L.dbg.aE, L.dbg.aW, L.dbg.kA, L.dbg.df, L.dbg.fL, L.dbg.r] : [L.id]))"), flush=True)
                 if os.environ.get('LA'): print('LA', name, k, J(LAJS), flush=True)
                 if os.environ.get('DBGL'): print('DL', name, k, J("(() => { const a = window.__dbgLift || []; window.__dbgLift = []; return JSON.stringify([a, __v.model.lx.ctl.mode, __v.model.lx.ctl.rmI]); })()"), flush=True)      # 11-27 N2：上一格到這一格讓腳離地的記錄（網址加 &dbgL=1；同 seqI A3）
+                if os.environ.get('HCL'): print('HC', name, k, J(HCLJS), flush=True)
                 grab(page, name, k); k += 1
         print(name, 'frames', k, 'last', {a: r.get(a) for a in ('st', 'stT', 'd')}, flush=True)
     J('window.__dy = 0.2')
@@ -78,12 +87,12 @@ with sync_playwright() as p:
     if 'a' in SC: settle(); J('() => { const w = __w; w.wx = w.x; w.wz = w.z + 16; w.wanderT = 99; }'); run('a_walk', int(os.environ.get('AN', '720')), each='() => { __w.wanderT = 99; }')
     if 'r' in SC: settle(); chase('r_run', int(os.environ.get('RN', '40')))      # 11-27 N4：RN＝奔跑錄幾格（比對步態統計用）
     # 11-27 N4：MHOLD=1＝甩角／後踢招式結束後原地站穩（不接 AI 下一招／追擊），片尾錄得到動作停住。PHOLD＝甩角（o）、後踢（k）、倒地（j）出招前先原地站定幾步（settle 後還在閒晃、腳還在跨，出招第 1～3 格只剩一隻腳撐地）
-    def face(deg):      # 11-27 N1：固定出生朝向（每次錄影朝向隨機，衝的路線上有時有樹石＝撞暈，前後版本沒法比）；轉完先站定讓外觀朝向追上
+    def face(deg):      # 11-30 N5：KFACE=1＝甩角（o）／後踢（k）／倒地（j）出招前也先 face() 釘朝向站定（PHOLD 150 步在 N4_FA 後踢開頭還在跨步）      # 11-27 N1：固定出生朝向（每次錄影朝向隨機，衝的路線上有時有樹石＝撞暈，前後版本沒法比）；轉完先站定讓外觀朝向追上
         for _ in range(150): J("(f) => { const w = __w, v = __v; w.f = v.f = f; w.st = 0; w.t = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; }", deg / 57.2958); adv()
     if 'g' in SC: settle(); os.environ.get('GF') and face(float(os.environ['GF'])); print('force gore', J(FORCEC, ['bison_gore', 12.0, 1.35, 1.15, 2.4, ['bison_regore'], 2])); os.environ.get('FIXCAM') and J('window.__fyFix = __v.model.root.rotation.y'); run('g_gore', int(os.environ.get('GN', '1000'))); J('window.__fyFix = null')
     if 'q' in SC: settle(); os.environ.get('FIXCAM') and J('window.__fyFix = __v.model.root.rotation.y'); print('force regore', J(FORCEC, ['bison_regore', -9.0, 1.0, 1.0, 1.1, None, 2])); run('q_regore', 420); J('window.__fyFix = null')
-    if 'o' in SC: settle(); [J("() => { const w = __w; w.st = 0; w.t = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; }") or adv() for _ in range(int(os.environ.get('PHOLD', '0')))]; print('force hook', J(FORCEC, ['bison_hook', 2.6, 0.72, 0.25, 0.75, None, 2])); os.environ.get('FIXCAM') and J('window.__fyFix = __v.model.root.rotation.y'); J('window.__mh = 0; window.__m4 = 0'); run('o_hook', 260, each=("() => { const w = __w; if (w.st === 4) window.__m4 = 1; if (window.__mh || (w.st !== 2 && w.st !== 3 && w.st !== 4) || (window.__m4 && w.st !== 4)) { window.__mh = 1; w.st = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; } }" if os.environ.get('MHOLD') else None)); J('window.__fyFix = null')      # 11-27 探針：甩角後轉身其實每秒約 110°（有限速），是鏡頭跟著遊戲朝向（一格轉 20°）在甩，看起來像牛急轉；鏡頭固定在世界
-    if 'k' in SC: settle(); [J("() => { const w = __w; w.st = 0; w.t = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; }") or adv() for _ in range(int(os.environ.get('PHOLD', '0')))]; print('force buck', J(FORCEC, ['bison_buck', -2.6, 0.5, 0.22, 0.6, None, 2])); J('window.__mh = 0; window.__m4 = 0'); run('k_buck', 200, each=("() => { const w = __w; if (w.st === 4) window.__m4 = 1; if (window.__mh || (w.st !== 2 && w.st !== 3 && w.st !== 4) || (window.__m4 && w.st !== 4)) { window.__mh = 1; w.st = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; } }" if os.environ.get('MHOLD') else None))
+    if 'o' in SC: settle(); os.environ.get('KFACE') and face(J('() => __v.f') * 57.2958); [J("() => { const w = __w; w.st = 0; w.t = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; }") or adv() for _ in range(int(os.environ.get('PHOLD', '0')))]; print('force hook', J(FORCEC, ['bison_hook', 2.6, 0.72, 0.25, 0.75, None, 2])); os.environ.get('FIXCAM') and J('window.__fyFix = __v.model.root.rotation.y'); J('window.__mh = 0; window.__m4 = 0'); run('o_hook', 260, each=("() => { const w = __w; if (w.st === 4) window.__m4 = 1; if (window.__mh || (w.st !== 2 && w.st !== 3 && w.st !== 4) || (window.__m4 && w.st !== 4)) { window.__mh = 1; w.st = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; } }" if os.environ.get('MHOLD') else None)); J('window.__fyFix = null')      # 11-27 探針：甩角後轉身其實每秒約 110°（有限速），是鏡頭跟著遊戲朝向（一格轉 20°）在甩，看起來像牛急轉；鏡頭固定在世界
+    if 'k' in SC: settle(); os.environ.get('KFACE') and face(J('() => __v.f') * 57.2958); [J("() => { const w = __w; w.st = 0; w.t = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; }") or adv() for _ in range(int(os.environ.get('PHOLD', '0')))]; print('force buck', J(FORCEC, ['bison_buck', -2.6, 0.5, 0.22, 0.6, None, 2])); J('window.__mh = 0; window.__m4 = 0'); run('k_buck', 200, each=("() => { const w = __w; if (w.st === 4) window.__m4 = 1; if (window.__mh || (w.st !== 2 && w.st !== 3 && w.st !== 4) || (window.__m4 && w.st !== 4)) { window.__mh = 1; w.st = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; } }" if os.environ.get('MHOLD') else None))
     if 'z' in SC and not os.environ.get('ZB'): settle(); print('force daze', J(FORCEC, ['bison_daze', 6.0, 0.1, 0.1, 2.6, None, 4])); run('z_daze', 340)
     if 'z' in SC and os.environ.get('ZB'):      # 11-27 N4：ZB=1 走遊戲真正的撞暈（beastai07.bump→setDaze：暈的 2.6 秒遊戲不移動野牛）；原本強制 RECOVER＋目標 6 公尺，暈的時候遊戲 AI 還在把牛往前推（每格 3～10cm＝暈著走路）。暈完原地站穩（不接追擊），錄到動作停住
         settle()
@@ -105,7 +114,7 @@ with sync_playwright() as p:
         J("() => { window.__t8 = 0; }"); os.environ.get('FIXCAM') and J('window.__fyFix = __v.model.root.rotation.y')
         run('i_stagger', int(os.environ.get('IN', '180')), each="() => { const w = __w, v = __v; window.__t8 += 1 / 120; if (window.__t8 < 0.9) { w.st = 5; w.t = window.__t8; w.stagDur = 1.0; v.st = 5; v.stT = window.__t8; } else { w.st = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; } }")      # 11-27 N1：被打結束後原地站穩（不接 AI 閒晃轉向），錄到動作停住
         J('window.__fyFix = null')
-    if 'j' in SC: settle(); [J("() => { const w = __w; w.st = 0; w.t = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; }") or adv() for _ in range(int(os.environ.get('PHOLD', '0')))]; J("() => { const w = __w; w.hp = 0; w.st = 6; w.t = 0; }"); run('j_dead', 200)
+    if 'j' in SC: settle(); os.environ.get('KFACE') and face(J('() => __v.f') * 57.2958); [J("() => { const w = __w; w.st = 0; w.t = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; }") or adv() for _ in range(int(os.environ.get('PHOLD', '0')))]; J("() => { const w = __w; w.hp = 0; w.st = 6; w.t = 0; }"); run('j_dead', 200)
     if os.environ.get('RB'): print('RB', J('JSON.stringify(__v.model.lx && __v.model.lx.RB)'), flush=True)
     print('lynx', J('JSON.stringify({bad: window.__lynx20 && __lynx20.bad(), mode: __v.model.lx && __v.model.lx.mode})'), 'errs', errors[:5], flush=True)
     b.close()
