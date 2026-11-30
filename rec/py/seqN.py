@@ -86,7 +86,7 @@ with sync_playwright() as p:
     if 'z' in SC and not os.environ.get('ZB'): settle(); print('force daze', J(FORCEC, ['bison_daze', 6.0, 0.1, 0.1, 2.6, None, 4])); run('z_daze', 340)
     if 'z' in SC and os.environ.get('ZB'):      # 11-27 N4：ZB=1 走遊戲真正的撞暈（beastai07.bump→setDaze：暈的 2.6 秒遊戲不移動野牛）；原本強制 RECOVER＋目標 6 公尺，暈的時候遊戲 AI 還在把牛往前推（每格 3～10cm＝暈著走路）。暈完原地站穩（不接追擊），錄到動作停住
         settle()
-        for _ in range(int(os.environ.get('IHOLD', '150'))): J("() => { const w = __w; w.st = 0; w.t = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; }"); adv()
+        face(J('() => __v.f') * 57.2958)      # 11-27 N4：朝向釘住 150 步（只設 st 0 時遊戲朝向還在飄，撞暈第 0～6 格外觀原地轉 23°）
         os.environ.get('FIXCAM') and J('window.__fyFix = __v.model.root.rotation.y')
         print('bump daze', J("async () => { const C = await import('/js/core.js'), B = await import('/js/beastai07.js'), w = __w; w.M = C.MOVES.bison_gore; w.st = 3; w.t = 0; return B.bump(w); }"))
         run('z_daze', int(os.environ.get('ZN', '400')), each="() => { const w = __w; if (!(w.st === 4 && w.M && w.M.id === 'bison_daze')) { w.st = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.target = null; } }")
