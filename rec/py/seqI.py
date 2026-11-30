@@ -5,7 +5,12 @@ import sys, os, json
 src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'seq2.py')).read().split('\n')
 exec('\n'.join(src[:56]))
 INIT += '; { const d0 = Date.now(), b = (Math.floor(d0 / 1000 / 4608) * 4608 + 3000) * 1000, RN = Date.now.bind(Date); Date.now = () => b + (window.__t != null ? window.__t - (window.__tD0 ??= window.__t) : 0); }'      # 11-27 Q1：Date.now 跟著遊戲步進時間走（原本跟真實時鐘走，錄 20～30 分鐘會跨進下一段天氣，前後段亮度差到一倍）      # 錄影用：遊戲天氣照現實時鐘排雨（weather08），固定在每段的無雨時段，畫面亮度、野獸察覺距離每次都一樣
-INIT += '; window.__rs = 7; Math.random = () => { let s = window.__rs | 0; s = s + 0x6D2B79F5 | 0; window.__rs = s; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };'      # 12-01 A10：亂數狀態放在 window.__rs（fx.js 等模組載入時就抓走 Math.random，原本的閉包狀態重設不到；DRES 設 __rs＝全部模組一起重設）
+DET = os.environ.get('DET', '1') != '0'      # 12-01 A10：確定性錄影改照果脊猴 M4 的 seqM DET 做法（兩邊一致；預設開，DET=0 關）：Date.now 基準固定、載入到 SETUP 前不跑真實時間畫格（INIT 接管 rAF）、等模型只跑極小 dt＋獨立亂數畫格並補到 12 的倍數、每步開頭重設主亂數種子、其他野獸搬到 3km 外；頁面 wait_for_function 一律加 polling
+if DET:
+    INIT = INIT.replace('b = (Math.floor(d0 / 1000 / 4608) * 4608 + 3000) * 1000', 'b = (1764547200 + 3000) * 1000')
+    INIT += '; window.__q = []; window.requestAnimationFrame = cb => { window.__q.push(cb); return 1; }; { let s2 = 424242; window.__rW = () => { s2 |= 0; s2 = s2 + 0x6D2B79F5 | 0; let t = Math.imul(s2 ^ s2 >>> 15, 1 | s2); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; } { let s3 = 7; Math.random = () => { s3 |= 0; s3 = s3 + 0x6D2B79F5 | 0; let t = Math.imul(s3 ^ s3 >>> 15, 1 | s3); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; window.__fN = 0; window.__rseed = n => { s3 = Math.imul(n + 1, 0x9E3779B1) | 0; }; }'
+else:
+    INIT += '; window.__rs = 7; Math.random = () => { let s = window.__rs | 0; s = s + 0x6D2B79F5 | 0; window.__rs = s; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };'      # 12-01 A10：亂數狀態放在 window.__rs（fx.js 等模組載入時就抓走 Math.random，原本的閉包狀態重設不到；DRES 設 __rs＝全部模組一起重設）
 SETUP = SETUP.replace("new TH.MeshStandardMaterial({ color: 0x5f8a3c, roughness: 1 })", "new TH.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#5f8a3c'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#527a33'; x.fillRect(0, 0, 32, 32); x.fillRect(32, 32, 32, 32); const t = new TH.CanvasTexture(c); t.wrapS = t.wrapT = TH.RepeatWrapping; t.repeat.set(60, 60); t.colorSpace = TH.SRGBColorSpace; window.__gtex = t; return t; })() })").replace("gm.position.set(px, py + 0.02, pz);", "gm.position.set(px, py + 0.02, pz); if (window.__gtex) window.__gtex.offset.set(px / 2, -pz / 2);")      # 錄影地面：2 公尺一格的棋盤格，格子固定在世界上（鏡頭跟著平移時看得出移動、腳有沒有滑）
 if os.environ.get('TGND'):      # 11-27 D2 TGND=1：錄影地面改成照真實地形起伏的棋盤格（原本是身體中心高度的平面；錄影點有 5% 橫坡，上坡側的蹄看起來浮空、下坡側插進棋盤）      # 12-01 A8：照 seqD（rv38：i05 釘點在坡地，棋盤平面放在遊戲位置 +2cm，下坡側的蹄看起來陷進棋盤）
     INIT += '; window.__TGon = true;'
@@ -15,6 +20,7 @@ if os.environ.get('TGND'):      # 11-27 D2 TGND=1：錄影地面改成照真實�
   window.__shot = (view, D) =>""",1).replace("W.scene.add(gm);", "if (window.__TG) W.scene.add(window.__TG(px, pz)); else W.scene.add(gm);").replace("W.scene.remove(gm);", "W.scene.remove(gm); if (window.__TGm) W.scene.remove(window.__TGm);")
 SETUP = SETUP.replace('fy = root.rotation.y', 'fy = (window.__fyFix != null ? window.__fyFix : root.rotation.y)').replace('px = root.position.x, py = root.position.y, pz = root.position.z;', 'px0 = root.position.x, py = root.position.y, pz0 = root.position.z, _sp = (window.__stcam && m.lx && m.lx.stage) ? m.lx.stage.getWorldPosition(new TH.Vector3()) : null, px = _sp ? _sp.x : px0, pz = _sp ? _sp.z : pz0;')      # 11-27 A4：STCAM=1 鏡頭對準外觀位置 stage（照 seqD／seqQ；命中停頓、逃跑轉身時外觀和遊戲位置不同，原本鏡頭跟遊戲位置，畫面上看起來整隻滑一段再拉回）      # FIXCAM：鏡頭方向固定在世界（看得到回身）          # 沿用 seq2 的 INIT／SETUP（確定性步進、棚拍鏡頭）
 SETUP = SETUP.replace('py = root.position.y, pz0', 'py = window.__camW ? window.__camW[1] : root.position.y, pz0').replace('px = _sp ? _sp.x : px0, pz = _sp ? _sp.z : pz0;', 'px = window.__camW ? window.__camW[0] : _sp ? _sp.x : px0, pz = window.__camW ? window.__camW[2] : _sp ? _sp.z : pz0;')      # 12-01 A8 CAMW=公尺：i 段鏡頭位置整段固定在世界（第 0 格外觀位置往逃跑方向 CAMW 公尺；rv38：STCAM 在被打→逃跑交接跳 0.75m）
+if DET: SETUP = SETUP.replace('window.__q = [];', 'window.__q = window.__q || [];')      # 12-01 A10（照 M4）：保留遊戲排進去的那個畫格回呼
 GD = float(os.environ.get('GD', '11'))
 STATJS = r'''() => { const m = __v.model, X = m.lx; if (!X) return null; const st = X.stage, TH = st.position.constructor; const v = new TH(), out = { body: 1e9, head: 1e9, leg: 1e9, tail: 1e9, fleg: 1e9 };
   const legB = new Set(), headB = new Set(), tailB = new Set(), fB = new Set(); for (const L of X.LEGS) L.ch[0].traverse(o => { if (o.isBone) { legB.add(o); if (L.kind === 'F') fB.add(o); } }); const hd = X.root.getObjectByName('head'); if (hd) hd.traverse(o => { if (o.isBone) headB.add(o); }); const tl = X.root.getObjectByName('tail_01'); if (tl) tl.traverse(o => { if (o.isBone) tailB.add(o); });
@@ -49,11 +55,12 @@ import hashlib; print('BUILD', hashlib.md5(open(os.path.join(site, 'js', 'lynxri
 with sync_playwright() as p:
     b = launch(p); ctx = b.new_context(viewport={'width': 960, 'height': 540}); route_cdn(ctx); ctx.add_init_script(INIT)
     page = ctx.new_page(); page.set_default_timeout(300000); errors = []; watch(page, 'p', errors)
-    page.goto(f'http://127.0.0.1:{port}/index.html' + os.environ.get('QS', '')); page.wait_for_function('window.__game || document.getElementById("fatal")', timeout=300000)
-    page.fill('#nameIn', '測試員'); page.click('#enterBtn'); page.wait_for_function('__game.input.creator === true'); page.click('#crDone'); page.wait_for_function('__game.input.started === true')
+    page.goto(f'http://127.0.0.1:{port}/index.html' + os.environ.get('QS', '')); page.wait_for_function('window.__game || document.getElementById("fatal")', timeout=300000, polling=100)
+    page.fill('#nameIn', '測試員'); page.click('#enterBtn'); page.wait_for_function('__game.input.creator === true', polling=100); page.click('#crDone'); page.wait_for_function('__game.input.started === true', polling=100)
     print('setup', page.evaluate(SETUP, [typ, elite]), flush=True)
+    if DET: print('CLR', page.evaluate("async () => { const sim = (await import('/js/game.js')).debug.sim, mons = __game.mons; let n = 0; sim.forEach((w, i) => { if (w === __w) return; const x = 3000 + (i % 40) * 30, z = 3000 + Math.floor(i / 40) * 30; for (const o of [w, mons[i]]) { if (!o) continue; o.x = o.hx = o.lx = o.tx = o.ox = x; o.z = o.hz = o.lz = o.tz = o.oz = z; } w.home = null; w.target = null; w.st = 0; w.t = 0; n++; }); return n; }"), flush=True)      # 12-01 A10（照 M4 CLR）：其他野獸全部搬到 3 公里外
     import time as _tm; _t0 = _tm.time()      # 12-01 A10：錄影可重現（rv41：__waitlx 等雲端載模型時遊戲一直跑，段開始的遊戲時間不固定 4.61～6.9 秒）→ 先用真實時間等模型（不步進遊戲），之後步進次數固定
-    while not page.evaluate("() => !!(window.__lynx20 && window.__lynx20.ready()) && window.__q.length > 0") and _tm.time() - _t0 < 300: page.wait_for_timeout(100)      # 12-01 A10 根因：SETUP 換掉 requestAnimationFrame 時，遊戲主迴圈那一幀還掛在瀏覽器真的 rAF 上，要等它真的觸發（真實時間，雲端慢時 1～25 秒）才進 __q；在那之前 adv() 全是空轉（遊戲完全沒跑），所以「遊戲從第幾步開始跑」每次不同
+    while not DET and not page.evaluate("() => !!(window.__lynx20 && window.__lynx20.ready()) && window.__q.length > 0") and _tm.time() - _t0 < 300: page.wait_for_timeout(100)      # 12-01 A10 根因：SETUP 換掉 requestAnimationFrame 時，遊戲主迴圈那一幀還掛在瀏覽器真的 rAF 上，要等它真的觸發（真實時間，雲端慢時 1～25 秒）才進 __q；在那之前 adv() 全是空轉（遊戲完全沒跑），所以「遊戲從第幾步開始跑」每次不同
     print('READY', round(_tm.time() - _t0, 2), page.evaluate("() => window.__q.length"), flush=True)
     DRES = '''(sd) => { const v = __v, w = __w, g = __game, sim = g.debug.sim, mons = g.mons;
   sim.forEach((o, i) => { if (o === w) return; const m = mons[i], x = 4000 + (i % 40) * 40, z = 4000 + Math.floor(i / 40) * 40; for (const q of [o, m]) { if (!q) continue; q.x = q.hx = x; q.z = q.hz = z; } o.wx = x; o.wz = z; if (m) { m.tx = m.lx = x; m.tz = m.lz = z; } o.st = 6; o.t = -1e9; o.target = null; o.provoked = false; o.fleeFrom = null; o.M = null; o.mvc = 0; o.chain = null; });
@@ -63,16 +70,25 @@ with sync_playwright() as p:
   window.__rs = sd; return sim.length; }'''      # 12-01 A10 DRES（每段 settle 時）：其他野獸全部移到 4km 外並設成死亡（不模擬、不用亂數、不擠路線）；岩羊 AI 暫存歸零；新模型 lx 拆掉重建（引擎歷史從這裡開始）；Math.random 重設種子（SEED_<段>，預設 7）。DRES=0 關掉＝舊行為
     if os.environ.get('STCAM'): page.evaluate("window.__stcam = 1")
     page.evaluate("async () => { window.__fx = (await import('/js/actors.js')).fx; window.__nohs = %s; window.__gt = 0; }" % ('true' if os.environ.get('NOHS') else 'false'))      # Q1HS：NOHS=1 關掉遊戲的命中停頓（hitstop＝挨打時整個遊戲 dt 變 0.06 倍，畫面連地面都幾乎不動）；HSP=1 每格印停頓量與遊戲時間
-    adv = lambda: page.evaluate('() => { if (window.__fx) { if (window.__nohs) window.__fx.hitstop = 0; window.__hs = window.__fx.hitstop; } const r = window.__adv(); window.__gt += window.__hs > 0 ? 0.06 * 8.333 : 8.333; return r; }'); J = page.evaluate
+    adv = lambda: page.evaluate('() => { if (window.__rseed) window.__rseed(++window.__fN); if (window.__fx) { if (window.__nohs) window.__fx.hitstop = 0; window.__hs = window.__fx.hitstop; } const r = window.__adv(); window.__gt += window.__hs > 0 ? 0.06 * 8.333 : 8.333; return r; }'); J = page.evaluate
     J(RESET)
-    for i in range(240): adv()
+    def waitW():      # 12-01 A10（照 M4 waitW，DET）：等模型時只跑極小 dt 畫格（亂數換獨立序列），補到 12 的倍數（世界時間、主亂數都不前進；隔格更新的野獸奇偶不變）
+        n = 0; WJ = '() => { const R = Math.random; Math.random = window.__rW; window.__t += 0.001; const c = window.__q.splice(0); window.__noRender = true; c.forEach(cb => cb(window.__t)); Math.random = R; }'
+        while n < 30000 and not J('!!(__v.model && __v.model.lx)'): J(WJ); n += 1
+        while n % 12: J(WJ); n += 1
+        return n
+    if DET:
+        adv(); print('WAITW init', waitW(), flush=True)
+        for i in range(239): adv()
+    else:
+        for i in range(240): adv()
     SYNCJ = '''async (Cs) => { const g = __game, fx = window.__fx, F = new Float64Array(1), I = new BigInt64Array(F.buffer), nx = (x, d) => { F[0] = x; I[0] += BigInt(d); return F[0]; };
   const step = tn => { window.__t = tn; const cbs = window.__q.splice(0); window.__noRender = true; g.me.hp = g.me.hpMax || 9999; if (fx) fx.hitstop = 0; cbs.forEach(cb => cb(tn)); };
   let c = g.getClock(); const need = Cs - c; if (!(need > 0.5)) return ['FAIL', c]; let n = Math.ceil(need / 0.09); n = Math.ceil(n / 4) * 4; const d = need / n;
   for (let i = 0; i < n - 1; i++) step(window.__t + d * 1000);
   c = g.getClock(); let tn = window.__t + (Cs - c) * 1000, k = 0; for (; k < 200; k++) { const r = c + (tn - window.__t) / 1000; if (r === Cs) break; tn = nx(tn, r < Cs ? 1 : -1); }
   step(tn); window.__gt = 0; window.__tD0 = window.__t - 10000; return [n, k, c, g.getClock()]; }'''      # 12-01 A10 SYNC：遊戲時鐘 clock 精準設成 Cs（動作用 clock 當時間，出生前真實時間跑的幀數每次不同）、幀數 animN 對齊 4 的倍數（野獸動作 LOD 降頻相位）、Date.now／__gt 歸零
-    if os.environ.get('DRES', '1') != '0':      # 12-01 A10：錄影可重現
+    if not DET and os.environ.get('DRES', '1') != '0':      # 12-01 A10（DET=0 時的舊做法：SYNC＋DRES，殘差見交接）
         J("() => { const v = __v, w = __w, g = __game; w.st = 0; w.t = 0; w.wanderT = 99; w.target = null; w.wx = w.x; w.wz = w.z; g.me.x = v.x; g.me.z = v.z - 100; }")      # 玩家 100m 外＝岩羊閒置 LOD 4：找牠模型更新的那一格（(animN+id)%4==0）
         ph_ = -1
         for i_ in range(12):
@@ -85,7 +101,7 @@ with sync_playwright() as p:
     def settle(n=90, seg=None):
         __waitlx()      # 11-27 A1：雲端載模型慢，第一段開頭 __v.model 還是 null（被打段的 FIXCAM 讀 root 會出錯）
         J(RESET)
-        if os.environ.get('DRES', '1') != '0': print('DRES', seg, J(DRES, int(os.environ.get('SEED_' + str(seg), '7'))), flush=True); __waitlx()      # 12-01 A10
+        if not DET and os.environ.get('DRES', '1') != '0': print('DRES', seg, J(DRES, int(os.environ.get('SEED_' + str(seg), '7'))), flush=True); __waitlx()      # 12-01 A10
         J('() => { if (__v.model && __v.model.lx) __v.model.lx.ctl.vyW = null; }')      # 外觀朝向直接對齊遊戲朝向（不然下一段開頭還在慢慢轉回來）
         for i in range(n): adv()
     def pin(seg):      # 11-30 A5：PIN_<段>=x,z,度＝settle 後把遊戲位置／朝向釘成這個值（rv26：錄影朝向要固定成跟通過版一樣，亮度才能比；每次錄影出生後閒晃路線隨引擎亂數不同）；WAIT_<段>=n＝再等到四腳都踩地、離站位 <4% 連續 n 步（最多 900 步，照 seqD KWAIT）才開錄
@@ -104,10 +120,14 @@ with sync_playwright() as p:
                 if kc_ >= nw_: break
             print('WAIT', seg, kw_, kc_, flush=True)
     def __waitlx():      # 雲端機器載模型比較慢：等新模型（lx）建好才開始錄（原本第一格就讀 __v.model.lx 會出錯）
+        if DET:
+            n = waitW()
+            if n: print('WAITW', n, flush=True)
+            return
         for i_ in range(3000):
             if J('!!(__v.model && __v.model.lx)'): print('WAITLX', i_, flush=True); return
             adv()
-    def segT(name): print('SEG', name, 'gt', J('+(window.__gt / 1000).toFixed(3)'), 'clk', J('+__game.getClock().toFixed(3)'), 'st', J('JSON.stringify([+__w.x.toFixed(3), +__w.z.toFixed(3), +(__w.f * 57.3).toFixed(1)])'), flush=True)      # 12-01 A10：每段開始的遊戲時間（rv41）
+    def segT(name): print('SEG', name, 'gt', J('+(window.__gt / 1000).toFixed(3)'), 'clk', J('+__game.getClock().toFixed(3)'), 'fN', J('window.__fN || 0'), 'date', J('Date.now()'), 'fp', J('() => { let a = 0; for (const o of __game.debug.sim) a = (a * 31 + Math.round(o.x * 1000) + Math.round(o.z * 7)) % 1000000007; return a; }'), 'st', J('JSON.stringify([+__w.x.toFixed(3), +__w.z.toFixed(3), +(__w.f * 57.3).toFixed(1)])'), flush=True)      # 12-01 A10：每段開始的遊戲時間（rv41）
     def run(name, steps, every=4, each=None):
         __waitlx()
         segT(name); k = 0

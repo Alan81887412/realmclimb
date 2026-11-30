@@ -30,7 +30,7 @@ export const MOVES08A = {
   monkey_steal: mv('伸手偷', 'steal', 'circle', { wind: 0.8, strike: 0.6, recover: 0.6, r: 0, nj: 1, sh7: 1, calm8: 1, steal8: 1, max: 3.2 }),
   monkey_st: mv('蹲樹', 'sit', 'circle', { wind: 0.1, strike: 0.1, recover: 3600, r: 0, nj: 1, sh7: 1, calm8: 1 }),
   monkey_bite: mv('猴咬', 'bite', 'cone', { wind: 0.45, strike: 0.2, recover: 0.6, r: 2.2, arc: 0.8, at: 0.08, dmg: 0.8, max: 2.0 }),
-  monkey_tug: mv('扯披肩', 'tug', 'cone', { wind: 0.55, strike: 0.25, recover: 0.7, r: 2.6, arc: 0.9, at: 0.1, dmg: 0.5, max: 2.4, stag8: 0.5, cd: 5, anch: 1 }),      /* 12-01 M4 anch：收招（RECOVER）期間果脊猴不被玩家碰撞推開（game.js 野獸推擠那行）。舊值：沒有 anch＝扯完玩家被拉近到 1.04m 時猴子每格被推 0.7～1.9cm、0.7 秒共約 30cm，錄影「起始狀態壞」那一類（收尾後腳被拖、跨步亂）。退回：刪 anch */
+  monkey_tug: mv('扯披肩', 'tug', 'cone', { wind: 0.55, strike: 0.25, recover: 0.7, r: 2.6, arc: 0.9, at: 0.1, dmg: 0.5, max: 2.4, stag8: 0.5, cd: 5, anch: 1, brk: 0.25 }),      /* 12-01 M5 brk：走跑中選到扯披肩時，遊戲先煞停 0.25 秒（位置平順減速到 0，見 game.js CHASE「12-01 M5 brk」）再進預備；站著出招不受影響。舊值：沒有 brk＝遊戲位置一格停住、外觀減速不及（前掌貼地滑 16～22cm、後腳拖 9～10cm、三四腳懸空）。退回：刪 brk */      /* 12-01 M4 anch：收招（RECOVER）期間果脊猴不被玩家碰撞推開（game.js 野獸推擠那行）。舊值：沒有 anch＝扯完玩家被拉近到 1.04m 時猴子每格被推 0.7～1.9cm、0.7 秒共約 30cm，錄影「起始狀態壞」那一類（收尾後腳被拖、跨步亂）。退回：刪 anch */
   porc_quill: mv('豎刺', 'quill', 'circle', { wind: 0.6, strike: 2.2, recover: 0.8, r: 0, nj: 1, sh7: 1, reflect8: 1, max: 4.5, cd: 8 }),
   porc_burst: mv('噴刺環', 'burst', 'circle', { wind: 0.9, strike: 0.25, recover: 0.9, r: 5, at: 0.12, dmg: 0.9, max: 5, cd: 5 }),
   porc_back: mv('倒衝', 'back', 'line', { wind: 0.6, strike: 0.5, recover: 0.9, dash: 0, back8: 6, w: 1.6, max: 6.5, dmg: 0.85, behind: 1, track: 0, sh7: 1, sh8: 1 }),
