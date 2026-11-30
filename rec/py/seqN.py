@@ -78,6 +78,15 @@ if os.environ.get('HQ'):      # 11-30 N6 HQ=1: screen-space (960x540, fov 40, sa
       for (const t of T) for (const q of MS) if (q[2] < t[2] + DB) { const d = Math.hypot(q[0] - t[0], q[1] - t[1]); if (d < m) m = d; }
       const ct = c(T), cb = c(B); out.push(+m.toFixed(1), +Math.hypot(ct[0] - cb[0], ct[1] - cb[1]).toFixed(1)); } }
   return JSON.stringify(out); })"""
+NZJS = r"""((GD) => { const X = __v.model.lx, root = __v.model.root, TH = X.root.position.constructor; let M = null; X.root.traverse(o => { if (o.isSkinnedMesh && !M) M = o; });      // 11-30 N8 NZ=1：鼻頭（第一次呼叫時頭部骨頭頂點裡最往前的 10 點，之後固定索引）在 side／d45 畫面的像素座標 [sx, sy, dx, dy]（960x540，同 __shot 鏡頭）
+  const g = M.geometry, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, bs = M.skeleton.bones, n = g.attributes.position.count, P = i => { const v = new TH(); M.getVertexPosition(i, v); return v.applyMatrix4(M.matrixWorld); };
+  const fy = window.__fyFix != null ? window.__fyFix : root.rotation.y, px = root.position.x, py = root.position.y, pz = root.position.z, sc = root.scale.x, rt = [Math.cos(fy), -Math.sin(fy)], fw = [Math.sin(fy), Math.cos(fy)], s2 = Math.SQRT1_2, FP = 270 / Math.tan(20 * Math.PI / 180);
+  if (!window.__nzI) { const hB = new Set(); X.root.getObjectByName('head').traverse(o => { if (o.isBone) hB.add(o); }); const H = []; for (let i = 0; i < n; i++) { let k = 0; for (let q = 1; q < 4; q++) if (SW.getComponent(i, q) > SW.getComponent(i, k)) k = q; if (!hB.has(bs[SI.getComponent(i, k)])) continue; const w = P(i); H.push([i, w.x * fw[0] + w.z * fw[1] - 0.3 * Math.abs(w.y - py)]); } H.sort((a, b) => b[1] - a[1]); window.__nzI = H.slice(0, 10).map(a => a[0]); }
+  const W = window.__nzI.map(P), c = new TH(); for (const w of W) c.add(w); c.multiplyScalar(1 / W.length); const out = [];
+  for (const view of ['side', 'd45']) { const dir = view === 'side' ? rt : [(fw[0] + rt[0]) * s2, (fw[1] + rt[1]) * s2], cp = [px + dir[0] * GD, py + 1.6 + GD * 0.04, pz + dir[1] * GD], tg = [px, py + 0.5 * sc, pz];
+    let f = [tg[0] - cp[0], tg[1] - cp[1], tg[2] - cp[2]]; let l = Math.hypot(...f); f = f.map(a => a / l); let r = [-f[2], 0, f[0]]; l = Math.hypot(...r); r = r.map(a => a / l); const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+    const dx = c.x - cp[0], dy = c.y - cp[1], dz = c.z - cp[2], z = dx * f[0] + dy * f[1] + dz * f[2]; out.push(+(480 + FP * (dx * r[0] + dy * r[1] + dz * r[2]) / z).toFixed(1), +(270 - FP * (dx * u[0] + dy * u[1] + dz * u[2]) / z).toFixed(1)); }
+  return JSON.stringify(out); })"""
 def grab(page, name, k, D=None):
     D = D or GD
     if os.environ.get('STAT'): print('STAT', name, k, page.evaluate(STATJS), flush=True)
@@ -132,6 +141,7 @@ with sync_playwright() as p:
   const v = new TH(); return X.LEGS.map((L, j) => { const S = W(L.s), E = W(L.e), Wr = W(L.w), H = W(L.h), T = W(L.t); let mn = 1e9; for (const i of window.__lgI[j]) { M.getVertexPosition(i, v); v.applyMatrix4(M.matrixWorld); if (v.y < mn) mn = v.y; }
     return [L.id, an(S, E, Wr), an(E, Wr, H), an(Wr, H, T), +((Wr.y - gy) * 100).toFixed(1), +((mn - gy) * 100).toFixed(1), +((T.y - gy) * 100).toFixed(1), +((S.y - gy) * 100).toFixed(1), L.kbD || null]; }).concat([[+(X.root.position.y * 100).toFixed(2), +(new TH(0, 1, 0).applyQuaternion(X.root.quaternion).angleTo(new TH(0, 1, 0)) * 57.296).toFixed(2), +(X.ctl.bl || 0).toFixed(3), X.ctl.kdP ?? null]]); })())"""), flush=True)      # 11-30 N7 LG=1：每腳 [id, 肘/腕/球節 幾何彎角°（兩段方向夾角，0＝直）, 腕關節離地 cm, 前臂＋掌骨段皮膚最低點離地 cm, 趾骨離地 cm]＋[root.y cm, root 傾角°, 混合進度, kdP]（任何模式都量實際骨頭）
                 if HQJS: print('HQ', name, k, J(HQJS + '(' + str(GD) + ',' + os.environ.get('HQD', '0.15') + ')'), flush=True)      # 11-30 N6
+                if os.environ.get('NZ'): print('NZ', name, k, J(NZJS + '(' + str(GD) + ')'), flush=True)      # 11-30 N8
                 if os.environ.get('HP'): print('HP', name, k, J("JSON.stringify((() => { const X = __v.model.lx, TH = X.root.position.constructor, g = X.stage.getWorldPosition(new TH()).y, h = X.root.getObjectByName('hips'), c = X.root.getObjectByName('chest'); return [h, c].map(b => +((b.getWorldPosition(new TH()).y - g) * 100).toFixed(1)); })())"), flush=True)      # 11-30 N6 HP=1: hips / chest bone height above ground, world cm
                 if os.environ.get('BY'): print('BY', name, k, J('+((__v.model.lx.ctl.byD || 0) * 100).toFixed(2)'), flush=True)      # 11-30 N5：身體讓步量 cm（bYd）
                 grab(page, name, k); k += 1
