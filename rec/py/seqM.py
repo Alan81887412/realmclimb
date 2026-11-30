@@ -157,7 +157,7 @@ with sync_playwright() as p:
     if 's' in SC: mpre('s'); print('force steal', J(FORCEC, ['monkey_steal', 3.6, 0.8, 0.6, 0.6, None, 2])); run('s_steal', 260)
     if 't' in SC: settle(); print('force sit', J(FORCEC, ['monkey_st', 6.0, 0.1, 0.1, 3600, None, 4])); run('t_sit', int(os.environ.get('TN', '1120')))
     if 'k' in SC: mpre('k'); print('force bite', J(FORCEC, ['monkey_bite', 1.6, 0.45, 0.2, 0.6, None, 2])); run('k_bite', 170)
-    if 'u' in SC: mpre('u'); print('force tug', J(FORCEC, ['monkey_tug', float(os.environ.get('UD', '1.8')), 0.55, 0.25, 0.7, None, 2])); run('u_tug', 210)
+    if 'u' in SC: mpre('u'); [adv() for _ in range(int(os.environ.get('XPRE_u', '0')))]; print('force tug', J(FORCEC, ['monkey_tug', float(os.environ.get('UD', '1.8')), 0.55, 0.25, 0.7, None, 2])); run('u_tug', 210)
     if 'w' in SC: settle(); J("() => { window.__t8 = 0; }"); run('w_warn', 150, each="() => { const w = __w, v = __v; window.__t8 += 1 / 120; w.st = 8; w.t = window.__t8; v.st = 8; v.stT = window.__t8; w.target = null; }")
     if 'i' in SC: mpre('i'); J("() => { window.__t8 = 0; }"); run('i_stagger', 150, each="() => { const w = __w, v = __v; window.__t8 += 1 / 120; if (window.__t8 < 0.9) { w.st = 5; w.t = window.__t8; w.stagDur = 1.0; v.st = 5; v.stT = window.__t8; } }")
     SUNF = '() => { const w = __w, v = __v; const W = __game.W; let D = null; W.scene.traverse(x => { if (x.isDirectionalLight && (!D || x.intensity > D.intensity)) D = x; }); const sx = D ? D.position.x - D.target.position.x : 1, sz = D ? D.position.z - D.target.position.z : 0, h = Math.atan2(-sz, sx); w.f = v.f = h; w.wanderT = 99; if (v.model && v.model.lx) v.model.lx.ctl.vyW = null; }'      # 朝向：右側（側面鏡頭那側）向陽
