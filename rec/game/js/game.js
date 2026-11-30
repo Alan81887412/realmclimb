@@ -1189,7 +1189,7 @@ function hostSimulate(dt, XS) {      // 0.8：XS＝一組本機額外模擬的�
         if (w.t >= w.wd) { w.st = MST.STRIKE; w.t = 0; w.ox = w.x; w.oz = w.z; w.of = w.f; w.tag = false; w.dodged = null; if (M.rally) for (const o of list) if (o !== w && o.type === 'wolf' && o.st !== MST.DEAD && !o.target && Math.hypot(o.x - w.x, o.z - w.z) < 34) { o.target = w.target; o.provoked = true; o.cd = 0; } }
         break;
       }
-      case MST.STRIKE: { const M = w.M, v = (M.shape === 'leap' ? w.arg / 10 : M.dash) / w.sd; nx += Math.sin(w.f) * v * dt; nz += Math.cos(w.f) * v * dt;
+      case MST.STRIKE: { const M = w.M; let v = (M.shape === 'leap' ? w.arg / 10 : M.dash) / w.sd; if (M.acc && M.vmax && M.shape !== 'leap') { const ta = Math.min(1, M.vmax / M.acc / M.strike) * w.sd; v = M.dash / Math.max(0.05, w.sd - ta / 2) * Math.min(1, (w.t + dt * 0.5) / Math.max(1e-3, ta)); } nx += Math.sin(w.f) * v * dt; nz += Math.cos(w.f) * v * dt;      /* 12-01 A9（協調者暫定，製作人待確認）：招式有 acc（m/s²）＋vmax（m/s）欄位才走「先加速再等速」的速度曲線，總距離仍是 dash、時間仍是 w.sd；沒有這兩欄的招式照原本等速 dash/w.sd（逐字不變）。目前只有 beastai08b 的 ibex_ram 有。退回：拿掉 ibex_ram 的 acc／vmax 欄位、strike 改回 0.5 */
         strikeTouch(w, M, players, w.t >= w.sd - 0.02 ? 2 : 1);
         if (w.t >= w.sd) { w.st = MST.RECOVER; w.t = 0; if (w.pack != null && !w.elite) PW[w.pack] = AI.packGap; strikeEnd(w, M); }
         break; }

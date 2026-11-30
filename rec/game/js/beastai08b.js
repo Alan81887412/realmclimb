@@ -44,7 +44,8 @@ export const MOVES08B = {
   ape_lift: mv('舉起', 'grab', 'circle', { wind: 0.1, strike: 1.2, recover: 1.0, r: 0, dmg: 1.1, heavy: 1, nj: 1, sh8: 1 }),
   ape_rock: mv('拔石', 'rock', 'circle', { wind: 1.0, strike: 0.55, recover: 0.9, r: 2.1, at: 0.5, dmg: 1.0, min: 5, max: 14.8, argOff: 1, sh8: 1, rock: 1, cd: 9, track: 0, heavy: 1 }),
   ape_beat: mv('捶胸', 'beat', 'circle', { wind: 0.5, strike: 1.0, recover: 0.5, r: 0, armor: 1, nj: 1, sh8: 1 }),
-  ibex_ram: mv('下坡衝撞', 'ram', 'line', { wind: 0.8, strike: 0.5, recover: 1.1, dash: 9, w: 2.0, min: 4, max: 11, dmg: 1.1, heavy: 1, track: 0.6, cd: 5, shove: 1 }),
+  ibex_ram: mv('下坡衝撞', 'ram', 'line', { wind: 0.8, strike: 1.32, acc: 12, vmax: 10, recover: 1.1, dash: 9, w: 2.0, min: 4, max: 11, dmg: 1.1, heavy: 1, track: 0.6, cd: 5, shove: 1 }),
+  /* 12-01 A9（協調者暫定方案 A，製作人待確認）：ibex_ram 舊值 strike 0.5（等速 18m/s）→ strike 1.32＋acc 12＋vmax 10：遊戲位置先以 12m/s² 加速 0.83 秒到 10m/s、再等速，9 公尺不變（game.js STRIKE 的 acc 分支）。退回：刪 acc／vmax、strike 改回 0.5 */
   ibex_butt: mv('連頂', 'butt', 'cone', { wind: 0.5, strike: 0.25, recover: 0.5, r: 2.3, arc: 0.75, at: 0.1, dmg: 0.7, max: 2.6 }),
   ibex_flee: mv('逃上崖', 'flee', 'circle', { wind: 0.1, strike: 0.1, recover: 3600, r: 0, nj: 1, sh8: 1 })
 };
