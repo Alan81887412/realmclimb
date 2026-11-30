@@ -95,6 +95,7 @@ with sync_playwright() as p:
                 if os.environ.get('HCL'): print('HC', name, k, J(HCLJS), flush=True)
                 if HMJS: print('HM', name, k, J(HMJS), flush=True)      # 11-30 N6
                 if HVJS: print('HV', name, k, J(HVJS + '(' + str(GD) + ')'), flush=True)      # 11-30 N6
+                if os.environ.get('HP'): print('HP', name, k, J("JSON.stringify((() => { const X = __v.model.lx, TH = X.root.position.constructor, g = X.stage.getWorldPosition(new TH()).y, h = X.root.getObjectByName('hips'), c = X.root.getObjectByName('chest'); return [h, c].map(b => +((b.getWorldPosition(new TH()).y - g) * 100).toFixed(1)); })())"), flush=True)      # 11-30 N6 HP=1: hips / chest bone height above ground, world cm
                 if os.environ.get('BY'): print('BY', name, k, J('+((__v.model.lx.ctl.byD || 0) * 100).toFixed(2)'), flush=True)      # 11-30 N5：身體讓步量 cm（bYd）
                 grab(page, name, k); k += 1
         print(name, 'frames', k, 'last', {a: r.get(a) for a in ('st', 'stT', 'd')}, flush=True)

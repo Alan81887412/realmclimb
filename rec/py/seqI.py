@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """岩羊遊戲內動作補錄（由 seqN.py 複製）。SC：a 走路 f 逃跑奔跑 m 下坡衝撞 b 連頂（兩下） l 崖上站著 i 被打 j 倒地；GD＝鏡頭距離。
 夜鉤猞遊戲內動作補錄：強制指定招式與狀態，逐格錄影。用法同 seq2：seq3.py <site> <outdir> tiger（環境變數 QS='?tiger=20'）"""
-import sys, os
+import sys, os, json
 src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'seq2.py')).read().split('\n')
 exec('\n'.join(src[:56]))
 INIT += '; { const d0 = Date.now(), b = (Math.floor(d0 / 1000 / 4608) * 4608 + 3000) * 1000, RN = Date.now.bind(Date); Date.now = () => b + (window.__t != null ? window.__t - (window.__tD0 ??= window.__t) : 0); }'      # 11-27 Q1：Date.now 跟著遊戲步進時間走（原本跟真實時鐘走，錄 20～30 分鐘會跨進下一段天氣，前後段亮度差到一倍）      # 錄影用：遊戲天氣照現實時鐘排雨（weather08），固定在每段的無雨時段，畫面亮度、野獸察覺距離每次都一樣
@@ -92,7 +92,11 @@ with sync_playwright() as p:
             if ok > 30 and i % 4 == 0: grab(page, name, k); k += 1
             if k >= nmax or r.get('d', 99) < 9: break
         print(name, 'frames', k, flush=True)
-    if 'a' in SC: settle(); pin('a'); J('() => { const w = __w; w.wx = w.x; w.wz = w.z + 16; w.wanderT = 99; }'); run('a_walk', int(os.environ.get('AN', '720')), each='() => { __w.wanderT = 99; }')
+    RPA = "() => { const r = window.__rpl, i = (window.__ri = (window.__ri ?? -1) + 1) / 4, k = Math.min(r.length - 2, Math.floor(i)), u = Math.min(1, i - k), w = __w, x = r[k][0] + (r[k + 1][0] - r[k][0]) * u, z = r[k][1] + (r[k + 1][1] - r[k][1]) * u; let e = r[k + 1][2] - r[k][2]; e -= Math.round(e / 360) * 360; w.x = w.wx = x; w.z = w.wz = z; w.f = (r[k][2] + e * u) / 57.2958; w.wanderT = 99; }"      # 11-30 A5：RPL_a＝[[x, z, 朝向度], …] 每格（4 步）的遊戲位置，照著重播（通過版 i01 錄影時閒晃路線在第 42 格被別的東西擠開減速、路線跟引擎亂數有關，重錄不出來；重播同一條遊戲路線＝同樣的輸入）
+    if 'a' in SC:
+        settle(); pin('a')
+        if os.environ.get('RPL_a'): J('(r) => { window.__rpl = r; window.__ri = -1; }', json.loads(os.environ['RPL_a'])); run('a_walk', int(os.environ.get('AN', '720')), each=RPA)
+        else: J('() => { const w = __w; w.wx = w.x; w.wz = w.z + 16; w.wanderT = 99; }'); run('a_walk', int(os.environ.get('AN', '720')), each='() => { __w.wanderT = 99; }')
     if 'r' in SC: settle(); chase('r_run', 40)
     def flee(name, nmax):
         J('() => { const v = __v, w = __w, g = __game; g.me.x = v.x - Math.sin(v.f) * 7; g.me.z = v.z - Math.cos(v.f) * 7; w.st = 7; w.t = 0; w.target = null; w.fleeFrom = "self"; w.provoked = true; w.cd = 9; w.seen = {}; }'); k = 0; ok = 0
