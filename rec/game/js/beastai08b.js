@@ -248,7 +248,7 @@ function fleeIbex(w, X, s) {
   s.mt += dt; if (s.mt >= 0.6) { const moved = hyp(w.x - s.mx, w.z - s.mz); s.stuck = moved < D.speed * 0.6 * 0.3; s.mx = w.x; s.mz = w.z; s.mt = 0; }
   if (D.turnFirst && turnIbex(w, X, s, L, src, dt)) return true;      /* 11-30 A5：先原地轉身（只有岩羊的 MON.ibex.turnFirst） */
   if (s.stuck && fd < T.ibex.cornerD) { s.stuck = false; startFight(w, s, n.id); return chaseIbex(w, X, s); }
-  const FS = (D.fleeSpd || D.speed) * (D.turnFirst && s.tfEnd != null ? clamp((w.t - s.tfEnd) / 0.35, 0.35, 1) : 1);      /* 11-30 A5：逃跑速度 fleeSpd；轉身完 0.35 秒內從 35% 加到全速（起跑踏步，不是一格就全速） */
+  const FS = (D.fleeSpd || D.speed) * (D.turnFirst && s.tfEnd != null ? clamp((w.t - s.tfEnd) / 0.5, 0.15, 1) : 1);      /* 11-30 A5：逃跑速度 fleeSpd；轉身完 0.5 秒內從 15% 加到全速（起跑踏步，不是一格就全速） */
   if (L) {
     const dl = hyp(L.x - w.x, L.z - w.z);
     if (dl < 2.0) { s.onLedge = true; s.ledgeT = 0; s.cliffing = false; w.fleeFrom = null; w.target = null; setAct(w, MOVES.ibex_flee, MST.RECOVER, 3600); return true; }
