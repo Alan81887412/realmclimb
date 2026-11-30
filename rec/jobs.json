@@ -1,1 +1,1 @@
-[{"name":"N5_bison_a_col","script":"seqN.py","animal":"bison","env":{"NOFADE":"1","FIXCAM":"1","QS":"?bison=20","SC":"a","AN":"720"}}]
+[{"name":"D5_deer_F1_c","script":"seqD.py","animal":"deer","env":{"QS":"?deer=20","NOFADE":"1","FIXCAM":"1","LD":"1","WX":"1","LA":"1","TGND":"1","SC":"c","CN":"340","GP":"1","CIDLE":"1","CHOLD":"8","PH":"1"}}]
