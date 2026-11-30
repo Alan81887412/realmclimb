@@ -10,7 +10,7 @@ SETUP = SETUP.replace('fy = root.rotation.y', 'fy = (window.__fyFix != null ? wi
 DET = bool(os.environ.get('DET'))      # 12-01 M4 DET=1：確定性錄影（同 build 連錄兩次逐格相同）。①Date.now 基準固定（原本照真實時鐘每 4608 秒換一格）②頁面載入到 SETUP 之前不跑真實時間畫格（原本載入多久，世界就模擬多久）（wait_for_function 一律 polling=100：預設用 requestAnimationFrame 輪詢，rAF 被接管後會卡死）③等模型載入時只跑「極小 dt＋獨立亂數」的畫格，畫格數補到 12 的倍數（隔格更新的野獸奇偶不變），世界時間與主亂數都不前進
 if DET:
     INIT = INIT.replace('b = (Math.floor(d0 / 1000 / 4608) * 4608 + 3000) * 1000', 'b = (1764547200 + 3000) * 1000')
-    INIT += '; window.__q = []; window.requestAnimationFrame = cb => { window.__q.push(cb); return 1; }; { let s2 = 424242; window.__rW = () => { s2 |= 0; s2 = s2 + 0x6D2B79F5 | 0; let t = Math.imul(s2 ^ s2 >>> 15, 1 | s2); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }'
+    INIT += '; window.__q = []; window.requestAnimationFrame = cb => { window.__q.push(cb); return 1; }; { let s2 = 424242; window.__rW = () => { s2 |= 0; s2 = s2 + 0x6D2B79F5 | 0; let t = Math.imul(s2 ^ s2 >>> 15, 1 | s2); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; } { let s3 = 7; Math.random = () => { s3 |= 0; s3 = s3 + 0x6D2B79F5 | 0; let t = Math.imul(s3 ^ s3 >>> 15, 1 | s3); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; window.__fN = 0; window.__rseed = n => { s3 = Math.imul(n + 1, 0x9E3779B1) | 0; }; }'      # 每一步開頭把主亂數重設成「第幾步」的種子：某一格多用／少用亂數（非同步載入完成的時機）不會影響之後的格
     SETUP = SETUP.replace('window.__q = [];', 'window.__q = window.__q || [];')
 if os.environ.get('PREM'): INIT += '; window.__mqX = true;'      # 11-27 M3 PREM=1：整段錄影果脊猴走跑用 M2 之前的步態（引擎 window.__mqX，遊戲不會設）＝重現通過版 M1 錄影的歷史，用來證明招式本身沒變樣
 if os.environ.get('TGND'):      # 11-27 M2 TGND=1（照 seqD D2）：錄影地面改成照真實地形起伏的棋盤格（錄影點有橫坡，平面棋盤上坡側的腳看起來浮空、下坡側插進棋盤）
@@ -69,7 +69,7 @@ with sync_playwright() as p:
     if DET: print('CLR', page.evaluate("async () => { const sim = (await import('/js/game.js')).debug.sim, mons = __game.mons; let n = 0; sim.forEach((w, i) => { if (w === __w) return; const x = 3000 + (i % 40) * 30, z = 3000 + Math.floor(i / 40) * 30; for (const o of [w, mons[i]]) { if (!o) continue; o.x = o.hx = o.lx = o.tx = o.ox = x; o.z = o.hz = o.lz = o.tz = o.oz = z; } w.home = null; w.target = null; w.st = 0; w.t = 0; n++; }); return n; }"), flush=True)      # 12-01 M4（DET）：其他野獸全部搬到 3 公里外（同群猴子、別的野獸會跟錄影的猴子互動；它們的模型非同步載入時機不定）
     page.evaluate("async () => { window.__CH = (await import('/js/core.js')).height; }")      # 11-27 M2：GH 探針用真實地形高度
     page.evaluate("async () => { window.__fx = (await import('/js/actors.js')).fx; window.__nohs = %s; window.__gt = 0; }" % ('true' if os.environ.get('NOHS') else 'false'))      # Q1HS：NOHS=1 關掉遊戲的命中停頓（hitstop＝挨打時整個遊戲 dt 變 0.06 倍，畫面連地面都幾乎不動）；HSP=1 每格印停頓量與遊戲時間
-    adv = lambda: page.evaluate('() => { if (window.__fx) { if (window.__nohs) window.__fx.hitstop = 0; window.__hs = window.__fx.hitstop; } const r = window.__adv(); window.__gt += window.__hs > 0 ? 0.06 * 8.333 : 8.333; return r; }'); J = page.evaluate
+    adv = lambda: page.evaluate('() => { if (window.__rseed) window.__rseed(++window.__fN); if (window.__fx) { if (window.__nohs) window.__fx.hitstop = 0; window.__hs = window.__fx.hitstop; } const r = window.__adv(); window.__gt += window.__hs > 0 ? 0.06 * 8.333 : 8.333; return r; }'); J = page.evaluate
     J(RESET)
     def waitW():      # 12-01 M4（DET）：等模型時只跑極小 dt 畫格（亂數換獨立序列），補到 12 的倍數
         n = 0
