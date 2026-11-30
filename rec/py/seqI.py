@@ -120,7 +120,7 @@ with sync_playwright() as p:
             if k >= nmax: break
         print(name, 'frames', k, 'last', r, flush=True)
     if 'f' in SC: settle(); pin('f'); flee('f_flee', int(os.environ.get('FN', '60')))
-    if 'm' in SC: settle(); pin('m'); print('force ram', J(FORCEC, ['ibex_ram', 8.0, 0.8, 0.5, 1.1, None, 2])); run('m_ram', 300)
+    if 'm' in SC: settle(); pin('m'); print('force ram', J(FORCEC, ['ibex_ram', 8.0, 0.8, float(os.environ.get('RSD', '0.5')), 1.1, None, 2])); run('m_ram', int(os.environ.get('MN', '300')))      # 12-01 A8：RSD＝出招秒數（遊戲 MOVES.ibex_ram.strike）、MN＝步數
     if 'b' in SC:
         settle(); pin('b'); print('force butt', J(FORCEC, ['ibex_butt', 2.0, 0.5, 0.25, 0.5, None, 2])); k = 0
         for i in range(300):
