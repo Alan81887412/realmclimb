@@ -75,6 +75,7 @@ with sync_playwright() as p:
         ph_ = -1
         for i_ in range(12):
             adv()
+            if os.environ.get('SYDBG'): print('SYDBG', i_, J('() => JSON.stringify([__game.getClock(), window.__q.length, __v.adt, __v.st, +Math.hypot(__v.x - __game.me.x, __v.z - __game.me.z).toFixed(1), window.__t])'), flush=True)
             if i_ >= 1 and J('() => __v.model && __v.adt === 0'): ph_ = i_; break
         J("() => { const v = __v, g = __game; g.me.x = v.x; g.me.z = v.z - 200; }")      # 玩家 200m 外：岩羊模型不更新、模擬也略過，SYNC 期間牠完全不動
         print('SYNC', ph_, J(SYNCJ, float(os.environ.get('SYNCC', '120'))), flush=True)
