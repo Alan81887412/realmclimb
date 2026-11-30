@@ -246,16 +246,30 @@ function fleeIbex(w, X, s) {
   const L = s.ledge;
   // 被逼到：貼著人又跑不動（地形擋住）
   s.mt += dt; if (s.mt >= 0.6) { const moved = hyp(w.x - s.mx, w.z - s.mz); s.stuck = moved < D.speed * 0.6 * 0.3; s.mx = w.x; s.mz = w.z; s.mt = 0; }
+  if (D.turnFirst && turnIbex(w, X, s, L, src, dt)) return true;      /* 11-30 A5：先原地轉身（只有岩羊的 MON.ibex.turnFirst） */
   if (s.stuck && fd < T.ibex.cornerD) { s.stuck = false; startFight(w, s, n.id); return chaseIbex(w, X, s); }
+  const FS = (D.fleeSpd || D.speed) * (D.turnFirst && s.tfEnd != null ? clamp((w.t - s.tfEnd) / 0.35, 0.35, 1) : 1);      /* 11-30 A5：逃跑速度 fleeSpd；轉身完 0.35 秒內從 35% 加到全速（起跑踏步，不是一格就全速） */
   if (L) {
     const dl = hyp(L.x - w.x, L.z - w.z);
     if (dl < 2.0) { s.onLedge = true; s.ledgeT = 0; s.cliffing = false; w.fleeFrom = null; w.target = null; setAct(w, MOVES.ibex_flee, MST.RECOVER, 3600); return true; }
-    s.cliffing = true; walk(w, X, L.x, L.z, D.speed * 1.12); return true;
+    s.cliffing = true; walk(w, X, L.x, L.z, FS * 1.12); return true;
   }
   s.cliffing = false;      // 沒有崖可上：一般逃跑
   let a = Math.atan2(w.x - src.x, w.z - src.z);
   for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3]) { const ax = w.x + sin(a + off) * 2.4, az = w.z + cos(a + off) * 2.4; if (!monBlocked(w.x, w.z, ax, az) && hyp(ax, az) > 48) { a += off; break; } }
-  const sp = D.speed * (w.t < 2.5 ? 1 : 0.84); X.nx += sin(a) * sp * dt; X.nz += cos(a) * sp * dt; w.f = dampAng(w.f, a, 22, dt); return true;
+  const sp = FS * (w.t < 2.5 + (s.tfEnd || 0) ? 1 : 0.84); X.nx += sin(a) * sp * dt; X.nz += cos(a) * sp * dt; w.f = dampAng(w.f, a, 22, dt); return true;
+}
+/* 11-30 A5 岩羊被打後轉身逃跑（製作人決定）：逃跑開始那格記下要轉的角度（往崖或背離人），>45° 就原地轉身——位置不動、朝向照 smoothstep 轉過去（180° 用 turnFirst 秒，角度小照比例），
+   轉完才起跑（fleeIbex 用 s.tfEnd 做起跑加速）。主控端算、朝向與位置照原本的快照同步（各台畫面照同步的朝向播原地踏步轉身）。轉身中不算「被逼到」（不動是故意的）。 */
+function turnIbex(w, X, s, L, src, dt) {
+  if (w.t <= dt * 1.5 || s.tfEnd === undefined) { const a = L ? Math.atan2(L.x - w.x, L.z - w.z) : Math.atan2(w.x - src.x, w.z - src.z), d = angDiff(w.f, a); s.tfEnd = null; s.tfT = 0; s.tf0 = w.f;
+    s.tfD = Math.abs(d) > 0.785 ? MON.ibex.turnFirst * clamp(Math.abs(d) / PI, 0.5, 1) : 0; s.tfA = d; }
+  if (s.tfEnd != null || !(s.tfD > 0)) { if (s.tfEnd == null) s.tfEnd = w.t; return false; }
+  s.tfT += dt; const a = L ? Math.atan2(L.x - w.x, L.z - w.z) : Math.atan2(w.x - src.x, w.z - src.z), u = clamp(s.tfT / s.tfD, 0, 1), e = u * u * (3 - 2 * u);
+  const d = angDiff(s.tf0, a), dd = Math.abs(d - s.tfA) < 1.2 ? d : s.tfA;      /* 轉身中人移動：跟著修目標方向（不跨過背後那一側，避免轉向反過來） */ s.tfA = dd;
+  w.f = s.tf0 + dd * e; X.nx = w.x; X.nz = w.z; s.mx = w.x; s.mz = w.z; s.mt = 0; s.stuck = false;
+  if (u >= 1) { s.tfEnd = w.t; return false; }
+  return true;
 }
 const hypotUnit = (x, z) => { const l = hyp(x, z) || 1; return { x: x / l, z: z / l }; };
 function ledgeTick(w, X, s) {

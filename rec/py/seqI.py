@@ -50,6 +50,20 @@ with sync_playwright() as p:
         J(RESET)
         J('() => { if (__v.model && __v.model.lx) __v.model.lx.ctl.vyW = null; }')      # 外觀朝向直接對齊遊戲朝向（不然下一段開頭還在慢慢轉回來）
         for i in range(n): adv()
+    def pin(seg):      # 11-30 A5：PIN_<段>=x,z,度＝settle 後把遊戲位置／朝向釘成這個值（rv26：錄影朝向要固定成跟通過版一樣，亮度才能比；每次錄影出生後閒晃路線隨引擎亂數不同）；WAIT_<段>=n＝再等到四腳都踩地、離站位 <4% 連續 n 步（最多 900 步，照 seqD KWAIT）才開錄
+        sp_ = os.environ.get('PIN_' + seg)
+        if sp_:
+            x_, z_, d_ = [float(q) for q in sp_.split(',')]
+            J("([x, z, f]) => { const w = __w, v = __v; __place(z); for (const o of [w, v]) { o.x = x; o.hx = x; } v.tx = x; v.lx = x; w.f = v.f = f; v.tf = f; w.wx = x; w.wz = z; w.wanderT = 99; w.st = 0; w.t = 0; w.target = null; if (v.model && v.model.lx) v.model.lx.ctl.vyW = null; }", [x_, z_, d_ / 57.2958])
+            for _ in range(150): J("(f) => { const w = __w, v = __v; w.st = 0; w.t = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; w.f = v.f = f; w.target = null; }", d_ / 57.2958); adv()
+        nw_ = int(os.environ.get('WAIT_' + seg, '0'))
+        if nw_:
+            kc_ = 0; kw_ = 0
+            for kw_ in range(900):
+                J("() => { const w = __w; w.wanderT = 99; w.st = 0; w.t = 0; w.wx = w.x; w.wz = w.z; w.target = null; }"); adv()
+                kc_ = kc_ + 1 if J("() => __v.model.lx.LEGS.every(L => L.c && !L.c.air && (L.c.n || 0) < 0.04)") else 0
+                if kc_ >= nw_: break
+            print('WAIT', seg, kw_, kc_, flush=True)
     def __waitlx():      # 雲端機器載模型比較慢：等新模型（lx）建好才開始錄（原本第一格就讀 __v.model.lx 會出錯）
         for _ in range(3000):
             if J('!!(__v.model && __v.model.lx)'): return
@@ -78,7 +92,7 @@ with sync_playwright() as p:
             if ok > 30 and i % 4 == 0: grab(page, name, k); k += 1
             if k >= nmax or r.get('d', 99) < 9: break
         print(name, 'frames', k, flush=True)
-    if 'a' in SC: settle(); J('() => { const w = __w; w.wx = w.x; w.wz = w.z + 16; w.wanderT = 99; }'); run('a_walk', int(os.environ.get('AN', '720')), each='() => { __w.wanderT = 99; }')
+    if 'a' in SC: settle(); pin('a'); J('() => { const w = __w; w.wx = w.x; w.wz = w.z + 16; w.wanderT = 99; }'); run('a_walk', int(os.environ.get('AN', '720')), each='() => { __w.wanderT = 99; }')
     if 'r' in SC: settle(); chase('r_run', 40)
     def flee(name, nmax):
         J('() => { const v = __v, w = __w, g = __game; g.me.x = v.x - Math.sin(v.f) * 7; g.me.z = v.z - Math.cos(v.f) * 7; w.st = 7; w.t = 0; w.target = null; w.fleeFrom = "self"; w.provoked = true; w.cd = 9; w.seen = {}; }'); k = 0; ok = 0
@@ -89,10 +103,10 @@ with sync_playwright() as p:
             if (ok > 20 or k > 0) and i % 4 == 0: grab(page, name, k); k += 1
             if k >= nmax: break
         print(name, 'frames', k, 'last', r, flush=True)
-    if 'f' in SC: settle(); flee('f_flee', int(os.environ.get('FN', '60')))
-    if 'm' in SC: settle(); print('force ram', J(FORCEC, ['ibex_ram', 8.0, 0.8, 0.5, 1.1, None, 2])); run('m_ram', 300)
+    if 'f' in SC: settle(); pin('f'); flee('f_flee', int(os.environ.get('FN', '60')))
+    if 'm' in SC: settle(); pin('m'); print('force ram', J(FORCEC, ['ibex_ram', 8.0, 0.8, 0.5, 1.1, None, 2])); run('m_ram', 300)
     if 'b' in SC:
-        settle(); print('force butt', J(FORCEC, ['ibex_butt', 2.0, 0.5, 0.25, 0.5, None, 2])); k = 0
+        settle(); pin('b'); print('force butt', J(FORCEC, ['ibex_butt', 2.0, 0.5, 0.25, 0.5, None, 2])); k = 0
         for i in range(300):
             if i == 150: print('force butt2', J(FORCEC, ['ibex_butt', 2.0, 0.4, 0.25, 0.5, None, 2]), J('() => { __w.mvc |= 128; return __w.mvc; }'))      # 第二下＝遊戲的連頂（follow：出招編碼 +128，預備 0.4 秒；畫面那邊 actTimes 也照 0.4 秒算。原本沒加，畫面以為預備 0.5 秒，模擬 0.4 秒就切出招 → 第二下少一格）
             r = adv()
@@ -103,10 +117,10 @@ with sync_playwright() as p:
     if 'l' in SC: settle(); print('force ledge', J(FORCEC, ['ibex_flee', 9.0, 0.1, 0.1, 3600, None, 4])); run('l_ledge', 240)
     if 'w' in SC: settle(); J("() => { window.__t8 = 0; }"); run('w_warn', 150, each="() => { const w = __w, v = __v; window.__t8 += 1 / 120; w.st = 8; w.t = window.__t8; v.st = 8; v.stT = window.__t8; w.target = null; }")
     if 'i' in SC:
-        settle()
+        settle(); pin('i')
         for _ in range(int(os.environ.get('IHOLD', '150'))): J("() => { const w = __w; w.st = 0; w.t = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; }"); adv()      # 11-27 A2：被打前先站定 1.25 秒（原本 settle 後還在閒晃轉向，遊戲朝向剛轉、外觀還在追，被打第 0～9 格看起來原地轉 90°）
         J("() => { window.__t8 = 0; window.__fl = 0; }"); J('window.__fyFix = __v.model.root.rotation.y' if os.environ.get('FIXCAM') else '0'); run('i_stagger', int(os.environ.get('IN', '150')), each="() => { const w = __w, v = __v; window.__t8 += 1 / 120; if (window.__t8 < 0.9) { w.st = 5; w.t = window.__t8; w.stagDur = 1.0; v.st = 5; v.stT = window.__t8; } else if (!window.__fl) { window.__fl = 1; const g = __game; g.me.x = v.x + Math.sin(v.f) * 4; g.me.z = v.z + Math.cos(v.f) * 4; w.st = 7; w.t = 0; w.target = null; w.fleeFrom = 'self'; w.provoked = true; w.cd = 9; w.seen = {}; } }")      # 被打完一定接逃跑（玩家在正前方 4 公尺：要轉 180° 才跑得掉，遊戲裡最常見的情況）; J('window.__fyFix = null')      # FIXCAM：被打接逃跑時鏡頭固定在世界（原本鏡頭跟著遊戲邏輯朝向一格轉 180°，看起來像身體一下轉過去）
-    if 'j' in SC: settle(); J("() => { const w = __w; w.hp = 0; w.st = 6; w.t = 0; }"); run('j_dead', 200)
+    if 'j' in SC: settle(); pin('j'); J("() => { const w = __w; w.hp = 0; w.st = 6; w.t = 0; }"); run('j_dead', 200)
     if os.environ.get('RB'): print('RB', J('JSON.stringify(__v.model.lx && __v.model.lx.RB)'), flush=True)
     print('lynx', J('JSON.stringify({bad: window.__lynx20 && __lynx20.bad(), mode: __v.model.lx && __v.model.lx.mode})'), 'errs', errors[:5], flush=True)
     b.close()
