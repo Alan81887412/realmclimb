@@ -1,1 +1,1 @@
-[{"name":"D5_deer_F1_c","script":"seqD.py","animal":"deer","env":{"QS":"?deer=20","NOFADE":"1","FIXCAM":"1","LD":"1","WX":"1","LA":"1","TGND":"1","SC":"c","CN":"340","GP":"1","CIDLE":"1","CHOLD":"8","PH":"1"}}]
+[{"name":"D5_deer_F1_i2","script":"seqD.py","animal":"deer","env":{"QS":"?deer=20","NOFADE":"1","FIXCAM":"1","LD":"1","WX":"1","LA":"1","TGND":"1","SC":"i","KD":"1","PH":"1","GP":"1","JHOLD":"8","JN":"240"}}]
