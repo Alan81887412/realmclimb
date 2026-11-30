@@ -52,6 +52,7 @@ FORCE = """async ([name, dist, wd, sd, rd]) => { const C = await import('/js/cor
 FORCEC = """async ([name, dist, wd, sd, rd, ch, st]) => { const C = await import('/js/core.js'), v = __v, w = __w, g = __game; g.me.x = v.x + Math.sin(v.f) * dist; g.me.z = v.z + Math.cos(v.f) * dist;
   w.target = 'self'; w.provoked = true; w.seen = {}; w.M = C.MOVES[name]; w.arg = 0; w.chain = ch ? ch.slice() : null; w.mvc = (w.M.i + 1) | (ch && ch.length ? 256 : 0); w.st = st || 2; w.t = 0; w.wd = wd; w.sd = sd; w.rd = rd; w.cd = 9; return !!w.M; }"""
 port = random.randint(11900, 12400); srv = serve(port, site)
+import hashlib; print('BUILD', hashlib.md5(open(os.path.join(site, 'js', 'lynxrig.js'), 'rb').read()).hexdigest()[:8], flush=True)      # 11-27 M3：run.log 印 build 號（同 seqN）
 with sync_playwright() as p:
     b = launch(p); ctx = b.new_context(viewport={'width': 960, 'height': 540}); route_cdn(ctx); ctx.add_init_script(INIT)
     page = ctx.new_page(); page.set_default_timeout(300000); errors = []; watch(page, 'p', errors)
@@ -123,12 +124,20 @@ with sync_playwright() as p:
             if k >= nmax: break
         print(name, 'frames', k, 'last', r, flush=True)
     if 'f' in SC: settle(); flee('f_flee', int(os.environ.get('FN', '60')))
-    if 's' in SC: settle(); print('force steal', J(FORCEC, ['monkey_steal', 3.6, 0.8, 0.6, 0.6, None, 2])); run('s_steal', 260)
+    SUNMV = os.environ.get('SUNMV', '').split(',')      # 11-27 M3 SUNMV=k,u,i：這些招式段先把朝向轉到向陽（同 j 段 SUNF；審核 rv27 比亮度要同朝向）
+    def mpre(seg):      # 11-27 M3：招式段的前置（settle＋可選向陽朝向＋PREM）
+        if os.environ.get('PREM'): J('() => { if (__v.model && __v.model.lx) __v.model.lx.ctl.mqX = true; }')      # PREM=1：招式前閒晃用原本小跑（引擎 ctl.mqX，只有錄影會設），重現通過版 M1 錄影的招式起始站姿；hx／rlUp 的 m1G 條件不動
+        settle()
+        if seg in SUNMV:
+            f = '() => { const w = __w, v = __v; const W = __game.W; let D = null; W.scene.traverse(x => { if (x.isDirectionalLight && (!D || x.intensity > D.intensity)) D = x; }); const sx = D ? D.position.x - D.target.position.x : 1, sz = D ? D.position.z - D.target.position.z : 0, h = Math.atan2(-sz, sx); w.f = v.f = h; w.wanderT = 99; if (v.model && v.model.lx) v.model.lx.ctl.vyW = null; }'
+            J(f)
+            for i in range(60): adv(); J(f)
+    if 's' in SC: mpre('s'); print('force steal', J(FORCEC, ['monkey_steal', 3.6, 0.8, 0.6, 0.6, None, 2])); J('() => { __v.model.lx.ctl.mqX = false; }'); run('s_steal', 260)
     if 't' in SC: settle(); print('force sit', J(FORCEC, ['monkey_st', 6.0, 0.1, 0.1, 3600, None, 4])); run('t_sit', int(os.environ.get('TN', '1120')))
-    if 'k' in SC: settle(); print('force bite', J(FORCEC, ['monkey_bite', 1.6, 0.45, 0.2, 0.6, None, 2])); run('k_bite', 170)
-    if 'u' in SC: settle(); print('force tug', J(FORCEC, ['monkey_tug', 1.8, 0.55, 0.25, 0.7, None, 2])); run('u_tug', 210)
+    if 'k' in SC: mpre('k'); print('force bite', J(FORCEC, ['monkey_bite', 1.6, 0.45, 0.2, 0.6, None, 2])); J('() => { __v.model.lx.ctl.mqX = false; }'); run('k_bite', 170)
+    if 'u' in SC: mpre('u'); print('force tug', J(FORCEC, ['monkey_tug', 1.8, 0.55, 0.25, 0.7, None, 2])); J('() => { __v.model.lx.ctl.mqX = false; }'); run('u_tug', 210)
     if 'w' in SC: settle(); J("() => { window.__t8 = 0; }"); run('w_warn', 150, each="() => { const w = __w, v = __v; window.__t8 += 1 / 120; w.st = 8; w.t = window.__t8; v.st = 8; v.stT = window.__t8; w.target = null; }")
-    if 'i' in SC: settle(); J("() => { window.__t8 = 0; }"); run('i_stagger', 150, each="() => { const w = __w, v = __v; window.__t8 += 1 / 120; if (window.__t8 < 0.9) { w.st = 5; w.t = window.__t8; w.stagDur = 1.0; v.st = 5; v.stT = window.__t8; } }")
+    if 'i' in SC: mpre('i'); J("() => { window.__t8 = 0; __v.model.lx.ctl.mqX = false; }"); run('i_stagger', 150, each="() => { const w = __w, v = __v; window.__t8 += 1 / 120; if (window.__t8 < 0.9) { w.st = 5; w.t = window.__t8; w.stagDur = 1.0; v.st = 5; v.stT = window.__t8; } }")
     SUNF = '() => { const w = __w, v = __v; const W = __game.W; let D = null; W.scene.traverse(x => { if (x.isDirectionalLight && (!D || x.intensity > D.intensity)) D = x; }); const sx = D ? D.position.x - D.target.position.x : 1, sz = D ? D.position.z - D.target.position.z : 0, h = Math.atan2(-sz, sx); w.f = v.f = h; w.wanderT = 99; if (v.model && v.model.lx) v.model.lx.ctl.vyW = null; }'      # 朝向：右側（側面鏡頭那側）向陽
     if 'j' in SC:
         settle()
