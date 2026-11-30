@@ -52,7 +52,7 @@ with sync_playwright() as p:
     page.fill('#nameIn', '測試員'); page.click('#enterBtn'); page.wait_for_function('__game.input.creator === true'); page.click('#crDone'); page.wait_for_function('__game.input.started === true')
     print('setup', page.evaluate(SETUP, [typ, elite]), flush=True)
     import time as _tm; _t0 = _tm.time()      # 12-01 A10：錄影可重現（rv41：__waitlx 等雲端載模型時遊戲一直跑，段開始的遊戲時間不固定 4.61～6.9 秒）→ 先用真實時間等模型（不步進遊戲），之後步進次數固定
-    while not J("() => !!(window.__lynx20 && window.__lynx20.ready())") and _tm.time() - _t0 < 300: page.wait_for_timeout(100)
+    while not page.evaluate("() => !!(window.__lynx20 && window.__lynx20.ready())") and _tm.time() - _t0 < 300: page.wait_for_timeout(100)
     print('READY', round(_tm.time() - _t0, 2), flush=True)
     DRES = '''(sd) => { const v = __v, w = __w, g = __game, sim = g.debug.sim, mons = g.mons;
   sim.forEach((o, i) => { if (o === w) return; const m = mons[i], x = 4000 + (i % 40) * 40, z = 4000 + Math.floor(i / 40) * 40; for (const q of [o, m]) { if (!q) continue; q.x = q.hx = x; q.z = q.hz = z; } o.wx = x; o.wz = z; if (m) { m.tx = m.lx = x; m.tz = m.lz = z; } o.st = 6; o.t = -1e9; o.target = null; o.provoked = false; o.fleeFrom = null; o.M = null; o.mvc = 0; o.chain = null; });
