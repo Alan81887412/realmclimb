@@ -48,6 +48,20 @@ if os.environ.get('HV'):      # 11-30 N6 HV=1: horn visibility in the side / d45
           const w1 = ((S[b + 1] - S[c + 1]) * (qx - S[c]) + (S[c] - S[b]) * (qy - S[c + 1])) / d, w2 = ((S[c + 1] - S[a + 1]) * (qx - S[c]) + (S[a] - S[c]) * (qy - S[c + 1])) / d, w3 = 1 - w1 - w2; if (w1 < 0 || w2 < 0 || w3 < 0) continue; if (w1 * S[a + 2] + w2 * S[b + 2] + w3 * S[c + 2] < qz) return 0; } return 1; };
       const pc = A => Math.round(100 * A.reduce((a, i) => a + vis(i), 0) / A.length); out.push(pc(I.D[s]), pc(I.T[s])); } }
   return JSON.stringify(out); })"""
+HQJS = None
+if os.environ.get('HQ'):      # 11-30 N6 HQ=1: screen-space (960x540, fov 40, same camera as __shot) per view (side, d45) per horn (L, R): [px gap from tip to nearest mane vertex that is in front of the tip or less than HQD m behind it (HQD default 0.15), projected horn length px (base->tip centers)]
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import bisonHM as _HM
+    HQJS = "((GD, DB) => { const I = " + _json.dumps({'T': _HM.TIP, 'B': _HM.BASE, 'M': _HM.MH + _HM.MB + _HM.EH}) + r""", X = __v.model.lx, root = __v.model.root, TH = X.root.position.constructor; let M = null; X.root.traverse(o => { if (o.isSkinnedMesh && !M) M = o; });
+  const P = i => { const v = new TH(); M.getVertexPosition(i, v); return v.applyMatrix4(M.matrixWorld); }, MW = I.M.map(P), TW = I.T.map(a => a.map(P)), BW = I.B.map(a => a.map(P)), FP = 270 / Math.tan(20 * Math.PI / 180);
+  const fy = window.__fyFix != null ? window.__fyFix : root.rotation.y, px = root.position.x, py = root.position.y, pz = root.position.z, sc = root.scale.x, rt = [Math.cos(fy), -Math.sin(fy)], fw = [Math.sin(fy), Math.cos(fy)], s2 = Math.SQRT1_2, out = [];
+  for (const view of ['side', 'd45']) { const dir = view === 'side' ? rt : [(fw[0] + rt[0]) * s2, (fw[1] + rt[1]) * s2], cp = [px + dir[0] * GD, py + 1.6 + GD * 0.04, pz + dir[1] * GD], tg = [px, py + 0.5 * sc, pz];
+    let f = [tg[0] - cp[0], tg[1] - cp[1], tg[2] - cp[2]]; let l = Math.hypot(...f); f = f.map(a => a / l); let r = [-f[2], 0, f[0]]; l = Math.hypot(...r); r = r.map(a => a / l); const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+    const pr = w => { const dx = w.x - cp[0], dy = w.y - cp[1], dz = w.z - cp[2], z = dx * f[0] + dy * f[1] + dz * f[2]; return [FP * (dx * r[0] + dy * r[1] + dz * r[2]) / z, FP * (dx * u[0] + dy * u[1] + dz * u[2]) / z, z]; };
+    const MS = MW.map(pr);
+    for (const s of [0, 1]) { const T = TW[s].map(pr), B = BW[s].map(pr), c = A => [A.reduce((a, q) => a + q[0], 0) / A.length, A.reduce((a, q) => a + q[1], 0) / A.length]; let m = 1e9;
+      for (const t of T) for (const q of MS) if (q[2] < t[2] + DB) { const d = Math.hypot(q[0] - t[0], q[1] - t[1]); if (d < m) m = d; }
+      const ct = c(T), cb = c(B); out.push(+m.toFixed(1), +Math.hypot(ct[0] - cb[0], ct[1] - cb[1]).toFixed(1)); } }
+  return JSON.stringify(out); })"""
 def grab(page, name, k, D=None):
     D = D or GD
     if os.environ.get('STAT'): print('STAT', name, k, page.evaluate(STATJS), flush=True)
@@ -95,6 +109,7 @@ with sync_playwright() as p:
                 if os.environ.get('HCL'): print('HC', name, k, J(HCLJS), flush=True)
                 if HMJS: print('HM', name, k, J(HMJS), flush=True)      # 11-30 N6
                 if HVJS: print('HV', name, k, J(HVJS + '(' + str(GD) + ')'), flush=True)      # 11-30 N6
+                if HQJS: print('HQ', name, k, J(HQJS + '(' + str(GD) + ',' + os.environ.get('HQD', '0.15') + ')'), flush=True)      # 11-30 N6
                 if os.environ.get('HP'): print('HP', name, k, J("JSON.stringify((() => { const X = __v.model.lx, TH = X.root.position.constructor, g = X.stage.getWorldPosition(new TH()).y, h = X.root.getObjectByName('hips'), c = X.root.getObjectByName('chest'); return [h, c].map(b => +((b.getWorldPosition(new TH()).y - g) * 100).toFixed(1)); })())"), flush=True)      # 11-30 N6 HP=1: hips / chest bone height above ground, world cm
                 if os.environ.get('BY'): print('BY', name, k, J('+((__v.model.lx.ctl.byD || 0) * 100).toFixed(2)'), flush=True)      # 11-30 N5：身體讓步量 cm（bYd）
                 grab(page, name, k); k += 1
