@@ -54,6 +54,7 @@ with sync_playwright() as p:
         J('() => { if (__v.model && __v.model.lx) __v.model.lx.ctl.vyW = null; }')      # 外觀朝向直接對齊遊戲朝向（不然下一段開頭還在慢慢轉回來）
         for i in range(n): adv()
     def pin(seg):      # 11-30 A5：PIN_<段>=x,z,度＝settle 後把遊戲位置／朝向釘成這個值（rv26：錄影朝向要固定成跟通過版一樣，亮度才能比；每次錄影出生後閒晃路線隨引擎亂數不同）；WAIT_<段>=n＝再等到四腳都踩地、離站位 <4% 連續 n 步（最多 900 步，照 seqD KWAIT）才開錄
+        for _ in range(int(os.environ.get('XPRE_' + seg, '0'))): adv()      # 12-01 A7：XPRE_<段>=n＝釘位置前多跑 n 步（換不同的起始狀態，驗證步態對起點不敏感）
         sp_ = os.environ.get('PIN_' + seg)
         if sp_:
             x_, z_, d_ = [float(q) for q in sp_.split(',')]
