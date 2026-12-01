@@ -1209,6 +1209,15 @@ function hostSimulate(dt, XS) {      // 0.8：XS＝一組本機額外模擬的�
     // 與玩家互相推開（柔性）：重疊時慢慢退開一半，另一半由玩家那邊自己讓開。預備與出招中不動，預警與判定的位置才不會跑掉
     if (w.st !== MST.WIND && w.st !== MST.STRIKE && !(w.st === MST.RECOVER && w.M && w.M.anch) && near < 5) {      /* 12-01 M4：招式有 anch（目前只有 monkey_tug）時收招期間野獸不被玩家推開（玩家那邊的推擠照舊）；沒有 anch 的招式行為不變 */ const b0 = Dm.body * Dm.size * (w.elite ? 1.38 : 1), br = b0 * PUSH.body + PUSH.r, ox = Math.sin(w.f) * b0 * PUSH.fwd, oz = Math.cos(w.f) * b0 * PUSH.fwd, kq = 1 - Math.exp(-PUSH.k * dt); for (const pl of all) { if (pl.alive === false || pl.dodge || pl.rush || pl.swim) continue; const dx = nx + ox - pl.x, dz = nz + oz - pl.z, d = Math.hypot(dx, dz); if (d >= br || d < 0.05) continue; const q = Math.min((br - d) * 0.5 * kq, PUSH.max * dt); nx += dx / d * q; nz += dz / d * q; } }
     { const k = BB.cliff(w) ? 1 : slopeK(w.x, w.z, nx, nz); if (k < 1) { nx = w.x + (nx - w.x) * k; nz = w.z + (nz - w.z) * k; w.climb = 1 - k; } else w.climb = 0; }      // 往上爬坡變慢（和玩家同一套規則）；w.climb 給動作用
+    if (Dm.locoDecT && w.type === 'ibex' && dt > 0) {      /* 12-02 L8：只岩羊（MON.ibex.locoAccT/locoDecT 有設才進）。閒晃與直接逃跑（不含先原地轉身的逃跑、菁英）：起步速度在 locoAccT 秒內線性升到目標、減速／停下在 locoDecT 秒內線性降到 0（停下時沿原方向滑完，閒晃目標跟著放在停下的位置，不往回走）。前一格不是這兩種狀態＝不套（被打、招式後照舊）。其他物種不經過。退回：data08 拿掉 locoDecT（或還原 /tmp/lk/game_L8_0.js） */
+      const okL = (w.st === MST.IDLE || w.st === MST.FLEE) && !w.elite && !BB.ibexTf(w), ex = nx - w.x, ez = nz - w.z, vd = Math.hypot(ex, ez) / dt;
+      if (okL && w._lvOk) {
+        let c = w._lv || 0; if (vd >= c) { w._lv0 = 0; c = Math.min(vd, c + Math.max(vd, 0.3) / Dm.locoAccT * dt); } else { if (!(w._lv0 > 0)) w._lv0 = c; c = Math.max(vd, c - w._lv0 / Dm.locoDecT * dt); }
+        if (vd > 1e-3) { w._lux = ex / (vd * dt); w._luz = ez / (vd * dt); } else if (w._lux == null) { w._lux = Math.sin(w.f); w._luz = Math.cos(w.f); }
+        nx = w.x + w._lux * c * dt; nz = w.z + w._luz * c * dt; w._lv = c; if (w.st === MST.IDLE && vd <= 1e-3 && c > 0) { w.wx = nx; w.wz = nz; }
+      } else { w._lv = vd; w._lv0 = 0; if (vd > 1e-3) { w._lux = ex / (vd * dt); w._luz = ez / (vd * dt); } }
+      w._lvOk = okL;
+    }
     const before = w.st; if (!BA7.inPit(w) && !BA8.free(w) && (BB.cliff(w) ? BB.blocked(w.x, w.z, nx, nz) : monBlocked(w.x, w.z, nx, nz))) { /* 0.8（P2）：坑裡的沼蟒不算撞到水 */ if (!monBlocked(w.x, w.z, nx, w.z)) w.x = nx; else if (!monBlocked(w.x, w.z, w.x, nz)) w.z = nz; if (before === MST.STRIKE && !BA7.bump(w)) { strikeTouch(w, w.M, players, 3); w.st = MST.RECOVER; w.t = 0; strikeEnd(w, w.M); } } else { w.x = nx; w.z = nz; }      // 撞到石頭樹幹提早停下：照樣看有沒有撲空      // 地形、陡坡（往上）、深水都過不去
     collide(w, Dm.body * 0.8 * (Dm.bk || 1)); BA7.post(w); BB.post(w); /* X3b：拴住 */      // 0.7：野牛衝撞撞上樹或岩石會暈
     const rr = Math.hypot(w.x, w.z); if (XS) { if (XS.post) XS.post(w); } else if (rr < WORLD.TOWN_R + 3) { const k = (WORLD.TOWN_R + 3) / (rr || 1); w.x *= k; w.z *= k; if (w.st === MST.STRIKE) { w.st = MST.RECOVER; w.t = 0; } w.target = null; }

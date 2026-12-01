@@ -219,6 +219,7 @@ function publishLifts() {      // 主控端：把「誰被哪隻猿舉著」放�
 }
 export function liftsOf(id) { const w = C.sim[id], s = w && ST.get(w); return s && s.holds ? s.holds.map(h => h.who) : []; }
 /* ---------- 岩羊 ---------- */
+export const ibexTf = w => !!w && w.type === 'ibex' && S(w).tfD > 0;      /* 12-02 L8：岩羊這次逃跑是否先原地轉身（給 game.js 岩羊加減速判斷：轉身後逃跑不套） */
 export const cliff = w => !!w && w.type === 'ibex' && !!S(w).cliffing;
 // 岩羊爬崖時的「過不過得去」：只擋不能走的格子與深水，不看坡度（上限 climbMax 弧度正切＝很陡也行）
 export function blocked(x, z, nx, nz) { return blockedAt(nx, nz) || waterDepth(nx, nz) > WATER.mon || slopeAt(nx, nz).s > T.ibex.climbMax; }
@@ -258,7 +259,7 @@ function fleeIbex(w, X, s) {
   s.cliffing = false;      // 沒有崖可上：一般逃跑
   let a = Math.atan2(w.x - src.x, w.z - src.z);
   for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3]) { const ax = w.x + sin(a + off) * 2.4, az = w.z + cos(a + off) * 2.4; if (!monBlocked(w.x, w.z, ax, az) && hyp(ax, az) > 48) { a += off; break; } }
-  const sp = FS * (w.t < 2.5 + (s.tfEnd || 0) ? 1 : 0.84); if (s.tfD > 0 && D.fleeYawR) { yawStep(w, X, a, sp * dt, D.fleeYawR * dt); return true; } X.nx += sin(a) * sp * dt; X.nz += cos(a) * sp * dt; w.f = dampAng(w.f, a, 22, dt); return true;      /* 12-01 A11：轉身後逃跑（tfD>0）路線轉向限速（舊：位置直接沿 a 走、朝向 dampAng 22＝路線一格就轉彎，A10_Dpva 92～99 格 119°→100°→112°）；直接逃跑（i02）逐字不變。退回：data08 拿掉 fleeYawR */
+  const sp = FS * (w.t < 2.5 + (s.tfEnd || 0) ? 1 : (s.tfD > 0 ? 0.84 : (D.fleeSlow ?? 0.84)));      /* 12-02 L8：直接逃跑（tfD=0）2.5 秒後的減速倍率用 MON.ibex.fleeSlow（舊＝0.84）；轉身後逃跑照 0.84。退回：data08 拿掉 fleeSlow */ if (s.tfD > 0 && D.fleeYawR) { yawStep(w, X, a, sp * dt, D.fleeYawR * dt); return true; } X.nx += sin(a) * sp * dt; X.nz += cos(a) * sp * dt; w.f = dampAng(w.f, a, 22, dt); return true;      /* 12-01 A11：轉身後逃跑（tfD>0）路線轉向限速（舊：位置直接沿 a 走、朝向 dampAng 22＝路線一格就轉彎，A10_Dpva 92～99 格 119°→100°→112°）；直接逃跑（i02）逐字不變。退回：data08 拿掉 fleeYawR */
 }
 function yawStep(w, X, a, step, rmax) { w.f += clamp(angDiff(w.f, a), -rmax, rmax); X.nx += sin(w.f) * step; X.nz += cos(w.f) * step; }      /* 12-01 A11：朝向往 a 最多轉 rmax、位置沿新朝向走 step（只給岩羊轉身後逃跑用） */
 /* 11-30 A5 岩羊被打後轉身逃跑（製作人決定）：逃跑開始那格記下要轉的角度（往崖或背離人），>45° 就原地轉身——位置不動、朝向照 smoothstep 轉過去（180° 用 turnFirst 秒，角度小照比例），
