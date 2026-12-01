@@ -200,7 +200,7 @@ function fkApply(mode, dt) { const F = OPT.fkTpl; if (!FKD) { fkLoad(F.src || 'a
   const C = ctl.fk || (ctl.fk = { ph: 0, w: 0, wr: null, pY: 0, L: {} }), cw = FKD.clips.fawn_walk01, cr = FKD.clips.fawn_run01, ks = model.scale.x, tw = F.wt ?? 0.3, rw = root.getWorldPosition(V()), sW = stage.getWorldScale(V()).x || 1;
   if (C.pw && dt > 0) { const sp = Math.min(Math.hypot(rw.x - C.pw.x, rw.z - C.pw.z) / dt / sW, 3 * (ctl.vg ?? 0) + 2); C.va = C.va == null ? sp : C.va + (sp - C.va) * Math.min(1, dt / (F.vT ?? 0.12)); } C.pw = rw; const v = Math.max(0, (F.va ?? 1) && C.va != null ? C.va : ctl.vg ?? 0);      /* 相位照外觀實際移動速度（遊戲位置＋外觀偏移；走路重播時 ctl.vg 只有實際的 0.6 倍） */
   const wt = sm(F.v0 ?? 1.2, F.v1 ?? 3.0, v); C.wr = C.wr == null ? wt : C.wr + clamp(wt - C.wr, -dt / tw, dt / tw); const wr = C.wr;
-  const S = lerp(cw.S * (F.skW ?? 1), cr.S * (F.skR ?? 1), wr) * ks; C.ph = (C.ph + dt * v / Math.max(1e-3, S)) % 1; C.w = Math.min(1, C.w + dt / (F.bi ?? 0.2)); const w = C.w, ph = C.ph;
+  const S = lerp(cw.S * (F.skW ?? 1), cr.S * (F.skR ?? 1), wr) * ks; C.ph = (C.ph + dt * v / Math.max(1e-3, S)) % 1; C.w = clamp(C.w + (v > (F.vs ?? 0.12) ? 1 : -1) * dt / (F.bi ?? 0.2), 0, 1); const w = C.w, ph = C.ph; if (w <= 0) return;      /* 停步（外觀速度 < vs）時交回引擎原本的站定步法，不讓 FK 停在半步 */
   const [a0, a1, af] = fkS(cw, ph), [b0, b1, bf] = fkS(cr, ph), qa = FKQ[0], qb = FKQ[1], qt = FKQ[2];
   FKD.bones.forEach((nm, j) => { const b = FKB[nm]; if (!b) return; const k = 4 * j, A = cw.q[a0], A1 = cw.q[a1], B = cr.q[b0], B1 = cr.q[b1];
     qa.set(A[k], A[k + 1], A[k + 2], A[k + 3]); qt.set(A1[k], A1[k + 1], A1[k + 2], A1[k + 3]); qa.slerp(qt, af); qb.set(B[k], B[k + 1], B[k + 2], B[k + 3]); qt.set(B1[k], B1[k + 1], B1[k + 2], B1[k + 3]); qb.slerp(qt, bf); qa.slerp(qb, wr);
