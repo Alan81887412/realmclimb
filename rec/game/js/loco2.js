@@ -29,12 +29,14 @@ export function step(A, mode, dt) {
   T3 = A.THREE; const { Vector3: V, Quaternion: Q } = T3, { FKB, root, model, stage, ctl } = A, gAt = A.gAt || (() => 0), O = A.opt || {};
   if (!D) { load(A.url || 'assets/meshy/ibex_gait.json'); return false; } if (!D._prep) prep();
   if (mode !== 'loco' && mode !== 'idle') { if (ctl.l2) ctl.l2.on = false; return false; }
-  const C = ctl.l2 || (ctl.l2 = {}), fresh = !C.on; C.on = true;
+  const C = ctl.l2 || (ctl.l2 = {}), fresh0 = !C.on; C.on = true;
   if (C.tp0) for (const id in C.tp0) FKB[D.legs[id].top].position.copy(C.tp0[id]);
   if (C.mpS) { model.position.sub(C.mpS); C.mpS = null; model.updateMatrixWorld(true); }      /* L11-3：上一格的外觀落後位移先拿掉 */      /* L4：肩胛滑移每格從原位置起算 */
   const gW = p => { const l = stage.worldToLocal(p.clone()); return stage.localToWorld(V ? new V(l.x, gAt(l), l.z) : null).y; };      /* 世界點下的地面世界高 */
   /* ---- 輸入：實際速度（root 世界位移）、yaw、角速度 ---- */
   root.updateMatrixWorld(true); const rw = root.getWorldPosition(new V()), qW = root.getWorldQuaternion(new Q()), fv = new V(0, 0, 1).applyQuaternion(qW), yaw = Math.atan2(fv.x, fv.z);
+  const L12 = (O.l12 ?? 1) > 0, mw0 = new V().setFromMatrixScale(model.matrixWorld).x, tpJ = L12 && (O.l12Tp ?? 1) && !fresh0 && C.pw && dt > 0 && Math.hypot(rw.x - C.pw.x, rw.z - C.pw.z) > Math.max(O.l12Td ?? 0.1, (O.l12Tk ?? 2) * D.clips[GAITS[1]].nativeSpeed * mw0 * dt), fresh = fresh0 || tpJ; if (tpJ) { C.lgE = 0; C.ac = null; C.l12Tp = (C.l12Tp || 0) + 1; }      /* L12：瞬移偵測（O.l12Tp）——一步位移超過 2×跑速×dt（且 >0.1m）＝遊戲把野獸搬過去（錄影 PIN、重生），當成剛開始重新站好；舊＝當成 20 m/s 的速度，追步／外觀落後／切 run 全被觸發，L11 雲端 a2、aw2 第 0 格 RH 還交叉在身體另一側，走路起步才 19～24 四腳懸空 */
+  if (L12 && (O.l12In ?? 1)) { const sq = stage.getWorldQuaternion(new Q()), sp = stage.getWorldPosition(new V()); (C.inH || (C.inH = [])).push([+dt.toFixed(5), mode === 'idle' ? 0 : 1, +rw.x.toFixed(4), +rw.y.toFixed(4), +rw.z.toFixed(4), +yaw.toFixed(5), +sp.y.toFixed(4), +sq.x.toFixed(5), +sq.y.toFixed(5), +sq.z.toFixed(5), +sq.w.toFixed(5)]); if (C.inH.length > 900) C.inH.splice(0, C.inH.length - 900); }      /* L12 探針：每次呼叫的輸入（dt、模式、root 世界位置、yaw、stage 世界高與朝向），GT 讀取時一次吐出（重播測試用） */
   if (fresh || !C.pw) { C.pw = rw.clone(); C.vel = new V(); C.yaw = yaw; C.om = 0; C.Ph = 0; C.g = null; C.gw = null; C.wi = 1; C.it = 0; C.L = {}; C.early = 0; C.stop = true; C.ns = 0; }
   if (dt > 0) { const vi = rw.clone().sub(C.pw).divideScalar(dt); vi.y = 0; C.vel.lerp(vi, Math.min(1, dt / (O.vT ?? 0.1))); let dy = yaw - C.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); C.om = lerp(C.om, dy / dt, Math.min(1, dt / 0.15)); }
   C.pw.copy(rw); C.yaw = yaw; const v = C.vel.length();
@@ -195,4 +197,4 @@ export function step(A, mode, dt) {
     if (res > (O.resM ?? 0.05)) C.L[id].resF = true;      /* 限位頂滿碰不到：下一步落點往身體靠（pull 0.9） */
     D_.res.push(+res.toFixed(4)); D_.sp.push([+m.x.toFixed(4), +m.z.toFixed(4)]); D_.so.push(+(mn - gW(m)).toFixed(4));
     const dqa = [Lg.top, ...Lg.mids, Lg.hoof].map(n => +(FKB[n].quaternion.angleTo(FKq[n]) / D2R).toFixed(1)); D_.dq.push(Math.max(...dqa)); (D_.dqa || (D_.dqa = [])).push(dqa); }
-  D_.el = C.early; if (PK) { D_.pk = IDS.map(i => C.L[i].pk ? 1 : 0); D_.dc = C.dc ? 1 : 0; D_.wk = C.wk ? 1 : 0; D_.ac = +C.ac.toFixed(2); } D_.by = +RB.getWorldPosition(new V()).y.toFixed(4);      /* L9 探針 */ if (C.elog) D_.elog = C.elog.slice(-4); if (C.l11S) D_.l11S = C.l11S; if (C.lgE) D_.lgE = +C.lgE.toFixed(3);      /* L11 探針：切 run [時間, 對角腳, run 相位, 代價]；外觀落後 m */ return true; }
+  D_.el = C.early; if (PK) { D_.pk = IDS.map(i => C.L[i].pk ? 1 : 0); D_.dc = C.dc ? 1 : 0; D_.wk = C.wk ? 1 : 0; D_.ac = +C.ac.toFixed(2); } D_.by = +RB.getWorldPosition(new V()).y.toFixed(4); if (C.l12Tp) D_.tp12 = C.l12Tp; if (C.inH) Object.defineProperty(D_, 'in', { enumerable: true, configurable: true, get: () => { const h = C.inH; C.inH = []; return h; } });      /* L12 探針 */      /* L9 探針 */ if (C.elog) D_.elog = C.elog.slice(-4); if (C.l11S) D_.l11S = C.l11S; if (C.lgE) D_.lgE = +C.lgE.toFixed(3);      /* L11 探針：切 run [時間, 對角腳, run 相位, 代價]；外觀落後 m */ return true; }
