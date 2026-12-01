@@ -171,7 +171,13 @@ with sync_playwright() as p:
     if 'f' in SC: settle(seg='f'); pin('f'); flee('f_flee', int(os.environ.get('FN', '60')))
     if 'm' in SC: settle(seg='m'); pin('m'); print('force ram', J(FORCEC, ['ibex_ram', 8.0, 0.8, float(os.environ.get('RSD', '0.5')), 1.1, None, 2])); run('m_ram', int(os.environ.get('MN', '300')))      # 12-01 A8：RSD＝出招秒數（遊戲 MOVES.ibex_ram.strike）、MN＝步數
     if 'b' in SC:
-        settle(seg='b'); pin('b'); segT('b_butt'); print('force butt', J(FORCEC, ['ibex_butt', 2.0, 0.5, 0.25, 0.5, None, 2])); k = 0
+        settle(seg='b'); pin('b')
+        nwb_ = int(os.environ.get('IWK_b', '0'))      # 12-01 A14 IWK_b=n／IWH_b=m：連頂前先朝正前方走 n 步、再站 m 步才出招（真的不同的起始狀態：走路中／剛停下、腳在不同相位起手；照 IWK_i）
+        if nwb_: J("() => { const w = __w; w.st = 0; w.t = 0; w.target = null; w.wx = w.x + Math.sin(w.f) * 12; w.wz = w.z + Math.cos(w.f) * 12; w.wanderT = 99; }")
+        for _ in range(nwb_): J("() => { __w.wanderT = 99; }"); adv()
+        for _ in range(int(os.environ.get('IWH_b', '0'))): J("() => { const w = __w; w.st = 0; w.t = 0; w.wanderT = 99; w.wx = w.x; w.wz = w.z; }"); adv()
+        if nwb_: print('IWK', nwb_, J('() => JSON.stringify([+__w.x.toFixed(3), +__w.z.toFixed(3), +(__w.f * 57.3).toFixed(1), +__v.speed.toFixed(2)])'), flush=True)
+        segT('b_butt'); print('force butt', J(FORCEC, ['ibex_butt', 2.0, 0.5, 0.25, 0.5, None, 2])); k = 0
         for i in range(300):
             if i == 150: print('force butt2', J(FORCEC, ['ibex_butt', 2.0, 0.4, 0.25, 0.5, None, 2]), J('() => { __w.mvc |= 128; return __w.mvc; }'))      # 第二下＝遊戲的連頂（follow：出招編碼 +128，預備 0.4 秒；畫面那邊 actTimes 也照 0.4 秒算。原本沒加，畫面以為預備 0.5 秒，模擬 0.4 秒就切出招 → 第二下少一格）
             r = adv()
