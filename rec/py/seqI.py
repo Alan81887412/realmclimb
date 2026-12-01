@@ -169,7 +169,7 @@ with sync_playwright() as p:
             r = adv()
             if r.get('nomodel'): continue
             ok = ok + 1 if (r['st'] == 7 and r.get('sp', 0) > 0.6 * r.get('run', 9)) else 0
-            if (ok > 20 or k > 0) and i % 4 == 0: grab(page, name, k); k += 1
+            if (ok > 20 or k > 0 or os.environ.get('FALL')) and i % 4 == 0: grab(page, name, k); k += 1      # 12-02 L10 FALL=1：從觸發逃跑那一步就開錄（量站定→直接逃跑的起步；舊＝跑到 0.6×跑速 20 步後才錄）
             if k >= nmax: break
         print(name, 'frames', k, 'last', r, flush=True)
     if 'f' in SC: settle(seg='f'); pin('f'); flee('f_flee', int(os.environ.get('FN', '60')))
