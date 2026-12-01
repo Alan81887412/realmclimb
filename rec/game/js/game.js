@@ -1155,17 +1155,8 @@ function hostSimulate(dt, XS) {      // 0.8：XS＝一組本機額外模擬的�
         const et = clamp((err - 0.35) / 0.85, 0, 1), sp = w.fsp * (1 - 0.4 * et * et * (3 - 2 * et)); nx += Math.sin(w.fa) * sp * dt; nz += Math.cos(w.fa) * sp * dt; w.f = dampAng(w.f, w.fa, 22, dt); break;
       }
       case MST.CHASE: {
-        if (!tgt) { w.bk8 = null; w.st = MST.IDLE; w.t = 0; w.wanderT = 0; break; }
+        if (!tgt) { w.st = MST.IDLE; w.t = 0; w.wanderT = 0; break; }
         const dx = tgt.x - w.x, dz = tgt.z - w.z, d = Math.hypot(dx, dz) || 0.01, toT = Math.atan2(dx, dz), rel = Math.abs(angDiff(w.f, toT)); let wait = false;
-        /* 12-01 M5 brk（招式欄位，秒；目前只有 beastai08a 的 monkey_tug）：選到帶 brk 的招式時，如果上一格還在移動（>brkV m/s，預設 0.5），先煞停 brk 秒——遊戲位置沿原本移動方向照 v0·(1+cos πu)/2 平順減速到 0（起訖加速度都是 0），朝向照常轉向目標，停住後才 startMove 進預備（WIND）。選招距離用「煞停後的距離」d−v0·brk/2 判斷。煞停期間仍是 CHASE（外觀照走跑步伐自然停下），被打／目標消失就取消。沒有 brk 欄位的招式、或站著出招（速度 ≤brkV）：程式路徑跟原本逐字相同。退回：刪 monkey_tug 的 brk 欄位 */
-        const bkH = w.moves.some(M => M.brk); let bkV = 0, bkX = 0, bkZ = 0;
-        if (bkH) { const P = w.bkP; if (P && Math.abs(w.t - dt - P[3]) < 1e-6 && P[2] > 0) { const ex = w.x - P[0], ez = w.z - P[1], l = Math.hypot(ex, ez); bkV = l / P[2]; if (l > 1e-6) { bkX = ex / l; bkZ = ez / l; } } w.bkP = [w.x, w.z, dt, w.t]; }
-        if (w.bk8 && !(Math.abs(w.t - dt - w.bk8.wt) < 1e-6)) w.bk8 = null;
-        if (w.bk8) { const B = w.bk8, S = q => (q + Math.sin(Math.PI * q) / Math.PI) * 0.5, u0 = Math.min(1, B.t / B.T); B.t += dt; B.wt = w.t; const u = Math.min(1, B.t / B.T), dmin = Math.max(1.6, Dm.body * Dm.size * (w.elite ? 1.38 : 1) * (PUSH.body + PUSH.fwd) + PUSH.r + 0.3);
-          let s = B.v * B.T * (S(u) - S(u0)); const ax = w.x + B.dx * s - tgt.x, az = w.z + B.dz * s - tgt.z; if (Math.hypot(ax, az) < dmin && Math.hypot(ax, az) < d) s *= 0.5;      // 安全：煞停會貼進玩家時距離減半（選招距離已預留，正常不會發生）
-          nx += B.dx * s; nz += B.dz * s; w.f = dampAng(w.f, toT, 10, dt);
-          if (B.t >= B.T - 1e-6) { w.bk8 = null; startMove(w, B.M, tgt); w.sprung = true; }
-          break; }
         if (w.bo) {      // 被打退：先面向目標退兩步（壓低身子），再繞著目標走一段，然後直接上
           const B = w.bo, orbitR = Math.max(Dm.orbit * sz, Dm.body * ((w.v8 || mons[w.id]) ? (w.v8 || mons[w.id]).size : 1) * sz + 1.6); B.t += dt;
           if (d > (B.r || B.d0 + BACK.backV * Dm.speed * BACK.back) + BACK.far || B.t > BACK.back + BACK.circ || B.a >= BACK.arc) { w.bo = null; w.cd = Math.min(w.cd, B.t > BACK.back ? 0 : 0.25); }      // 目標拉開了（遠程想風箏）、或繞夠了：直接上
@@ -1180,8 +1171,8 @@ function hostSimulate(dt, XS) {      // 0.8：XS＝一組本機額外模擬的�
           if (w.pack != null && T === 'pack' && ((busy[w.target] || 0) >= 1 || (!w.elite && PW[w.pack] > 0))) wait = true;      // 頭狼也不跟護衛同時出手（同一時間只有一個預警），但不用等空檔
           else {
             const hp = 1 - ledgerSum(key) / w.hpMax; let best = 0, c = [];
-            for (const M of w.moves) { const dM = M.brk && bkV > (M.brkV ?? 0.5) ? d - bkV * M.brk * 0.5 : d; /* 12-01 M5：帶 brk 的招式用煞停後距離（其他招式 dM＝d） */ if (dM < M.min || dM > M.max * sz || w.mcd[M.id] > 0 || hp > M.low || (M.behind ? rel < 2.1 || d > M.max : false)) continue; const pr = M.behind ? 3 : M.cd ? 2 : M.id === w.last ? 0.5 : 1; if (pr > best) { best = pr; c = [M]; } else if (pr === best) c.push(M); }
-            if (c.length) { const Mc = c[Math.floor(Math.random() * c.length)]; if (Mc.brk && bkV > (Mc.brkV ?? 0.5)) { w.bk8 = { M: Mc, t: 0, T: Mc.brk, v: Math.min(bkV, Dm.speed * AI.rush * 1.2), dx: bkX, dz: bkZ, wt: w.t }; busy[w.target] = (busy[w.target] || 0) + 1; break; }      /* 12-01 M5：帶 brk 的招式先煞停（見上） */ startMove(w, Mc, tgt); busy[w.target] = (busy[w.target] || 0) + 1; w.sprung = true; break; }
+            for (const M of w.moves) { if (d < M.min || d > M.max * sz || w.mcd[M.id] > 0 || hp > M.low || (M.behind ? rel < 2.1 || d > M.max : false)) continue; const pr = M.behind ? 3 : M.cd ? 2 : M.id === w.last ? 0.5 : 1; if (pr > best) { best = pr; c = [M]; } else if (pr === best) c.push(M); }
+            if (c.length) { startMove(w, c[Math.floor(Math.random() * c.length)], tgt); busy[w.target] = (busy[w.target] || 0) + 1; w.sprung = true; break; }
           }
         }
         // 走位：伏擊的先壓低身子慢慢接近；打完兩招拉開距離；其餘在各自習慣的距離繞著目標
