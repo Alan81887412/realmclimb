@@ -40,7 +40,7 @@ export function step(A, mode, dt) {
   if (C.gw == null) C.gw = C.g; C.gw = clamp(C.gw + (C.g - C.gw > 0 ? 1 : -1) * dt / 0.25, Math.min(C.g, C.gw), Math.max(C.g, C.gw));
   const g = C.g, G = cW[g], T0 = G.T, vStop = O.vs ?? 0.15 * nat[0], vGo = O.vg ?? 0.25 * nat[0];
   if (C.stop && v > vGo) C.stop = false; else if (!C.stop && v < vStop) C.stop = true;
-  let s = 1, T = T0; if (!C.stop) { s = clamp(v * T0 / D0[g], O.sMin ?? 0.75, O.sMax ?? 1.3); T = s * D0[g] / Math.max(v, 1e-4); } else { s = O.sMin ?? 0.75; }
+  let s = 1, T = T0; if (!C.stop) { s = clamp(v * T0 / D0[g], O.sMin ?? 0.75, O.sMax ?? 1.3); T = Math.min(s * D0[g] / Math.max(v, 1e-4), (O.tM ?? 1.5) * T0); }      /* 速度低於最小步幅時週期最多拉到 1.5×T0（v1 i02 減速段 T 拉到 4.9 秒、後腳懸空好幾秒） */ else { s = O.sMin ?? 0.75; }
   const anyFly = IDS.some(id => C.L[id] && C.L[id].fly);
   if (!C.stop || anyFly) C.Ph += dt / T;      /* 停步：腳都落地才凍結相位 */
   C.wi = clamp(C.wi + (C.stop && !anyFly ? 1 : -1) * dt / 0.3, 0, 1); C.it += dt;
