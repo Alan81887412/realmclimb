@@ -219,6 +219,7 @@ function publishLifts() {      // 主控端：把「誰被哪隻猿舉著」放�
 }
 export function liftsOf(id) { const w = C.sim[id], s = w && ST.get(w); return s && s.holds ? s.holds.map(h => h.who) : []; }
 /* ---------- 岩羊 ---------- */
+export const ibexLedge = w => !!w && w.type === 'ibex' && w.st === MST.RECOVER && w.M === MOVES.ibex_flee;      /* 12-02 L8：岩羊剛到崖上（逃上崖收招）＝逃跑的停步，給 game.js 減速判斷 */
 export const ibexTf = w => !!w && w.type === 'ibex' && S(w).tfD > 0;      /* 12-02 L8：岩羊這次逃跑是否先原地轉身（給 game.js 岩羊加減速判斷：轉身後逃跑不套） */
 export const cliff = w => !!w && w.type === 'ibex' && !!S(w).cliffing;
 // 岩羊爬崖時的「過不過得去」：只擋不能走的格子與深水，不看坡度（上限 climbMax 弧度正切＝很陡也行）
@@ -254,7 +255,7 @@ function fleeIbex(w, X, s) {
   if (L) {
     const dl = hyp(L.x - w.x, L.z - w.z);
     if (dl < 2.0) { s.onLedge = true; s.ledgeT = 0; s.cliffing = false; w.fleeFrom = null; w.target = null; setAct(w, MOVES.ibex_flee, MST.RECOVER, 3600); return true; }
-    s.cliffing = true; if (s.tfD > 0 && D.fleeYawR) { yawStep(w, X, Math.atan2(L.x - w.x, L.z - w.z), Math.min(FS * 1.12 * dt, dl), D.fleeYawR * dt); return true; } walk(w, X, L.x, L.z, FS * 1.12); return true;      /* 12-01 A11：轉身後逃跑（tfD>0）朝向每秒最多轉 fleeYawR 弧度、位置沿目前朝向走（舊：walk 位置直接朝崖、朝向 dampAng 10）；直接逃跑照舊 */
+    s.cliffing = true; if (s.tfD > 0 && D.fleeYawR) { yawStep(w, X, Math.atan2(L.x - w.x, L.z - w.z), Math.min(FS * 1.12 * dt, dl), D.fleeYawR * dt); return true; } walk(w, X, L.x, L.z, (D.locoDecT && !(s.tfD > 0)) ? Math.min(FS * 1.12, Math.max(0.4, Math.sqrt(2 * FS * 1.12 / D.locoDecT * Math.max(0, dl - 2.0)))) : FS * 1.12); return true;      /* 12-02 L8：直接逃跑（tfD=0）往崖跑、MON.ibex.locoDecT 有設：到崖點（dl<2）前以固定減速度煞車（速度≤√(2a·(dl−2))，a＝全速/locoDecT＝0.5 秒線性降到 0；最低 0.4 m/s 才到得了）；舊＝全速衝到 dl<2 那格直接停。退回：data08 拿掉 locoDecT */ /* 12-01 A11：轉身後逃跑（tfD>0）朝向每秒最多轉 fleeYawR 弧度、位置沿目前朝向走（舊：walk 位置直接朝崖、朝向 dampAng 10）；直接逃跑照舊 */
   }
   s.cliffing = false;      // 沒有崖可上：一般逃跑
   let a = Math.atan2(w.x - src.x, w.z - src.z);
