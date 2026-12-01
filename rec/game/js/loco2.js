@@ -70,7 +70,8 @@ export function step(A, mode, dt) {
     let ev = 0;
     if (!Ls.fly) { const top = FKB[D.legs[id].top].getWorldPosition(new V()).add(new V(0, (C.off && C.off[id[1]]) || 0, 0)), far = top.distanceTo(Ls.a) > 0.98 * D.legs[id].len * mw;
       const wantLift = (!inSt && !C.stop) || (far && !C.stop);
-      if (wantLift && (Ls.jl == null || C.Ph - Ls.jl > 0.05)) { Ls.fly = true; Ls.p0 = Ls.a.clone(); Ls.P0 = C.Ph; Ls.P1 = PhS(); if (Ls.P1 - Ls.P0 < 0.05) Ls.P1 += 1; Ls.land = null; if (inSt && far) { C.early++; ev = 1; } } }
+      if (wantLift && (Ls.jl == null || C.Ph - Ls.jl > 0.05)) { Ls.fly = true; Ls.cmp = 0; Ls.p0 = Ls.a.clone(); Ls.P0 = C.Ph; Ls.P1 = PhS(); if (Ls.P1 - Ls.P0 < 0.05) Ls.P1 += 1; Ls.land = null; if (inSt && far) { C.early++; ev = 1; } } }
+    if (Ls.fly && C.stop && !Ls.cmp) { const u0 = clamp((C.Ph - Ls.P0) / (Ls.P1 - Ls.P0), 0, 0.95), P1 = Math.min(Ls.P1, C.Ph + (O.stT ?? 0.3) * (1 - u0) / T); Ls.P0 = C.Ph - u0 / (1 - u0) * (P1 - C.Ph); Ls.P1 = P1; Ls.cmp = 1; }      /* 停步：剩下的擺盪壓到 ≤0.3 秒內落地（u 連續；v2 i02 停步後後腳懸空 0.8 秒） */
     if (Ls.fly) { const u = clamp((C.Ph - Ls.P0) / (Ls.P1 - Ls.P0), 0, 1), tau = Math.max(0, (Ls.P1 - C.Ph) * T), pr = predict(id, tau, s * (Ls.pull || 1));
       Ls.land = Ls.land ? Ls.land.lerp(pr, clamp(1 - 0.9 * u, 0.1, 1)) : pr;      /* 越接近落地平滑越強 */
       if (u >= 1) { Ls.fly = false; Ls.a = Ls.land.clone(); Ls.jl = C.Ph; Ls.pull = Ls.resF ? 0.9 : 1; Ls.resF = false; ev = 2; }
