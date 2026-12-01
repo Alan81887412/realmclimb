@@ -1135,7 +1135,7 @@ function hostSimulate(dt, XS) {      // 0.8：XS＝一組本機額外模擬的�
         else if (T === 'territorial' && !tgt) { let who = null, best = terr; for (const [id, p] of players) { const d = Math.hypot(p.x - w.hx, p.z - w.hz); if (d < best) { best = d; who = id; tgt = p; } } if (who) { w.target = who; w.st = MST.WARN; w.t = 0; break; } }
         if (tgt) { w.st = MST.CHASE; w.t = 0; break; }
         w.wanderT -= dt; if (w.wanderT <= 0) { w.wanderT = 2.5 + Math.random() * 4; const a = Math.random() * TAU, r = Math.random() * 6; w.wx = w.hx + Math.cos(a) * r; w.wz = w.hz + Math.sin(a) * r; }
-        moveTo(w.wx, w.wz, Math.hypot(w.x - w.hx, w.z - w.hz) > 10 ? (T === 'timid' ? 2.6 : Dm.speed * 0.8) : 1.5); break;
+        moveTo(w.wx, w.wz, Math.hypot(w.x - w.hx, w.z - w.hz) > 10 ? (T === 'timid' ? 2.6 : Dm.speed * 0.8) : (Dm.wanderSpd ?? 1.5)); break;      /* 12-01 L3：閒晃走速可依物種設 wanderSpd（舊＝固定 1.5；沒設的物種不變） */
       }
       case MST.WARN: {      // 威嚇：面向闖入者不動；對方退出領域就作罷，賴著不走或貼得太近就動手
         if (!tgt || Math.hypot(tgt.x - w.hx, tgt.z - w.hz) > terr + 1.5) { w.target = null; w.st = MST.IDLE; w.t = 0; w.wanderT = 1.5; break; }
