@@ -249,17 +249,18 @@ function fleeIbex(w, X, s) {
   s.mt += dt; if (s.mt >= 0.6) { const moved = hyp(w.x - s.mx, w.z - s.mz); s.stuck = moved < D.speed * 0.6 * 0.3; s.mx = w.x; s.mz = w.z; s.mt = 0; }
   if (D.turnFirst && turnIbex(w, X, s, L, src, dt)) return true;      /* 11-30 A5：先原地轉身（只有岩羊的 MON.ibex.turnFirst） */
   if (s.stuck && fd < T.ibex.cornerD) { s.stuck = false; startFight(w, s, n.id); return chaseIbex(w, X, s); }
-  const FS = (D.fleeSpdT && s.tfD > 0 ? D.fleeSpdT : (D.fleeSpd || D.speed)) * (D.turnFirst && s.tfEnd != null ? clamp((w.t - s.tfEnd) / 0.5, 0.15, 1) : 1);      /* 12-01 A9：有先原地轉身（s.tfD>0）的逃跑用 fleeSpdT（3.4），直接逃跑照 fleeSpd */ /* 11-30 A5：逃跑速度 fleeSpd；轉身完 0.5 秒內從 15% 加到全速（起跑踏步，不是一格就全速） */
+  const FS = (D.fleeSpdT && s.tfD > 0 ? D.fleeSpdT : (D.fleeSpd || D.speed)) * (D.turnFirst && s.tfEnd != null ? clamp((w.t - s.tfEnd) / (s.tfD > 0 && D.fleeAccT ? D.fleeAccT : 0.5), 0.15, 1) : 1);      /* 12-01 A11：有先原地轉身（s.tfD>0）的起跑加速時間用 MON.ibex.fleeAccT（1.0 秒，舊值 0.5）；直接逃跑（tfD=0）照 0.5 逐字不變。退回：data08 拿掉 fleeAccT */      /* 12-01 A9：有先原地轉身（s.tfD>0）的逃跑用 fleeSpdT（3.4），直接逃跑照 fleeSpd */ /* 11-30 A5：逃跑速度 fleeSpd；轉身完 0.5 秒內從 15% 加到全速（起跑踏步，不是一格就全速） */
   if (L) {
     const dl = hyp(L.x - w.x, L.z - w.z);
     if (dl < 2.0) { s.onLedge = true; s.ledgeT = 0; s.cliffing = false; w.fleeFrom = null; w.target = null; setAct(w, MOVES.ibex_flee, MST.RECOVER, 3600); return true; }
-    s.cliffing = true; walk(w, X, L.x, L.z, FS * 1.12); return true;
+    s.cliffing = true; if (s.tfD > 0 && D.fleeYawR) { yawStep(w, X, Math.atan2(L.x - w.x, L.z - w.z), Math.min(FS * 1.12 * dt, dl), D.fleeYawR * dt); return true; } walk(w, X, L.x, L.z, FS * 1.12); return true;      /* 12-01 A11：轉身後逃跑（tfD>0）朝向每秒最多轉 fleeYawR 弧度、位置沿目前朝向走（舊：walk 位置直接朝崖、朝向 dampAng 10）；直接逃跑照舊 */
   }
   s.cliffing = false;      // 沒有崖可上：一般逃跑
   let a = Math.atan2(w.x - src.x, w.z - src.z);
   for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3]) { const ax = w.x + sin(a + off) * 2.4, az = w.z + cos(a + off) * 2.4; if (!monBlocked(w.x, w.z, ax, az) && hyp(ax, az) > 48) { a += off; break; } }
-  const sp = FS * (w.t < 2.5 + (s.tfEnd || 0) ? 1 : 0.84); X.nx += sin(a) * sp * dt; X.nz += cos(a) * sp * dt; w.f = dampAng(w.f, a, 22, dt); return true;
+  const sp = FS * (w.t < 2.5 + (s.tfEnd || 0) ? 1 : 0.84); if (s.tfD > 0 && D.fleeYawR) { yawStep(w, X, a, sp * dt, D.fleeYawR * dt); return true; } X.nx += sin(a) * sp * dt; X.nz += cos(a) * sp * dt; w.f = dampAng(w.f, a, 22, dt); return true;      /* 12-01 A11：轉身後逃跑（tfD>0）路線轉向限速（舊：位置直接沿 a 走、朝向 dampAng 22＝路線一格就轉彎，A10_Dpva 92～99 格 119°→100°→112°）；直接逃跑（i02）逐字不變。退回：data08 拿掉 fleeYawR */
 }
+function yawStep(w, X, a, step, rmax) { w.f += clamp(angDiff(w.f, a), -rmax, rmax); X.nx += sin(w.f) * step; X.nz += cos(w.f) * step; }      /* 12-01 A11：朝向往 a 最多轉 rmax、位置沿新朝向走 step（只給岩羊轉身後逃跑用） */
 /* 11-30 A5 岩羊被打後轉身逃跑（製作人決定）：逃跑開始那格記下要轉的角度（往崖或背離人），>45° 就原地轉身——位置不動、朝向照 smoothstep 轉過去（180° 用 turnFirst 秒，角度小照比例），
    轉完才起跑（fleeIbex 用 s.tfEnd 做起跑加速）。主控端算、朝向與位置照原本的快照同步（各台畫面照同步的朝向播原地踏步轉身）。轉身中不算「被逼到」（不動是故意的）。 */
 function turnIbex(w, X, s, L, src, dt) {
