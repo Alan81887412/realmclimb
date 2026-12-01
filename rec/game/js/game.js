@@ -1212,7 +1212,7 @@ function hostSimulate(dt, XS) {      // 0.8：XS＝一組本機額外模擬的�
     if (Dm.locoDecT && w.type === 'ibex' && dt > 0) {      /* 12-02 L8：只岩羊（MON.ibex.locoAccT/locoDecT 有設才進）。閒晃與直接逃跑（不含先原地轉身的逃跑、菁英）：起步速度在 locoAccT 秒內線性升到目標、減速／停下在 locoDecT 秒內線性降到 0（停下時沿原方向滑完，閒晃目標跟著放在停下的位置，不往回走）。前一格不是這兩種狀態＝不套（被打、招式後照舊）。其他物種不經過。退回：data08 拿掉 locoDecT（或還原 /tmp/lk/game_L8_0.js） */
       const okL = (w.st === MST.IDLE || w.st === MST.FLEE || BB.ibexLedge(w)) && !w.elite && !BB.ibexTf(w), ex = nx - w.x, ez = nz - w.z, vd = Math.hypot(ex, ez) / dt;
       if (okL && w._lvOk) {
-        let c = w._lv || 0; if (vd >= c) { w._lv0 = 0; c = Math.min(vd, c + Math.max(vd, 0.3) / Dm.locoAccT * dt); } else { if (!(w._lv0 > 0)) w._lv0 = c; c = Math.max(vd, c - w._lv0 / Dm.locoDecT * dt); }
+        let c = w._lv || 0; if (vd >= c) { w._lv0 = 0; w._lvH = 0; c = Math.min(vd, c + Math.max(vd, 0.3) / Dm.locoAccT * dt); } else { if (!(w._lv0 > 0)) { w._lv0 = c; w._lvH = 0; } const vw = Dm.wanderSpd || 0; if (Dm.locoHoldT && vw > 0 && w._lv0 > 2 * vw && w._lvH < Dm.locoHoldT && c - w._lv0 / Dm.locoDecT * dt <= vw) { c = Math.max(vd, vw); w._lvH += dt; if (w._lvH >= Dm.locoHoldT) w._lv0 = vw; } else c = Math.max(vd, c - w._lv0 / Dm.locoDecT * dt); }      /* L8：從跑速減下來時（起始 >2×走速）先在走速 wanderSpd 走 locoHoldT 秒（讓 loco2 跑→走→停照步態切換、走完當前步），再 locoDecT 秒降到 0；MON.ibex.locoHoldT 沒設＝直接線性降到 0 */
         if (vd > 1e-3) { w._lux = ex / (vd * dt); w._luz = ez / (vd * dt); } else if (w._lux == null) { w._lux = Math.sin(w.f); w._luz = Math.cos(w.f); }
         nx = w.x + w._lux * c * dt; nz = w.z + w._luz * c * dt; w._lv = c; if (w.st === MST.IDLE && vd <= 1e-3 && c > 0) { w.wx = nx; w.wz = nz; }
       } else { w._lv = vd; w._lv0 = 0; if (vd > 1e-3) { w._lux = ex / (vd * dt); w._luz = ez / (vd * dt); } }
