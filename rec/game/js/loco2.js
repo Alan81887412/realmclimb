@@ -46,9 +46,10 @@ export function step(A, mode, dt) {
   const vsw = Math.sqrt(nat[0] * nat[1]); if (fresh) C.gP = null; if (C.g == null) C.g = v > vsw ? 1 : 0;
   let pkStart = false; if (PK) { const aT = (O.pkA ?? 0.6) * mw, vS = O.vs ?? 0.15 * nat[0], upA = C.ac > aT * 0.5 && v > 1e-3;      /* L9：dc＝減速到停（加速度 <−aT 且預計 pkS 秒內停，或已低於 vS）；加速度轉正就離開 */
     if (!C.dc && !upA && ((C.ac < -aT && v < -C.ac * (O.pkS ?? 1.0)) || v < vS)) C.dc = true; else if (C.dc && upA) C.dc = false;
-    const Tw = cW[0].T, Lw = (v + Math.max(0, C.ac) * Tw / 2) * Tw; if (C.nP === 4 && !C.dc && Lw > (O.pkL ?? 0.15) * D.legs.LF.len * mw) { pkStart = true; C.g = 0; C.wk = true;      /* L9 起步：一律先進 walk 時鐘；相位選「各腳從現在到可抬腳的撐地時間」最大值最小的 */
+    const Tw = cW[0].T, Lw = (v + Math.max(0, C.ac) * Tw / 2) * Tw; if (C.nP > 0 && !C.wk && !C.dc && Lw > (O.pkL ?? 0.15) * D.legs.LF.len * mw) { pkStart = true; C.g = 0; C.wk = true;      /* L9-2：有腿 park 就算起步（舊＝四腳都 park 才算；雲端直線走開頭兩腳先被 far 放掉→沒進起步、RF 卡 15 格、LF 拖 44cm） */
+      if (C.nP === 4) {      /* L9 起步：一律先進 walk 時鐘；相位選「各腳從現在到可抬腳的撐地時間」最大值最小的 */
       const Gw = cW[0]; let best = 0, bc = 1e9; for (let k = 0; k < 60; k++) { const p0 = k / 60; let mx = 0; for (const id of IDS) { const f = Gw.feet[id], lt = (((p0 - f.strike) % 1) + 1) % 1, md = f.duty / 2; const rem = (O.pkU ?? 0) ? (lt < md ? f.duty - lt : 1 - lt + f.duty) : (lt < f.duty ? f.duty - lt : 1 - lt + f.duty); mx = Math.max(mx, rem); } if (mx < bc - 1e-9) { bc = mx; best = p0; } }
-      C.Ph = Math.floor(C.Ph) + 1 + best; } }
+      C.Ph = Math.floor(C.Ph) + 1 + best; } } }
   if (!(PK && (C.dc || C.nP > 0 || C.wk))) { if (C.g === 0 && v > vsw * 1.1) C.g = 1; else if (C.g === 1 && v < vsw * 0.9) C.g = 0; }      /* L9：停步／起步段不切換步態（舊＝隨時依速度遲滯切換） */
   if (C.gw == null) C.gw = C.g; C.gw = clamp(C.gw + (C.g - C.gw > 0 ? 1 : -1) * dt / 0.25, Math.min(C.g, C.gw), Math.max(C.g, C.gw));
   if (C.gP != null && C.gP !== C.g) C.gsT = C.it; C.gP = C.g; if (C.gsT == null) C.gsT = -9; const g = C.g, G = cW[g], T0 = G.T, vStop = O.vs ?? 0.15 * nat[0], vGo = O.vg ?? 0.25 * nat[0];
@@ -62,12 +63,13 @@ export function step(A, mode, dt) {
   const ph = ((C.Ph % 1) + 1) % 1;
   /* L3（成員）：idle02 有自己的高度校正 rootY 時用它（舊＝rootY_raw−walk.groundBody；備份 /tmp/lk/loco2_L3_0.js） */
   /* ---- L3-1 套 FK（walk/run 交叉淡化＋idle02） ---- */
+  const kbT = PK && (C.dc || C.nP > 0 || C.wk) && (O.pkB ?? 1) ? clamp((s - (O.pkSm ?? 0.3)) / (1 - (O.pkSm ?? 0.3)), 0, 1) : 1; C.kb = C.kb == null || fresh ? kbT : lerp(C.kb, kbT, Math.min(1, dt / (O.pkBT ?? 0.1))); if (Math.abs(C.kb - kbT) < 1e-3) C.kb = kbT; const kb = C.kb, cyB = (a, p) => { if (kb >= 1) return cyc(a, p); const m = a.mn ?? (a.mn = a.reduce((x, y) => x + y, 0) / a.length); return m + (cyc(a, p) - m) * kb; };      /* L9：停步／起步段身體上下起伏隨步幅縮（s 0.3→0 起伏；O.pkB 0＝關） */
+  const wB = PK && kb < 1 ? Math.max(C.wi, 1 - kb) : C.wi;      /* L9-2：身體 idle 權重 */
   const qa = new Q(), qb = new Q(), qi = new Q(), CI = D.clips.fawn_idle02, phI = (C.it / CI.T) % 1;
   if (!D.bl) { D.bl = {}; for (const id of IDS) for (const n of [D.legs[id].top, ...D.legs[id].mids, D.legs[id].hoof]) D.bl[n] = id; }
   D.bones.forEach((nm, j) => { const b = FKB[nm]; if (!b) return; const Lp = PK && D.bl[nm] && C.L[D.bl[nm]] && C.L[D.bl[nm]].pk ? C.L[D.bl[nm]] : null, ph_ = Lp ? Lp.pph : ph, gw_ = Lp ? Lp.pgw : C.gw;      /* L9：park 的腿 FK 停在自己 park 那一刻的相位 */
-    sampleQ(cW[0], ph_, j, qa); if (gw_ > 0) qa.slerp(sampleQ(cW[1], ph_, j, qb), gw_); if (C.wi > 0) qa.slerp(sampleQ(CI, phI, j, qi), C.wi); b.quaternion.copy(qa); });
-  const kbT = PK && (C.dc || C.nP > 0 || C.wk) && (O.pkB ?? 1) ? clamp((s - (O.pkSm ?? 0.3)) / (1 - (O.pkSm ?? 0.3)), 0, 1) : 1; C.kb = C.kb == null || fresh ? kbT : lerp(C.kb, kbT, Math.min(1, dt / (O.pkBT ?? 0.1))); if (Math.abs(C.kb - kbT) < 1e-3) C.kb = kbT; const kb = C.kb, cyB = (a, p) => { if (kb >= 1) return cyc(a, p); const m = a.mn ?? (a.mn = a.reduce((x, y) => x + y, 0) / a.length); return m + (cyc(a, p) - m) * kb; };      /* L9：停步／起步段身體上下起伏隨步幅縮（s 0.3→0 起伏；O.pkB 0＝關） */
-  const rY = lerp(lerp(cyB(cW[0].rootY, ph), cyB(cW[1].rootY, ph), C.gw), (CI.rootY ? cyc(CI.rootY, phI) : cyc(CI.rootY_raw, phI) - cW[0].groundBody), C.wi);
+    sampleQ(cW[0], ph_, j, qa); if (gw_ > 0) qa.slerp(sampleQ(cW[1], ph_, j, qb), gw_); const wB_ = Lp || D.bl[nm] ? C.wi : wB; if (wB_ > 0) qa.slerp(sampleQ(CI, phI, j, qi), wB_); b.quaternion.copy(qa); });      /* L9-2：身體（非腿）骨頭 idle 權重 wB＝max(w, 1−kb)：速度慢到步幅下限時身體先回 idle（雲端 i02 停步 RF 還在踏最後一步時，身體照跑步相位抬前身、park 的 LF 搆不到浮 7cm） */
+  const rY = lerp(lerp(cyB(cW[0].rootY, ph), cyB(cW[1].rootY, ph), C.gw), (CI.rootY ? cyc(CI.rootY, phI) : cyc(CI.rootY_raw, phI) - cW[0].groundBody), wB);
   /* ---- L3-2 身體高度＝支撐地面加權平均＋模板上下 ---- */
   let sw = 0, sg = 0; for (const id of IDS) { const Ls = C.L[id]; if (!Ls || !Ls.a) continue; const f = G.feet[id], lt = (((ph - f.strike) % 1) + 1) % 1, w = (Math.cos(2 * Math.PI * lt) + 1) / 2 + 0.05; sw += w; sg += w * Ls.a.y; }
   const gRoot = sw > 0 ? sg / sw : gW(rw); const rl = stage.worldToLocal(new V(rw.x, gRoot, rw.z)); root.position.y = root.parent ? root.parent.worldToLocal(stage.localToWorld(rl.clone())).y : rl.y; root.updateMatrixWorld(true);
@@ -93,16 +95,17 @@ export function step(A, mode, dt) {
   for (const id of IDS) {
     const f = G.feet[id], Ls = C.L[id] || (C.L[id] = { a: null, fly: false }), lt = (((ph - f.strike) % 1) + 1) % 1, inSt = lt < f.duty, PhS = () => C.Ph + (((f.strike - ph) % 1) + 1) % 1;
     const fm = soleW(id, 'toe').add(soleW(id, 'heel')).multiplyScalar(0.5), fy = Math.min(soleW(id, 'toe').y, soleW(id, 'heel').y, soleW(id, 'low').y), hRel = Math.max(0, fy - gR - fcB(id));
-    if (!Ls.a) { Ls.a = new V(fm.x, gW(fm), fm.z); Ls.fly = false; if (PK && v < vGo) { Ls.pk = true; Ls.pph = ph; Ls.pgw = C.gw; } }      /* L9：站著出生＝四腳 park */      /* 初始：FK 蹄位置投到地面當錨點 */
+    if (!Ls.a) { Ls.a = new V(fm.x, gW(fm), fm.z); Ls.fly = false; if (PK && v < vGo) { Ls.pk = true; Ls.pph = ph; Ls.pgw = C.gw; Ls.pkP = rw.clone(); } }      /* L9：站著出生＝四腳 park */      /* 初始：FK 蹄位置投到地面當錨點 */
     let ev = 0;
     if (!Ls.fly) { const top = FKB[D.legs[id].top].getWorldPosition(new V()).add(new V(0, (C.off && C.off[id[1]]) || 0, 0)), dA = top.distanceTo(Ls.a), dF = top.distanceTo(new V(fm.x, fy, fm.z)), far = dA > Math.max(0.98 * D.legs[id].len * mw, dF + (O.farD ?? 0.04) * D.legs[id].len * mw);      /* L6：比 FK 多伸 2%→4% 腿長才提前抬（雲端逃跑 RF 每步在撐地 55% 時多伸 2.4～3.0% 被抬掉＝每秒 1.7 次；O.farD .02＝回舊） */      /* 比 FK 自己多伸 2% 腿長以上才算太遠（模板本身就到 .97～.99） */
       if (PK) { const thrL = (O.pkL ?? 0.15) * D.legs[id].len * mw, md = f.duty / 2;
-        if (Ls.pk) { if (far || (!C.dc && C.Ln > thrL && ((O.pkU ?? 0) ? (lt >= md && lt < f.duty && Ls.plt != null && (Ls.plt < md || Ls.plt > lt)) : inSt))) { Ls.pk = false; ev = 3; } }      /* L9 unpark：would-be 週期進撐地窗（O.pkU 1＝論文嚴格版：經過 stance time）；搆不到（far）立刻放 */
+        if (Ls.pk && (far || (C.dc && Ls.pkP && Math.hypot(rw.x - Ls.pkP.x, rw.z - Ls.pkP.z) > (O.pkRs ?? 1.0) * thrL))) { Ls.pk = false; Ls.fl = true; ev = 3; }      /* L9-2：park 之後身體又挪動 >1 門檻（減速段身體慢慢挪）或搆不到 → 放開並立刻踏一步到 idle 站位（舊＝只有 far，拖到搆不到才放） */
+        else if (Ls.pk) { if ((!C.dc && C.Ln > thrL && ((O.pkU ?? 0) ? (lt >= md && lt < f.duty && Ls.plt != null && (Ls.plt < md || Ls.plt > lt)) : inSt))) { Ls.pk = false; ev = 3; } }      /* L9 unpark：would-be 週期進撐地窗（O.pkU 1＝論文嚴格版：經過 stance time）；搆不到（far）立刻放 */
         else if (C.dc && C.Ln < thrL) { const cross = inSt && lt >= md && !(Ls.plt != null && Ls.plt >= md && Ls.plt < f.duty && Ls.plt <= lt), It = idleT(id), dI = Math.hypot(Ls.a.x - It.x, Ls.a.z - It.z);
-          if (cross || (!inSt && (O.pkE ?? 1) && dI < (O.pkEd ?? 0.5) * thrL)) { Ls.pk = true; Ls.pph = ph; Ls.pgw = C.gw; ev = 4; } } }      /* L9 park：走到自己的 stance time（撐地中點）停轉；要抬腳時已在 idle 站位附近（<0.5 門檻）就直接停，不踏碎步 */
-      const wantLift = !Ls.pk && ((!inSt && !C.stop) || (far && !C.stop && lt / f.duty < (O.farU ?? 0.8)));      /* L4：撐地最後 20% 不再提前抬（雲端/本機 run 每步前腳都只早 1 格抬＝每秒 3.5 次；舊＝撐地全程都可提前） */
+          if (cross || (!inSt && (O.pkE ?? 1) && dI < (O.pkEd ?? 0.5) * thrL)) { Ls.pk = true; Ls.pph = ph; Ls.pgw = C.gw; Ls.pkP = rw.clone(); ev = 4; } } }      /* L9 park：走到自己的 stance time（撐地中點）停轉；要抬腳時已在 idle 站位附近（<0.5 門檻）就直接停，不踏碎步 */
+      const wantLift = !Ls.pk && (Ls.fl || (!inSt && !C.stop) || (far && !C.stop && lt / f.duty < (O.farU ?? 0.8)));      /* L4：撐地最後 20% 不再提前抬（雲端/本機 run 每步前腳都只早 1 格抬＝每秒 3.5 次；舊＝撐地全程都可提前） */
       Ls.plt = lt; if (id === setId) { Ls.fly = true; Ls.cmp = 1; Ls.settle = true; Ls.p0 = Ls.a.clone(); Ls.o0 = Ls.a.clone().sub(fm).setY(0); Ls.P0 = C.it; Ls.P1 = C.it + (O.setT ?? 0.35); Ls.o1 = null; }
-      else if (wantLift && (Ls.jl == null || C.Ph - Ls.jl > 0.05)) { Ls.fly = true; Ls.cmp = 0; Ls.settle = false; Ls.p0 = Ls.a.clone(); Ls.o0 = Ls.a.clone().sub(fm).setY(0); Ls.P0 = C.Ph; Ls.P1 = PhS(); if (Ls.P1 - Ls.P0 < 0.05) Ls.P1 += 1; Ls.o1 = null; Ls.land = null; if (inSt && far) { C.early++; ev = 1; (C.elog || (C.elog = [])).push([+C.it.toFixed(2), id, +(lt / f.duty).toFixed(2), +(dA / (D.legs[id].len * mw)).toFixed(3), +(dF / (D.legs[id].len * mw)).toFixed(3)]); if (C.elog.length > 12) C.elog.shift(); } } }      /* L6 探針：提前抬 [時間, 腳, 撐地進度, 肩/髖→錨點(腿長倍), →FK蹄] */
+      else if (wantLift && (Ls.fl || Ls.jl == null || C.Ph - Ls.jl > 0.05)) { Ls.fl = false; Ls.fly = true; Ls.cmp = 0; Ls.settle = false; Ls.p0 = Ls.a.clone(); Ls.o0 = Ls.a.clone().sub(fm).setY(0); Ls.P0 = C.Ph; Ls.P1 = PhS(); if (Ls.P1 - Ls.P0 < 0.05) Ls.P1 += 1; Ls.o1 = null; Ls.land = null; if (inSt && far) { C.early++; ev = 1; (C.elog || (C.elog = [])).push([+C.it.toFixed(2), id, +(lt / f.duty).toFixed(2), +(dA / (D.legs[id].len * mw)).toFixed(3), +(dF / (D.legs[id].len * mw)).toFixed(3)]); if (C.elog.length > 12) C.elog.shift(); } } }      /* L6 探針：提前抬 [時間, 腳, 撐地進度, 肩/髖→錨點(腿長倍), →FK蹄] */
     if (!PK && Ls.fly && C.stop && !Ls.cmp) { const u0 = clamp((C.Ph - Ls.P0) / (Ls.P1 - Ls.P0), 0, 0.95), P1 = Math.max(C.Ph + 0.02, Math.min(Ls.P1, C.Ph + (O.stT ?? 0.3) * (1 - u0) / T));      /* L3：P1 至少在現在之後（舊＝Math.min(Ls.P1, …)，Ls.P1 已過時 P0 跑到 Ph 之後） */ Ls.P0 = C.Ph - u0 / (1 - u0) * (P1 - C.Ph); Ls.P1 = P1; Ls.cmp = 1; }      /* 停步：剩下的擺盪壓到 ≤0.3 秒內落地 */
     if (Ls.fly && !Ls.settle && Ls.P1 <= Ls.P0 + 1e-4) { Ls.P0 = C.Ph - 0.5; Ls.P1 = C.Ph + 0.05; }      /* L3：停步壓縮時 Ls.P1 已過 → P0>Ph、P1<P0，u 隨相位變小、永遠不落地（雲端 i01 RF） */
     if (Ls.fly && !Ls.settle && !C.stop) { if (Ls.P1 - C.Ph > 1) Ls.P1 = C.Ph + Math.min(1, ((Ls.P1 - C.Ph) % 1) || 0.1); if (C.Ph - Ls.P0 > 1) Ls.P0 = C.Ph - 0.5; }      /* L3：雲端 i01 RF 停步→起步後一直懸空（P0/P1 卡在一個週期外，u 不到 1）；擺盪剩餘與已過都夾在 1 週期內 */
