@@ -86,9 +86,10 @@ export function step(A, mode, dt) {
       Ls.o1 = Ls.o1 ? Ls.o1.lerp(o1, clamp(1 - 0.9 * u, 0.1, 1)) : o1;      /* 越接近落地平滑越強 */
       const zu = clamp(crv(f.swing.z, u), 0, 1), oz = Ls.o0.clone().lerp(Ls.o1, zu), p = fm.clone().add(oz); p.y = 0;
       const lg = gW(p), gl = lerp(Ls.p0.y, lg, zu), arc = Math.max(0, lg - gl), ks = C.stop ? 1 : clamp(s, 0.8, 1.2);
-      p.y = gl + arc + hRel * ks + (Ls.settle ? (O.setH ?? 0.05) * mw * Math.sin(Math.PI * u) : 0);
+      const clr = (O.clrH ?? 0.06) * mw * Math.sqrt(Math.sin(Math.PI * u));      /* L3：擺盪最低離地弧（Meshy 抬腳初段蹄貼地／穿地往前拖＝遊戲內貼地滑 40～55cm）；舊＝hRel*ks 不設下限；O.clrH 0＝關 */
+      p.y = gl + arc + Math.max(hRel * ks, clr) + (Ls.settle ? (O.setH ?? 0.05) * mw * Math.sin(Math.PI * u) : 0);
       if (u >= 1) { Ls.fly = false; Ls.a = new V(p.x, lg, p.z); Ls.jl = C.Ph; Ls.pull = Ls.resF ? 0.9 : 1; Ls.resF = false; ev = 2; }
-      else tgt[id] = { p, st: false, u, oz, gl: gl + arc + (Ls.settle ? (O.setH ?? 0.05) * mw * Math.sin(Math.PI * u) : 0), ks }; }
+      else tgt[id] = { p, st: false, u, oz, gl: gl + arc + clr + (Ls.settle ? (O.setH ?? 0.05) * mw * Math.sin(Math.PI * u) : 0), ks }; }
     if (!Ls.fly) tgt[id] = { p: Ls.a.clone(), st: true, u: clamp(lt / f.duty, 0, 1) };      /* 撐地：蹄底最低點貼錨點地面；FK 的上下差先由肢帶高吸收、剩下給 IK */
     tgt[id].fy = fy;
     D_.st.push(Ls.fly ? 0 : 1); D_.ev.push(ev); (D_.tg || (D_.tg = [])).push([+tgt[id].p.x.toFixed(3), +tgt[id].p.y.toFixed(3), +tgt[id].p.z.toFixed(3)]); (D_.fk || (D_.fk = [])).push([+fm.x.toFixed(3), +fy.toFixed(3), +fm.z.toFixed(3)]); }
