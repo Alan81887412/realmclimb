@@ -82,6 +82,8 @@ with sync_playwright() as p:
         return n
     if DET:
         adv(); print('WAITW init', waitW(), flush=True)
+        if 'loco2' in os.environ.get('QS', '') or os.environ.get('L2WAIT') == '1':      # 12-01 L2：loco2.js＋ibex_gait.json 先載完（非同步 import/fetch）才開始推進，DET 重錄同格開始
+            print('L2READY', page.evaluate("async () => { const m = await import('/js/loco2.js'); globalThis.__loco2m = m; globalThis.__loco2p = Promise.resolve(); await m.load('assets/meshy/ibex_gait.json'); return m.ready(); }"), flush=True)
         for i in range(239): adv()
     else:
         for i in range(240): adv()
