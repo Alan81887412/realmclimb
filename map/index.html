@@ -1301,8 +1301,8 @@ function mobStagger(m,dur){const c=m.cb;if(c.st==='dead')return;c.st='stag';c.t=
 function mobDie(m,dir){const c=m.cb;c.st='dead';c.t=0;c.hp=0;hideTel(m);freePack(m);mobAnim(m,c.death[Math.random()<.5?0:1],.06,true,1);sfx('down',.6)}
 function mobFlash(m,dt){const c=m.cb;c.flash=Math.max(0,c.flash-dt*7);const k=c.flash,tone=c.ftone===1?[.35,.45,.6]:c.ftone===2?[1,.75,.35]:[.95,.9,.85];
  c.mats.forEach((mt,i)=>{const o=c.em0[i];mt.emissive.setRGB(o.r+tone[0]*k*.7,o.g+tone[1]*k*.7,o.b+tone[2]*k*.7)})}
-// 12-14 野獸卡在障礙物裡（出生點、被推進去）：在 0.5～2 m 內 8 個方向找最近的空地挪過去
-function mobUnstick(m){if(mobFree(m.X,m.Y,m))return;for(const r of[.5,1,1.5,2])for(let k=0;k<8;k++){const a=k*Math.PI/4,x=m.X+Math.sin(a)*r,y=m.Y+Math.cos(a)*r;if(slopeAt(x,y)<.65&&mobFree(x,y,m)){m.X=x;m.Y=y;return}}}
+// 12-14 野獸卡在障礙物裡（出生點、重生、被推進去）：由近到遠（0.5～15 m）16 個方向找最近的空地挪過去（Codex 審查 #4：大建築裡 2 m 不夠）
+function mobUnstick(m){if(mobFree(m.X,m.Y,m))return;for(const r of[.5,1,1.5,2,3,4,6,8,11,15])for(let k=0;k<16;k++){const a=k*Math.PI/8,x=m.X+Math.sin(a)*r,y=m.Y+Math.cos(a)*r;if(slopeAt(x,y)<.65&&mobFree(x,y,m)){m.X=x;m.Y=y;return}}}
 function mobMoveTo(m,dt,tx,ty,spd,turn=7){const dx=tx-m.X,dy=ty-m.Y,d=Math.hypot(dx,dy);if(d<.05)return d;m.head+=CL(ang(Math.atan2(dx,dy)-m.head),-dt*turn,dt*turn);const s=Math.min(d,spd*dt);
  for(const da of[0,.6,-.6,1.2,-1.2]){const h=m.head+da,nx=m.X+Math.sin(h)*s,ny=m.Y+Math.cos(h)*s;if(slopeAt(nx,ny)<.75&&waterAt(nx,ny)-gridH(nx,ny)<.5&&mobFree(nx,ny,m)){m.X=nx;m.Y=ny;break}}return d}
 // 12-13 野獸碰撞：跟主角用同一套碰撞（房子、城牆、樹、NPC）。之前只檢查坡度和水，叫出來的狼會直接穿過房子和城牆
@@ -1572,6 +1572,7 @@ function stepHud(){hpI.style.width=(100*CB.hp/D.maxHp)+'%';hpB.textContent=Math.
 // ===== COMBAT END =====
 
 function stepMobs(dt){for(const m of MOBS){const dP=Math.hypot(m.X-P.X,m.Y-P.Y);m.g.visible=dP<170;if(dP<100)m.mix.update(dt);
+ if(dP<100&&(m.uT=(m.uT||0)-dt)<=0){m.uT=1;mobUnstick(m)}   // 12-14 每秒檢查一次：卡在障礙物裡（出生、重生、被推進去）就挪到空地
  if(!(m.cb&&cbMob(m,dt))){m.t-=dt;   // 12-13：170 m 外不畫、100 m 外不算動作（原本 28 隻全圖都畫、都算）
  if(m.st==='idle'&&m.t<=0){for(let tr=0;tr<6;tr++){const a=Math.random()*6.28,d=5+Math.random()*m.rad;const tx=m.hx+Math.cos(a)*d*.8,ty=m.hy+Math.sin(a)*d*.8;const dep=waterAt(tx,ty)-gridH(tx,ty);if(dep>(m.sp==='heron'||m.sp==='croc'?.5:0)||slopeAt(tx,ty)>.6)continue;m.tx=tx;m.ty=ty;m.st='walk';m.t=30;fade(m,m.spec.clips[1]);break}if(m.st==='idle')m.t=2}
  if(m.st==='walk'){const dx=m.tx-m.X,dy=m.ty-m.Y,d=Math.hypot(dx,dy);const want=Math.atan2(dx,dy);let dh=want-m.head;dh=Math.atan2(Math.sin(dh),Math.cos(dh));m.head+=CL(dh,-dt*1.2,dt*1.2);
