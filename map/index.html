@@ -909,6 +909,7 @@ function updLabels(){const W=innerWidth,Hh=innerHeight,over=cam.dist>110;
   l.d.style.display=show?'block':'none'}}
 
 // ===================== 模型載入（玩家、生物、樹） =====================
+
 const loader=new THREE.GLTFLoader();if(window.MeshoptDecoder)loader.setMeshoptDecoder(MeshoptDecoder);/* 12-13 模型檔改無損壓縮（EXT_meshopt_compression），解回來和原檔相同 */
 // 模型檔是內嵌資料的 glTF（.json）。頁面不能 fetch data: 網址，所以先轉成 blob: 再交給載入器。
 function d2blob(u){const i=u.indexOf(',');const mt=u.slice(5,u.indexOf(';'));const bin=atob(u.slice(i+1));const a=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)a[k]=bin.charCodeAt(k);return URL.createObjectURL(new Blob([a],{type:mt}))}
@@ -1572,7 +1573,7 @@ function stepMobs(dt){for(const m of MOBS){const dP=Math.hypot(m.X-P.X,m.Y-P.Y);
  if(!(m.cb&&cbMob(m,dt))){m.t-=dt;   // 12-13：170 m 外不畫、100 m 外不算動作（原本 28 隻全圖都畫、都算）
  if(m.st==='idle'&&m.t<=0){for(let tr=0;tr<6;tr++){const a=Math.random()*6.28,d=5+Math.random()*m.rad;const tx=m.hx+Math.cos(a)*d*.8,ty=m.hy+Math.sin(a)*d*.8;const dep=waterAt(tx,ty)-gridH(tx,ty);if(dep>(m.sp==='heron'||m.sp==='croc'?.5:0)||slopeAt(tx,ty)>.6)continue;m.tx=tx;m.ty=ty;m.st='walk';m.t=30;fade(m,m.spec.clips[1]);break}if(m.st==='idle')m.t=2}
  if(m.st==='walk'){const dx=m.tx-m.X,dy=m.ty-m.Y,d=Math.hypot(dx,dy);const want=Math.atan2(dx,dy);let dh=want-m.head;dh=Math.atan2(Math.sin(dh),Math.cos(dh));m.head+=CL(dh,-dt*1.2,dt*1.2);
-  if(Math.abs(dh)<.6){const s=m.v*dt;const nx=m.X+Math.sin(m.head)*s,ny=m.Y+Math.cos(m.head)*s;if(slopeAt(nx,ny)<.65&&Math.hypot(nx-P.X,ny-P.Y)>m.r+.6){m.X=nx;m.Y=ny}else m.t=0}
+  if(Math.abs(dh)<.6){const s=m.v*dt;const nx=m.X+Math.sin(m.head)*s,ny=m.Y+Math.cos(m.head)*s;if(slopeAt(nx,ny)<.65&&Math.hypot(nx-P.X,ny-P.Y)>m.r+.6&&(mobFree(nx,ny,m)||!mobFree(m.X,m.Y,m))){m.X=nx;m.Y=ny}else m.t=0}   /* 12-14 遊走也檢查房子、城牆、樹、NPC（原本只看坡度），卡在障礙物裡時允許走出來 */
   if(d<1||m.t<=0){m.st='idle';m.t=3+Math.random()*7;fade(m,m.spec.clips[0])}}}
  const g=gridH(m.X,m.Y),ws=waterAt(m.X,m.Y);m.y=ws-g>.6&&m.sp!=='croc'&&m.sp!=='heron'?ws-.4:g;
  m.g.position.copy(E(m.X,m.Y,m.y-(m.cb&&m.cb.sink||0)));m.g.rotation.y=Math.atan2(Math.sin(m.head),-Math.cos(m.head))*-1+Math.PI}}
