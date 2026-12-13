@@ -552,7 +552,7 @@ function box(X,Y,y,w,d,h,mat,ang=0){const m=sh(new THREE.Mesh(boxG,mat));m.scale
 function deck(ax,ay,bx,by,width,ta,tb,mat,walk=true,th=.5){const l=Math.hypot(bx-ax,by-ay),ang=Math.atan2(by-ay,bx-ax);const dh=tb-ta;
  const m=sh(new THREE.Mesh(!mat||mat===mats.wood?plankGeo(Math.hypot(l,dh)):boxG,mat||mats.wood));m.scale.set(Math.hypot(l,dh),th,width);m.position.copy(E((ax+bx)/2,(ay+by)/2,(ta+tb)/2-th/2));m.rotation.set(0,ang,Math.atan2(dh,l),'YZX');scene.add(m);
  if(walk)WALK.push({x:(ax+bx)/2,y:(ay+by)/2,c:Math.cos(ang),s:Math.sin(ang),hl:l/2,hw:width/2+.2,ta,tb});return m}
-const BRSEG=[];let BRM=[];
+const BRSEG=[];let BRM=[];const PH={tide:[],obs:[],lamp:[],sig:[]};   // 12-14 第一幕物件的程式佔位，模型載好後藏起來
 function bridge(ax,ay,bx,by,width=5,minTop=-99){const ta=Math.max(gridH(ax,ay),minTop)+.25,tb=Math.max(gridH(bx,by),minTop)+.25;const pr=[deck(ax,ay,bx,by,width,ta,tb)];BRSEG.push([ax,ay,bx,by,width,ta,tb,pr]);
  const l=Math.hypot(bx-ax,by-ay),nx=-(by-ay)/l,ny=(bx-ax)/l;for(const s of[-1,1]){const ox=nx*s*(width/2-.15),oy=ny*s*(width/2-.15);pr.push(deck(ax+ox,ay+oy,bx+ox,by+oy,.25,ta+1,tb+1,mats.dark,false,.18));
   const ang=Math.atan2(by-ay,bx-ax);colBox((ax+bx)/2+ox,(ay+by)/2+oy,ang,l/2-1.6,.12,Math.max(ta,tb)+1.1,Math.min(ta,tb)-.6);
@@ -567,7 +567,7 @@ function autoBridges(P){for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];
 function cyl(X,Y,y,r,h,mat,r2,seg=10){const m=sh(new THREE.Mesh(new THREE.CylinderGeometry(r2??r,r,h,seg),mat));m.position.copy(E(X,Y,y+h/2));scene.add(m);return m}
 let glowTex;
 function glow(X,Y,y,size,color=0xffd27a){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color,fog:false,depthWrite:false,transparent:true,blending:THREE.AdditiveBlending}));s.scale.set(size,size,1);s.position.copy(E(X,Y,y));scene.add(s);
- const b=new THREE.Mesh(new THREE.SphereGeometry(.35,10,8),new THREE.MeshBasicMaterial({color,fog:false}));b.position.copy(s.position);scene.add(b)}
+ const b=new THREE.Mesh(new THREE.SphereGeometry(.35,10,8),new THREE.MeshBasicMaterial({color,fog:false}));b.position.copy(s.position);scene.add(b);return[s,b]}
 function gable(w,d,h,mat){const g=new THREE.BufferGeometry();const x=w/2+.4,z=d/2+.4;
  const v=[-x,0,-z, x,0,-z, x,h,0, -x,0,-z, x,h,0, -x,h,0,  x,0,z, -x,0,z, -x,h,0, x,0,z, -x,h,0, x,h,0,  -x,0,z,-x,0,-z,-x,h,0,  x,0,-z,x,0,z,x,h,0];
  const uv=[0,0,1,0,1,1, 0,0,1,1,0,1, 0,0,1,0,1,1, 0,0,1,1,0,1, 0,0,1,0,.5,1, 0,0,1,0,.5,1].map((t,i)=>i%2?t*h*.35:t*w*.35);
@@ -681,14 +681,14 @@ function buildObjects(){
   const m=sh(new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.9,l+14,12),mats.wood));m.position.copy(E(x,y,(ta+tb)/2-1.2));m.rotation.set(0,0,Math.PI/2+Math.atan2(tb-ta,32),'YZX');scene.add(m);deck(x-16,y,x+16,y,2.4,ta,tb,mats.wood,true,.05)}
  // 沉船、潮位柱、觀測台、白石拱、三柱杉、風車
  {const m=sh(new THREE.Mesh(new THREE.CylinderGeometry(3,3,16,10,1,true,0,Math.PI),mats.wood));m.rotation.set(Math.PI/2,0,.5);m.position.copy(E(618,742,1.2));m.material.side=THREE.DoubleSide;scene.add(m)}
- for(const[x,y]of[[632,224],[668,462],[760,600],[836,866]]){cyl(x,y,gridH(x,y)-2,.45,7,mats.white);for(let k=0;k<6;k++)box(x,y,gridH(x,y)-1+k,.95,.95,.06,mats.dark)}
- {const b=gridH(585,352);deck(580,352,592,352,8,b+1,b+1,mats.wood,true,.4);for(const[dx,dy]of[[-5,-3.5],[5,-3.5],[-5,3.5],[5,3.5]])cyl(585+dx,352+dy,b-1,.25,2.2,mats.pole)}
+ for(const[x,y]of[[632,224],[668,462],[760,600],[836,866]]){const ms=[cyl(x,y,gridH(x,y)-2,.45,7,mats.white)];for(let k=0;k<6;k++)ms.push(box(x,y,gridH(x,y)-1+k,.95,.95,.06,mats.dark));PH.tide.push({x,y,ms})}
+ {const b=gridH(585,352);PH.obs.push(deck(580,352,592,352,8,b+1,b+1,mats.wood,true,.4));for(const[dx,dy]of[[-5,-3.5],[5,-3.5],[-5,3.5],[5,3.5]])PH.obs.push(cyl(585+dx,352+dy,b-1,.25,2.2,mats.pole))}
  {const m=sh(new THREE.Mesh(new THREE.TorusGeometry(10,1.6,10,28,Math.PI),mats.white));m.position.copy(E(735,465,gridH(735,465)-1));m.rotation.y=Math.PI/2;scene.add(m);colCircle(735,455,2,99);colCircle(735,475,2,99)}
  for(const[x,y]of[[900,330],[820,240]]){const b=gridH(x,y);cyl(x,y,b-.5,3.2,13,mats.white,2.3,12);const r=sh(new THREE.Mesh(new THREE.ConeGeometry(3,3.5,12),mats.roof));r.position.copy(E(x,y,b+14.2));scene.add(r);colCircle(x,y,3.4,99);
   const hub=new THREE.Group();hub.position.copy(E(x,y,b+11));hub.position.z+=3;for(let i=0;i<4;i++){const bl=new THREE.Mesh(boxG,mats.wood);bl.scale.set(1.4,10,.15);bl.position.y=5;const a=new THREE.Group();a.rotation.z=i*Math.PI/2;a.add(bl);hub.add(a)}scene.add(hub);windmills.push(hub)}
  // 七盞燈（燈柱）與信號柱
- const lampPost=(x,y,c,hgt)=>{const b=gridH(x,y);box(x,y,b-.6,2,2,1.4,mats.stone);cyl(x,y,b+.8,.22,hgt,mats.pole,.18);box(x,y,b+.8+hgt,1.1,1.1,1.2,mats.dark);glow(x,y,b+1.4+hgt,hgt>6?9:6,c);colCircle(x,y,1.1,b+.8)};
- LAMPS.forEach(([x,y])=>lampPost(x,y,0xffd27a,7));SIG.forEach(([x,y])=>lampPost(x,y,0xff9a4a,5));
+ const lampPost=(x,y,c,hgt,kind)=>{const b=gridH(x,y);const ms=[box(x,y,b-.6,2,2,1.4,mats.stone),cyl(x,y,b+.8,.22,hgt,mats.pole,.18),box(x,y,b+.8+hgt,1.1,1.1,1.2,mats.dark)];const gl=glow(x,y,b+1.4+hgt,hgt>6?9:6,c);colCircle(x,y,1.1,b+.8);PH[kind].push({x,y,ms,gl})};
+ LAMPS.forEach(([x,y])=>lampPost(x,y,0xffd27a,7,'lamp'));SIG.forEach(([x,y])=>lampPost(x,y,0xff9a4a,5,'sig'));
  // 界門谷 Boss 場
  for(let k=0;k<8;k++){const y=980+14*k;for(const x of[872,978]){const b=gridH(x,y);box(x,y,b-.3,2.4,2.4,2.2,mats.stone);glow(x,y,b+2.6,4,0xffb04a);colBox(x,y,0,1.2,1.2,b+1.9)}}
  for(const[x,y]of[[912,995],[938,995],[905,1030],[945,1030],[912,1065],[938,1065]]){cyl(x,y,gridH(x,y)-1,2.2,9,mats.stone,1.8);colCircle(x,y,2.2,99)}
@@ -1024,7 +1024,7 @@ function sw1Apply(g){sw1Load().then(m=>{if(!m||!g.parent)return;const c=m.clone(
 function cbHeroReady(root){let h=null;root.traverse(o=>{if(o.isBone&&/RightHand$/.test(o.name)&&!h)h=o});if(!h){console.log('combat: no hand');return}
  const sw=makeSword();sw.rotation.set(Math.PI/2,0,0);root.updateMatrixWorld(true);const ws=h.getWorldScale(new THREE.Vector3()),hs=hero.getWorldScale(new THREE.Vector3());
  // 劍在世界的長度固定（全長約 0.92 m，比照動作實驗室），手骨縮放抵消掉；握把中心在掌心前 0.08 m
- sw.scale.set(hs.x/ws.x,hs.y/ws.y,hs.z/ws.z);sw.position.set(0,.08*hs.y/ws.y,.02*hs.z/ws.z);CB.handWS=ws.x;h.add(sw);CB.sword=sw;heroHandSword=h;sw1Apply(sw)}
+ sw.scale.set(hs.x/ws.x,hs.y/ws.y,hs.z/ws.z);sw.position.set(0,.08*hs.y/ws.y,.02*hs.z/ws.z);if(typeof HANDC!=='undefined'&&HANDC){const qi=HANDC.clone().invert();sw.quaternion.premultiply(qi);sw.position.applyQuaternion(qi)}   /* 12-14 創角身體手骨方向不同：反轉回原本設計的劍角度 */CB.handWS=ws.x;h.add(sw);CB.sword=sw;heroHandSword=h;sw1Apply(sw)}
 // ---------- 拖影（劍身外側的軌跡；每格取樣一次，用 Catmull-Rom 曲線補成平滑弧線；0.16 秒內淡出，命中停頓時凍住） ----------
 const TRMAX=72,TRSUB=5;const trG=new THREE.BufferGeometry();trG.setAttribute('position',new THREE.BufferAttribute(new Float32Array(TRMAX*2*3),3));trG.setAttribute('a',new THREE.BufferAttribute(new Float32Array(TRMAX*2),1));
 {const I=[];for(let i=0;i<TRMAX-1;i++){const a=i*2,b=a+1,c=a+2,d=a+3;I.push(a,c,b,b,c,d)}trG.setIndex(I)}
@@ -1831,6 +1831,52 @@ async function pileModels(){try{if(!PLSEG.length)return;const gl=await loadGLB('
  const mat=mPhong(me.material);for(const H in byH){const L=byH[H],im=new THREE.InstancedMesh(pileGeo(me.geometry,me.matrixWorld,+H,K),mat,L.length);im.frustumCulled=false;im.castShadow=true;im.receiveShadow=true;
   L.forEach(([x,y,t],i)=>im.setMatrixAt(i,new THREE.Matrix4().compose(E(x,y,t),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),(x*7.3+y*3.1)%6.28),new THREE.Vector3(K,K,K))));scene.add(im)}
  console.log('pile models ok',PLSEG.length)}catch(e){console.log('pile model fail',e.message)}}
+
+// ===================== 12-14 第一幕物件模型（主線 01–04） =====================
+// 照素材包「第一層_艾柏原野_完整設計（最新）」與「地圖配置」的座標：
+//   任務 02 掘獸巢丘 (290,120)：直徑約 1.5 m 的淺窩＝乾草段 HS1 圍 5 段，窩裡兩個壓扁的郵袋 MB1
+//   任務 02 梅朵原巡守哨 (260,330)（蓋文）：沿用 A18 西門巡守站哨台＋營火＋長凳，不另外建模
+//   任務 03 城碼頭潮位柱等 4 處＝TP1；半埋石碑 (620,372)＝ST1（下三分之一埋進土裡）
+//   任務 04 萊特岬 (585,352)：觀測台 OT1（撞壞版 OB1 先藏著，任務進度用 __act1.obsBroken 切換）、上面放信號柱 SG1；其他信號柱 SP2–SP5 也換 SG1
+//   七盞燈＝L1 修復後 LP1（殘破版 LB1 先藏著，用 __act1.lampBroken 切換；目前燈都是亮的，維持原設定）
+//   梅朵原西側空地做成牧場：木柵欄 FN1 圍一圈（東側留門）、乾草捆 HB1、稻草人 SC1
+const ACT1={obs:null,obsB:null,lamps:[]};
+window.__act1={obsBroken:b=>{if(ACT1.obs){ACT1.obs.root.visible=!b;ACT1.obsB.root.visible=!!b}},lampBroken:(i,b)=>{const L=ACT1.lamps[i];if(L){L.ok.root.visible=!b;L.bk.root.visible=!!b;L.gl.forEach(o=>o.visible=!b)}}};
+async function act1Models(){try{
+ const N=['TP1','TP1f','ST1','ST1f','SG1','SG1f','OT1','OT1f','OB1','OB1f','LP1','LP1f','LB1','LB1f','FN1','FN1f','HB1','HB1f','HS1','MB1','MB1f','SC1','SC1f','A18','A38L','P5'];
+ const g={};await Promise.all(N.map(n=>mdl(n).then(t=>g[n]=t).catch(e=>console.log('act1 load fail',n,e.message))));
+ const LZ=(n,d1,d2,d3)=>g[n]?[[{lazy:n+'n',mid:g[n],d:d1},0],[g[n],d1],...(g[n+'f']?[[g[n+'f'],d2]]:[]),...(d3?[[null,d3]]:[])]:null;
+ const P=(n,o,d1=15,d2=45,d3=140)=>{if(!g[n])return null;try{return placeM(g[n],Object.assign({lod:LZ(n,d1,d2,d3)},o))}catch(e){console.log('act1 place fail',n,e.message);return null}};
+ const face=(cx,cy,x,y)=>Math.atan2(cx-x,-(cy-y));
+ // 潮位柱：佔位是水裡一根白柱＋刻度；模型立在河床上、頂端高出水面
+ for(const t of PH.tide){const b=gridH(t.x,t.y);if(P('TP1',{X:t.x,Y:t.y,rot:face(565,255,t.x,t.y),h:6.2,y:b-.6},25,80,200)){t.ms.forEach(m=>m.visible=false);colCircle(t.x,t.y,.4,99)}}
+ // 半埋石碑：下三分之一埋進土裡（任務 03：退潮才露出）
+ {const b=gridH(620,372);P('ST1',{X:620,Y:372,rot:face(612,345,620,372),h:3.2,y:b-.9,col:.7},25,80,200)}
+ // 萊特岬觀測台＋信號柱（模型平台地板在全高 0.61）
+ {const b=gridH(585,352),H=3.6;const ok=P('OT1',{X:585,Y:352,rot:0,h:H,col:.95},30,90,220),bk=P('OB1',{X:585,Y:352,rot:0,h:H,col:.95},30,90,220);
+  if(ok&&bk){bk.root.visible=false;ACT1.obs=ok;ACT1.obsB=bk;PH.obs.forEach(m=>m&&(m.visible=false));
+   /* Codex 審查 #3：舊佔位甲板的隱形可走平台（b+1、12×8 m）要一起拿掉，不然玩家會走在看不見的平台上；模型本身用碰撞盒擋住 */const wi=WALK.findIndex(w=>Math.abs(w.x-586)<.01&&Math.abs(w.y-352)<.01&&Math.abs(w.hl-6)<.01);if(wi>=0)WALK.splice(wi,1)}
+  const sp=PH.sig.find(q=>q.x===585&&q.y===352);if(sp&&ok){const top=ok.base+H*.61,h=2.4;if(P('SG1',{X:585,Y:352,rot:Math.PI,h,y:top},30,90,220)){sp.ms.forEach(m=>m.visible=false);sp.gl.forEach(o=>o.position.copy(E(585,352,top+h*.72)))}}}
+ for(const q of PH.sig){if(q.x===585&&q.y===352)continue;const b=gridH(q.x,q.y),h=3.0;if(P('SG1',{X:q.x,Y:q.y,rot:Math.PI,h,col:.6},30,90,220)){q.ms.forEach(m=>m.visible=false);q.gl.forEach(o=>o.position.copy(E(q.x,q.y,b+h*.72)))}}
+ // 七盞燈：L1 修復後（殘破版同位置先藏著）
+ for(const q of PH.lamp){const h=8;const ok=P('LP1',{X:q.x,Y:q.y,rot:face(565,255,q.x,q.y),h},30,100,260),bk=P('LB1',{X:q.x,Y:q.y,rot:face(565,255,q.x,q.y),h},30,100,260);
+  if(ok){q.ms.forEach(m=>m.visible=false);q.gl.forEach(o=>o.position.copy(E(q.x,q.y,ok.top+.5)));if(bk){bk.root.visible=false;ACT1.lamps.push({ok,bk,gl:q.gl})}}}
+ // 掘獸巢丘 (290,120)
+ {const cx=290,cy=120;for(let i=0;i<5;i++){const a=i/5*Math.PI*2+.3,X=cx+Math.cos(a)*.95,Y=cy+Math.sin(a)*.95;P('HS1',{X,Y,rot:a+Math.PI/2,s:.9,sy:.5},12,40,90)}   /* 長邊沿圓周（切線方向）排成一圈 */
+  P('MB1',{X:cx-.2,Y:cy+.15,rot:.7,s:.5,sy:.18},12,40,90);P('MB1',{X:cx+.3,Y:cy-.2,rot:2.4,s:.46,sy:.16},12,40,90)}   /* 郵袋實際約 0.45 m 寬，壓扁成原本高度的三分之一 */
+ // 梅朵原巡守哨 (260,330)：沿用 A18 哨台＋營火＋長凳
+ {if(g.A18)placeM(g.A18,{X:260,Y:330,rot:face(300,300,260,330),h:7.2,cg:await cgrid('A18'),col:.8});
+  P('A38L',{X:266,Y:322,rot:.4,s:.5},20,60,140);P('P5',{X:269,Y:319,rot:face(266,322,269,319),h:.51},12,40,100);P('P5',{X:263,Y:318,rot:face(266,322,263,318),h:.51},12,40,100)}
+ // 梅朵原牧場：柵欄圍一圈（東側留 2 段當門）、乾草捆、稻草人
+ {const x0=182,x1=228,y0=414,y1=446,C=[[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]];let n0=0;
+  for(let k=0;k<4;k++){const[ax,ay]=C[k],[bx,by]=C[k+1],L=Math.hypot(bx-ax,by-ay),n=Math.max(1,Math.round(L/2.22)),sl=L/n,rot=Math.atan2(by-ay,bx-ax);
+   for(let i=0;i<n;i++){if(k===1&&(i===Math.floor(n/2)||i===Math.floor(n/2)-1))continue;const t=(i+.5)/n,X=ax+(bx-ax)*t,Y=ay+(by-ay)*t;
+    if(blocked(X,Y,gridH(X,Y)))continue;const r=P('FN1',{X,Y,rot,s:sl/1.9,col:null},15,45,150);if(r){n0++;colBox(X,Y,rot,sl/2,.12,r.top)}}}
+  const HB=[[192,420,.3],[193.5,421,.4],[192.7,420.5,.35,1],[214,438,1.9],[220,424,.8],[201,441,2.6],[224,436,1.3]];
+  for(const[X,Y,a,up]of HB){const r=P('HB1',{X,Y,rot:a,s:.68,y:up?gridH(X,Y)+.42:undefined,col:null},15,40,110);if(r&&!up)colCircle(X,Y,.55,r.top)}
+  for(const[X,Y]of[[206,428],[188,440]]){const r=P('SC1',{X,Y,rot:face(240,430,X,Y),h:2.3,col:null},20,60,150);if(r)colCircle(X,Y,.25,r.top)}
+  console.log('act1 models ok fence',n0)}
+}catch(e){console.log('act1 fail',e.message)}}
 async function wallModels(){try{
  const gls=await Promise.all(['WL1n','WL1','WL1f'].map(k=>loadGLB('m/'+k+'.json')));
  const lv=gls.map(gl=>{let me=null;gl.scene.traverse(o=>{if(o.isMesh&&!me)me=o});gl.scene.updateMatrixWorld(true);return{g:me.geometry,mat:me.material,loc:me.matrixWorld.clone()}});
@@ -2108,11 +2154,13 @@ function rtClip(c,RT){const q=new THREE.Quaternion(),a=new THREE.Quaternion(),b=
   a.fromArray(cp).invert();b.fromArray(cb);const v=t.values;for(let i=0;i<v.length;i+=4){q.fromArray(v,i).premultiply(a).multiply(b);q.toArray(v,i)}}}
 
 // 12-13 右手握劍：創角身體的手是張開的。每格在動作之後，把右手四指每一節繞「劍柄方向」（手骨的 z 軸，劍就是轉 90° 沿這個方向掛在手上）彎下去；拇指繞手指方向扣過來
-const GRIPA=[1.25,1.45,.95],GRIPT=[.35,.45,.35];let GRIP=null,GRIPS=1;window.__grip=s=>{GRIPS=s};
+const GRIPA=[1.25,1.45,.95],GRIPT=[.35,.45,.35];let GRIP=null,GRIPS=1;
+// 12-14 劍掛在手上的角度：動作是照舊身體的手骨方向調的；創角身體手骨靜止方向差 HANDC，劍（和握拳的軸）要反轉 HANDC，世界裡的劍才會跟原本設計的一樣
+let HANDC=new THREE.Quaternion();window.__grip=s=>{GRIPS=s};
 function gripSetup(root){GRIP=null;let h=null;root.traverse(o=>{if(o.isBone&&/RightHand$/.test(o.name)&&!h)h=o});if(!h)return;root.updateMatrixWorld(true);
  const hq=h.getWorldQuaternion(new THREE.Quaternion()).invert(),bq=new THREE.Quaternion(),L=[];const by={};root.traverse(o=>{if(o.isBone)by[o.name]=o});
  const add=(b,axH,ang)=>{bq.copy(hq).multiply(b.getWorldQuaternion(new THREE.Quaternion()));const ax=axH.clone().applyQuaternion(bq.clone().invert()).normalize();L.push({b,rest:b.quaternion.clone(),ax,ang})};
- for(const F of['Index','Middle','Ring','Pinky'])for(let j=1;j<=3;j++){const b=by['mixamorigRightHand'+F+j];if(b)add(b,new THREE.Vector3(0,0,1),GRIPA[j-1])}
+ const AX=new THREE.Vector3(0,0,1).applyQuaternion(HANDC.clone().invert());for(const F of['Index','Middle','Ring','Pinky'])for(let j=1;j<=3;j++){const b=by['mixamorigRightHand'+F+j];if(b)add(b,AX,GRIPA[j-1])}
  for(let j=1;j<=3;j++){const b=by['mixamorigRightHandThumb'+j];if(b)add(b,new THREE.Vector3(0,1,0),GRIPT[j-1])}
  GRIP=L.length?L:null}
 const gq=new THREE.Quaternion();function gripTick(){if(!GRIP)return;for(const g of GRIP){gq.setFromAxisAngle(g.ax,g.ang*GRIPS);g.b.quaternion.copy(g.rest).multiply(gq)}}
@@ -2121,7 +2169,7 @@ function heroSet(root){root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiv
  if(root.userData.hipK==null){let hb=null;root.traverse(o=>{if(o.isBone&&/Hips$/.test(o.name)&&!hb)hb=o});root.userData.hipK=hb?hb.position.y/.71327:1}const k=root.userData.hipK;
  heroMix=new THREE.AnimationMixer(root);heroActs={};heroCur='';
  const NN=new Set();root.traverse(o=>NN.add(o.name));/* 動作片段裡有測試身體才有的骨頭（Bone_067/068）：three.js 找不到骨頭會改去轉整個角色，要先拿掉 */
- const RT=CCH&&root===CCH.root()&&CCH.api.S?RTC[CCH.api.S.sex]:null;for(const n in HCJ){const c=THREE.AnimationClip.parse(HCJ[n]);if(RT)rtClip(c,RT);c.tracks=c.tracks.filter(t=>NN.has(THREE.PropertyBinding.parseTrackName(t.name).nodeName));if(Math.abs(k-1)>.005)for(const t of c.tracks)if(/Hips\.position$/.test(t.name))for(let i=0;i<t.values.length;i++)t.values[i]*=k;heroActs[n]=heroMix.clipAction(c)}
+ const RT=CCH&&root===CCH.root()&&CCH.api.S?RTC[CCH.api.S.sex]:null;HANDC=RT&&RT.mixamorigRightHand?new THREE.Quaternion().fromArray(RT.mixamorigRightHand):new THREE.Quaternion();for(const n in HCJ){const c=THREE.AnimationClip.parse(HCJ[n]);if(RT)rtClip(c,RT);c.tracks=c.tracks.filter(t=>NN.has(THREE.PropertyBinding.parseTrackName(t.name).nodeName));if(Math.abs(k-1)>.005)for(const t of c.tracks)if(/Hips\.position$/.test(t.name))for(let i=0;i<t.values.length;i++)t.values[i]*=k;heroActs[n]=heroMix.clipAction(c)}
  heroActs.Jump_Full_Short&&(heroActs.Jump_Full_Short.setLoop(THREE.LoopOnce),heroActs.Jump_Full_Short.clampWhenFinished=true);gripSetup(root);heroPlay('Idle');cbHeroReady(root)}
 async function loadHero(){try{const[cj,cs,cx]=await Promise.all([loadJSON('c/hero.json'),loadJSON('c/hero_swim.json').catch(()=>({})),loadJSON('c/hero_combat.json').catch(()=>({}))]);HCJ=Object.assign(cj,cs,cx);
  let root=null;try{root=await ccLoad()}catch(e){console.log('cc fail',e.message);CCH=null}
@@ -2333,7 +2381,7 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,230,160,1)');g.addColorStop(.3,'rgba(255,190,80,.6)');g.addColorStop(1,'rgba(255,170,60,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
  msg('載入地表貼圖…');await loadGroundTex();msg('計算地形高度與地表…');await wait();buildTerrain();buildFarMountains();
  msg('鋪水面、蓋城鎮與橋…');await wait();buildWater();buildObjects();buildLilies();autoBridges(ROUTES.ring.P);autoBridges(ROUTES.fall.P);
- msg('載入建築模型…');wallModels();towerModels();bridgeModels();dockModels();pileModels();await placeModels((d,n)=>{const e=document.getElementById('lmsg');if(e)e.textContent='載入建築模型 '+d+'／'+n;const b=document.getElementById('lprog');if(b)b.style.width=(48+30*d/n)+'%'});
+ msg('載入建築模型…');wallModels();towerModels();bridgeModels();dockModels();pileModels();act1Models();await placeModels((d,n)=>{const e=document.getElementById('lmsg');if(e)e.textContent='載入建築模型 '+d+'／'+n;const b=document.getElementById('lprog');if(b)b.style.width=(48+30*d/n)+'%'});
  msg('鋪城鎮地面、種花草…');await wait();try{buildTown();buildPlants()}catch(e){console.log('town fail',e.message)}for(const f of LATE)f();
  msg('種樹、放石頭與草…');await wait();placeTrees();initTreeMeshes();buildRocks();placeCover();buildReeds();buildGrass();buildRoutes();buildLabels();buildMinimap();
  teleport(P.X,P.Y);setTide('mid',true);updTrees();updGrass();{const SC=staticCands();setTimeout(()=>{try{mergeStatic(SC)}catch(e){console.log('merge fail',e.message)}},3000)}{const L=document.getElementById('load');document.getElementById('lprog').style.width='100%';document.getElementById('lmsg').textContent='完成';setTimeout(()=>{L.classList.add('out');setTimeout(()=>L.remove(),700)},350)}
