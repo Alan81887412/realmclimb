@@ -909,6 +909,7 @@ function updLabels(){const W=innerWidth,Hh=innerHeight,over=cam.dist>110;
   l.d.style.display=show?'block':'none'}}
 
 // ===================== 模型載入（玩家、生物、樹） =====================
+
 const loader=new THREE.GLTFLoader();if(window.MeshoptDecoder)loader.setMeshoptDecoder(MeshoptDecoder);/* 12-13 模型檔改無損壓縮（EXT_meshopt_compression），解回來和原檔相同 */
 // 模型檔是內嵌資料的 glTF（.json）。頁面不能 fetch data: 網址，所以先轉成 blob: 再交給載入器。
 function d2blob(u){const i=u.indexOf(',');const mt=u.slice(5,u.indexOf(';'));const bin=atob(u.slice(i+1));const a=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)a[k]=bin.charCodeAt(k);return URL.createObjectURL(new Blob([a],{type:mt}))}
@@ -1300,6 +1301,8 @@ function mobStagger(m,dur){const c=m.cb;if(c.st==='dead')return;c.st='stag';c.t=
 function mobDie(m,dir){const c=m.cb;c.st='dead';c.t=0;c.hp=0;hideTel(m);freePack(m);mobAnim(m,c.death[Math.random()<.5?0:1],.06,true,1);sfx('down',.6)}
 function mobFlash(m,dt){const c=m.cb;c.flash=Math.max(0,c.flash-dt*7);const k=c.flash,tone=c.ftone===1?[.35,.45,.6]:c.ftone===2?[1,.75,.35]:[.95,.9,.85];
  c.mats.forEach((mt,i)=>{const o=c.em0[i];mt.emissive.setRGB(o.r+tone[0]*k*.7,o.g+tone[1]*k*.7,o.b+tone[2]*k*.7)})}
+// 12-14 野獸卡在障礙物裡（出生點、重生、被推進去）：由近到遠（0.5～15 m）16 個方向找最近的空地挪過去（Codex 審查 #4：大建築裡 2 m 不夠）
+function mobUnstick(m){if(mobFree(m.X,m.Y,m))return;for(const r of[.5,1,1.5,2,3,4,6,8,11,15])for(let k=0;k<16;k++){const a=k*Math.PI/8,x=m.X+Math.sin(a)*r,y=m.Y+Math.cos(a)*r;if(slopeAt(x,y)<.65&&mobFree(x,y,m)){m.X=x;m.Y=y;return}}}
 function mobMoveTo(m,dt,tx,ty,spd,turn=7){const dx=tx-m.X,dy=ty-m.Y,d=Math.hypot(dx,dy);if(d<.05)return d;m.head+=CL(ang(Math.atan2(dx,dy)-m.head),-dt*turn,dt*turn);const s=Math.min(d,spd*dt);
  for(const da of[0,.6,-.6,1.2,-1.2]){const h=m.head+da,nx=m.X+Math.sin(h)*s,ny=m.Y+Math.cos(h)*s;if(slopeAt(nx,ny)<.75&&waterAt(nx,ny)-gridH(nx,ny)<.5&&mobFree(nx,ny,m)){m.X=nx;m.Y=ny;break}}return d}
 // 12-13 野獸碰撞：跟主角用同一套碰撞（房子、城牆、樹、NPC）。之前只檢查坡度和水，叫出來的狼會直接穿過房子和城牆
@@ -1569,10 +1572,11 @@ function stepHud(){hpI.style.width=(100*CB.hp/D.maxHp)+'%';hpB.textContent=Math.
 // ===== COMBAT END =====
 
 function stepMobs(dt){for(const m of MOBS){const dP=Math.hypot(m.X-P.X,m.Y-P.Y);m.g.visible=dP<170;if(dP<100)m.mix.update(dt);
+ if(dP<100&&(m.uT=(m.uT||0)-dt)<=0){m.uT=1;mobUnstick(m)}   // 12-14 每秒檢查一次：卡在障礙物裡（出生、重生、被推進去）就挪到空地
  if(!(m.cb&&cbMob(m,dt))){m.t-=dt;   // 12-13：170 m 外不畫、100 m 外不算動作（原本 28 隻全圖都畫、都算）
  if(m.st==='idle'&&m.t<=0){for(let tr=0;tr<6;tr++){const a=Math.random()*6.28,d=5+Math.random()*m.rad;const tx=m.hx+Math.cos(a)*d*.8,ty=m.hy+Math.sin(a)*d*.8;const dep=waterAt(tx,ty)-gridH(tx,ty);if(dep>(m.sp==='heron'||m.sp==='croc'?.5:0)||slopeAt(tx,ty)>.6)continue;m.tx=tx;m.ty=ty;m.st='walk';m.t=30;fade(m,m.spec.clips[1]);break}if(m.st==='idle')m.t=2}
  if(m.st==='walk'){const dx=m.tx-m.X,dy=m.ty-m.Y,d=Math.hypot(dx,dy);const want=Math.atan2(dx,dy);let dh=want-m.head;dh=Math.atan2(Math.sin(dh),Math.cos(dh));m.head+=CL(dh,-dt*1.2,dt*1.2);
-  if(Math.abs(dh)<.6){const s=m.v*dt;const nx=m.X+Math.sin(m.head)*s,ny=m.Y+Math.cos(m.head)*s;if(slopeAt(nx,ny)<.65&&Math.hypot(nx-P.X,ny-P.Y)>m.r+.6){m.X=nx;m.Y=ny}else m.t=0}
+  if(Math.abs(dh)<.6){const s=m.v*dt;const nx=m.X+Math.sin(m.head)*s,ny=m.Y+Math.cos(m.head)*s;if(slopeAt(nx,ny)<.65&&Math.hypot(nx-P.X,ny-P.Y)>m.r+.6&&mobFree(nx,ny,m)){m.X=nx;m.Y=ny}else{m.t=0;mobUnstick(m)}}   /* 12-14 遊走也檢查房子、城牆、樹、NPC（原本只看坡度）；卡在障礙物裡就就近挪到空地（Codex 審查 #4：不能讓卡住的野獸繼續往裡走） */
   if(d<1||m.t<=0){m.st='idle';m.t=3+Math.random()*7;fade(m,m.spec.clips[0])}}}
  const g=gridH(m.X,m.Y),ws=waterAt(m.X,m.Y);m.y=ws-g>.6&&m.sp!=='croc'&&m.sp!=='heron'?ws-.4:g;
  m.g.position.copy(E(m.X,m.Y,m.y-(m.cb&&m.cb.sink||0)));m.g.rotation.y=Math.atan2(Math.sin(m.head),-Math.cos(m.head))*-1+Math.PI}}
