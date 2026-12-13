@@ -1866,7 +1866,7 @@ async function act1Models(){try{
  for(const q of PH.lamp){const h=8;const ok=P('LP1',{X:q.x,Y:q.y,rot:face(565,255,q.x,q.y),h},30,100,260),bk=P('LB1',{X:q.x,Y:q.y,rot:face(565,255,q.x,q.y),h},30,100,260);
   if(ok){q.ms.forEach(m=>m.visible=false);q.gl.forEach(o=>o.position.copy(E(q.x,q.y,ok.top+.5)));if(bk){bk.root.visible=false;ACT1.lamps.push({ok,bk,gl:q.gl})}}}
  // 掘獸巢丘 (290,120)
- {const cx=290,cy=120;for(let i=0;i<5;i++){const a=i/5*Math.PI*2+.3,X=cx+Math.cos(a)*.95,Y=cy+Math.sin(a)*.95;P('HS1',{X,Y,rot:a+Math.PI/2,s:.9,sy:.5},12,40,90)}   /* 長邊沿圓周（切線方向）排成一圈 */
+ {const cx=290,cy=120;for(let i=0;i<5;i++){const a=i/5*Math.PI*2+.3,X=cx+Math.cos(a)*.95,Y=cy+Math.sin(a)*.95;P('HS1',{X,Y,rot:a+Math.PI/2,s:.9,sy:.5},12,30,50)}   /* 長邊沿圓周（切線方向）排成一圈 */
   P('MB1',{X:cx-.2,Y:cy+.15,rot:.7,s:.5,sy:.18},12,40,90);P('MB1',{X:cx+.3,Y:cy-.2,rot:2.4,s:.46,sy:.16},12,40,90)}   /* 郵袋實際約 0.45 m 寬，壓扁成原本高度的三分之一 */
  // 梅朵原巡守哨 (260,330)：沿用 A18 哨台＋營火＋長凳
  {if(g.A18)placeM(g.A18,{X:260,Y:330,rot:face(300,300,260,330),h:7.2,cg:await cgrid('A18'),col:.8});
@@ -1877,7 +1877,7 @@ async function act1Models(){try{
    for(let i=0;i<n;i++){if(k===1&&(i===Math.floor(n/2)||i===Math.floor(n/2)-1))continue;const t=(i+.5)/n,X=ax+(bx-ax)*t,Y=ay+(by-ay)*t;
     if(blocked(X,Y,gridH(X,Y)))continue;const r=P('FN1',{X,Y,rot,s:sl/1.9,col:null},15,45,150);if(r){n0++;colBox(X,Y,rot,sl/2,.12,r.top)}}}
   const HB=[[192,420,.3],[193.5,421,.4],[192.7,420.5,.35,1],[214,438,1.9],[220,424,.8],[201,441,2.6],[224,436,1.3]];
-  for(const[X,Y,a,up]of HB){const r=P('HB1',{X,Y,rot:a,s:.68,y:up?gridH(X,Y)+.42:undefined,col:null},15,40,110);if(r&&!up)colCircle(X,Y,.55,r.top)}
+  for(const[X,Y,a,up]of HB){const r=P('HB1',{X,Y,rot:a,s:.68,y:up?gridH(X,Y)+.42:undefined,col:null},15,30,60);   /* 乾草捆草絲減不下面（約 4.5 萬面），60 m 外不畫 */if(r&&!up)colCircle(X,Y,.55,r.top)}
   for(const[X,Y]of[[206,428],[188,440]]){const r=P('SC1',{X,Y,rot:face(240,430,X,Y),h:2.3,col:null},20,60,150);if(r)colCircle(X,Y,.25,r.top)}
   console.log('act1 models ok fence',n0)}
 }catch(e){console.log('act1 fail',e.message)}}
