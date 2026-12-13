@@ -646,7 +646,7 @@ function buildObjects(){
   box(565,255,y+19,10,10,3,mats.white);glow(565,255,y+21,7,0x9fe0ff);colBox(565,255,0,4.5,4.5,99);}})}
  // 城東橋、南橋、貝洛池北橋、碼頭
  bridge(626,262,692,262,7,1.2);bridge(540,130,540,172,6,1.5);bridge(552,852,604,852,5,5.4);
- {const t=gridH(626,228)+.2;deck(632,212,650,212,8,t,t);deck(632,236,650,236,8,t,t);for(let y=208;y<=240;y+=8)for(const x of[634,642,650])cyl(x,y,-2.5,.25,t+2.5,mats.pole)}
+ {const t=gridH(626,228)+.2;DKSEG.push([632,212,650,212,8,t,deck(632,212,650,212,8,t,t)]);DKSEG.push([632,236,650,236,8,t,deck(632,236,650,236,8,t,t)]);for(let y=208;y<=240;y+=8)for(const x of[634,642,650])PLSEG.push([x,y,-2.5,t,cyl(x,y,-2.5,.25,t+2.5,mats.pole)])}
  // 艾柏水門（牆頂＝SC1 維修通道，兩端有階梯）
  {const top=Math.max(gridH(612,592),gridH(692,592),6)+.3;for(let x=626;x<=678;x+=6.5){const b=gridH(x,592)-1.5;box(x,592,b,6,9,top-b,mats.stone);colBox(x,592,0,3,4.5,top)}
   deck(622,592,682,592,4.5,top,top,mats.stone);rampUp(604,592,622,592,top,4);rampUp(700,592,682,592,top,4);
@@ -1778,6 +1778,9 @@ async function towerModels(){try{
 // 12-13 木橋段模型 BR1（美術第四件）：模型長 1.902、寬 1.194（z ±0.597）、橋面頂 y −0.185，放大 2 倍（一段約 3.8 m、扶手離橋面約 1.2 m）。
 //   橋寬不同：只拉寬橋面中段（|z|<0.28，只有木板），兩側扶手、柱子、縱梁維持原尺寸往外平移，木板沿長邊拉長不會變形。
 //   每座橋切成整數段沿橋面排（含坡度），三級各一個 InstancedMesh（同寬度的橋共用），跟城牆共用遠近切換。模型載好才藏程式橋面、扶手、柱子；走路與碰撞不變。
+// 12-14 模組模型（橋、碼頭…）跟建築用同一套材質：Phong 不反光、貼圖當線性（原本用 Standard＋sRGB，顏色會偏紅偏飽和）
+function mPhong(s){const m=new THREE.MeshPhongMaterial({map:s.map,specular:0x000000,shininess:0});if(s.normalMap){m.normalMap=s.normalMap;m.normalScale.set(1,1)}
+ for(const t of[m.map,m.normalMap])if(t){t.encoding=THREE.LinearEncoding;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true}return m}
 function bridgeGeo(g,loc,width,K){const a=g.attributes.position,ar=a.isInterleavedBufferAttribute?a.data.array:a.array,st=a.isInterleavedBufferAttribute?a.data.stride:a.itemSize,of=a.isInterleavedBufferAttribute?a.offset:0;
  const k=!a.normalized?1:ar instanceof Int16Array?1/32767:ar instanceof Uint16Array?1/65535:ar instanceof Int8Array?1/127:ar instanceof Uint8Array?1/255:1;
  const n=a.count,o=new Float32Array(n*3),v=new THREE.Vector3(),ZI=.28,ZO=.597,hw=width/2/K,sw=Math.max(1,(hw-(ZO-ZI))/ZI);
@@ -1787,7 +1790,7 @@ function bridgeGeo(g,loc,width,K){const a=g.attributes.position,ar=a.isInterleav
  const nm=g.attributes.normal;if(nm&&!nm.normalized&&!(nm.array instanceof Float32Array))G.computeVertexNormals();return G}
 async function bridgeModels(){try{if(!BRSEG.length)return;
  const gls=await Promise.all(['BR1n','BR1','BR1f'].map(k=>loadGLB('m/'+k+'.json')));
- const lv=gls.map(gl=>{let me=null;gl.scene.traverse(o=>{if(o.isMesh&&!me)me=o});gl.scene.updateMatrixWorld(true);me.material.color.setRGB(.82,.76,.72);/* Meshy 木頭比地圖其他木造偏橘，壓暗一點 */return{g:me.geometry,mat:me.material,loc:me.matrixWorld.clone()}});
+ const lv=gls.map(gl=>{let me=null;gl.scene.traverse(o=>{if(o.isMesh&&!me)me=o});gl.scene.updateMatrixWorld(true);return{g:me.geometry,mat:mPhong(me.material),loc:me.matrixWorld.clone()}});
  const K=2,LEN=1.902,TOP=-.185,UP=new THREE.Vector3(0,1,0),byW={};
  for(const[ax,ay,bx,by,width,ta,tb,pr]of BRSEG){const l=Math.hypot(bx-ax,by-ay),n=Math.max(1,Math.round(Math.hypot(l,tb-ta)/(LEN*K)));
   const A=E(ax,ay,ta),B=E(bx,by,tb),xa=B.clone().sub(A).normalize(),za=new THREE.Vector3().crossVectors(xa,UP).normalize(),ya=new THREE.Vector3().crossVectors(za,xa);
@@ -1795,8 +1798,39 @@ async function bridgeModels(){try{if(!BRSEG.length)return;
   for(let i=0;i<n;i++){const t=(i+.5)/n,X=ax+(bx-ax)*t,Y=ay+(by-ay)*t,h=ta+(tb-ta)*t;const P=E(X,Y,h).add(ya.clone().multiplyScalar(-TOP*K));
    W.push({X,Y,M:new THREE.Matrix4().compose(P,q,new THREE.Vector3(Math.hypot(l,tb-ta)/n/LEN,K,K))})}
   pr.forEach(m=>m&&(m.visible=false))}
- const I=new THREE.Matrix4();BRM=Object.entries(byW).map(([w,segs])=>{const ims=lv.map((L,k)=>{const im=new THREE.InstancedMesh(bridgeGeo(L.g,L.loc,+w,K),L.mat,segs.length);im.count=0;im.frustumCulled=false;im.castShadow=k<2;im.receiveShadow=true;im.userData.loc=I;scene.add(im);return im});return{segs,ims,last:null}});
+ const I=new THREE.Matrix4();BRM.push(...Object.entries(byW).map(([w,segs])=>{const ims=lv.map((L,k)=>{const im=new THREE.InstancedMesh(bridgeGeo(L.g,L.loc,+w,K),L.mat,segs.length);im.count=0;im.frustumCulled=false;im.castShadow=k<2;im.receiveShadow=true;im.userData.loc=I;scene.add(im);return im});return{segs,ims,last:null}}));
  wallLOD(true);console.log('bridge models ok',BRSEG.length,Object.keys(byW).join(','))}catch(e){console.log('bridge model fail',e.message)}}
+
+// 12-14 碼頭木板段模型 DK1（美術第 4a 件）：模型 x 寬 1.821（木板沿 x）、z 長 1.904（縱梁沿 z）、頂面 y 0.183、厚 0.36。
+//   碼頭沿長邊切成約 2.6 m 的正方形格子鋪滿（木板橫向、縱梁沿碼頭伸出方向），高度壓成 0.65 倍（美術圖木板太厚）。
+//   三級 InstancedMesh、跟城牆共用遠近切換。模型載好才藏程式橋面；走路不變。木樁（4b）之後換。
+const DKSEG=[];
+async function dockModels(){try{if(!DKSEG.length)return;
+ const gls=await Promise.all(['DK1n','DK1','DK1f'].map(k=>loadGLB('m/'+k+'.json')));
+ const lv=gls.map(gl=>{let me=null;gl.scene.traverse(o=>{if(o.isMesh&&!me)me=o});gl.scene.updateMatrixWorld(true);return{g:me.geometry,mat:mPhong(me.material),loc:me.matrixWorld.clone()}});
+ const MX=1.821,MZ=1.904,TOP=.183,T=2.6,UP=new THREE.Vector3(0,1,0),segs=[];
+ for(const[ax,ay,bx,by,wid,t,pm]of DKSEG){const len=Math.hypot(bx-ax,by-ay),a=Math.atan2(by-ay,bx-ax),nL=Math.max(1,Math.round(len/T)),nW=Math.max(1,Math.round(wid/T));
+  const sl=len/nL,sw=wid/nW,kz=sl/MZ,kx=sw/MX,ky=(kz+kx)/2*.65,q=new THREE.Quaternion().setFromAxisAngle(UP,Math.PI/2+a),ux=Math.cos(a),uy=Math.sin(a);
+  for(let i=0;i<nL;i++)for(let j=0;j<nW;j++){const u=-len/2+(i+.5)*sl,v=-wid/2+(j+.5)*sw,X=(ax+bx)/2+ux*u-uy*v,Y=(ay+by)/2+uy*u+ux*v;
+   segs.push({X,Y,M:new THREE.Matrix4().compose(E(X,Y,t-TOP*ky),q,new THREE.Vector3(kx,ky,kz))})}
+  if(pm)pm.visible=false}
+ const ims=lv.map((L,k)=>{const im=new THREE.InstancedMesh(L.g,L.mat,segs.length);im.count=0;im.frustumCulled=false;im.castShadow=k<2;im.receiveShadow=true;im.userData.loc=L.loc;scene.add(im);return im});
+ BRM.push({segs,ims,last:null});wallLOD(true);console.log('dock models ok',segs.length)}catch(e){console.log('dock model fail',e.message)}}
+
+// 12-14 碼頭木樁模型 PL1（美術第 4b 件）：模型高 1.9（y −0.952～0.951）、直徑約 0.45；鐵箍和頂面在 y 0.4 以上。
+//   木樁要從水底插到碼頭面，比模型高很多：y 0.4 以上（鐵箍、頂面）維持原比例，以下只往下拉長（木紋是直的，拉長看不出來）。
+const PLSEG=[];
+function pileGeo(g,loc,H,K){const a=g.attributes.position,ar=a.isInterleavedBufferAttribute?a.data.array:a.array,st=a.isInterleavedBufferAttribute?a.data.stride:a.itemSize,of=a.isInterleavedBufferAttribute?a.offset:0;
+ const k=!a.normalized?1:ar instanceof Int16Array?1/32767:ar instanceof Uint16Array?1/65535:ar instanceof Int8Array?1/127:ar instanceof Uint8Array?1/255:1;
+ const n=a.count,o=new Float32Array(n*3),v=new THREE.Vector3(),Y0=.4,TOP=.951,BOT=-.952,h=H/K,sy=(h-(TOP-Y0))/(Y0-BOT);
+ for(let i=0;i<n;i++){v.set(ar[i*st+of]*k,ar[i*st+of+1]*k,ar[i*st+of+2]*k);if(a.normalized)v.set(Math.max(-1,v.x),Math.max(-1,v.y),Math.max(-1,v.z));v.applyMatrix4(loc);
+  o[i*3]=v.x;o[i*3+1]=v.y>=Y0?v.y-TOP:(Y0-TOP)-(Y0-v.y)*sy;o[i*3+2]=v.z}
+ const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(o,3));for(const nm in g.attributes)if(nm!=='position')G.setAttribute(nm,g.attributes[nm]);G.setIndex(g.index);return G}
+async function pileModels(){try{if(!PLSEG.length)return;const gl=await loadGLB('m/PL1.json');let me=null;gl.scene.traverse(o=>{if(o.isMesh&&!me)me=o});gl.scene.updateMatrixWorld(true);
+ const K=.5/.45,byH={};for(const[x,y,b,t,pm]of PLSEG){const H=Math.round((t+.5-b)*10)/10;(byH[H]||(byH[H]=[])).push([x,y,t+.5]);/* 頂端高出碼頭面 0.5 m，鐵箍露在外面 */if(pm)pm.visible=false}
+ const mat=mPhong(me.material);for(const H in byH){const L=byH[H],im=new THREE.InstancedMesh(pileGeo(me.geometry,me.matrixWorld,+H,K),mat,L.length);im.frustumCulled=false;im.castShadow=true;im.receiveShadow=true;
+  L.forEach(([x,y,t],i)=>im.setMatrixAt(i,new THREE.Matrix4().compose(E(x,y,t),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),(x*7.3+y*3.1)%6.28),new THREE.Vector3(K,K,K))));scene.add(im)}
+ console.log('pile models ok',PLSEG.length)}catch(e){console.log('pile model fail',e.message)}}
 async function wallModels(){try{
  const gls=await Promise.all(['WL1n','WL1','WL1f'].map(k=>loadGLB('m/'+k+'.json')));
  const lv=gls.map(gl=>{let me=null;gl.scene.traverse(o=>{if(o.isMesh&&!me)me=o});gl.scene.updateMatrixWorld(true);return{g:me.geometry,mat:me.material,loc:me.matrixWorld.clone()}});
@@ -2299,7 +2333,7 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,230,160,1)');g.addColorStop(.3,'rgba(255,190,80,.6)');g.addColorStop(1,'rgba(255,170,60,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
  msg('載入地表貼圖…');await loadGroundTex();msg('計算地形高度與地表…');await wait();buildTerrain();buildFarMountains();
  msg('鋪水面、蓋城鎮與橋…');await wait();buildWater();buildObjects();buildLilies();autoBridges(ROUTES.ring.P);autoBridges(ROUTES.fall.P);
- msg('載入建築模型…');wallModels();towerModels();bridgeModels();await placeModels((d,n)=>{const e=document.getElementById('lmsg');if(e)e.textContent='載入建築模型 '+d+'／'+n;const b=document.getElementById('lprog');if(b)b.style.width=(48+30*d/n)+'%'});
+ msg('載入建築模型…');wallModels();towerModels();bridgeModels();dockModels();pileModels();await placeModels((d,n)=>{const e=document.getElementById('lmsg');if(e)e.textContent='載入建築模型 '+d+'／'+n;const b=document.getElementById('lprog');if(b)b.style.width=(48+30*d/n)+'%'});
  msg('鋪城鎮地面、種花草…');await wait();try{buildTown();buildPlants()}catch(e){console.log('town fail',e.message)}for(const f of LATE)f();
  msg('種樹、放石頭與草…');await wait();placeTrees();initTreeMeshes();buildRocks();placeCover();buildReeds();buildGrass();buildRoutes();buildLabels();buildMinimap();
  teleport(P.X,P.Y);setTide('mid',true);updTrees();updGrass();{const SC=staticCands();setTimeout(()=>{try{mergeStatic(SC)}catch(e){console.log('merge fail',e.message)}},3000)}{const L=document.getElementById('load');document.getElementById('lprog').style.width='100%';document.getElementById('lmsg').textContent='完成';setTimeout(()=>{L.classList.add('out');setTimeout(()=>L.remove(),700)},350)}
