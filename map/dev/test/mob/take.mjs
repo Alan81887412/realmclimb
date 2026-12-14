@@ -55,7 +55,7 @@ export function takes(T, r, s) {
       total = 0
     }
     let v = take.speed,
-      h = 0,
+      h = take.h || 0,
       label = take.name
     if (M) {
       const next = dist * Math.max(0, Math.min(1, (t - M.wind) / M.strike))
@@ -73,7 +73,8 @@ export function takes(T, r, s) {
     r.root.position.x += Math.sin(h) * v * dt
     r.root.position.z += Math.cos(h) * v * dt
     total += v * dt
-    const states = player.update(dt, v * dt, M, t)
+    if (take.ha) r.root.position.y = take.ha(r.root.position.x, r.root.position.z)
+    const states = player.update(dt, v * dt, M, t, take.ha)
     return { t, v, h, total, states, label }
   }
   return { list, step }

@@ -330,7 +330,7 @@ export function meshContacts(T, r) {
     const excess = dir.length() - l - m + 0.004
     if (excess > 0) {
       const scale = r.root.scale.x
-      const shift = Math.min(excess, Math.max(0, (f.front ? 0.1 : 0.07) - f.slide))
+      const shift = Math.min(excess, Math.max(0, (f.front ? 0.1 : 0.07) + f.allowance - f.slide))
       f.slide += shift
       f.hip.position.addScaledVector(
         v.copy(dir).normalize().applyQuaternion(f.hip.parent.getWorldQuaternion(parent).invert()),
@@ -355,11 +355,18 @@ export function meshContacts(T, r) {
     aim(f.knee, pos(f.link, c).sub(pos(f.knee, b)), dir.multiplyScalar(d).sub(elbow))
   }
   // 迭代以實際蒙皮掌墊回授；僅轉動骨頭，骨長固定。
-  function place(f, target, angle, link) {
+  function place(f, target, angle, link, st, terrain) {
+    f.allowance = terrain ? st.allowance : 0
     f.slide = 0
     for (let j = 0; j < 6; j++) {
-      if (f.link !== f.wrist) orient(f.link, q.setFromAxisAngle(axis, link))
-      orient(f.wrist, q.setFromAxisAngle(axis, angle))
+      if (f.link !== f.wrist) {
+        q.setFromAxisAngle(axis, link)
+        if (terrain) q.premultiply(st.tilt)
+        orient(f.link, q)
+      }
+      q.setFromAxisAngle(axis, terrain ? angle + st.pitch : angle)
+      if (terrain) q.premultiply(st.tilt)
+      orient(f.wrist, q)
       orient(f.toe, q)
       if (j === 5) return
       let low = Infinity
@@ -367,7 +374,14 @@ export function meshContacts(T, r) {
       for (let k = 0; k < f.probes.length; k++) {
         r.vertex(f.probes[k], v)
         delta.add(v)
-        low = Math.min(low, v.y)
+        let gap = v.y
+        // 一般坡面以局部切面計算。階緣兩邊高度不連續，承重時再逐探點確認。
+        if (terrain) {
+          if (st.edge) {
+            if (st.locked) gap -= terrain.sample(v.x, v.z) - st.floor
+          } else gap -= (v.x - target.x) * st.gx + (v.z - target.z) * st.gz
+        }
+        low = Math.min(low, gap)
       }
       delta.divideScalar(f.probes.length)
       delta.y = low
@@ -377,9 +391,10 @@ export function meshContacts(T, r) {
     }
   }
 
-  return function contact(state, target, angle, link, lock, dx, dz, cs, sn) {
+  return function contact(state, target, angle, link, lock, dx, dz, cs, sn, terrain) {
     const p = state.anchor
     if (lock) {
+      if (terrain && !state.locked) terrain.landing(target)
       if (!state.locked) p.set(dx + cs * target.x + sn * target.z, 0, dz - sn * target.x + cs * target.z)
       const x = p.x - dx,
         z = p.z - dz
@@ -387,6 +402,7 @@ export function meshContacts(T, r) {
       target.z = x * sn + z * cs
     }
     state.locked = lock
-    place(state.f, target, angle, link)
+    if (terrain) terrain.pad(state, target, lock)
+    place(state.f, target, angle, link, state, terrain)
   }
 }

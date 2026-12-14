@@ -12,13 +12,14 @@ def render(p):
         if os.getenv("SPECIES", s) != s:
             continue
         for mode, title, n in [
+            ("T", "坡地雙視角", 420),
             ("D", "完整移動", 600),
             ("E", "衝撞旋身與後蹬" if s == "boar" else "低撲飛撲與爪擊", 0),
             ("F", "前肢彎折修正", 139),
             ("G", "頭部自穿檢查", 139),
             ("H", "奔跑重拍", 201),
         ]:
-            if sys.argv[1:] and mode not in sys.argv[1:]:
+            if mode not in (sys.argv[1:] or "DEFGH"):
                 continue
             label = name + mode + "_" + title
             p.evaluate("a=>window.plan=a", dict(s=s, mode=mode, title=label))
@@ -68,9 +69,9 @@ if __name__ == "__main__":
         run(wolf_check)
         raise SystemExit(0)
     if os.getenv("SPECIES", "boar") not in ("boar", "lynx") or any(
-        k not in list("DEFGH") for k in sys.argv[1:]
+        k not in list("DEFGHT") for k in sys.argv[1:]
     ):
-        raise SystemExit("指定 SPECIES=boar 或 lynx，影片代號為 D E F G H")
+        raise SystemExit("指定 SPECIES=boar 或 lynx，影片代號為 D E F G H T")
     if os.getenv("MESA"):
         mesa()
     else:
