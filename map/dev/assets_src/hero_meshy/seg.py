@@ -32,7 +32,7 @@ SEGS = {
  # 第二輪（12-14 晚）：待機、閃避、格擋、受擊、死亡；看 studio 側面總覽選段
  'MH_IDLE0': ('H_Idle_11', 0.0, 1.8667),            # 平常待機（取代 Idle）
  'MH_ROLL': ('H_Roll_Dodge_3', 0.10, 1.25),          # 前滾翻（取代 Dodge_Forward）；Roll_Dodge 是空翻，不用
- 'MH_STEP': ('H_Stand_Dodge', 0.10, 1.00),           # 原地側閃（取代 Dodge_Left/Right）
+ 'MH_STEP': ('H_Stand_Dodge', 0.12, 0.80),           # 原地側閃（取代 Dodge_Left/Right）；只取傾身到回正（0.3 秒播完約 1.9 倍，原 0.10–1.00 要 2.55 倍）
  'MH_BACK': ('H_Sword_Parry_Backward_2', 0.0, 0.5333), # 持劍後跳（取代 Dodge_Backward）
  'MH_BLOCK': ('H_Sword_Parry', 0.0, 1.8333),         # 舉劍格擋（取代 Sword_Block，上半身拿去做 U_Block）
  'MH_BLOCKHIT': ('H_Sword_Parry_Backward', 0.0, 1.3333), # 格擋受擊（取代 Sword_BlockHit）
