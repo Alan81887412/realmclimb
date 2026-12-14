@@ -15,6 +15,16 @@ const M1H={
  sprint:at('躍斬','1H_Melee_Attack_Chop',.62,.32,24,3.6,1.05,0,12,'h',{lunge:5,hop:.9,heavy:1}),
  dodge:at('翻身斬','1H_Melee_Attack_Slice_Horizontal',.34,.12,15,3.3,1.35,3,8,'r',{crit:2.5}),
  back:at('突進刺','1H_Melee_Attack_Stab',.5,.24,20,3.9,.6,0,10,'t',{lunge:5.5})};
+// 12-14 主角 Meshy 動作（共同決議 2、5）：輕三連、蓄力重劈、踢擊改用 Meshy 片段（c/hero_meshy.json）。只在創角男性身體載到片段時生效，?oldmh 關閉。
+//   三連擊候選：?hc=A（預設，三連擊原片切三段）、B（武器連擊2切三段）、C（右斬＋左斬＋蓄力上斬），給製作人在遊戲裡比較。
+//   時間（命中／可接下一招／結束）照共同決議第 5 條：斜斬 0.22／0.39／0.44、橫斬 0.20／0.38／0.42、直劈 0.30／—／0.64、蓄力重劈放開後 0.24／—／0.66。
+const MHSET={A:{c:['MH_A1','MH_A2','MH_A3'],fx:['l','r','r']},B:{c:['MH_B1','MH_B2','MH_B3'],fx:['h','r','h']},C:{c:['MH_C1','MH_C2','MH_C3'],fx:['r','l','h']}};
+const MHT=[[.22,.39,.44],[.20,.38,.42],[.30,0,.64]];
+const MH0=[...M1H.light,M1H.heavy,M1H.a2].map(A=>({A,o:{clip:A.clip,fx:A.fx,hit:A.hit,dur:A.dur,chain:A.chain}}));
+function mhApply(){if(!heroActs.MH_A1){if(M1H.mh){for(const r of MH0)Object.assign(r.A,r.o);M1H.mh=null}return}if(M1H.mh)return;   /* 換成沒有 Meshy 片段的身體（女性、舊測試身體）時還原 */
+ const q=(location.search.match(/[?&]hc=([ABC])/)||[])[1]||'A',S=MHSET[q];
+ M1H.light.forEach((A,i)=>{A.clip=S.c[i];A.fx=S.fx[i];A.hit=MHT[i][0];A.chain=MHT[i][1];A.dur=MHT[i][2];HCLIP[S.c[i]]=[.22,.2,.3][i]});
+ Object.assign(M1H.heavy,{clip:'MH_HV',hit:.24,dur:.66});HCLIP.MH_HV=.6;M1H.a2.clip='MH_KICK';HCLIP.MH_KICK=.39;M1H.mh=q;console.log('hero meshy',q)}
 const CMOVE=Object.assign({},M1H.back,{name:'反擊',stag:7,cost:5,cmove:1,lunge:5.5,heavy:1});
 const COMBO_WIN=.6,CHARGE={hold:.24,min:.3,max:2.6,move:.45},SPRINT={atk:.3},COUNTER={win:1.2};
 const DODGES={roll:{name:'翻滾',clip:'Dodge_Forward',dur:.56,dist:6.2,iframe:.38,cost:24,win:.35},step:{name:'快閃',clip:'Dodge_Left',dur:.3,dist:3.6,iframe:.2,cost:14,win:.45},back:{name:'後撤步',clip:'Dodge_Backward',dur:.36,dist:4.4,iframe:.16,cost:12,win:.45}};
@@ -81,7 +91,7 @@ function sw1Load(){return SW1P||(SW1P=loadGLB('m/SW1.json').then(gl=>{let m=null
  m.material.roughness=.5;m.material.metalness=0;return m}).catch(e=>{console.log('SW1 fail',e.message);return null}))}
 function sw1Apply(g){sw1Load().then(m=>{if(!m||!g.parent)return;const c=m.clone();/* 模型的位置是整數壓縮過的，解壓用的縮放、位移在節點上：要乘上去，不能蓋掉 */c.scale.copy(m.scale).multiplyScalar(SW1K);c.position.copy(m.position).multiplyScalar(SW1K);c.position.y-=SW1GRIP*SW1K;c.castShadow=true;c.frustumCulled=false;
  c.material=m.material.clone();while(g.children.length)g.remove(g.children[0]);g.add(c);g.userData.tipY=(.951-SW1GRIP)*SW1K;g.userData.baseY=(-.308-SW1GRIP)*SW1K+.02;CB.bem0=null})}
-function cbHeroReady(root){let h=null;root.traverse(o=>{if(o.isBone&&/RightHand$/.test(o.name)&&!h)h=o});if(!h){console.log('combat: no hand');return}
+function cbHeroReady(root){mhApply();let h=null;root.traverse(o=>{if(o.isBone&&/RightHand$/.test(o.name)&&!h)h=o});if(!h){console.log('combat: no hand');return}
  const sw=makeSword();sw.rotation.set(Math.PI/2,0,0);root.updateMatrixWorld(true);const ws=h.getWorldScale(new THREE.Vector3()),hs=hero.getWorldScale(new THREE.Vector3());
  // 劍在世界的長度固定（全長約 0.92 m，比照動作實驗室），手骨縮放抵消掉；握把中心在掌心前 0.08 m
  sw.scale.set(hs.x/ws.x,hs.y/ws.y,hs.z/ws.z);sw.position.set(0,.08*hs.y/ws.y,.02*hs.z/ws.z);if(typeof HANDC!=='undefined'&&HANDC){const qi=HANDC.clone().invert();sw.quaternion.premultiply(qi);sw.position.applyQuaternion(qi)}   /* 12-14 創角身體手骨方向不同：反轉回原本設計的劍角度 */CB.handWS=ws.x;h.add(sw);CB.sword=sw;heroHandSword=h;sw1Apply(sw)}
@@ -186,8 +196,8 @@ let LMV=null;function lockMove(){const md=moveDir();let n='Sword_Idle',ts=1;if(m
 // ---------- 主角動作（招式時間對齊：片段裡劍經過正前方的那一格＝招式的 hit） ----------
 // ---------- 戰鬥中邊擋邊走、邊蓄邊走：上半身用格擋／蓄力姿勢，下半身用走路方向的片段（原本是整個人滑著走） ----------
 const LOWER=/(Hips|UpLeg|Leg|Foot|ToeBase)\./;let SPL=null,SPLM=null;/* 12-13 換主角模型（創角角色）後要重建：記住是哪個 mixer 建的 */
-function splitInit(){if((SPL&&SPLM===heroMix)||!heroMix||!heroActs.Sword_Block)return;const mk=(src,name,low)=>{const a=heroActs[src];if(!a)return null;const c=a.getClip();const tr=c.tracks.filter(t=>LOWER.test(t.name)===low);return heroMix.clipAction(new THREE.AnimationClip(name,c.duration,tr))};
- SPLM=heroMix;SPL={U_Block:mk('Sword_Block','U_Block',false),U_Chop:mk('1H_Melee_Attack_Chop','U_Chop',false),L_Stand:mk('Sword_Block','L_Stand',true),L_f:mk('Running_A','L_f',true),L_b:mk('Walking_Backwards','L_b',true),L_l:mk('Running_Strafe_Left','L_l',true),L_r:mk('Running_Strafe_Right','L_r',true),cur:null,leg:null}}
+function splitInit(){if((SPL&&SPLM===heroMix&&SPL.hc===M1H.heavy.clip)||!heroMix||!heroActs.Sword_Block)return;   /* 12-14 蓄力上半身用重劈的同一個片段（Meshy 或舊），換片段就重建（Codex PR#12） */const mk=(src,name,low)=>{const a=heroActs[src];if(!a)return null;const c=a.getClip();const tr=c.tracks.filter(t=>LOWER.test(t.name)===low);return heroMix.clipAction(new THREE.AnimationClip(name,c.duration,tr))};
+ SPLM=heroMix;SPL={U_Block:mk('Sword_Block','U_Block',false),U_Chop:mk(M1H.heavy.clip,'U_Chop',false),hc:M1H.heavy.clip,L_Stand:mk('Sword_Block','L_Stand',true),L_f:mk('Running_A','L_f',true),L_b:mk('Walking_Backwards','L_b',true),L_l:mk('Running_Strafe_Left','L_l',true),L_r:mk('Running_Strafe_Right','L_r',true),cur:null,leg:null}}
 function splitOff(fd=.1){if(!SPL||!SPL.cur)return;for(const k in SPL){const a=SPL[k];if(a&&a.isScheduled&&a.isScheduled())a.fadeOut(fd)}SPL.cur=null;SPL.leg=null}   /* 12-14 Codex 任務 7 重現：蓄力時上半身用 timeScale 0 定格，isRunning() 會是 false，原本不會被淡出，放開後上半身一直殘留蓄力姿勢；改用 isScheduled() */
 function splitPose(upper,time,fd=.1){splitInit();if(!SPL)return;if(SPL.cur!==upper){const prev=heroActs[heroCur];if(prev)prev.fadeOut(fd);if(SPL.cur&&SPL[SPL.cur])SPL[SPL.cur].fadeOut(fd);const a=SPL[upper];a.reset();a.setLoop(THREE.LoopRepeat);a.fadeIn(fd).play();SPL.cur=upper;heroCur='__split'}
  const a=SPL[upper];if(time!==undefined){a.timeScale=0;a.time=time}else a.timeScale=1;
@@ -285,7 +295,7 @@ function stepAtk(dt){const a=CB.atk,A=a.A;a.t+=dt;const t=a.t;
   if(A.fx==='t')spear(P.X+fx*.6,P.Y+fy*.6,P.y+1.0,P.head,A.range,heavy?0xffd27a:0xe8f4ff,1);else cresc(P.X+fx*.35,P.Y+fy*.35,P.y+(A.fx==='h'?.9:1.0),P.head,roll,A.range*.62,heavy?0xffd27a:0xdff0ff,.16,heavy?.85:.6,true)}
  if(!CB.swingSnd&&t>a.hit-.06){CB.swingSnd=true;sfx(A.heavy||A.fx==='h'||A.fx==='s'?'swingH':A.fx==='p'?'dodge':'swing')}
  if(!a.done&&t>=a.hit){a.done=true;meleeHit(a)}
- if(t>=a.dur)endAttack();
+ if(t>=a.dur||(A.chain&&a.done&&CB.queued==='L'&&t>=A.chain))endAttack();   /* 12-14 共同決議 5：輕攻擊在 chain 秒就能接下一刀 */
  return{lock:true,anim:true}}
 function stepDodge(dt){const d=CB.dodge,G=d.G,e=u=>1-Math.pow(1-u,2.2);if(d.t<G.dur*.7&&Math.random()<.35)dust(E(P.X,P.Y,gridH(P.X,P.Y)+.12),1,.25,.9,.45,0xb0a080,1,.4);const u0=Math.min(1,d.t/G.dur);d.t+=dt;const u1=Math.min(1,d.t/G.dur);const s=(e(u1)-e(u0))*G.dist;
  tryMoveSwept(P.X+Math.sin(d.dir)*s,P.Y+Math.cos(d.dir)*s);

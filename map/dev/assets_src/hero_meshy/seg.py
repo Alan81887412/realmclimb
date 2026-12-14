@@ -1,0 +1,70 @@
+# 主角 Meshy 片段切段：從 hero_meshy_all.json（g2c.py 轉出的 42 段，Meshy 1 m 尺度）切出遊戲用的招式段
+# 用法：python3 seg.py 來源.json 輸出.json
+# - 只留髖部位置與各骨旋轉（其他骨頭的位置軌是 1 m 尺度，會把創角身體縮小，丟掉，用身體自己的靜止長度）
+# - 髖部水平：扣掉段首位置與首尾淨位移（段首段尾都回到角色原點，接下一段不跳），保留中間的晃動；位移交給遊戲的 step
+# - 髖部高度：原值（Meshy 尺度），遊戲載入時乘「身體髖高 ÷ 0.4316」
+# - 每段要有自己的 uuid：three.js 的 mixer 用 uuid 快取動作，沒有 uuid 會全部拿到同一個動作
+# - 30 fps 重新取樣，旋轉用球面插值
+import json, sys, math
+SRC, OUT = sys.argv[1], sys.argv[2]
+J = json.load(open(SRC))
+FPS = 30
+# 名稱: (來源片段, 起, 迄, 命中點=段內秒數)；命中點由右手速度峰值量出（pre.js）
+SEGS = {
+ # 甲：三連擊原片切三段（命中 0.75、1.50、2.22）
+ 'MH_A1': ('H_Triple_Combo_Attack', 0.53, 1.03),
+ 'MH_A2': ('H_Triple_Combo_Attack', 1.30, 1.78),
+ 'MH_A3': ('H_Triple_Combo_Attack', 1.92, 2.65),
+ # 乙：武器連擊 2 切三段（命中 1.10、1.97、3.00）
+ 'MH_B1': ('H_Weapon_Combo_2', 0.88, 1.38),
+ 'MH_B2': ('H_Weapon_Combo_2', 1.77, 2.25),
+ 'MH_B3': ('H_Weapon_Combo_2', 2.70, 3.43),
+ # 丙：右手揮斬＋左斬＋蓄力上斬（命中 0.50、0.75、1.02）
+ 'MH_C1': ('H_Right_Hand_Sword_Slash', 0.28, 0.78),
+ 'MH_C2': ('H_Left_Slash', 0.55, 1.03),
+ 'MH_C3': ('H_Charged_Upward_Slash', 0.72, 1.45),
+ # 蓄力重劈：蓄力斬（命中 1.15）
+ 'MH_HV': ('H_Charged_Slash', 0.55, 1.68),
+ # 踢擊：腿最高在 0.84（右手速度峰值 0.57 不準，看畫面定）
+ 'MH_KICK': ('H_Simple_Kick', 0.45, 1.30),
+ # 戰鬥待機（取代舊 Sword_Idle）
+ 'MH_IDLE': ('H_Combat_Stance', 0.0, 1.6667),
+}
+def sample_vec(t, times, vals, n):
+    if t <= times[0]: return vals[0:n]
+    if t >= times[-1]: return vals[(len(times)-1)*n:len(times)*n]
+    lo, hi = 0, len(times)-1
+    while hi-lo > 1:
+        m = (lo+hi)//2
+        if times[m] <= t: lo = m
+        else: hi = m
+    u = (t-times[lo])/(times[hi]-times[lo])
+    a, b = vals[lo*n:lo*n+n], vals[hi*n:hi*n+n]
+    if n == 4:
+        d = sum(x*y for x, y in zip(a, b))
+        if d < 0: b = [-x for x in b]; d = -d
+        if d > .9995: r = [x+(y-x)*u for x, y in zip(a, b)]
+        else:
+            th = math.acos(d); s = math.sin(th)
+            wa, wb = math.sin((1-u)*th)/s, math.sin(u*th)/s
+            r = [wa*x+wb*y for x, y in zip(a, b)]
+        l = math.sqrt(sum(x*x for x in r)); return [x/l for x in r]
+    return [x+(y-x)*u for x, y in zip(a, b)]
+out = {}
+for name, (src, t0, t1) in SEGS.items():
+    c = J[src]; N = round((t1-t0)*FPS); tr = []
+    for t in c['tracks']:
+        isq = t['name'].endswith('.quaternion')
+        if not isq and not t['name'].endswith('Hips.position'): continue
+        n = 4 if isq else 3; vals = []
+        for i in range(N+1):
+            vals += sample_vec(t0+(t1-t0)*i/N, t['times'], t['values'], n)
+        if not isq:
+            x0, z0 = vals[0], vals[2]; x1, z1 = vals[N*3], vals[N*3+2]
+            for i in range(N+1):
+                u = i/N
+                vals[i*3] -= x0+(x1-x0)*u; vals[i*3+2] -= z0+(z1-z0)*u
+        tr.append({'name': t['name'], 'type': t['type'], 'times': [round(i/FPS, 4) for i in range(N+1)], 'values': [round(v, 5) for v in vals]})
+    out[name] = {'name': name, 'uuid': 'mh-'+name, 'duration': round(N/FPS, 4), 'tracks': tr, 'blendMode': 2500}
+json.dump(out, open(OUT, 'w'), separators=(',', ':'))
+print(len(out), 'segments')
