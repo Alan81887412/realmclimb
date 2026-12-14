@@ -410,10 +410,12 @@ function locoAnim(m){const c=m.cb,v=m.va||0,run=c.anim===c.run;const n=v<.35?c.i
 //   改成初始化時每段移動片段取樣一次，記下「整段裡最低腳掌離地多少」當固定修正量，播放時依各片段權重加總往下放：騰空與起伏保留。
 const SNAP={},_pv=new THREE.Vector3(),_pm=new THREE.Vector3();
 function snapPrep(m){const c=m.cb,key=m.sp;if(SNAP[key])return SNAP[key];const out={};const root=m.g.children[0];const feet=[];const bones=[];root.traverse(o=>{if(o.isBone)bones.push(o)});
- m.g.updateMatrixWorld(true);const leaf=bones.filter(b=>!b.children.some(k=>k.isBone));leaf.sort((a,b)=>a.getWorldPosition(_pv).y-b.getWorldPosition(_pm).y);for(let i=0;i<Math.min(4,leaf.length);i++)feet.push(leaf[i]);
+ m.g.updateMatrixWorld(true);const leaf=bones.filter(b=>!b.children.some(k=>k.isBone));for(const b of leaf)if(/toe/i.test(b.name))feet.push(b);   /* 12-14 腳用名字找（rearToe／frontToe）：原本取靜止時最低的 4 個末端骨頭，會選到垂地的尾巴尖，貼地修正量算錯、狼整隻被往下拉 */
+ if(!feet.length){leaf.sort((a,b)=>a.getWorldPosition(_pv).y-b.getWorldPosition(_pm).y);for(let i=0;i<Math.min(2,leaf.length);i++)feet.push(leaf[i])}
  const mx=new THREE.AnimationMixer(root),y0=m.g.position.y;
  for(const n of[c.idle,c.trot,c.run,c.walk]){const a0=n&&m.acts[n];if(!a0||out[n]!==undefined)continue;const a=mx.clipAction(a0.getClip());a.play();const D=a0.getClip().duration;let mn=1e9;
-  for(let k=0;k<12;k++){mx.setTime(D*k/12);m.g.updateMatrixWorld(true);for(const f of feet)mn=Math.min(mn,f.getWorldPosition(_pv).y-y0)}a.stop();out[n]=Math.max(0,Math.min(.6,mn))}
+  for(let k=0;k<12;k++){mx.setTime(D*k/12);m.g.updateMatrixWorld(true);for(const f of feet)mn=Math.min(mn,f.getWorldPosition(_pv).y-y0)}a.stop();out[n]=mn}
+ const base=out[c.idle]!==undefined?out[c.idle]:0;for(const n in out)out[n]=Math.max(0,Math.min(.6,out[n]-base));   /* 以待機片段為基準：腳趾骨頭本來就比腳底高一點（灰狼約 7 cm），只修正「比待機時更高」的部分，不然整隻會被多拉下去 */
  mx.stopAllAction();mx.uncacheRoot(root);for(const k in m.acts)if(m.acts[k].isRunning())m.acts[k]._mixer.update(0);SNAP[key]=out;return out}
 function mobSnap(m){const c=m.cb;if(!c||c.lift>0||c.st==='dead')return 0;const S=c.snap||(c.snap=snapPrep(m));let s=0;for(const n in S){const a=m.acts[n];if(a&&a.isRunning())s+=S[n]*a.getEffectiveWeight()}return s}
 // 身體貼地：前後腳的地面高度差 → 身體前後傾；轉彎時往內側壓；撲擊時拋物線（c.lift）、起跳抬頭落地低頭（c.lp）
