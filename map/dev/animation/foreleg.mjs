@@ -1,7 +1,8 @@
+import { wolf } from './species.mjs'
 import { ease, wrap } from './timing.mjs'
 // 只壓縮落腳附近的後掃。以肩胛下方的掌心為中點，避免把片段的整體前移也縮掉。
 // 矢狀面內肩胛和上臂各負擔約一半水平位移；下臂局部旋轉不變、腕部抵消旋轉。
-export function foreleg(T) {
+export function foreleg(T, config = wolf.shoulder) {
   const axis = new T.Vector3(),
     forward = new T.Vector3(),
     delta = new T.Vector3(),
@@ -25,13 +26,14 @@ export function foreleg(T) {
       delta
         .setFromMatrixPosition(f.toe.matrixWorld)
         .sub(tmp.setFromMatrixPosition(shoulder.matrixWorld))
-        .dot(forward) - 0.17
+        .dot(forward) - config.span
     const y = tmp.setFromMatrixPosition(f.link.matrixWorld).y
     const reach =
       tmp.setFromMatrixPosition(shoulder.matrixWorld).y +
       tmp.setFromMatrixPosition(f.hip.matrixWorld).y -
       2 * y
-    const a = w * T.MathUtils.clamp(((1 - k) * span) / Math.max(0.8, reach), -0.115, 0.115)
+    const a =
+      w * T.MathUtils.clamp(((1 - k) * span) / Math.max(config.reach, reach), -config.angle, config.angle)
     pitch(shoulder, a)
     pitch(f.hip, a)
     pitch(f.link, -2 * a)

@@ -1,20 +1,20 @@
+import { wolf, bone } from './species.mjs'
 import { headroom } from './headroom.mjs'
 import { contacts, padHeight } from './contacts.mjs'
 import { wrap, matchPhase, ease } from './timing.mjs'
-const idle = 'M_wolf_idle',
-  walk = 'M_wolf_walk_forward',
-  fight = 'M_wolf_walk_fight_forward',
-  trot = 'wolf_trot',
-  run = 'M_wolf_run_fight_forward'
 // 消費碰撞後的實移和站面，不自行推進角色。由呼叫方設定 root 的水平位置及轉向。
 export function gait(T, rig, clips) {
+  const species = rig.species ?? wolf
+  const { clips: names, gait: g, height: h0 } = species
+  if (!names || !g || !h0) throw Error('尚未設定物種步態與高度')
+  const { idle, walk, fight = walk, trot, run } = names
   const feet = contacts(T, rig)
-  const cap = headroom(T, rig)
-  const neck = ['neck1', 'neck2', 'head'].map((n) => rig.root.getObjectByName(n))
+  const neck = (species.neck ?? []).map((n) => bone(rig.root, n))
+  const cap = headroom(T, rig, neck)
   const base = neck.map((b) => b.quaternion.clone())
   let corrected = false
   function restore() {
-    if (corrected) for (let i = 0; i < 3; i++) neck[i].quaternion.copy(base[i])
+    if (corrected) for (let i = 0; i < neck.length; i++) neck[i].quaternion.copy(base[i])
     corrected = false
   }
   let name = idle,
@@ -24,20 +24,21 @@ export function gait(T, rig, clips) {
     elapsed = 0
   const stride = (n, v) =>
     n === run
-      ? Math.max(6.6, v) / (clips[run].speed * (0.75 + 0.1 * ease((v - 6.6) / 1.98)))
+      ? Math.max(g.runSpeed, v) /
+        (clips[run].speed * (g.cadence + g.cadenceRange * ease((v - g.runSpeed) / g.runRange)))
       : n === walk || n === fight
-        ? 0.84 + 0.16 * ease(v / 1.5)
+        ? g.walkMin + g.walkRange * ease(v / g.walkSpeed)
         : 1
-  // 奔跑抬高 5.2 公分，減少承重末段肩胛為補償穿地而上移的距離。
-  const height = (n) => (clips[n] ? padHeight(n, clips[n]) + (n === run ? 0.052 : 0) : 0.767)
+  // 奔跑時抬高身體，減少承重末段肩胛為補償穿地而上移的距離。
+  const height = (n) => (clips[n] ? padHeight(n, clips[n], species) + (n === run ? h0.runLift : 0) : h0.idle)
   function update(dt, delta, y, heightAt, combat = false) {
     const speed = delta / dt
     const next =
-      speed < (name === idle ? 0.3 : 0.13)
+      speed < (name === idle ? g.walkIn : g.walkOut)
         ? idle
-        : speed > (name === run ? 4.5 : 5.1)
+        : run && speed > (name === run ? g.runOut : g.runIn)
           ? run
-          : speed > (name === trot ? 2 : 2.25)
+          : trot && speed > (name === trot ? g.trotOut : g.trotIn)
             ? trot
             : combat
               ? fight
@@ -62,7 +63,7 @@ export function gait(T, rig, clips) {
       const b = clips[last],
         k0 = stride(last, speed)
       elapsed += dt
-      alpha = ease(elapsed / 0.2)
+      alpha = ease(elapsed / g.blend)
       old = wrap(old + (b ? delta / (b.duration * b.speed * k0) : dt / rig.duration(last)))
       rig.sample(last, old * rig.duration(last), name, phase * rig.duration(name), alpha)
       h = h * alpha + height(last) * (1 - alpha)
@@ -70,8 +71,8 @@ export function gait(T, rig, clips) {
       if (alpha === 1) last = null
     } else rig.sample(name, phase * rig.duration(name))
     const influence = name === run ? alpha : last === run ? 1 - alpha : 0
-    if (influence) {
-      for (let i = 0; i < 3; i++) base[i].copy(neck[i].quaternion)
+    if (influence && cap) {
+      for (let i = 0; i < neck.length; i++) base[i].copy(neck[i].quaternion)
       corrected = true
       cap(influence)
     }
