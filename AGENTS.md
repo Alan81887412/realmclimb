@@ -1,6 +1,12 @@
 # 登界 REALMCLIMB：給 Codex 的說明
 
-網頁版 MMORPG 試玩版。主要開發者是 Claude；你（Codex）負責**審查**，不要直接修改或合併程式。
+網頁版 MMORPG 試玩版。主要開發者是 Claude；你（Codex）負責**審查**，以及完成**明確指派給你的修改工作**。
+
+## 分工規則（12-14 製作人同意分工）
+- 只修改任務裡明確指派的檔案；`map/index.html` 和 `map/dev/combat/combat.js` 由 Claude 負責，除非任務明確指派，否則不要修改。
+- 修改推到任務指定的分支，由 Claude 審查後合併；**不要合併進 main**，也不要改 GitHub 設定。
+- 不要改遊戲規則與數值（招式時間、傷害、範圍、速度等，照遊戲本體 js/core.js、js/game.js）。
+- 程式註解與說明用繁體中文。
 
 ## Code Review Rules
 - 審查意見一律用**繁體中文**，白話、先講結論。
