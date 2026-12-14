@@ -54,6 +54,10 @@ def load(browser, url, sex):
     assert html.count(jump) == 1
     html = html.replace(jump, "Math.max(0,P.y)")
     page.route(url, lambda r: r.fulfill(body=html, content_type="text/html; charset=utf-8"))
+    # 正式頁的 hero_contact 接線由攝影棚自己的 contactModule 取代（含原始基準模式），避免二次修正
+    page.add_init_script("window.qaNoHeroContact=true")
+    if args.original:
+        page.add_init_script("window.qaOriginal=true")
     if args.source:
         page.route(
             "**/c/hero_meshy.json*", lambda r: r.fulfill(path=args.source, content_type="application/json")
@@ -150,6 +154,7 @@ if __name__ == "__main__":
     parser.add_argument("--sex", default="mf", choices=["m", "f", "mf"])
     parser.add_argument("--film", default="", help="影片代號，可連寫 ABCDEFGH。空白只量測。")
     parser.add_argument("--source", type=Path)
+    parser.add_argument("--original", action="store_true", help="關閉混合後足底修正與步態對相")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--extra", action="store_true")
     mode.add_argument("--fit", action="store_true")
