@@ -338,7 +338,7 @@ const FOG=new THREE.FogExp2(HORIZ,.005);scene.fog=FOG;
 const camera=new THREE.PerspectiveCamera(55,1,.2,9000);
 scene.add(new THREE.HemisphereLight(0xdfeeff,0x5a4a34,.6));
 const sun=new THREE.DirectionalLight(0xfff0d6,.9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
-Object.assign(sun.shadow.camera,{left:-70,right:70,top:70,bottom:-70,near:1,far:600});sun.shadow.bias=-.0006;sun.shadow.normalBias=.4;scene.add(sun);scene.add(sun.target);
+const SHF=new THREE.Vector3();Object.assign(sun.shadow.camera,{left:-55,right:55,top:55,bottom:-55,near:1,far:600});   /* 12-15 ±70 → ±55 並往鏡頭前方挪 20 m（畫面內涵蓋到前方 75 m、左右 55 m；同一張陰影貼圖解析度變高約 1.6 倍） */sun.shadow.bias=-.0006;sun.shadow.normalBias=.4;scene.add(sun);scene.add(sun.target);
 const SUNDIR=new THREE.Vector3(-.45,.75,.35).normalize();
 const sky=new THREE.Mesh(new THREE.SphereGeometry(8000,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{sd:{value:SUNDIR}},
  vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -2489,7 +2489,7 @@ function step(dt){
   if(cam.dist<80){const ux=-Math.sin(cam.yaw)*cp,uy=-Math.cos(cam.yaw)*cp;let hit=dist;for(let q=.6;q<dist;q+=.2){if(solidAt(tx+ux*q,ty+uy*q,tz+sp*q,1)){hit=Math.max(1,q-.45);break}}camEff=hit<camEff?hit:Math.min(hit,camEff+Math.max(4,(hit-camEff)*4)*dt);dist=camEff}else camEff=dist;
  let cx=tx-Math.sin(cam.yaw)*dist*cp,cy=ty-Math.cos(cam.yaw)*dist*cp,cz=Math.max(tz+dist*sp,gridH(CL(cx,0,1200),CL(cy,0,1100))+.6);
  camera.position.copy(E(cx,cy,cz));camera.lookAt(E(tx,ty,tz));sky.position.copy(camera.position);
- const sp3=E(P.X,P.Y,P.y);sun.target.position.copy(sp3);sun.position.copy(sp3).addScaledVector(SUNDIR,300);
+ const sp3=E(P.X,P.Y,P.y);camera.getWorldDirection(SHF);SHF.y=0;{const fl=SHF.length();if(fl>1e-3)sp3.addScaledVector(SHF,20/fl)}sun.target.position.copy(sp3);   /* 12-15 陰影範圍往鏡頭前方挪 20 m：原本 ±70 m 以主角為中心，鏡頭背後 70 m 的東西也要畫影子 */sun.position.copy(sp3).addScaledVector(SUNDIR,300);
  // HUD
  const rg=regionAt(P.X,P.Y),zi=REG.indexOf(rg);
  document.getElementById('rgn').textContent=rg.n;document.getElementById('lv').textContent=rg.lv;
