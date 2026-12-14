@@ -275,7 +275,7 @@ export function mobMotion(T, r, model, species) {
     model.position.y += (y + lift - tmp.y) / scale
     model.position.z += (z - tmp.z) / scale
     model.position.x -= (tmp.x * 0.58) / scale
-    if (ha) terrain.setup(ha, world, cs, sn, dt, scale)
+    if (ha) terrain.setup(ha, world, cs, sn, dt, scale, speed < 0.55 && (!M || u <= 0))
     else terrain.reset()
     root.updateMatrixWorld(true)
     for (let i = 0; i < 4; i++) {
@@ -353,6 +353,7 @@ export function mobMotion(T, r, model, species) {
       if (boar) angle += 0.025
       target.set(x, (boar ? 0.003 : 0.007) + up + lift, z1)
       lock = turn.foot(st, i, target, lock, dx, dz, cs, sn)
+      if (ha && (turn.active || (spin && u <= 0))) terrain.widen(target, side)
       const dz1 = target.z - center
       f.hip.position.copy(st.upper)
       f.hip.quaternion.identity()
