@@ -944,8 +944,8 @@ const PNCLIP={wolf_bite:1,wolf_leap:1};
 function wolfDrive(m,dt,dP){const r=m.rig;if(!r)return;const model=m.g.children[0];
  if(!(dP<WOLF_NEAR&&m.g.visible)){if(r.on){r.on=false;model.position.y=r.off;if(r.mode==='pn')r.pn.restore();r.gait.reset();for(const k in r.actions)r.actions[k].stop();r.mode=null}return}
  if(!r.on){r.on=true;model.position.y=0;r.gait.reset();r.mode=null;r.px_=null}
- const c=m.cb,ha=(x,z)=>walkTop(x+600,550-z,m.y+.6),gy=m.y-(c&&c.sink||0);
- let dist=r.px_===null?0:Math.hypot(m.X-r.px_,m.Y-r.py_);r.px_=m.X;r.py_=m.Y;if(dist>3){dist=0;r.gait.reset()}   /* 傳送、重生：不當成一格跑了好幾公尺 */
+ const c=m.cb,HC=r.hc||(r.hc=new Map()),ha=(x,z)=>{const k=Math.round(x*50)*100003+Math.round(z*50);let v=HC.get(k);if(v===undefined){v=walkTop(x+600,550-z,m.y+.6);HC.set(k,v)}return v},gy=m.y-(c&&c.sink||0);
+ HC.clear();let dist=r.px_===null?0:Math.hypot(m.X-r.px_,m.Y-r.py_);r.px_=m.X;r.py_=m.Y;if(dist>3){dist=0;r.gait.reset()}   /* 傳送、重生：不當成一格跑了好幾公尺 */
  const M=c&&c.mv&&c.moves[c.mv],atk=c&&M&&PNCLIP[c.mv]&&(c.st==='wind'||c.st==='strike'||c.st==='recover');
  if(atk){if(r.mode!=='pn'||(c.st==='wind'&&r.pst!=='wind')){r.gait.reset();r.pn.play(Object.assign({},M,{wind:c.wind}),M.shape==='leap'?Math.hypot(c.lx-m.X,c.ly-m.Y):M.dash);r.mode='pn';r.hit=false;r.fin=false}
   r.pn.step(dt);if(!r.hit&&c.hitDone&&!c.miss&&!c.dodged){r.hit=true;r.pn.contact()}if(!r.fin&&c.st==='recover'){r.fin=true;r.pn.finish()}
