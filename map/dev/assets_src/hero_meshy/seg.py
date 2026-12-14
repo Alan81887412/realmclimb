@@ -43,6 +43,9 @@ SEGS = {
  'MH_JUMP': ('H_Sword_Judgment', 0.65, 1.70),        # 跳起下劈，落地劈在 1.10
  'MH_TURN': ('H_Left_Slash', 0.55, 1.10),            # 橫斬，劍過正前方 0.75
  'MH_THRUST': ('H_Thrust_Slash', 0.40, 1.05),        # 前刺，手臂最直 0.70
+ # 第四輪：移動（原地循環；遊戲依實際速度調播放倍率，倍率＝速度 ÷ 踩地腳往後的速度，量測見 README）
+ 'MH_RUN': ('H_Running', 0.0, 0.6333),               # 踩地腳 1 倍速約 4.2 m/s
+ 'MH_WALK': ('H_Walking', 0.0, 1.0333),              # 踩地腳 1 倍速約 1.24 m/s
 }
 def sample_vec(t, times, vals, n):
     if t <= times[0]: return vals[0:n]
