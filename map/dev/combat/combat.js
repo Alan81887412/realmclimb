@@ -168,7 +168,15 @@ const MOBCB={wolf:{name:'灰狼',lv:4,hp:95,dmg:14,speed:6.6,aggro:14,orbit:4.6,
  moves:{boar_charge:{name:'衝撞',clip:'boar_charge',shape:'line',wind:.78,strike:.6,recover:1.05,dash:11,w:1.9,min:3.4,max:10.5,dmg:1,heavy:1,off:.2},
   boar_spin:{name:'甩牙旋身',clip:'boar_spin',shape:'circle',wind:.5,strike:.3,recover:.6,r:3.0,at:.14,dmg:.8,min:0,max:3.0,off:.2},
   boar_kick:{name:'後蹬',clip:'boar_kick',shape:'cone',wind:.4,strike:.2,recover:.5,r:3.1,arc:.8,dir:Math.PI,at:.08,dmg:.75,min:0,max:3.2,behind:1,track:0,off:.2}},
- idle:'boar_idle',walk:'boar_walk',run:'boar_trot',trot:'boar_walk',hitL:'boar_hit1',hitH:'boar_hitHeavy',hitHoff:.2,death:['boar_deathL','boar_deathR'],runTs:1.6}};
+ idle:'boar_idle',walk:'boar_walk',run:'boar_trot',trot:'boar_walk',hitL:'boar_hit1',hitH:'boar_hitHeavy',hitHoff:.2,death:['boar_deathL','boar_deathR'],runTs:1.6},
+ // 12-15 菁英夜鉤猞（主線 04，薩洛坡舊信號柱 Lv.5）。設計文件只寫「虎變體」與招牌招，沒有數值 → 照遊戲 monStats('tiger',5,菁英)：
+ //   生命 340×0.87×4＝1183、傷害 38×0.87×1.3＝43、速度 7.7、aggro 18、orbit 7.5、pace 1.3。招式先用猛虎的低撲、飛撲（Astra T14 撲擊模組）；
+ //   爪擊、招牌「側向長撲→落空前腳陷地」等 Astra 離線動作做好再加。body 依地圖模型大小（體長 1.35 m，比照灰狼比例）
+ lynx:{name:'夜鉤猞',lv:5,elite:1,hp:1183,dmg:43,speed:7.7,aggro:18,orbit:7.5,pace:1.3,body:.78,
+ h:.5,mass:1.1,
+ moves:{tiger_lunge:{name:'低撲',clip:'tiger_lunge',shape:'line',wind:.5,strike:.3,recover:.55,dash:6.5,w:1.7,min:2.8,max:5.6,dmg:.85,wrec:.1},
+  tiger_pounce:{name:'飛撲',clip:'tiger_pounce',shape:'leap',wind:.62,strike:.45,recover:.6,r:2.7,min:5,max:11.5,at:.45,dmg:1,heavy:1,cd:2.5,wrec:.1}},
+ idle:'lynx_idle',walk:'lynx_walk',run:'lynx_walk',trot:'lynx_walk',hitL:'lynx_hit',hitH:'lynx_hit',death:['L_leopard_dead','L_leopard_dead'],runTs:1.6}};
 // ---------- 小工具 ----------
 const ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const headPos=(h=2.1)=>hero.position.clone().add(new THREE.Vector3(0,h,0));
@@ -371,7 +379,7 @@ function mobInit(m){const C=MOBCB[m.sp];if(!C||m.cb)return;m.cb={...C,st:'roam',
  m.cb.mats=[...mats].filter(x=>x.emissive);m.cb.em0=m.cb.mats.map(x=>x.emissive.clone());
  m.cb.tel={};for(const k in C.moves){const M=C.moves[k];m.cb.tel[k]=M.shape==='line'?makeTel2('line',M.dash*M.strike+C.body,M.w):M.shape==='leap'||M.shape==='circle'?makeTel2('leap',M.r+(M.shape==='circle'?C.body*.5:0)):makeTel('arc',M.r+C.body*.5,M.arc*2*180/Math.PI)}}
 // off：片段開頭的準備時間（動作實驗室烤的招式片段，預備是從 0.1–0.2 秒才開始），從那裡開始播才會跟招式時間對上
-function mobAnim(m,name,fd=.12,once=false,ts=1,off=0){const a=m.acts[name];if(!a)return;for(const k in m.acts)if(m.acts[k]!==a&&m.acts[k].isRunning())m.acts[k].fadeOut(fd);a.reset();a.time=off;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.timeScale=ts;a.fadeIn(fd).play();m.cb.anim=name;m.la={n:name,once,ts,off}}   /* 12-14 m.la：給灰狼新播放器知道現在該播哪個單次動作 */
+function mobAnim(m,name,fd=.12,once=false,ts=1,off=0){const a=m.acts[name];if(!a){m.cb.anim=name;m.la={n:name,once,ts,off};return}   /* 12-15 舊播放器沒有這段（夜鉤猞只有 Meshy 片段）：仍記下 m.la，近景播放器照名字播 */for(const k in m.acts)if(m.acts[k]!==a&&m.acts[k].isRunning())m.acts[k].fadeOut(fd);a.reset();a.time=off;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.timeScale=ts;a.fadeIn(fd).play();m.cb.anim=name;m.la={n:name,once,ts,off}}   /* 12-14 m.la：給灰狼新播放器知道現在該播哪個單次動作 */
 function hideTel(m){for(const k in m.cb.tel)m.cb.tel[k].visible=false}
 function freePack(m){if(PACK===m){PACK=null;PACK_T=AI.packGap}}
 function mobStagger(m,dur){const c=m.cb;if(c.st==='dead')return;c.lift=0;c.lp=0;m.v1=0;c.st='stag';c.t=0;c.stagD=dur;c.immune=dur+.9;hideTel(m);freePack(m);mobAnim(m,dur>=.35?c.hitH:c.hitL,.05,true,dur>=.35?Math.max(.8,1.8/(dur+.4)):1.4,dur>=.35?(c.hitHoff||0):0)}
@@ -460,7 +468,8 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;const dx=P.X-m.X,dy=P.Y-m.Y
   const mine=!PACK&&PACK_T<=0;
   if(mine&&c.cd<=0){const k=chooseMove(m,d);if(k){const M=c.moves[k];PACK=m;c.mv=k;c.st='wind';c.t=0;c.hitDone=false;m.head=face;mobAnim(m,M.clip,.1,true,enr?1/.72:1,M.off||0);
     c.wind=Math.max(.4,M.wind*(enr?.72:1));   /* 12-14 共同決議：敵人預備時間（含狂暴）下限 0.4 秒 */if(M.shape==='leap'){const L=mobReach(m.X,m.Y,face,Math.min(M.max,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L}placeTel(m,k);c.tel[k].material.uniforms.uF.value=0;c.tel[k].material.uniforms.uA.value=0;sfx('growl',.45);return true}}
-  if(mine||PACK===m){c.orbitDir=c.orbitDir||(Math.random()<.5?1:-1);const want=2.2;if(d>want+.3)mobMoveTo(m,dt,P.X,P.Y,c.speed*(d>AI.far?AI.rush:1)*(d<5?.6:1));else{mobAccel(m,dt,0);if(m.v1<1)m.head+=CL(ang(face-m.head),-dt*5,dt*5)}locoAnim(m)}
+  if(mine||PACK===m){c.orbitDir=c.orbitDir||(Math.random()<.5?1:-1);const want=c.want||(c.want=Math.max(2.2,Math.min(...Object.values(c.moves).filter(M=>!M.behind).map(M=>M.min||0))+.3));   /* 12-15 Codex PR#41：最近的招也要 2.8 m（夜鉤猞）時，太近就退開到出招距離，不會貼著主角永遠不出招 */
+   if(d>want+.3)mobMoveTo(m,dt,P.X,P.Y,c.speed*(d>AI.far?AI.rush:1)*(d<5?.6:1));else if(d<want-.4&&d>1e-3)mobMoveTo(m,dt,m.X-dx/d*2,m.Y-dy/d*2,c.speed*.5);else{mobAccel(m,dt,0);if(m.v1<1)m.head+=CL(ang(face-m.head),-dt*5,dt*5)}locoAnim(m)}
   else{const R=c.orbit+.0,a=Math.atan2(m.X-P.X,m.Y-P.Y)+(c.orbitDir||1)*dt*.5,tx=P.X+Math.sin(a)*R,ty=P.Y+Math.cos(a)*R;const far=Math.hypot(tx-m.X,ty-m.Y)>2;
    mobMoveTo(m,dt,tx,ty,far?c.speed*.8:2.4,far?7:4);if((m.v1||0)<.6)m.head+=CL(ang(face-m.head),-dt*3,dt*3);locoAnim(m)}   /* 繞圈：身體朝前進方向走弧線（不再盯著主角橫著滑），停下來才轉頭看主角 */
   return true}
@@ -479,7 +488,7 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;const dx=P.X-m.X,dy=P.Y-m.Y
    c.lift=CL(Ld*.16,.25,.9)*4*u*(1-u);c.lp=(.5-u)*.5;   /* 12-14 撲擊走拋物線（原本貼著地面平移過去）：水平幾乎等速、高度照重力弧線，起跳抬頭、落地低頭 */
    if(!c.hitDone&&c.t>=M.at-1e-3){c.hitDone=true;const g=E(c.lx,c.ly,gridH(c.lx,c.ly)+.15);dust(g,4,.4,1.6,.7,0xb0a080,2.2,.5);if(Math.hypot(P.X-c.lx,P.Y-c.ly)<8)CB.shake=Math.max(CB.shake,.15*.12);if(Math.hypot(P.X-c.lx,P.Y-c.ly)<M.r+.35)mobHits(m,M);else c.miss=true}}
   if(c.t>=st){c.st='recover';c.t=0;c.lift=0;c.lp=0;m.v1=0;c.lstop=0;T.visible=false;const lunging=M.shape==='leap'||M.dash>=3;c.rec=M.recover*(enr?.7:1);if(lunging&&(c.miss||!c.hitDone||c.dodged)){   // 遊戲：正在閃避的玩家不算碰到 → 一樣算撲空
-   c.rec+=WHIFF.rec;c.vx+=Math.sin(m.head)*WHIFF.skid*6;c.vy+=Math.cos(m.head)*WHIFF.skid*6}
+   c.rec+=(M&&M.wrec!==undefined?M.wrec:WHIFF.rec);c.vx+=Math.sin(m.head)*WHIFF.skid*6;c.vy+=Math.cos(m.head)*WHIFF.skid*6}
    if(M.cd)c.mcd[c.mv]=M.cd}return true}
  if(c.st==='recover'){if(c.t>=c.rec){c.st='chase';c.t=0;c.cd=(AI.cd[0]+Math.random()*AI.cd[1])/(c.pace||1);freePack(m)}return true}
  return true}
