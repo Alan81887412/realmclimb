@@ -2340,7 +2340,11 @@ function gripSetup(root){GRIP=null;let h=null;root.traverse(o=>{if(o.isBone&&/Ri
  for(let j=1;j<=3;j++){const b=by['mixamorigRightHandThumb'+j];if(b)add(b,new THREE.Vector3(0,1,0),GRIPT[j-1])}
  GRIP=L.length?L:null}
 const gq=new THREE.Quaternion();function gripTick(){if(!GRIP)return;for(const g of GRIP){gq.setFromAxisAngle(g.ax,g.ang*GRIPS);g.b.quaternion.copy(g.rest).multiply(gq)}}
-function heroSet(root){root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});if(root.parent)root.parent.remove(root);
+/* 12-15 Astra T22 hero_contact：女體走跑逐格貼腳補髖、煞停與接刀、躍斬落地補高；只改 heroRoot 局部平移（顯示），不動 P、碰撞與命中時鐘 */
+var HCM=null,heroContact=null;   /* var：避免在宣告前被呼叫（TDZ） */
+function heroContactMake(){if(!HCM||!heroActs.MH_RUN||!CCH||heroRoot!==CCH.root()||!CCH.api.S||/oldmh/.test(location.search))return;try{heroContact=HCM.heroContacts(THREE,hero,heroRoot,CCH.api.S.sex)}catch(e){console.log('hero contact fail',e.message);heroContact=null}}
+import('./dev/animation/hero_contact.mjs').then(m=>{HCM=m;if(!heroContact&&heroMix)heroContactMake()}).catch(e=>console.log('hero contact load fail',e.message));
+function heroSet(root){if(heroContact){heroContact.reset();heroContact=null}root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});if(root.parent)root.parent.remove(root);
  const nh=new THREE.Group();nh.position.copy(hero.position);nh.rotation.copy(hero.rotation);scene.remove(hero);hero=nh;hero.add(root);scene.add(hero);heroRoot=root;
  if(root.userData.hipK==null){let hb=null;root.traverse(o=>{if(o.isBone&&/Hips$/.test(o.name)&&!hb)hb=o});root.userData.hipK=hb?hb.position.y/.71327:1}const k=root.userData.hipK;
  heroMix=new THREE.AnimationMixer(root);heroActs={};heroCur='';
@@ -2349,7 +2353,7 @@ function heroSet(root){root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiv
  /* 12-14 主角 Meshy 動作（c/hero_meshy.json，dev/assets_src/hero_meshy/seg.py 切段）：動作是在創角男性身體（12/9 Blank Slate）上做的，直接套、不轉接；只用在創角男性身體。髖高照身體換算（Meshy 1 m 尺度髖高 0.4316）。?oldmh 關閉 */
  const MSX=CCH&&root===CCH.root()&&CCH.api.S?CCH.api.S.sex:null;   /* 12-14 女性身體用 Astra 的 hero_retarget.mjs 在載入時把男性 Meshy 片段轉成女性靜止姿勢（PR #27） */
  if(MHJ&&(MSX==='m'||(MSX==='f'&&MHF))&&!/oldmh/.test(location.search)){const f=root.userData.hipK*.71327/.4316;   /* 用第一次載入時存下的靜止髖高（骨頭本身可能停在上一格動畫的位置，Codex PR#12） */for(const n in MHJ){let c;try{c=MSX==='f'?MHF(MHJ[n]):THREE.AnimationClip.parse(MHJ[n])}catch(e){console.log('mh clip fail',n,e.message);continue}c.tracks=c.tracks.filter(t=>NN.has(THREE.PropertyBinding.parseTrackName(t.name).nodeName));if(MSX==='m')for(const t of c.tracks)if(/Hips\.position$/.test(t.name))for(let i=0;i<t.values.length;i++)t.values[i]*=f;heroActs[n]=heroMix.clipAction(c)}for(const[k,v]of Object.entries(MHMAP))if(heroActs[v])heroActs[k]=heroActs[v]}   /* 待機、閃避、格擋、受擊、死亡也換成 Meshy（舊名字指到 Meshy 動作，呼叫端不用改） */
- heroActs.Jump_Full_Short&&(heroActs.Jump_Full_Short.setLoop(THREE.LoopOnce),heroActs.Jump_Full_Short.clampWhenFinished=true);gripSetup(root);heroPlay('Idle');cbHeroReady(root)}
+ heroActs.Jump_Full_Short&&(heroActs.Jump_Full_Short.setLoop(THREE.LoopOnce),heroActs.Jump_Full_Short.clampWhenFinished=true);gripSetup(root);heroPlay('Idle');cbHeroReady(root);heroContactMake()}
 async function loadHero(){try{const[cj,cs,cx,mh]=await Promise.all([loadJSON('c/hero.json'),loadJSON('c/hero_swim.json').catch(()=>({})),loadJSON('c/hero_combat.json').catch(()=>({})),loadJSON('c/hero_meshy.json').catch(()=>null)]);HCJ=Object.assign(cj,cs,cx);MHJ=mh;try{const[mod,bm,bf]=await Promise.all([import('./dev/animation/hero_retarget.mjs'),loadJSON('cc/base_m.json'),loadJSON('cc/base_f.json')]);MHF=mod.femaleMeshyParser(THREE,bm,bf)}catch(e){console.log('mh female fail',e.message);MHF=null}   /* 失敗時女性沿用舊片段，不影響載入 */
  let root=null;try{root=await ccLoad()}catch(e){console.log('cc fail',e.message);CCH=null}
  if(!root)root=(await loadGLB('g/hero.json')).scene;heroSet(root)}catch(e){console.log('hero fail',e.message)}}
@@ -2400,7 +2404,7 @@ async function loadNPCs(){const NPCG={};await Promise.all(NPCS.map(async([n,X,Y,
 const isSw=n=>n==='Swim_Idle'||n==='Swim_Forward';
 function heroPlay(n,ts=1){if(!heroMix||!heroActs[n])return;const a=heroActs[n];a.timeScale=ts;if(heroCur===n)return;const prev=heroActs[heroCur];
  // 12-11 游泳：陸上→游泳 0.4 s、游泳→陸上 0.3 s、踩水⇄蛙式 0.35 s，其餘 0.18 s
- const fd=isSw(n)&&isSw(heroCur)?.35:isSw(n)&&heroCur?.4:isSw(heroCur)?.3:.18;if(prev)prev.fadeOut(fd);a.reset().fadeIn(fd).play();heroCur=n}
+ const fd=isSw(n)&&isSw(heroCur)?.35:isSw(n)&&heroCur?.4:isSw(heroCur)?.3:.18;if(prev)prev.fadeOut(fd);a.reset();if(heroContact&&CCH&&CCH.api.S&&CCH.api.S.sex==='f'&&prev)HCM.matchPhase(prev,a);a.fadeIn(fd).play();heroCur=n}   /* 12-15 Astra T22：女體走跑互切保留左右腳相位 */
 
 let speed=7.2;const keys={};
 addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||document.getElementById('load'))return;keys[e.code]=true;if(cbKey(e,true))return;
@@ -2479,7 +2483,7 @@ function step(dt){
   const onWalk=g>gridH(P.X,P.Y)+.05;if(P.onG&&!onWalk&&slopeAt(P.X,P.Y)>1.15){const e=1.5;const gx=gridH(P.X+e,P.Y)-gridH(P.X-e,P.Y),gy=gridH(P.X,P.Y+e)-gridH(P.X,P.Y-e);const gl=Math.hypot(gx,gy)||1;const nx=P.X-gx/gl*dt*5,ny=P.Y-gy/gl*dt*5;if(!blocked(nx,ny,P.y)){P.X=nx;P.Y=ny}stTxt='太陡，滑下來'}}
  if(heroMix){if((cbs&&cbs.anim)||P.swim||P.climb)JMP=null;else if(JMP&&JMP.st==='land'&&(JMP.t>=.35||(v>.1&&JMP.t>.1)))JMP=null;   /* 落地 0.35 秒或 0.1 秒後開始移動就交回走跑待機 */
  if(cbs&&cbs.anim){}else if(P.swim&&heroActs.Swim_Idle){if(v>.1)heroPlay('Swim_Forward',CL(v/1.4,.8,1.5));else heroPlay('Swim_Idle')}else if(JMP&&!P.climb&&!(P.onG&&v>.1&&JMP.st==='land'&&JMP.t>.1)&&jumpPose(dt)){}else if(!P.onG&&P.vy!==0&&heroCur==='Jump_Full_Short'){}else if(v>.1){if(heroActs.MH_RUN){const run=v>(heroCur==='MH_RUN'?2.8:3.4);heroPlay(run?'MH_RUN':'MH_WALK',run?CL(v/4.08,.6,2.6):CL(v/1.21,.5,2.6))}else heroPlay('Running_A',CL(v/7.2,.45,1.4)*1.0)}else heroPlay(CB.engagedT>0&&heroActs.Sword_Idle?'Sword_Idle':'Idle')}}   /* 12-14 Meshy 走跑：播放倍率＝速度 ÷ 片段踩地腳後移速度（跑 4.08、走 1.21 m/s，Astra T3 骨架離線量測），腳才不會在地上滑；2.8～3.4 m/s 之間有遲滯避免來回切換 */
- if(heroMix)heroMix.update(dt);gripTick();ccTick(dt);wallLOD();stepFx(dt);stepWalkers(dt);for(const n of NPCMIX){const d=Math.hypot(n.X-P.X,n.Y-P.Y);n.g.visible=d<160;if(d<90)n.mx.update(dt);if(n.lod&&n.g.visible){const far=n.g.position.distanceTo(camera.position)>Q.npcNear;n.lod[0].visible=!far;n.lod[1].visible=far}}
+ if(heroMix)heroMix.update(dt);gripTick();ccTick(dt);if(heroContact)heroContact.update(dt,(heroActs[heroCur]&&heroActs[heroCur].getClip().name)||'',P.onG&&!P.swim&&!P.climb&&!CB.hop);wallLOD();stepFx(dt);stepWalkers(dt);for(const n of NPCMIX){const d=Math.hypot(n.X-P.X,n.Y-P.Y);n.g.visible=d<160;if(d<90)n.mx.update(dt);if(n.lod&&n.g.visible){const far=n.g.position.distanceTo(camera.position)>Q.npcNear;n.lod[0].visible=!far;n.lod[1].visible=far}}
  hero.position.copy(E(P.X,P.Y,P.y+(CB.hop||0)));hero.rotation.y=Math.PI-P.head-(CB.visYaw||0);
  // 攀繩提示
  ropeNear=null;if(!P.climb)for(const rp of ROPES)for(const end of['a','b']){const q=rp[end];if(Math.hypot(P.X-q[0],P.Y-q[1])<3.5&&Math.abs(P.y-gridH(...q))<2.5)ropeNear={rp,end}}
@@ -2525,7 +2529,7 @@ function drawMinimap(){mx.drawImage(mmBase,0,0);const[px,py]=toMM(P.X,P.Y);
  mx.save();mx.translate(px,py);mx.rotate(P.head);mx.fillStyle='#e2733c';mx.strokeStyle='#fff';mx.lineWidth=1.5;mx.beginPath();mx.moveTo(0,-8);mx.lineTo(5,6);mx.lineTo(-5,6);mx.closePath();mx.fill();mx.stroke();mx.restore()}
 mmc.addEventListener('click',e=>{const r=mmc.getBoundingClientRect();const X=(e.clientX-r.left)/r.width*480/MS,Y=1100-(e.clientY-r.top)/r.height*440/MS;teleport(X,Y)});
 function toggleMm(){document.getElementById('mm').classList.toggle('big');document.getElementById('bMm').textContent=document.getElementById('mm').classList.contains('big')?'縮小':'放大'}
-function teleport(X,Y){P.X=CL(X,5,1195);P.Y=CL(Y,5,1095);P.y=walkTop(P.X,P.Y,999);P.vy=0;P.onG=true;P.climb=null;
+function teleport(X,Y){if(heroContact)heroContact.reset();P.X=CL(X,5,1195);P.Y=CL(Y,5,1095);P.y=walkTop(P.X,P.Y,999);P.vy=0;P.onG=true;P.climb=null;
  for(let k=0;k<40&&blocked(P.X,P.Y,P.y);k++){P.X+=Math.cos(k)*k*.5;P.Y+=Math.sin(k)*k*.5;P.y=walkTop(P.X,P.Y,999)}}
 
 // ===================== UI =====================
