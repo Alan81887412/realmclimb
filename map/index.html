@@ -545,7 +545,7 @@ function triMat(tex,color,scale){const m=new THREE.MeshLambertMaterial({color,ma
  m.customProgramCacheKey=()=>'tri'+scale;return m}
 // v6：棧道、碼頭、橋面、坡道用 P27 木板貼圖（一張 6 片板＝1.8 m，板子橫跨整個寬度、兩端有釘）
 function plankGeo(l){const g=boxG.clone();const uv=g.attributes.uv;const ku=Math.max(1,Math.round(l/1.8));
- for(let f=0;f<6;f++)for(let i=0;i<4;i++){const k=f*4+i;let u=uv.getX(k),v=uv.getY(k);if(f===2||f===3)u*=ku;else if(f===4||f===5){u*=ku;v=.64+v*.08}else{u*=.25;v=.64+v*.08}uv.setXY(k,u,v)}return g}
+ for(let f=0;f<6;f++)for(let i=0;i<4;i++){const k=f*4+i;let u=uv.getX(k),v=uv.getY(k);if(f===2||f===3)u*=ku;else if(f===4||f===5){u*=ku;v=.64+v*.08}else{u*=.25;v=.64+v*.08}uv.setXY(k,u,v)}g.userData.mergeOK=1;return g}   /* 12-15 木板可併入靜態合批（出生點 90 片各自送主畫面＋陰影 = 180 次） */
 const M=(c,o={})=>new THREE.MeshLambertMaterial(Object.assign({color:c},o));
 let mats={};
 const boxG=new THREE.BoxGeometry(1,1,1);
@@ -920,9 +920,13 @@ function d2blob(u){const i=u.indexOf(',');const mt=u.slice(5,u.indexOf(';'));con
 const LQ=[];let LN=0;const LMAX=6;
 const LFLY=new Set();window.__gate=()=>({LN,LQ:LQ.length,fly:[...LFLY]});
 function gate(fn,lab){return new Promise((ok,no)=>{const run=()=>{LN++;LFLY.add(lab);let p;try{p=Promise.resolve(fn())}catch(e){p=Promise.reject(e)}p.then(ok,no).finally(()=>{LN--;LFLY.delete(lab);if(LQ.length)LQ.shift()()})};LN<LMAX?run():/SW1|hero/.test(lab||'')?LQ.unshift(run):LQ.push(run)})}
-const loadGLB=f=>gate(()=>fetch(f).then(r=>{if(!r.ok)throw new Error(f+' '+r.status);return r.json()}).then(j=>new Promise((ok,no)=>{
- for(const b of j.buffers||[])if(b.uri&&b.uri.startsWith('data:'))b.uri=d2blob(b.uri);for(const im of j.images||[])if(im.uri&&im.uri.startsWith('data:'))im.uri=d2blob(im.uri);
- loader.parse(JSON.stringify(j),f.slice(0,f.lastIndexOf('/')+1),ok,no)})),f);
+/* 12-15 Astra T17（PR #44）：低畫質換半尺寸底色貼圖（17 張，臉、招牌、近景法線不換）。索引只在 low 讀一次，取不到就當空表；
+   換過的描述解析失敗就用原描述重試一次。畫質中途切換要重載才生效（模型按名稱快取，避免兩套貼圖同時留著）。 */
+let LOWTEX=null;const lowTex=()=>LOWTEX||(LOWTEX=QN==='low'?fetch('m/low/index.json').then(r=>r.ok?r.json():{}).catch(()=>({})):Promise.resolve({}));
+function lowDoc(file,j,T){const e=T[file];if(!e||!j||!j.images)return null;let ch=0;const im=j.images.map((x,i)=>e[i]?(ch=1,Object.assign({},x,{uri:e[i]})):x);return ch?Object.assign({},j,{images:im}):null}
+const loadGLB=f=>gate(()=>Promise.all([fetch(f).then(r=>{if(!r.ok)throw new Error(f+' '+r.status);return r.json()}),lowTex()]).then(([j,T])=>{const base=f.slice(0,f.lastIndexOf('/')+1);
+ const go=j=>new Promise((ok,no)=>{for(const b of j.buffers||[])if(b.uri&&b.uri.startsWith('data:'))b.uri=d2blob(b.uri);for(const im of j.images||[])if(im.uri&&im.uri.startsWith('data:'))im.uri=d2blob(im.uri);
+  loader.parse(JSON.stringify(j),base,ok,no)});const j2=lowDoc(f,j,T);return j2?go(j2).catch(()=>go(j)):go(j)}),f);
 const loadJSON=f=>fetch(f).then(r=>{if(!r.ok)throw new Error(f);return r.json()});
 const MOBS=[];
 const /* 12-14 灰狼、野豬照遊戲本體體型放大（製作人回報生物太小）：遊戲裡 模型×S.k×MON.size，以主角肩高為基準換算 → 灰狼 1.98 倍（身長 1.45→2.87）、野豬 1.70 倍（1.5→2.55）。其他生物在全生物物理檢查時逐一換算 */
@@ -1469,7 +1473,7 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;const dx=P.X-m.X,dy=P.Y-m.Y
   const mine=!PACK&&PACK_T<=0;
   if(mine&&c.cd<=0){const k=chooseMove(m,d);if(k){const M=c.moves[k];PACK=m;c.mv=k;c.st='wind';c.t=0;c.hitDone=false;mobAnim(m,M.clip,.1,true,enr?1/.72:1,M.off||0);
     c.wind=Math.max(.4,M.wind*(enr?.72:1));   /* 12-14 共同決議：敵人預備時間（含狂暴）下限 0.4 秒 */if(M.shape==='leap'){const L=mobReach(m.X,m.Y,face,leapLen(c,M,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L}placeTel(m,k);c.tel[k].material.uniforms.uF.value=0;c.tel[k].material.uniforms.uA.value=0;sfx('growl',.45);return true}}
-  if(mine||PACK===m){c.orbitDir=c.orbitDir||(Math.random()<.5?1:-1);const want=c.want||(c.want=Math.max(2.2,Math.min(...Object.values(c.moves).filter(M=>!M.behind).map(M=>M.min||0))+.3));   /* 12-15 Codex PR#41：最近的招也要 2.8 m（夜鉤猞）時，太近就退開到出招距離，不會貼著主角永遠不出招 */
+  if(mine||PACK===m){c.orbitDir=c.orbitDir||(Math.random()<.5?1:-1);const mm=c.mmin!==undefined?c.mmin:(c.mmin=Math.min(...Object.values(c.moves).filter(M=>!M.behind).map(M=>M.min||0))+.3),want=Math.max(mm,c.capW?Math.min(2.2,c.capF+c.capW+HERO_R):2.2);   /* 12-15 小體型（夜鉤猞）追到身體快碰到才停，爪擊不會隔空 1.5 m 揮 */   /* 12-15 Codex PR#41：最近的招也要 2.8 m（夜鉤猞）時，太近就退開到出招距離，不會貼著主角永遠不出招 */
    if(d>want+.3)mobMoveTo(m,dt,P.X,P.Y,c.speed*(d>AI.far?AI.rush:1)*(d<5?.6:1));else if(d<want-.4&&d>1e-3)mobMoveTo(m,dt,m.X-dx/d*2,m.Y-dy/d*2,c.speed*.5);else{mobAccel(m,dt,0);if(m.v1<1)m.head+=CL(ang(face-m.head),-dt*5,dt*5)}locoAnim(m)}
   else{const R=c.orbit+.0,a=Math.atan2(m.X-P.X,m.Y-P.Y)+(c.orbitDir||1)*dt*.5,tx=P.X+Math.sin(a)*R,ty=P.Y+Math.cos(a)*R;const far=Math.hypot(tx-m.X,ty-m.Y)>2;
    mobMoveTo(m,dt,tx,ty,far?c.speed*.8:2.4,far?7:4);if((m.v1||0)<.6)m.head+=CL(ang(face-m.head),-dt*3,dt*3);locoAnim(m)}   /* 繞圈：身體朝前進方向走弧線（不再盯著主角橫著滑），停下來才轉頭看主角 */
@@ -1741,7 +1745,8 @@ function fade(m,name){const to=m.acts[name];if(!to)return;for(const k in m.acts)
 const MREG={};let mBytes=0;
 // 12-13：碰撞格合成一個檔（m/cols.json；網頁成品檔案數有上限）
 let CGALL=null;const CGREG={};function cgrid(n){return CGREG[n]||(CGREG[n]=(CGALL||(CGALL=fetch('m/cols.json').then(r=>r.ok?r.json():{}).catch(()=>({})))).then(a=>a[n]||null).then(j=>j&&{nx:j.nx,nz:j.nz,K:j.K,d:Uint8Array.from(atob(j.d),ch=>ch.charCodeAt(0))}).catch(()=>null))}
-function mdl(n){return MREG[n]||(MREG[n]=gate(()=>fetch('m/'+n+'.json').then(r=>{if(!r.ok)throw new Error(n+' '+r.status);return r.text()}).then(t=>{mBytes+=t.length;return new Promise((ok,no)=>loader.parse(t,'m/',g=>ok(g.scene),no))}),'m/'+n).then(sc=>toPhong(sc,n)))}
+function mdl(n){return MREG[n]||(MREG[n]=gate(()=>Promise.all([fetch('m/'+n+'.json').then(r=>{if(!r.ok)throw new Error(n+' '+r.status);return r.text()}),lowTex()]).then(([t,T])=>{mBytes+=t.length;const go=x=>new Promise((ok,no)=>loader.parse(x,'m/',g=>ok(g.scene),no));
+ let j2=null;if(T['m/'+n+'.json'])try{j2=lowDoc('m/'+n+'.json',JSON.parse(t),T)}catch(e){}return j2?go(JSON.stringify(j2)).catch(()=>go(t)):go(t)}),'m/'+n).then(sc=>toPhong(sc,n)))}
 // 地圖其他東西是 Lambert＋線性輸出，模型改成同一套光照（Phong 不反光，保留法線貼圖）
 function toPhong(root,n){root.traverse(o=>{if(!o.isMesh)return;const s=o.material;const m=new THREE.MeshPhongMaterial({map:s.map,specular:0x000000,shininess:0});
   if(s.normalMap){m.normalMap=s.normalMap;m.normalScale.set(1,1);o.geometry.deleteAttribute('tangent')}   // r128 的 Phong 不吃頂點切線：用畫面導數算切線（glTF 慣例下 y 不翻）
@@ -1768,10 +1773,16 @@ function placeM(tpl,o){const bb=tpl.userData.bb,sz=bb.getSize(new THREE.Vector3(
 // 同一模型大量重複（木樁、街燈）：InstancedMesh，一個模型一次畫完
 function instM(tpl,list){const bb=tpl.userData.bb;const meshes=[];tpl.traverse(o=>{if(o.isMesh)meshes.push(o)});
  const off=new THREE.Matrix4().makeTranslation(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2);
- for(const me of meshes){const im=new THREE.InstancedMesh(me.geometry,me.material,list.length);im.castShadow=im.receiveShadow=true;im.frustumCulled=false;
-  const M4=new THREE.Matrix4(),q=new THREE.Quaternion(),S=new THREE.Vector3(),Pp=new THREE.Vector3();
-  list.forEach((p,i)=>{q.setFromAxisAngle(new THREE.Vector3(0,1,0),p.rot||0);S.set(p.s,p.sy??p.s,p.s);Pp.copy(E(p.X,p.Y,p.y));M4.compose(Pp,q,S).multiply(off).multiply(me.matrixWorld);im.setMatrixAt(i,M4)});
-  scene.add(im)}}
+ /* 12-15 效能稽核（Astra T16）：原本全部實例一整包、不裁切，廣場 100 根木樁全在畫外仍每格送 25 萬面（主畫面＋陰影各一次）。
+    改成按 80 m 方格分包（48 m 時繪製次數多 50 次，改大一點），每包算自己的外框球（幾何資料共用，不多佔顯存），主畫面與陰影都能裁掉畫外的包。外觀不變。 */
+ const cells=new Map();for(const p of list){const k=Math.floor(p.X/80)+','+Math.floor(p.Y/80);let c=cells.get(k);if(!c)cells.set(k,c=[]);c.push(p)}
+ const M4=new THREE.Matrix4(),q=new THREE.Quaternion(),S=new THREE.Vector3(),Pp=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0),sp=new THREE.Sphere(),bs=new THREE.Box3();
+ for(const me of meshes){if(!me.geometry.boundingSphere)me.geometry.computeBoundingSphere();
+  for(const c of cells.values()){const g=new THREE.BufferGeometry();g.index=me.geometry.index;g.attributes=me.geometry.attributes;g.groups=me.geometry.groups;g.drawRange=me.geometry.drawRange;
+   const im=new THREE.InstancedMesh(g,me.material,c.length);im.castShadow=im.receiveShadow=true;im.frustumCulled=true;bs.makeEmpty();   /* r128 的 InstancedMesh 建構時預設不裁切，要明確打開（Codex #49） */
+   c.forEach((p,i)=>{q.setFromAxisAngle(UP,p.rot||0);S.set(p.s,p.sy??p.s,p.s);Pp.copy(E(p.X,p.Y,p.y));M4.compose(Pp,q,S).multiply(off).multiply(me.matrixWorld);im.setMatrixAt(i,M4);
+    sp.copy(me.geometry.boundingSphere).applyMatrix4(M4);bs.expandByPoint(sp.center.clone().addScalar(sp.radius));bs.expandByPoint(sp.center.addScalar(-sp.radius))});
+   g.boundingSphere=bs.getBoundingSphere(new THREE.Sphere());g.boundingBox=bs.clone();scene.add(im)}}}
 // v6：近景模型（名稱後面 n，建築 12 萬面、民居 6 萬、道具 2.5～4 萬）走近才載入、走遠就釋放；中景、遠景一開始就載（省記憶體、省耗能）
 const LAZY={};let lazyT=0;const camW=new THREE.Vector3();
 function updLazy(dt){lazyT-=dt;if(lazyT>0)return;lazyT=.35;camera.getWorldPosition(camW);const cX=camW.x+600,cY=550-camW.z;
@@ -2048,9 +2059,25 @@ async function wallModels(){try{
   pr.forEach(m=>m.visible=false)}
  const ims=lv.map((L,k)=>{const im=new THREE.InstancedMesh(L.g,L.mat,segs.length);im.count=0;im.frustumCulled=false;im.castShadow=k<2;im.receiveShadow=true;im.userData.loc=L.loc;scene.add(im);return im});
  WALLM={segs,ims,last:null};wallLOD(true)}catch(e){console.log('wall model fail',e.message)}}
-function wallLOD(force){for(const W of[WALLM,TOWERM,...BRM]){if(!W)continue;const c=camera.position,CX=c.x+600,CY=550-c.z;if(!force&&W.last&&Math.hypot(CX-W.last[0],CY-W.last[1])<2)continue;W.last=[CX,CY];
- const cnt=[0,0,0],T=new THREE.Matrix4();for(const s of W.segs){const d=Math.hypot(s.X-CX,s.Y-CY),k=d<35?0:d<110?1:2,im=W.ims[k];T.multiplyMatrices(s.M,im.userData.loc);im.setMatrixAt(cnt[k]++,T)}
- W.ims.forEach((im,k)=>{im.count=cnt[k];im.instanceMatrix.needsUpdate=true})}}
+/* 12-15 效能稽核（Astra T16 P0）：城牆、塔樓、橋、碼頭的實例原本不管鏡頭朝向全部送出（廣場 91 段城牆有 68 段在畫外）。
+   現在每段只在「主鏡頭看得到」或「會投影到主角附近的陰影範圍」時才送；鏡頭轉向或移動才重排，避免每格重算。外觀不變。 */
+const WLD2=new THREE.Vector3(),WLF=new THREE.Frustum(),WLM=new THREE.Matrix4(),WLT=new THREE.Matrix4(),WLS=new THREE.Sphere(),WLD=new THREE.Vector3(),WLX=new THREE.Vector3(),WLY=new THREE.Vector3(),WLV=new THREE.Vector3(),WLUP=new THREE.Vector3(0,1,0),WLC=[0,0,0];
+function wallLOD(force){const c=camera.position,CX=c.x+600,CY=550-c.z;camera.getWorldDirection(WLD);let fr=false;
+ for(const W of[WALLM,TOWERM,...BRM]){if(!W)continue;const L=W.last;if(!force&&L&&Math.hypot(CX-L[0],CY-L[1])<2&&WLD.x*L[2]+WLD.y*L[3]+WLD.z*L[4]>.9985&&Math.abs(sun.target.position.x-L[5])+Math.abs(sun.target.position.z-L[6])<2&&camera.projectionMatrix.elements[0]===L[7]&&camera.projectionMatrix.elements[5]===L[8])continue;   /* 視窗改大小、轉向手機時投影會變（Codex #49） */
+  if(!W.last)W.last=[0,0,0,0,0,0,0,0,0];W.last[7]=camera.projectionMatrix.elements[0];W.last[8]=camera.projectionMatrix.elements[5];W.last[0]=CX;W.last[1]=CY;W.last[2]=WLD.x;W.last[3]=WLD.y;W.last[4]=WLD.z;W.last[5]=sun.target.position.x;W.last[6]=sun.target.position.z;
+  if(!fr){fr=true;camera.updateMatrixWorld();WLF.setFromProjectionMatrix(WLM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+   WLY.copy(SUNDIR).normalize();WLX.crossVectors(WLUP,WLY).normalize();WLV.crossVectors(WLY,WLX)}
+  const g0=W.ims[0].geometry;if(!g0.boundingSphere)g0.computeBoundingSphere();const sc=sun.shadow.camera,tp=sun.target.position;
+  WLC[0]=WLC[1]=WLC[2]=0;for(const s of W.segs){const d=Math.hypot(s.X-CX,s.Y-CY),k=d<35?0:d<110?1:2,im=W.ims[k];
+   if(s.r===undefined){WLT.multiplyMatrices(s.M,W.ims[0].userData.loc);WLS.copy(g0.boundingSphere).applyMatrix4(WLT);s.c=WLS.center.clone();s.r=WLS.radius*1.1+1.5}
+   const dc=c.distanceTo(s.c),rr=s.r+dc*.06+2.5;   /* 快取門檻內（轉 3°、移 2 m）新進畫面的段也要涵蓋：半徑加距離×tan(3.4°)＋2.5 m（Codex #49） */
+   if(!force&&!WLF.intersectsSphere(WLS.set(s.c,rr))){if(!im.castShadow)continue;const dx=s.c.x-tp.x,dy=s.c.y-tp.y,dz=s.c.z-tp.z,lx=dx*WLX.x+dy*WLX.y+dz*WLX.z,ly=dx*WLV.x+dy*WLV.y+dz*WLV.z;
+    if(lx+s.r<sc.left-4||lx-s.r>sc.right+4||ly+s.r<sc.bottom-4||ly-s.r>sc.top+4)continue;
+    /* 畫外的段只有影子可能落進畫面時才送：影子沿太陽反方向拉長（高 2r 的影長），把外框球往影子方向挪一半、半徑加一半影長再測畫面 */
+    const L=2*s.r/Math.max(.2,SUNDIR.y),hx=-SUNDIR.x/Math.hypot(SUNDIR.x,SUNDIR.z),hz=-SUNDIR.z/Math.hypot(SUNDIR.x,SUNDIR.z);WLD2.set(s.c.x+hx*L*.5,s.c.y-s.r*.5,s.c.z+hz*L*.5);
+    if(!WLF.intersectsSphere(WLS.set(WLD2,rr+L*.5+2)))continue}
+   WLT.multiplyMatrices(s.M,im.userData.loc);im.setMatrixAt(WLC[k]++,WLT)}
+  for(let k=0;k<W.ims.length;k++){const im=W.ims[k];im.count=WLC[k];im.instanceMatrix.needsUpdate=true}}}
 let A13R=null;
 async function placeModels(prog){
  const MID=['A07','A08','A18','A18P','A35','A35P','P14','P26','W3','W3f','A21C','A21Cf','A21A','A21Af','A21B','A21Bf',
@@ -2270,7 +2297,7 @@ let fpsN=0,fpsT=0;// 12-13 城裡繪製次數：程式蓋的城牆、碼頭、�
 // 載入完 3 秒後，把「直接放在場景裡、不透明、3 秒內沒動過」的這類網格，依材質＋陰影設定＋160 m 格子合併成一個；只合併外觀，碰撞另有資料不受影響
 const PRIM=/^(Box|Cylinder|Sphere|Cone|Plane|Circle|Torus|Dodecahedron|Icosahedron|Octahedron|Tetrahedron|Lathe|Extrude|Shape|Ring)/;
 function staticCands(){const C=[];for(const o of scene.children){if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.visible||o.children.length)continue;const m=o.material;
- if(Array.isArray(m)||!m||m.transparent||!(m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshStandardMaterial||m.isMeshBasicMaterial))continue;if(!PRIM.test(o.geometry.type)||Object.keys(o.userData).length)continue;
+ if(Array.isArray(m)||!m||m.transparent||!(m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshStandardMaterial||m.isMeshBasicMaterial))continue;if(!(PRIM.test(o.geometry.type)||o.geometry.userData.mergeOK)||Object.keys(o.userData).length)continue;
  o.updateMatrixWorld();C.push([o,o.matrixWorld.clone()])}return C}
 function mergeStatic(C){const t0=performance.now(),G=new Map();let n=0;
  for(const[o,m0]of C){if(o.parent!==scene||!o.visible)continue;o.updateMatrixWorld();if(!o.matrixWorld.equals(m0))continue;const g=o.geometry,p=new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
