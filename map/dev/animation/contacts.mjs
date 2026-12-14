@@ -317,6 +317,12 @@ export function meshContacts(T, r) {
     q.setFromUnitVectors(from.normalize(), to.normalize()).multiply(o.getWorldQuaternion(rot))
     orient(o, q)
   }
+  const endPoint = new V(),
+    correction = new Q()
+  function damp(o, last, max) {
+    const d = o.quaternion.angleTo(last)
+    if (d > max) o.quaternion.slerp(last, 1 - max / d)
+  }
   // 固定肘膝的彎曲側，留出伸直前的緩衝。
   function solve(f, goal) {
     pos(f.hip, a)
@@ -404,5 +410,29 @@ export function meshContacts(T, r) {
     state.locked = lock
     if (terrain) terrain.pad(state, target, lock)
     place(state.f, target, angle, link, state, terrain)
+    const f = state.f
+    // 反解收斂後才漸變肩髖及肘膝。沿用肩髖滑移自由度，保留腕踝世界位置與方向。
+    if (
+      state.bendLimit &&
+      (f.knee.quaternion.angleTo(state.lastKnee) > state.bendLimit ||
+        f.hip.quaternion.angleTo(state.lastHip) > state.bendLimit)
+    ) {
+      pos(f.link, endPoint)
+      f.link.getWorldQuaternion(correction)
+      const cap = state.bendLimit
+      damp(f.knee, state.lastKnee, cap)
+      damp(f.hip, state.lastHip, cap)
+      f.hip.updateMatrixWorld(true)
+      f.hip.position.addScaledVector(
+        endPoint.sub(pos(f.link, v)).applyQuaternion(f.hip.parent.getWorldQuaternion(parent).invert()),
+        1 / r.root.scale.x,
+      )
+      f.hip.updateMatrixWorld(true)
+      orient(f.link, correction)
+    }
+    if (state.stair) {
+      state.lastKnee.copy(f.knee.quaternion)
+      state.lastHip.copy(f.hip.quaternion)
+    }
   }
 }

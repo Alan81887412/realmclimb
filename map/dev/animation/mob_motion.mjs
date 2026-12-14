@@ -1,3 +1,4 @@
+import { brakeSteps } from './mob_brake.mjs'
 import { turnSteps } from './mob_turn.mjs'
 import { mobGround } from './mob_ground.mjs'
 import { headClearance } from './mob_head.mjs'
@@ -58,6 +59,7 @@ export function mobMotion(T, r, model, species) {
   }
   const clips = r.species.clips
   const contact = meshContacts(T, r)
+  const brake = brakeSteps(boar)
   const turn = turnSteps(boar)
   const pos = (o, v) => v.setFromMatrixPosition(o.matrixWorld)
   const states = feet.map((f) => ({
@@ -70,6 +72,8 @@ export function mobMotion(T, r, model, species) {
     startZ: 0,
     raw: new V(),
     upper: f.hip.position.clone(),
+    lastKnee: new Q(),
+    lastHip: new Q(),
     phase: 0,
     duty: 0,
     // 野豬的兩前腿共用胸骨，F 的兩個轉軸下移到各自的上臂、前臂。
@@ -83,11 +87,14 @@ export function mobMotion(T, r, model, species) {
     hip = new V(),
     target = new V(),
     forward = new V(0, 0, 1)
+  let landed = false
   let phase = 0,
     time = 0
   function reset() {
+    landed = false
     terrain.reset()
     turn.reset()
+    brake.reset()
     restore()
     for (const a in r.actions) r.actions[a].stop()
     for (let i = 0; i < source.length; i++) {
@@ -98,7 +105,7 @@ export function mobMotion(T, r, model, species) {
       o.q.copy(o.bind)
     }
     phase = time = 0
-    for (let i = 0; i < 4; i++) states[i].early = states[i].locked = false
+    for (let i = 0; i < 4; i++) states[i].stair = states[i].early = states[i].locked = false
     root.updateMatrixWorld(true)
   }
   // 外層只提供水平朝向與站面位置。ha 取渲染世界 XZ，回傳絕對高度。
@@ -114,6 +121,12 @@ export function mobMotion(T, r, model, species) {
     const u = M ? (t - M.wind) / M.strike : 0,
       end = M ? M.wind + M.strike : 0,
       hit = M ? M.wind + (M.at || 0) : 0
+    // 跨過落地時間的那格仍可能包含最後一段突進，下一格才計收招位移。
+    const lunging = charge || jump || low
+    const recovering = lunging && landed && t > end + 1e-6
+    landed = lunging && t >= end - 1e-6
+    if (!recovering) brake.reset()
+    const braking = recovering && brake.advance(dt, dist, speed)
     const flight = (jump || low) && u > 0 && u < 1
     const drive = charge ? ease((t - M.wind + 0.16) / 0.16) * ease((end + 0.18 - t) / 0.18) : 0
     // 只讀外層實際轉角。後蹬保留原姿，飛撲離地與衝鋒啟動後交回原有擺腿。
@@ -352,6 +365,12 @@ export function mobMotion(T, r, model, species) {
       }
       if (boar) angle += 0.025
       target.set(x, (boar ? 0.003 : 0.007) + up + lift, z1)
+      st.sliding = false
+      if (braking) {
+        target.set(x0, boar ? 0.003 : 0.007, center)
+        angle = boar ? 0.025 : 0
+        lock = brake.foot(st, i, target, center, dx, dz, cs, sn, speed)
+      }
       lock = turn.foot(st, i, target, lock, dx, dz, cs, sn)
       if (ha && (turn.active || (spin && u <= 0))) terrain.widen(target, side)
       const dz1 = target.z - center
@@ -366,6 +385,10 @@ export function mobMotion(T, r, model, species) {
       if (!boar && !f.front && !M) link = angle * 0.42 - limit(dz1 * 2.33, 0.88)
       if (!boar && f.front && swipe) link = angle
 
+      const stair = ha && terrain.onStep
+      // 換層時限制每秒及單格局部轉角，避免後膝在一格內伸直又屈起。
+      st.bendLimit = stair && st.stair ? (f.front ? Math.min(1.36, dt * 81) : Math.min(0.98, dt * 44)) : 0
+      st.stair = stair
       contact(st, target, angle, link, lock, dx, dz, cs, sn, ha ? terrain : null)
     }
     root.position.copy(world)

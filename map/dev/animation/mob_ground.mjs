@@ -38,7 +38,7 @@ export function mobGround(T, boar, model) {
     return h
   }
   const bound = (v) => Math.max(-0.38, Math.min(0.38, v))
-  let pivot, step, top, midHeight
+  let pivot, step, top, midHeight, rise
   function setup(fn, world, c, s, dt, scale, slow) {
     // 以先前的切平面預測位移造成的高度改變，只平滑殘差，避免下坡時慢半拍。
     const dy = fresh
@@ -50,6 +50,7 @@ export function mobGround(T, boar, model) {
     y = world.y
     cs = c
     sn = s
+    rise = Math.min(0.16, dt * 6.4)
     pivot = slow
     step = false
     if (pivot) {
@@ -183,7 +184,11 @@ export function mobGround(T, boar, model) {
             break
           }
         target.y += (top - h) * raise
+        // 後掌離開下層時逐格提起，貼近立面後優先讓出跨階空間。
+        if (!st.f.front && st.bendLimit && !nearTop(a, b, boar ? 0.12 : 0.085))
+          target.y = Math.min(target.y, st.padY + rise - y)
       }
+      st.padY = target.y + y
       return
     }
     const l = sample(a - r, b),
@@ -228,6 +233,9 @@ export function mobGround(T, boar, model) {
     if (step || Math.abs(bank) > 0.01) target.x = side * Math.max(min, target.x * side)
   }
   return {
+    get onStep() {
+      return step
+    },
     widen,
     setup,
     landing,

@@ -2,7 +2,7 @@ import { terrainTurns, turns } from './turn.mjs'
 import { terrainCases } from './terrain.mjs'
 import { headCheck } from './head.mjs'
 import { make, T, fs } from './model.mjs'
-import { takes } from './take.mjs'
+import { takes, misses } from './take.mjs'
 const V = T.Vector3
 for (const s of ['boar', 'lynx']) {
   if (process.env.SPECIES && !['boar', 'lynx'].includes(process.env.SPECIES)) throw Error('未知物種')
@@ -51,17 +51,20 @@ for (const s of ['boar', 'lynx']) {
       min: 180,
       max: 0,
       jump: 0,
+      rear: 0,
       feet: player.feet.map(footRow),
     }
   }
   const results = {}
-  const cases = process.env.TURN_TERRAIN
-    ? terrainTurns(list)
-    : process.env.TURN
-      ? turns(list)
-      : process.env.TERRAIN
-        ? terrainCases()
-        : list
+  const cases = process.env.MISS
+    ? misses(list)
+    : process.env.TURN_TERRAIN
+      ? terrainTurns(list)
+      : process.env.TURN
+        ? turns(list)
+        : process.env.TERRAIN
+          ? terrainCases()
+          : list
   for (const take of cases) {
     const ground = take.ha || (() => 0)
     const row = (results[take.name] = metrics())
@@ -75,6 +78,10 @@ for (const s of ['boar', 'lynx']) {
         const layers = states.map((st) => (st.locked ? Number(st.anchor.y > 0.125) : -1))
         if (layers.includes(-1) || layers.reduce((a, b) => a + b, 0) !== 2)
           throw Error(s + ' 第 ' + i + ' 格未穩定分踩上下階 ' + layers)
+      }
+      if (take.path && i >= take.landing) {
+        if (states.every((st) => !st.locked && !st.sliding)) row.air++
+        if (i === take.n - 1 && !states.every((st) => st.locked)) throw Error(take.name + ' 收招未鎖定')
       }
       const rows = [row]
       if (take.name === 'D' && i >= 252 && i < 453) {
@@ -101,6 +108,12 @@ for (const s of ['boar', 'lynx']) {
         if (prev)
           bones.forEach((b, k) => {
             const angle = (b.quaternion.angleTo(prev[k]) * 180) / Math.PI
+            if (take.name.startsWith('階') && b.name.startsWith('rear') && angle > data.rear) {
+              data.rear = angle
+              data.rearPeak = [i, b.name]
+            }
+            if (take.name.startsWith('階') && b.name === 'rearLwrR' && i >= 7 && i <= 13)
+              (data.trace ??= []).push(angle)
             if (angle > data.jump) {
               data.jump = angle
               data.peak = [i, b.name]
@@ -131,7 +144,10 @@ for (const s of ['boar', 'lynx']) {
           if (margin <= 0) row.crossed++
           if (!locked && anchor[j]) row.steps[j]++
         }
-        if (!locked) {
+        if (take.path && i >= take.landing && locked && !anchor[j]) row.steps[j]++
+        // 滑行掌仍驗證貼地及跟隨誤差，跨格漂移只量鎖定窗。
+        if (states[j].sliding) anchor[j] = null
+        if (!locked && !states[j].sliding) {
           anchor[j] = null
           continue
         }
@@ -184,9 +200,10 @@ for (const s of ['boar', 'lynx']) {
           a.drift = Math.max(a.drift, Math.hypot(p.x - anchor[j].x, p.z - anchor[j].z))
           a.residual = Math.max(a.residual, Math.hypot(p.x - goal.x, p.z - goal.z))
         }
+        if (states[j].sliding) anchor[j] = null
       }
     }
-    if (take.M && Math.abs(row.travel - take.dist) > 1e-6) throw Error(take.name)
+    if (take.M && Math.abs(row.travel - take.dist - (take.path?.at(-1) || 0)) > 1e-6) throw Error(take.name)
   }
   for (const [name, r] of Object.entries(results)) {
     for (const foot of r.feet) {
@@ -199,6 +216,8 @@ for (const s of ['boar', 'lynx']) {
     const speed = test?.heading ? null : test?.speed
     const pass =
       (!test?.heading || (!r.crossed && !r.air && (test.M || r.steps.every((n) => n > 0)))) &&
+      (!test?.path || (!r.air && r.steps.every((n) => n > 0))) &&
+      (!name.startsWith('階') || r.rear <= (test.dt > 0.025 ? 73.61 : 54.56)) &&
       r.low >= 0 &&
       r.cross === 0 &&
       r.reverse === 0 &&

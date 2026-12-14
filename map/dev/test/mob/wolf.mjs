@@ -5,7 +5,7 @@ import { movement } from '../wolf/move.mjs'
 import { attacks } from '../wolf/attack.mjs'
 import { compare } from '../wolf/compare.mjs'
 import { verify } from '../wolf/verify.mjs'
-export async function regression() {
+export async function regression(angles = false) {
   const report = { C: await verify(await wolf()) }
   for (const key of 'DEFGH') {
     const a = await wolf(),
@@ -19,12 +19,26 @@ export async function regression() {
       : key === 'E'
         ? attacks(a, false)
         : await movement(a, false, null, start)
+    const history = []
+    if (angles && key === 'E') report.rear = [0, 0]
     for (let i = 0; i < start + n; i++) {
       let r = a
       if (pair) r = f.pose(key === 'F' ? 2 : 1, i / n)
       else f(i)
       if (i < start) continue
       r.root.updateMatrixWorld(true)
+      if (angles && key === 'E') {
+        // 灰狼 E 每 168 格切鏡。隔一格取樣另估 30 Hz，不計跨鏡轉角。
+        if (i % 168 === 0) history.length = 0
+        history.forEach((prev, k) =>
+          bones.forEach((b, j) => {
+            if (b.name.startsWith('rear'))
+              report.rear[k] = Math.max(report.rear[k], (b.quaternion.angleTo(prev[j]) * 180) / Math.PI)
+          }),
+        )
+        history.unshift(bones.map((b) => b.quaternion.clone()))
+        if (history.length > 2) history.pop()
+      }
       r.skin.skeleton.bones.forEach((b, j) =>
         data.set(b.matrixWorld.elements, 16 * ((i - start) * bones.length + j)),
       )

@@ -1,9 +1,9 @@
-import { pivot, turnFloor, turnReel } from './turn.mjs'
+import { pivot, turnFloor, turnReel, terrainTurns } from './turn.mjs'
 import { ridge, hillside } from './terrain.mjs'
 import { studio } from '../wolf/film.mjs'
 import { wolfRig } from '../../animation/wolf_rig.mjs'
 import { boarRig, lynxRig } from '../../animation/species.mjs'
-import { takes } from './take.mjs'
+import { takes, misses, attacks } from './take.mjs'
 function marker(scene) {
   const T = THREE
   const ring = new T.Mesh(
@@ -22,6 +22,16 @@ function marker(scene) {
     target.position.set(x, 0.46, z)
     target.material.color.setHex(hit ? 0xffeda7 : 0x944620)
   }
+}
+export function review(mode, boar) {
+  const list = attacks(boar)
+  if (mode === 'K') return misses(list).filter((t) => t.name.endsWith('撲空60'))
+  return terrainTurns(list).filter(
+    (t) => t.name === (boar ? '階反boar_spin30-180' : '階正tiger_swipe60-90'),
+  )
+}
+export function reviewFrames(mode, boar) {
+  return review(mode, boar).reduce((n, t) => n + Math.round(t.n * 60 * t.dt), mode === 'J' ? 60 : 0)
 }
 export async function film() {
   const T = THREE,
@@ -43,11 +53,11 @@ export async function film() {
   rig.skin.frustumCulled = false
   const view = studio({ root: focus, minY: rig.minY })
   const shadows = mode === 'T' && hillside(T, view.scene, rig)
-  const floor = mode === 'S' && turnFloor(T, view.scene)
+  const floor = (mode === 'S' || mode === 'J') && turnFloor(T, view.scene)
   view.scene.add(root)
   // 小圈固定在承重錨點。抬掌時隱藏，落掌時才重畫。
   const pads =
-    (floor || mode === 'R') &&
+    (floor || mode === 'R' || mode === 'K') &&
     rig.feet.map(() => {
       const size = boar ? 0.185 : 0.125
       const ring = new T.Mesh(
@@ -60,15 +70,20 @@ export async function film() {
     })
   const mark = mode === 'E' && marker(view.scene)
   const { list, step } = takes(T, rig, s)
-  const reel = floor && turnReel(list)
+  const reel = mode === 'J' || mode === 'K' ? review(mode, boar) : floor && turnReel(list)
   const d = list.find((k) => k.name === 'D'),
     moves = list.filter((k) => k.M)
   const start = mode === 'F' || mode === 'G' || mode === 'H' ? 252 : 0
-  let last = -1
+  let last = -1,
+    previousImage
   return (i) => {
     let take = mode === 'R' ? pivot : mode === 'T' ? ridge : d,
       k = i + start
-    if (mark || floor) {
+    if (mode === 'J') {
+      take = reel[0]
+      k = Math.max(0, Math.min(take.n - 1, Math.floor((i - 30) / (60 * take.dt))))
+      if (k === last) return previousImage
+    } else if (mark || reel) {
       for (const m of reel || moves) {
         if (k < m.n) {
           take = m
@@ -127,10 +142,35 @@ export async function film() {
       focus.rotation.y = frame.h
       for (let j = 0; j < 4; j++) {
         const st = frame.states[j]
-        pads[j].visible = st.locked
+        pads[j].visible = st.locked || st.sliding
+        if (mode === 'K') pads[j].material.color.setHex(st.sliding ? 0x00a9c7 : 0xd76605)
         pads[j].rotation.x = -Math.PI / 2 - angle
         pads[j].position.set(st.anchor.x, take.ha(st.anchor.x, st.anchor.z) + 0.006, st.anchor.z)
       }
+      if (mode === 'J')
+        return (previousImage = view.draw(
+          title,
+          take.M.name +
+            '　　0.25 m 台階　　' +
+            Math.round(1 / take.dt) +
+            ' Hz　　第 ' +
+            k +
+            ' 格　　右後腿尖峰原在第 9 格',
+          t,
+          mid + 0.14,
+          zoom * 0.89,
+        ))
+      if (mode === 'K')
+        return view.draw(
+          title,
+          frame.label +
+            '　　收招位移 ' +
+            Math.max(0, total - take.dist).toFixed(3) +
+            ' m　　藍圈滑行　金圈鎖定',
+          t,
+          mid + (take.M.shape === 'leap' ? 0.36 : 0),
+          zoom * (take.M.shape === 'leap' ? 0.68 : 0.88),
+        )
       const first = t < 2.05
       const deg = (frame.h * 180) / Math.PI
       if (floor) {
