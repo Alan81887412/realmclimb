@@ -12,6 +12,7 @@ def render(p):
         if os.getenv("SPECIES", s) != s:
             continue
         for mode, title, n in [
+            ("S", "地形轉身雙視角", 0),
             ("R", "原地轉身雙視角", 270),
             ("T", "坡地雙視角", 420),
             ("D", "完整移動", 600),
@@ -24,7 +25,15 @@ def render(p):
                 continue
             label = name + mode + "_" + title
             p.evaluate("a=>window.plan=a", dict(s=s, mode=mode, title=label))
-            if not n:
+            if mode == "S":
+                n = p.evaluate(
+                    """async s=>{
+                        const {turnReel}=await import('../mob/turn.mjs')
+                        const {attacks}=await import('../mob/take.mjs')
+                        return turnReel(attacks(s==='boar')).reduce((n,t)=>n+t.n,0)
+                    }""", s,
+                )
+            elif not n:
                 n = p.evaluate(
                     """async s=>(await import('../mob/take.mjs')).attacks(s==='boar').reduce((a,m)=>a+m.n,0)""",
                     s,
@@ -70,9 +79,9 @@ if __name__ == "__main__":
         run(wolf_check)
         raise SystemExit(0)
     if os.getenv("SPECIES", "boar") not in ("boar", "lynx") or any(
-        k not in list("DEFGHTR") for k in sys.argv[1:]
+        k not in list("DEFGHTRS") for k in sys.argv[1:]
     ):
-        raise SystemExit("指定 SPECIES=boar 或 lynx，影片代號為 D E F G H T R")
+        raise SystemExit("指定 SPECIES=boar 或 lynx，影片代號為 D E F G H T R S")
     if os.getenv("MESA"):
         mesa()
     else:

@@ -1,4 +1,4 @@
-import { turns } from './turn.mjs'
+import { terrainTurns, turns } from './turn.mjs'
 import { terrainCases } from './terrain.mjs'
 import { headCheck } from './head.mjs'
 import { make, T, fs } from './model.mjs'
@@ -55,7 +55,13 @@ for (const s of ['boar', 'lynx']) {
     }
   }
   const results = {}
-  const cases = process.env.TURN ? turns(list) : process.env.TERRAIN ? terrainCases() : list
+  const cases = process.env.TURN_TERRAIN
+    ? terrainTurns(list)
+    : process.env.TURN
+      ? turns(list)
+      : process.env.TERRAIN
+        ? terrainCases()
+        : list
   for (const take of cases) {
     const ground = take.ha || (() => 0)
     const row = (results[take.name] = metrics())
@@ -65,6 +71,11 @@ for (const s of ['boar', 'lynx']) {
       previous = Array(4)
     for (let i = 0; i < take.n; i++) {
       const { states, h, total } = step(take, i)
+      if (take.name === '階R' && [0, 112, 269].includes(i)) {
+        const layers = states.map((st) => (st.locked ? Number(st.anchor.y > 0.125) : -1))
+        if (layers.includes(-1) || layers.reduce((a, b) => a + b, 0) !== 2)
+          throw Error(s + ' 第 ' + i + ' 格未穩定分踩上下階 ' + layers)
+      }
       const rows = [row]
       if (take.name === 'D' && i >= 252 && i < 453) {
         rows.push(results.H)

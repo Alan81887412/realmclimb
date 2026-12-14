@@ -56,6 +56,7 @@ export function turnSteps(boar) {
     if (elapsed >= duration && !lead) settle++
   }
   function foot(st, i, target, lock, dx, dz, c, s) {
+    st.swing = 0
     if (!active && !(st.locked && lock)) return lock
     const a = st.anchor.x - dx,
       b = st.anchor.z - dz
@@ -90,6 +91,10 @@ export function turnSteps(boar) {
       side * Math.max(clearance, side * (st.startX + (tx - st.startX) * w) + (boar ? 0.024 : 0.014) * arc)
     target.z = st.startZ + (tz - st.startZ) * w
     target.y += (boar ? 0.056 : 0.039) * arc
+    st.swing = u
+    st.tx = side * Math.max(clearance, tx * side)
+    st.tz = tz
+    st.remaining = (lead * (1 - u)) / 0.56
     return u === 1
   }
   return {

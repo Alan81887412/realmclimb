@@ -48,3 +48,68 @@ export function turns(list) {
   }
   return tests
 }
+
+// 根在階緣，初始前腳上層、後腳下層。轉到 90° 時換成左右分層。
+export const surfaces = [
+  { name: '10°', ha: (x, z) => z * Math.tan(10 * deg) },
+  { name: '20°', ha: (x, z) => z * Math.tan(20 * deg) },
+  { name: '階', ha: (x, z) => (z >= 0 ? 0.25 : 0) },
+]
+export function terrainTurns(list) {
+  const tests = []
+  for (const surface of surfaces) {
+    tests.push({ ...pivot, ...surface, name: surface.name + 'R' })
+    for (const a of turns(list).slice(1)) {
+      if (!a.M) {
+        tests.push({ ...a, ha: surface.ha, name: surface.name + a.name })
+        continue
+      }
+      for (const angle of [90, 180]) {
+        // 目標方位為 90° 或 180°。保留原預備時間與角速度上限。
+        tests.push({
+          ...a,
+          name: surface.name + a.name + '-' + angle,
+          ha: surface.ha,
+          n: Math.floor(a.M.wind / a.dt + 1e-8),
+          dist: 0,
+          heading: (t) => Math.sign(a.heading(t)) * Math.min(angle * deg, Math.abs(a.heading(t))),
+        })
+      }
+    }
+  }
+  return tests
+}
+
+// 每段原地正反轉之後接同一地形的預備追向。
+export function turnReel(list) {
+  return terrainTurns(list)
+    .filter((t) => t.name.endsWith('R') || /正(boar_charge|tiger_pounce)60-180$/.test(t.name))
+    .map((t) => (t.M ? t : { ...t, n: 228 }))
+}
+
+export function turnFloor(T, scene) {
+  for (const o of scene.children) if (o.type === 'GridHelper' || o.isMesh) o.visible = false
+  const floors = surfaces.map(({ name, ha }) => {
+    const group = new T.Group()
+    const stair = name === '階'
+    const angle = stair ? 0 : Math.atan(ha(0, 1))
+    for (const z of stair ? [-5, 5] : [0]) {
+      const size = stair ? 10 : 20
+      const mesh = new T.Mesh(
+        new T.BoxGeometry(size, 0.5, size),
+        new T.MeshLambertMaterial({ color: z > 0 ? 0x425954 : 0x293e3a }),
+      )
+      const grid = new T.GridHelper(size, 2 * size, 0x668079, 0x526d64)
+      mesh.position.set(0, ha(0, z) - 0.25, z)
+      grid.position.set(0, ha(0, z) + 0.002, z)
+      group.add(mesh, grid)
+    }
+    group.rotation.x = -angle
+    scene.add(group)
+    return { ha, angle, group }
+  })
+  return (take) => {
+    for (const f of floors) f.group.visible = f.ha === take.ha
+    return floors.find((f) => f.group.visible).angle
+  }
+}
