@@ -21,7 +21,12 @@ export function wolfPads(T, root, skin, species = wolf) {
   const point = new V()
   function vertex(sample, out) {
     out.setScalar(0)
-    for (const b of sample.weights) out.addScaledVector(point.copy(b.p).applyMatrix4(b.bone.matrixWorld), b.w)
+    // 每次量掌面都會走訪所有蒙皮權重，直接索引初始化時保留的陣列，避免反覆建立迭代器。
+    const weights = sample.weights
+    for (let i = 0; i < weights.length; i++) {
+      const b = weights[i]
+      out.addScaledVector(point.copy(b.p).applyMatrix4(b.bone.matrixWorld), b.w)
+    }
     return out
   }
   for (let i = 0; i < position.count; i++) {
@@ -52,7 +57,8 @@ export function wolfPads(T, root, skin, species = wolf) {
   const tmp = new V()
   function bottom(f) {
     let y = Infinity
-    for (const s of f.probes) y = Math.min(y, vertex(s, tmp).y)
+    const probes = f.probes
+    for (let i = 0; i < probes.length; i++) y = Math.min(y, vertex(probes[i], tmp).y)
     return y
   }
   function minY() {
@@ -110,6 +116,10 @@ export function contacts(T, rig) {
       source: new V(),
       active: false,
       locked: false,
+      releasing: false,
+      gap: 0,
+      pitch: 0,
+      toePitch: 0,
       weight: 0,
       drift: 0,
     }
@@ -155,7 +165,9 @@ export function contacts(T, rig) {
       z2 = 0,
       n = 0,
       m = 0
-    for (const probe of s.f.probes) {
+    const probes = s.f.probes
+    for (let i = 0; i < probes.length; i++) {
+      const probe = probes[i]
       rig.vertex(probe, v)
       p.add(v)
       const y = v.y - height(v.x, v.z)
@@ -175,16 +187,18 @@ export function contacts(T, rig) {
     s.pitch = (Math.atan2(front / n - rear / m, z1 / n - z2 / m) * 180) / Math.PI
   }
   function restore() {
-    for (const s of states)
+    for (let i = 0; i < states.length; i++) {
+      const s = states[i]
       if (s.active) {
         for (let j = 0; j < s.chain.length; j++) s.chain[j].quaternion.copy(s.base[j])
         s.f.hip.parent.position.copy(s.rest)
         s.active = false
       }
+    }
   }
   function reset() {
     restore()
-    for (const s of states) s.locked = s.releasing = false
+    for (let i = 0; i < states.length; i++) states[i].locked = states[i].releasing = false
   }
   // clip 來自逐腳校正。phase 為 [0,1)，stride 是目標與原始前後行程比。
   function apply(clip, phase, stride = 1, height = flat, blend = 1, running = false) {
@@ -194,8 +208,9 @@ export function contacts(T, rig) {
     forward.y = 0
     forward.normalize()
     const yaw = Math.atan2(forward.x, forward.z)
-    for (const s of states) {
-      const f = s.f,
+    for (let j = 0; j < states.length; j++) {
+      const s = states[j],
+        f = s.f,
         window = clip?.feet[f.name]
       const d = window ? wrap(phase - window.start) : 0
       const u = window ? d / window.duty : 0
