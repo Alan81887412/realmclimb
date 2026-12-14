@@ -1,0 +1,84 @@
+{
+ "說明": "單根原木（軸＝X、燒黑朝 -Y、中心在原點、直徑 D）照此擺放；off/y 以 D 為單位；角度：先繞 X 滾轉 roll，再繞 Y 轉 yaw",
+ "D": 0.6272319257259369,
+ "logs": [
+  {
+   "name": "底層",
+   "axis": "x",
+   "off": 0.49,
+   "y": 0.46,
+   "yaw": -0.1,
+   "roll": -66.1,
+   "flip": false,
+   "stretch": 1.12,
+   "thick": 1.0
+  },
+  {
+   "name": "底層",
+   "axis": "x",
+   "off": -0.49,
+   "y": 0.46,
+   "yaw": 177.2,
+   "roll": -52.0,
+   "flip": true,
+   "stretch": 1.12,
+   "thick": 1.0
+  },
+  {
+   "name": "中層",
+   "axis": "z",
+   "off": 0.9,
+   "y": 1.3,
+   "yaw": 267.8,
+   "roll": -40.1,
+   "flip": true,
+   "stretch": 1.12,
+   "thick": 1.0
+  },
+  {
+   "name": "中層",
+   "axis": "z",
+   "off": -0.9,
+   "y": 1.3,
+   "yaw": 90.1,
+   "roll": -32.4,
+   "flip": false,
+   "stretch": 1.12,
+   "thick": 1.0
+  },
+  {
+   "name": "中間短木",
+   "axis": "x",
+   "off": 0.0,
+   "y": 1.24,
+   "yaw": 0.1,
+   "roll": -87.0,
+   "flip": false,
+   "stretch": 0.296,
+   "thick": 0.85
+  },
+  {
+   "name": "上層",
+   "axis": "x",
+   "off": 0.49,
+   "y": 2.14,
+   "yaw": 180.5,
+   "roll": -16.6,
+   "flip": true,
+   "stretch": 1.12,
+   "thick": 1.0
+  },
+  {
+   "name": "上層",
+   "axis": "x",
+   "off": -0.49,
+   "y": 2.14,
+   "yaw": 1.7,
+   "roll": -23.0,
+   "flip": false,
+   "stretch": 1.12,
+   "thick": 1.0
+  }
+ ],
+ "STR": 1.1195336982975335
+}
