@@ -1,3 +1,4 @@
+import { mobGround } from './mob_ground.mjs'
 import { headClearance } from './mob_head.mjs'
 import { clamp, wrap, ease } from './timing.mjs'
 import { meshContacts } from './contacts.mjs'
@@ -33,7 +34,9 @@ export function mobMotion(T, r, model, species) {
     neck = bone('neck_01'),
     neck2 = bone('neck1'),
     spine = bone('spine2'),
-    base = model.position.clone()
+    base = model.position.clone(),
+    rotation = model.quaternion.clone(),
+    terrain = mobGround(T, boar, model)
   const tailIndex = bones.indexOf(bone('tail1'))
   const rigid = bones.filter((b) => /^(ear|jaw|head)/.test(b.name))
   const source = bones.map((b) => ({
@@ -50,6 +53,7 @@ export function mobMotion(T, r, model, species) {
       o.b.quaternion.copy(o.q)
     }
     model.position.copy(base)
+    model.quaternion.copy(rotation)
   }
   const clips = r.species.clips
   const contact = meshContacts(T, r)
@@ -59,6 +63,7 @@ export function mobMotion(T, r, model, species) {
     locked: false,
     early: false,
     anchor: new V(),
+    tilt: new Q(),
     raw: new V(),
     upper: f.hip.position.clone(),
     phase: 0,
@@ -77,6 +82,7 @@ export function mobMotion(T, r, model, species) {
   let phase = 0,
     time = 0
   function reset() {
+    terrain.reset()
     restore()
     for (const a in r.actions) r.actions[a].stop()
     for (let i = 0; i < source.length; i++) {
@@ -90,7 +96,8 @@ export function mobMotion(T, r, model, species) {
     for (let i = 0; i < 4; i++) states[i].early = states[i].locked = false
     root.updateMatrixWorld(true)
   }
-  function update(dt, dist, M = null, t = 0) {
+  // 外層只提供水平朝向與站面位置。ha 取渲染世界 XZ，回傳絕對高度。
+  function update(dt, dist, M = null, t = 0, ha = null) {
     const speed = dt > 0 ? dist / dt : 0,
       id = M?.id ?? M?.clip
     const charge = id === 'boar_charge',
@@ -222,7 +229,9 @@ export function mobMotion(T, r, model, species) {
       boneRoot.rotation.y += yaw * 3.98
       spine.rotation.y *= 0.51
       chest.rotation.x = limit((chest.rotation.x - 0.16) * 0.29, 0.092)
-      neck.rotation.x = M ? limit(nod * 0.155 - 0.108, 0.144) - 0.075 * blow : limit(nod * 0.2 - 0.155, 0.18)
+      neck.rotation.x = M
+        ? limit(nod * 0.155 - 0.108, 0.144) - 0.075 * blow
+        : limit(nod * 0.2 - 0.155, 0.18)
       neck2.rotation.x = M ? limit(nod * 0.068, 0.042) : limit(nod * 0.085, 0.05)
       neck.rotation.y *= 0.25
       neck2.rotation.y *= 0.27
@@ -259,6 +268,8 @@ export function mobMotion(T, r, model, species) {
     model.position.y += (y + lift - tmp.y) / scale
     model.position.z += (z - tmp.z) / scale
     model.position.x -= (tmp.x * 0.58) / scale
+    if (ha) terrain.setup(ha, world, cs, sn, dt, scale)
+    else terrain.reset()
     root.updateMatrixWorld(true)
     for (let i = 0; i < 4; i++) {
       const st = states[i],
@@ -346,7 +357,7 @@ export function mobMotion(T, r, model, species) {
       if (!boar && f.front && swipe) link = angle
 
       target.set(x, (boar ? 0.003 : 0.007) + up + lift, z1)
-      contact(st, target, angle, link, lock, dx, dz, cs, sn)
+      contact(st, target, angle, link, lock, dx, dz, cs, sn, ha ? terrain : null)
     }
     root.position.copy(world)
     root.quaternion.copy(saved)

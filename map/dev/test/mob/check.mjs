@@ -1,3 +1,4 @@
+import { terrainCases } from './terrain.mjs'
 import { headCheck } from './head.mjs'
 import { make, T, fs } from './model.mjs'
 import { takes } from './take.mjs'
@@ -49,7 +50,9 @@ for (const s of ['boar', 'lynx']) {
     }
   }
   const results = {}
-  for (const take of list) {
+  const cases = process.env.TERRAIN ? terrainCases() : list
+  for (const take of cases) {
+    const ground = take.ha || (() => 0)
     const row = (results[take.name] = metrics())
     if (take.name === 'D') for (const name of ['FG', 'H']) results[name] = metrics()
     let prev = null
@@ -64,7 +67,14 @@ for (const s of ['boar', 'lynx']) {
       }
       const forward = new V(Math.sin(h), 0, Math.cos(h))
       let low = Infinity
-      for (const vert of vertices) low = Math.min(low, player.vertex(vert, vert.p).y)
+      for (const vert of vertices) {
+        const p = player.vertex(vert, vert.p)
+        const gap = p.y - ground(p.x, p.z)
+        if (gap < low) {
+          low = gap
+          if (low < row.low) row.at = [i, vert.weights[0].bone.name, p.x, p.z]
+        }
+      }
       const cross = hits() + inside()
       for (const data of rows) {
         data.frames++
@@ -109,7 +119,7 @@ for (const s of ['boar', 'lynx']) {
         const p = new V()
         for (const a of f.probes) {
           player.vertex(a, v)
-          l = Math.min(l, v.y)
+          l = Math.min(l, v.y - ground(v.x, v.z))
           p.add(v)
           if (a.bind.z >= basis[j]) {
             n++
@@ -123,11 +133,19 @@ for (const s of ['boar', 'lynx']) {
         }
         p.divideScalar(n + m)
         // 依靜姿掌心切成兩半，量前、後半掌連線與趾骨的仰角。
+        // 仰角相對當地地面。高度突變代表階緣，兩側踏面均為水平。
+        const slope = Math.atan(
+          (ground(p.x + 0.05 * forward.x, p.z + 0.05 * forward.z) -
+            ground(p.x - 0.05 * forward.x, p.z - 0.05 * forward.z)) /
+            0.1,
+        )
+        const baseAngle = Math.abs(slope) < 0.4 ? (slope * 180) / Math.PI : 0
         const deg = (Math.atan2(y / n - Y / m, z / n - Z / m) * 180) / Math.PI
         const toe =
-          (Math.asin(v.set(0, 0, 1).applyQuaternion(f.toe.getWorldQuaternion(new T.Quaternion())).y) * 180) /
+          (Math.asin(v.set(0, 0, 1).applyQuaternion(f.toe.getWorldQuaternion(new T.Quaternion())).y) *
+            180) /
           Math.PI
-        const localZ = p.z - player.root.position.z
+        const localZ = p.dot(forward) - player.root.position.dot(forward)
         if (anchor[j] && take.speed) row.feet[j].speeds.push((previous[j] - localZ) / take.dt)
         previous[j] = localZ
         anchor[j] ??= p
@@ -135,8 +153,8 @@ for (const s of ['boar', 'lynx']) {
           const a = data.feet[j]
           a.count++
           a.gap = Math.max(l, a.gap)
-          a.pitch = Math.max(deg, a.pitch)
-          a.toe = Math.max(toe, a.toe)
+          a.pitch = Math.max(deg - baseAngle, a.pitch)
+          a.toe = Math.max(toe - baseAngle, a.toe)
           a.drift = Math.max(a.drift, Math.hypot(p.x - anchor[j].x, p.z - anchor[j].z))
           a.residual = Math.max(a.residual, Math.hypot(p.x - goal.x, p.z - goal.z))
         }
@@ -151,6 +169,7 @@ for (const s of ['boar', 'lynx']) {
       delete foot.speeds
     }
     const max = (k) => Math.max(...r.feet.map((f) => f[k]))
+    const speed = cases.find((t) => t.name === name)?.speed
     const pass =
       r.low >= 0 &&
       r.cross === 0 &&
@@ -160,9 +179,7 @@ for (const s of ['boar', 'lynx']) {
       max('residual') < 0.02 &&
       max('pitch') <= 8 &&
       max('toe') <= 8 &&
-      r.feet.every(
-        (f) => f.count > 0 && (!name.startsWith('C') || Math.abs(f.speed / Number(name.slice(1)) - 1) < 0.05),
-      )
+      r.feet.every((f) => f.count > 0 && (!speed || Math.abs(f.speed / speed - 1) < 0.05))
     if (!pass) process.exitCode = 1
     console.log(
       s,

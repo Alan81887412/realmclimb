@@ -1,3 +1,4 @@
+import { ridge, hillside } from './terrain.mjs'
 import { studio } from '../wolf/film.mjs'
 import { wolfRig } from '../../animation/wolf_rig.mjs'
 import { boarRig, lynxRig } from '../../animation/species.mjs'
@@ -40,6 +41,7 @@ export async function film() {
   })
   rig.skin.frustumCulled = false
   const view = studio({ root: focus, minY: rig.minY })
+  const shadows = mode === 'T' && hillside(T, view.scene, rig)
   view.scene.add(root)
   const mark = mode === 'E' && marker(view.scene)
   const { list, step } = takes(T, rig, s)
@@ -48,7 +50,7 @@ export async function film() {
   const start = mode === 'F' || mode === 'G' || mode === 'H' ? 252 : 0
   let last = -1
   return (i) => {
-    let take = d,
+    let take = mode === 'T' ? ridge : d,
       k = i + start
     if (mark) {
       for (const m of moves) {
@@ -104,6 +106,24 @@ export async function film() {
               : v < 1.5
                 ? 'L_leopard_walk_fight_forward'
                 : 'L_cat_walk')
+    if (mode === 'T') {
+      shadows()
+      mid += root.position.y
+      const grade = (ridge.ha(0, root.position.z + 0.01) - ridge.ha(0, root.position.z - 0.01)) / 0.02
+      return view.draw(
+        title,
+        'T20　坡度 ' +
+          ((Math.atan(grade) * 180) / Math.PI).toFixed(1) +
+          '°　　' +
+          v.toFixed(2) +
+          ' m/s　　行程 ' +
+          total.toFixed(2) +
+          ' m',
+        t,
+        mid,
+        zoom * 0.92,
+      )
+    }
     return view.draw(
       title + '  A',
       label +
