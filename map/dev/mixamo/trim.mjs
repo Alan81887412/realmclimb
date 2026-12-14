@@ -41,7 +41,7 @@ for(const[name,P]of Object.entries(PICK)){const c=get(P.src);let t0=0,t1=c.durat
  // A3：髖部水平位置
  const hpTr=byName['mixamorigHips.position'];if(P.game){const hs=L?P.leg.src:P.src,tt=t=>L?tL(t):t,h0=raw(hs,tt(t0)),h1=raw(hs,tt(t1));
   for(let i=0;i<=N;i++){const t=t0+D*i/N,u=i/N,h=raw(hs,tt(t));let dx=h[0]-h0[0],dz=h[2]-h0[2];
-   if(P.step){dz-=rootDisp(t);if(t>P.imp){const w=Math.min(1,(t-P.imp)/((t1-P.imp)*.8));dz*=1-w*w*(3-2*w)}dx=soft(dx)}   // 命中後收招期間，身體慢慢追回角色位置（收招結束時剛好對齊，接待機不滑）else{dx=soft(dx-(h1[0]-h0[0])*u);dz=soft(dz-(h1[2]-h0[2])*u)}   // 有踏步：扣掉角色自己的位移（腳踩住）；原地招式：扣掉淨位移、保留晃動
+   if(P.step){dz-=rootDisp(t);if(t>P.imp){const w=Math.min(1,(t-P.imp)/((t1-P.imp)*.8));dz*=1-w*w*(3-2*w)}dx=soft(dx)}   /* 命中後收招期間，身體慢慢追回角色位置（收招結束時剛好對齊，接待機不滑） */else{dx=soft(dx-(h1[0]-h0[0])*u);dz=soft(dz-(h1[2]-h0[2])*u)}   // 有踏步：扣掉角色自己的位移（腳踩住）；原地招式：扣掉淨位移、保留晃動
    hpTr.values[i*3]=anc[0]+dx;hpTr.values[i*3+2]=anc[2]+dz}}
  for(const o of tracks)o.values=o.values.map(r4);
  res[name]={name,duration:r4(D),tracks,uuid:THREE.MathUtils.generateUUID(),blendMode:2500};if(P.game)hc[name]=r4(P.imp-t0);
