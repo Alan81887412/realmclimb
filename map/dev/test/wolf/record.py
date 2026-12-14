@@ -75,9 +75,13 @@ if __name__=='__main__':
         run(measure)
     elif sys.argv[1]=='check-move':
         run(lambda p:print(p.evaluate("async()=> (await import('./move.mjs')).checkMotion(rig)")))
+    elif sys.argv[1]=='check-attack':
+        run(lambda p:print(p.evaluate("async()=> (await import('./attack.mjs')).checkAttack(rig)")))
+    elif sys.argv[1]=='attack':
+        run(lambda p:film(p,['attack','attacks'],672,'wolf_attacks'))
     elif sys.argv[1]=='move':
         run(lambda p:film(p,['move','movement'],600,'wolf_move'))
     elif sys.argv[1]=='blind':
         run(lambda p:film(p,['film','blind'],720,'wolf_blind'))
     else:
-        run(lambda p:print(p.evaluate(sys.argv[1])))
+        raise SystemExit('請指定 blind、measure、verify、move、check-move、attack 或 check-attack')

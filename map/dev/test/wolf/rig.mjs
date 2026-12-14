@@ -1,4 +1,4 @@
-import { wolfPads } from '../../animation/contacts.mjs'
+import { wolfRig } from '../../animation/wolf_rig.mjs'
 // 攝影棚使用正式版 r128、原始蒙皮與遊戲體長。+Z 是前方。
 const { Vector3: V, Quaternion: Q } = THREE
 const read = async (path) => {
@@ -21,46 +21,7 @@ export async function wolf() {
   root.updateMatrixWorld(true)
   skin.frustumCulled = false
   skin.castShadow = true
-  const mixer = new THREE.AnimationMixer(root),
-    actions = {}
-  for (const [name, c] of Object.entries({ ...sources, wolf_trot: combat.wolf_trot })) {
-    const a = mixer.clipAction(THREE.AnimationClip.parse(c))
-    a.paused = true
-    a.setLoop(THREE.LoopOnce, 1)
-    a.clampWhenFinished = true
-    actions[name] = a
-  }
-  const { feet, vertex, bottom, minY } = wolfPads(THREE, root, skin)
-  let prev, other
-  function sample(name, time, next, t2, alpha = 0) {
-    const a = actions[name],
-      b = actions[next]
-    if (prev && prev !== a && prev !== b) prev.stop()
-    if (other && other !== a && other !== b) other.stop()
-    a.play()
-    a.time = time
-    a.weight = 1 - alpha
-    if (b) {
-      b.play()
-      b.time = t2
-      b.weight = alpha
-    }
-    prev = a
-    other = b
-    mixer.update(0)
-    root.updateMatrixWorld(true)
-  }
-  return {
-    root,
-    skin,
-    feet,
-    vertex,
-    actions,
-    sample,
-    bottom,
-    minY,
-    duration: (name) => actions[name].getClip().duration,
-  }
+  return wolfRig(THREE, root, { ...sources, wolf_trot: combat.wolf_trot })
 }
 // 以雙節反解移動腕部，保留原始肘彎方向和末節的世界朝向。
 function align(b, from, to) {
