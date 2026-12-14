@@ -47,6 +47,10 @@ SEGS = {
  # 第四輪：移動（原地循環；遊戲依實際速度調播放倍率，倍率＝速度 ÷ 踩地腳往後的速度，量測見 README）
  'MH_RUN': ('H_Running', 0.0, 0.6333),               # 踩地腳 1 倍速 4.08 m/s（T3）
  'MH_WALK': ('H_Walking', 0.0, 1.0333),              # 踩地腳 1 倍速 1.21 m/s（T3）
+ # 第五輪：普通跳躍三段（Astra T10 map/dev/out/hero_jump_plan.json）。H_Basic_Jump 原片髖會被抬到 0.96，先扣掉離地拋物線，跳的高度交給遊戲物理
+ 'MH_JUMP_START': ('H_Basic_Jump', 1.5667, 1.9333),   # 原片 47–58 格
+ 'MH_JUMP_AIR': ('H_Basic_Jump', 1.9333, 2.3667),     # 58–71 格，頂點 61
+ 'MH_JUMP_LAND': ('H_Basic_Jump', 2.3667, 3.5),       # 71–105 格，壓到最低 74
 }
 def sample_vec(t, times, vals, n):
     if t <= times[0]: return vals[0:n]
@@ -68,6 +72,14 @@ def sample_vec(t, times, vals, n):
             r = [wa*x+wb*y for x, y in zip(a, b)]
         l = math.sqrt(sum(x*x for x in r)); return [x/l for x in r]
     return [x+(y-x)*u for x, y in zip(a, b)]
+# T10 扣高：第 51–71 格（30 fps）髖 Y 減 4×0.59445×u×(1−u)，u=(i−51)/20，保留站姿與屈伸
+if 'H_Basic_Jump' in J:
+    for t in J['H_Basic_Jump']['tracks']:
+        if t['name'].endswith('Hips.position'):
+            for k, tt in enumerate(t['times']):
+                i = round(tt*30)
+                if abs(tt*30-i) < 0.02 and 51 <= i <= 71:
+                    u = (i-51)/20; t['values'][k*3+1] -= 4*0.59445*u*(1-u)
 out = {}
 for name, (src, t0, t1) in SEGS.items():
     c = J[src]; N = round((t1-t0)*FPS); tr = []
