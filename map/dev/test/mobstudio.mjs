@@ -22,7 +22,7 @@ const info = await p.evaluate((sp, CL) => { document.querySelectorAll('body>*:no
   return { toes: toes.map(t => t.name), scale: G.scale.x, out } }, SP, CL);
 console.log(JSON.stringify(info));
 let idx = 0; const meta = [];
-for (const n of CL) { const o = info.out[n]; const loop = !/dead|jump|skill|leap|bite|snap|death|hit/i.test(n);
+for (const n of CL) { const o = info.out[n]; const loop = !/dead|jump|skill|leap|bite|snap|death|hit|alert/i.test(n);
   for (const view of ['side', 'quarter']) { for (let f = 0; f < SEC * FPS; f++) { const t = f / FPS;
     await p.evaluate((n, t, view, o, loop) => { const d = __dbg, m = window.__M, G = m.g, a = m.acts[n], D = o.D; m.mix.stopAllAction(); a.reset(); a.play(); a.time = loop ? t % D : Math.min(t, D - 1e-3); m.mix.update(0);
       const mv = loop ? t : 0; G.position.set(-o.vx * mv, 300 - o.lo, -o.vz * mv); G.updateMatrixWorld(true); if (!window.__HB) G.traverse(o => { if (o.isBone && o.name === 'hips') window.__HB = o }); const hb = window.__HB.getWorldPosition(new THREE.Vector3()); const P = loop ? G.position : new THREE.Vector3(hb.x, G.position.y, hb.z), c = d.camera; const ty = loop ? 300.7 : Math.max(300.7, hb.y - 0.3); window.__GR.position.set(Math.round(P.x / 2) * 2, 300, Math.round(P.z / 2) * 2);
