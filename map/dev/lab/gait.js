@@ -216,7 +216,7 @@ function legTarget(rig, G, key, ph) {
     out.e = u < 0.4 ? lerp(eEnd, P.eSwingMin, smooth(u / 0.4)) : lerp(P.eSwingMin, eStr, smooth((u - 0.4) / 0.55));
     if (L.kind === 'rear') { const k = P.kStance; out.k = u < 0.4 ? lerp(k[2], P.kSwingMax, smooth(u / 0.4)) : lerp(P.kSwingMax, k[0], smooth((u - 0.4) / (P.kRet ?? 0.55))); }
     out.hoofW = L.plantSum ? plantSwingW(u) : u < 0.2 ? smooth(u / 0.2) : u > 0.72 ? 1 - smooth((u - 0.72) / 0.22) : 1;
-    out.hoofPitch = L.plantSum ? (G.boA ?? 18) * (1 - smooth(u / 0.4)) : 18 * (1 - smooth(u / 0.2));
+    out.hoofPitch = L.plantSum ? (G.boA ?? 18) * (1 - smooth(u / 0.4)) : (G.swingPitch ?? 18) * (1 - smooth(u / 0.2));
   }
   if (L.ik3) out.x = L.bindJ[L.last].x - (L.side === 'L' ? 1 : -1) * (P.inset || 0);      // 鱷魚：腳的側向位置釘住（身體左右扭時腳不跟著滑），高走時往身體下方收 inset
   return out;

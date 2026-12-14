@@ -1,0 +1,174 @@
+{
+  "scale": 1.5195959409281998,
+  "samples": 240,
+  "clips": {
+    "wolf_gallop": {
+      "speed": 6.6,
+      "period": 0.4,
+      "duration": 0.5901760661095865,
+      "rate": 1.4754401652739662,
+      "duty": 0.26,
+      "strideM": 2.64,
+      "legs": {
+        "LF": {
+          "samples": 62,
+          "sweepMps": {
+            "median": 6.599349,
+            "p95": 6.6156695
+          },
+          "slipRatio": {
+            "median": 0.0006957,
+            "p95": 0.0030017
+          },
+          "maxStanceExtension": 0.9180105,
+          "maxCycleExtension": 0.9195067,
+          "nearGroundSlipRatio": {
+            "median": 0.0013503,
+            "p95": 1.0570325
+          }
+        },
+        "LH": {
+          "samples": 62,
+          "sweepMps": {
+            "median": 6.5999336,
+            "p95": 6.6154765
+          },
+          "slipRatio": {
+            "median": 0.0009719,
+            "p95": 0.0037507
+          },
+          "maxStanceExtension": 0.9185395,
+          "maxCycleExtension": 0.9186695,
+          "nearGroundSlipRatio": {
+            "median": 0.0021197,
+            "p95": 1.0604769
+          }
+        },
+        "RF": {
+          "samples": 62,
+          "sweepMps": {
+            "median": 6.5993134,
+            "p95": 6.6121089
+          },
+          "slipRatio": {
+            "median": 0.0007227,
+            "p95": 0.0030545
+          },
+          "maxStanceExtension": 0.941289,
+          "maxCycleExtension": 0.9426216,
+          "nearGroundSlipRatio": {
+            "median": 0.0013975,
+            "p95": 1.057159
+          }
+        },
+        "RH": {
+          "samples": 61,
+          "sweepMps": {
+            "median": 6.5997459,
+            "p95": 6.6161947
+          },
+          "slipRatio": {
+            "median": 0.0009462,
+            "p95": 0.0030037
+          },
+          "maxStanceExtension": 0.9170776,
+          "maxCycleExtension": 0.9172792,
+          "nearGroundSlipRatio": {
+            "median": 0.0019221,
+            "p95": 1.067614
+          }
+        }
+      },
+      "clamps": 0,
+      "skinMinM": -0.0324943,
+      "snapM": 0,
+      "skinAfterSnapM": -0.0324943,
+      "seamMaxAbs": 0,
+      "pass": true
+    },
+    "wolf_trot": {
+      "speed": 2.4,
+      "period": 0.46,
+      "duration": 0.37943539785252084,
+      "rate": 0.8248595605489583,
+      "duty": 0.42,
+      "strideM": 1.104,
+      "legs": {
+        "LF": {
+          "samples": 100,
+          "sweepMps": {
+            "median": 2.3999997,
+            "p95": 2.4022053
+          },
+          "slipRatio": {
+            "median": 0.0003242,
+            "p95": 0.0028284
+          },
+          "maxStanceExtension": 0.9523593,
+          "maxCycleExtension": 0.9536732,
+          "nearGroundSlipRatio": {
+            "median": 0.0004699,
+            "p95": 1.1113249
+          }
+        },
+        "LH": {
+          "samples": 100,
+          "sweepMps": {
+            "median": 2.3999422,
+            "p95": 2.4026352
+          },
+          "slipRatio": {
+            "median": 0.0003434,
+            "p95": 0.0024642
+          },
+          "maxStanceExtension": 0.924938,
+          "maxCycleExtension": 0.924938,
+          "nearGroundSlipRatio": {
+            "median": 0.0005381,
+            "p95": 1.159057
+          }
+        },
+        "RF": {
+          "samples": 100,
+          "sweepMps": {
+            "median": 2.3999911,
+            "p95": 2.4024216
+          },
+          "slipRatio": {
+            "median": 0.0003214,
+            "p95": 0.0026612
+          },
+          "maxStanceExtension": 0.9559919,
+          "maxCycleExtension": 0.957365,
+          "nearGroundSlipRatio": {
+            "median": 0.0005278,
+            "p95": 1.111301
+          }
+        },
+        "RH": {
+          "samples": 100,
+          "sweepMps": {
+            "median": 2.3999066,
+            "p95": 2.402897
+          },
+          "slipRatio": {
+            "median": 0.0003586,
+            "p95": 0.0028358
+          },
+          "maxStanceExtension": 0.9325036,
+          "maxCycleExtension": 0.9325036,
+          "nearGroundSlipRatio": {
+            "median": 0.0005378,
+            "p95": 1.159008
+          }
+        }
+      },
+      "clamps": 0,
+      "skinMinM": -0.0320423,
+      "snapM": 0.0000106,
+      "skinAfterSnapM": -0.032053,
+      "seamMaxAbs": 0,
+      "pass": true
+    }
+  }
+}
