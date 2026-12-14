@@ -94,6 +94,7 @@ function sw1Load(){return SW1P||(SW1P=loadGLB('m/SW1.json').then(gl=>{let m=null
 function sw1Apply(g){sw1Load().then(m=>{if(!m||!g.parent)return;const c=m.clone();/* 模型的位置是整數壓縮過的，解壓用的縮放、位移在節點上：要乘上去，不能蓋掉 */c.scale.copy(m.scale).multiplyScalar(SW1K);c.position.copy(m.position).multiplyScalar(SW1K);c.position.y-=SW1GRIP*SW1K;c.castShadow=true;c.frustumCulled=false;
  c.material=m.material.clone();while(g.children.length)g.remove(g.children[0]);g.add(c);g.userData.tipY=(.951-SW1GRIP)*SW1K;g.userData.baseY=(-.308-SW1GRIP)*SW1K+.02;CB.bem0=null})}
 function cbHeroReady(root){mhApply();let h=null;root.traverse(o=>{if(o.isBone&&/RightHand$/.test(o.name)&&!h)h=o});if(!h){console.log('combat: no hand');return}
+ if(CB.sword&&CB.sword.parent)CB.sword.parent.remove(CB.sword);   /* 12-14 Astra T9：切換外觀回到快取身體時舊劍還掛在手上，先拿掉再掛新的 */
  const sw=makeSword();sw.rotation.set(Math.PI/2,0,0);root.updateMatrixWorld(true);const ws=h.getWorldScale(new THREE.Vector3()),hs=hero.getWorldScale(new THREE.Vector3());
  // 劍在世界的長度固定（全長約 0.92 m，比照動作實驗室），手骨縮放抵消掉；握把中心在掌心前 0.08 m
  sw.scale.set(hs.x/ws.x,hs.y/ws.y,hs.z/ws.z);sw.position.set(0,.08*hs.y/ws.y,.02*hs.z/ws.z);if(typeof HANDC!=='undefined'&&HANDC){const qi=HANDC.clone().invert();sw.quaternion.premultiply(qi);sw.position.applyQuaternion(qi)}   /* 12-14 創角身體手骨方向不同：反轉回原本設計的劍角度 */CB.handWS=ws.x;h.add(sw);CB.sword=sw;heroHandSword=h;sw1Apply(sw)}
