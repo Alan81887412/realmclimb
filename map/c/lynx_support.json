@@ -1,0 +1,200 @@
+{
+  "scale": 0.7131506678682845,
+  "samples": 480,
+  "clips": {
+    "L_cat_walk": {
+      "duration": 1.1333,
+      "speed": 0.889531,
+      "floor": 0.454129,
+      "feet": {
+        "frontToeL": {
+          "start": 0.991667,
+          "duty": 0.564583,
+          "count": 271,
+          "low": -0.425339,
+          "speed": 0.900621,
+          "p05": 0.373542,
+          "p95": 1.070983,
+          "maxPitch": 28.486797,
+          "drift": 0.061789,
+          "end": 0.054853
+        },
+        "frontToeR": {
+          "start": 0.489583,
+          "duty": 0.570833,
+          "count": 274,
+          "low": -0.426299,
+          "speed": 0.753199,
+          "p05": 0.390531,
+          "p95": 0.966603,
+          "maxPitch": 38.360726,
+          "drift": 0.112382,
+          "end": 0.112382
+        },
+        "rearToeL": {
+          "start": 0.7,
+          "duty": 0.433333,
+          "count": 208,
+          "low": -0.452397,
+          "speed": 0.941208,
+          "p05": 0.530281,
+          "p95": 0.99945,
+          "maxPitch": -3.083632,
+          "drift": 0.03336,
+          "end": 0.026296
+        },
+        "rearToeR": {
+          "start": 0.2125,
+          "duty": 0.433333,
+          "count": 208,
+          "low": -0.454129,
+          "speed": 1.000557,
+          "p05": 0.621326,
+          "p95": 1.140246,
+          "maxPitch": -2.430903,
+          "drift": 0.043069,
+          "end": 0.017902
+        }
+      }
+    },
+    "L_leopard_walk_fight_forward": {
+      "duration": 1.6,
+      "speed": 0.561802,
+      "floor": 0.520677,
+      "feet": {
+        "frontToeL": {
+          "start": 0.00625,
+          "duty": 0.516667,
+          "count": 248,
+          "low": -0.520677,
+          "speed": 0.591815,
+          "p05": 0.324822,
+          "p95": 1.020426,
+          "maxPitch": 3.380794,
+          "drift": 0.070379,
+          "end": 0.067479
+        },
+        "frontToeR": {
+          "start": 0.5125,
+          "duty": 0.508333,
+          "count": 244,
+          "low": -0.494968,
+          "speed": 0.70641,
+          "p05": 0.082874,
+          "p95": 0.883488,
+          "maxPitch": 31.68228,
+          "drift": 0.087219,
+          "end": 0.076506
+        },
+        "rearToeL": {
+          "start": 0.420833,
+          "duty": 0.691667,
+          "count": 332,
+          "low": -0.468626,
+          "speed": 0.543452,
+          "p05": 0.265269,
+          "p95": 0.916983,
+          "maxPitch": 7.008888,
+          "drift": 0.057848,
+          "end": 0.014451
+        },
+        "rearToeR": {
+          "start": 0.93125,
+          "duty": 0.7,
+          "count": 336,
+          "low": -0.471402,
+          "speed": 0.547052,
+          "p05": 0.221874,
+          "p95": 0.722345,
+          "maxPitch": 7.387281,
+          "drift": 0.053523,
+          "end": 0.041401
+        }
+      }
+    },
+    "L_cat_run": {
+      "duration": 0.7333,
+      "speed": 2.761695,
+      "floor": 0.41913,
+      "feet": {
+        "frontToeL": {
+          "start": 0.46875,
+          "duty": 0.210417,
+          "count": 101,
+          "low": -0.415688,
+          "speed": 3.13684,
+          "p05": 2.34158,
+          "p95": 3.761406,
+          "maxPitch": 64.222693,
+          "drift": 0.052996,
+          "end": 0.052996
+        },
+        "frontToeR": {
+          "start": 0.372917,
+          "duty": 0.341667,
+          "count": 164,
+          "low": -0.406617,
+          "speed": 2.520523,
+          "p05": 1.20626,
+          "p95": 3.380376,
+          "maxPitch": 74.494045,
+          "drift": 0.118373,
+          "end": 0.118373
+        },
+        "rearToeL": {
+          "start": 0.864583,
+          "duty": 0.302083,
+          "count": 145,
+          "low": -0.41913,
+          "speed": 2.603354,
+          "p05": 1.908819,
+          "p95": 2.967394,
+          "maxPitch": 13.681298,
+          "drift": 0.045617,
+          "end": 0.038255
+        },
+        "rearToeR": {
+          "start": 0.704167,
+          "duty": 0.316667,
+          "count": 152,
+          "low": -0.40796,
+          "speed": 2.768241,
+          "p05": 0.76997,
+          "p95": 3.344376,
+          "maxPitch": 3.217297,
+          "drift": 0.064401,
+          "end": 0.042522
+        }
+      }
+    }
+  },
+  "species": {
+    "clips": {
+      "idle": "L_leopard_idle_fight",
+      "walk": "L_cat_walk",
+      "fight": "L_leopard_walk_fight_forward",
+      "run": "L_cat_run"
+    },
+    "height": {
+      "idle": 0.39,
+      "offset": 0.08,
+      "walkOffset": 0.085,
+      "runOffset": 0.13,
+      "runLift": 0
+    },
+    "gait": {
+      "walkIn": 0.3,
+      "walkOut": 0.13,
+      "runIn": 1.65,
+      "runOut": 1.35,
+      "blend": 0.2,
+      "walkMin": 0.84,
+      "walkRange": 0.16,
+      "walkSpeed": 0.9,
+      "runSpeed": 2.761695,
+      "runRange": 4.94,
+      "cadence": 1,
+      "cadenceRange": 1.79
+    }
+  }
+}
