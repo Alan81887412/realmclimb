@@ -940,17 +940,20 @@ function prepModel(gltf,spec){const root=gltf.scene;root.traverse(o=>{if(o.isMes
 let WOLFMOD=null;const WOLF_NEAR=35;
 // 12-14 四足 Meshy 近景播放（Astra 模組）：灰狼、野豬（PR #32 T11），物種資料各自載入，失敗的物種退回舊播放。?oldwolf 全部關閉
 const QSP={wolf:{ms:'c/wolf_meshy.json',sup:'c/wolf_support.json',idle:'M_wolf_idle'},boar:{ms:'c/boar_meshy.json',sup:'c/boar_support.json',base:'boarRig',alias:{boar_charge:'B_charge',boar_spin:'B_spin',boar_kick:'B_kick'}},lynx:{ms:'c/lynx_meshy.json',sup:'c/lynx_support.json',base:'lynxRig',alias:{tiger_swipe:'tiger_swipe'}}};   /* 12-15 Astra T15（#42）：爪擊走別名表，依戰鬥狀態對時 */   /* 夜鉤猞 PR #35（T12）：species 以 species.mjs 的 lynxRig 為底再合併校正檔 */
-async function wolfModInit(){if(/oldwolf/.test(location.search))return;try{const[R,L,Pn,S]=await Promise.all([import('./dev/animation/wolf_rig.mjs'),import('./dev/animation/locomotion.mjs'),import('./dev/animation/pounce.mjs'),import('./dev/animation/species.mjs')]);WOLFMOD={R,L,Pn,S,sp:{}};
+async function wolfModInit(){if(/oldwolf/.test(location.search))return;try{const[R,L,Pn,S]=await Promise.all([import('./dev/animation/wolf_rig.mjs'),import('./dev/animation/locomotion.mjs'),import('./dev/animation/pounce.mjs'),import('./dev/animation/species.mjs')]);WOLFMOD={R,L,Pn,S,sp:{}};try{WOLFMOD.MM=await import('./dev/animation/mob_motion.mjs')}catch(e){console.log('mob motion fail',e.message)}   /* 12-15 Astra T19b：野豬、夜鉤猞近景 Meshy 全身律動＋逐腳修正 */
  await Promise.all(Object.entries(QSP).map(async([sp,q])=>{try{const[ms,sup]=await Promise.all([loadJSON(q.ms),loadJSON(q.sup)]);WOLFMOD.sp[sp]={ms,clips:sup.clips,species:sup.species?Object.assign({},q.base&&WOLFMOD.S[q.base]||{},sup.species):null,idle:sup.idle?sup.idle.name:(sup.species&&sup.species.clips&&sup.species.clips.idle)||q.idle,alias:q.alias||null}}catch(e){console.log('quad anim fail',sp,e.message)}}))}catch(e){console.log('wolf anim fail',e.message);WOLFMOD=null}}
-function wolfRigMake(g,cbx,sp){const Q=WOLFMOD.sp[sp];const model=g.children[0],off=model.position.y;const r=Q.species?WOLFMOD.R.wolfRig(THREE,g,Object.assign({},cbx||{},Q.ms),model,Q.species):WOLFMOD.R.wolfRig(THREE,g,Object.assign({},cbx||{},Q.ms),model);model.position.y=off;r.off=off;r.on=false;r.idleName=Q.idle;r.alias=Q.alias;
+function wolfRigMake(g,cbx,sp){const Q=WOLFMOD.sp[sp];const model=g.children[0],off=model.position.y;const r=Q.species?WOLFMOD.R.wolfRig(THREE,g,Object.assign({},cbx||{},Q.ms),model,Q.species):WOLFMOD.R.wolfRig(THREE,g,Object.assign({},cbx||{},Q.ms),model);
+ if(WOLFMOD.MM&&(sp==='boar'||sp==='lynx')&&!/oldmob/.test(location.search))try{r.mob=WOLFMOD.MM.mobMotion(THREE,r,model,sp);if(!r.mob.corrected)r.mob=null}catch(e){console.log('mob motion init fail',sp,e.message);r.mob=null}   /* 要在 model.position.y=off 之前建（靜姿基準）；?oldmob 關掉 */
+ model.position.y=off;r.off=off;r.on=false;r.idleName=Q.idle;r.alias=Q.alias;
  r.gait=WOLFMOD.L.gait(THREE,r,Q.clips);r.px_=null;r.prox={X:0,Y:0,head:0};r.pnClips=sp==='wolf'?PNCLIP:sp==='lynx'?LYNX_PN:null;r.pn=r.pnClips?(sp==='lynx'?WOLFMOD.Pn.pounce(THREE,r,r.prox,()=>{},WOLFMOD.Pn.lynxPounce):WOLFMOD.Pn.pounce(THREE,r,r.prox,()=>{})):null;r.mode=null;r.os=null;r.oh={};return r}   /* 撲擊模組：灰狼、夜鉤猞 */
 const PNCLIP={wolf_bite:1,wolf_leap:1},LYNX_PN={tiger_lunge:'line',tiger_pounce:'leap'};   /* 12-15 夜鉤猞低撲、飛撲走撲擊模組（Astra T14） */
 function wolfDrive(m,dt,dP){const r=m.rig;if(!r)return;const model=m.g.children[0];
- if(!(dP<WOLF_NEAR&&m.g.visible)){if(r.on){r.on=false;model.position.y=r.off;if(r.mode==='pn'&&r.pn)r.pn.restore();r.gait.reset();for(const k in r.actions)r.actions[k].stop();r.mode=null}return}
+ if(!(dP<WOLF_NEAR&&m.g.visible)){if(r.on){r.on=false;if(r.mode==='mob')r.mob.reset();model.position.y=r.off;if(r.mode==='pn'&&r.pn)r.pn.restore();r.gait.reset();for(const k in r.actions)r.actions[k].stop();r.mode=null}return}
  if(!r.on){r.on=true;model.position.y=0;r.gait.reset();r.mode=null;r.px_=null}
  r.my=m.y;const c=m.cb,NB=walkNear(m.X,m.Y,2.5,r.nb||(r.nb={pl:[],wk:[]})),ha=r.ha||(r.ha=(x,z)=>walkTop(x+600,550-z,r.my+.6,r.nb)),gy=m.y-(c&&c.sink||0);
  let dist=r.px_===null?0:Math.hypot(m.X-r.px_,m.Y-r.py_);r.px_=m.X;r.py_=m.Y;if(dist>3){dist=0;r.gait.reset()}   /* 傳送、重生：不當成一格跑了好幾公尺 */
  const M=c&&c.mv&&c.moves[c.mv],atk=r.pn&&c&&M&&r.pnClips[c.mv]&&(c.st==='wind'||c.st==='strike'||c.st==='recover');
+ if(r.mob&&mobDrive(m,r,model,c,M,dt,dist,gy,ha))return;
  if(atk){if(r.mode!=='pn'||(c.st==='wind'&&r.pst!=='wind')){r.gait.reset();r.pn.play(Object.assign({},M,{wind:c.wind}),M.shape==='leap'?Math.hypot(c.lx-m.X,c.ly-m.Y):M.dash);r.mode='pn';r.hit=false;r.fin=false}
   r.pn.step(dt);if(!r.hit&&c.hitDone&&!c.miss&&!c.dodged){r.hit=true;r.pn.contact()}if(!r.fin&&c.st==='recover'){r.fin=true;r.pn.finish()}
   r.prox.X=m.X;r.prox.Y=m.Y;r.prox.head=m.head;r.pn.pose(ha);r.pst=c.st;return}   /* 位置、碰撞、命中都照遊戲；撲擊模組只負責姿勢與貼地（拋物線高度和遊戲的 c.lift 同一條公式） */
@@ -963,6 +966,22 @@ function wolfDrive(m,dt,dP){const r=m.rig;if(!r)return;const model=m.g.children[
   m.g.position.y=gy+off;m.g.updateMatrixWorld(true);return}   /* 受擊、啃咬、死亡等單次動作：沿用舊片段，從上一個姿勢 0.12 秒淡入 */
  r.os=null;r.gait.update(dt,dist,gy+(c&&c.lift||0),ha,!!(c&&c.agg));r.last=r.gait.name;r.lt=r.actions[r.last]?r.actions[r.last].time:0}
 
+/* 12-15 Astra T19b 的 mob_motion：野豬、夜鉤猞近景的走跑與六招（衝撞、旋身、後蹬、低撲、飛撲、爪擊）。
+   模組在「外層的水平面」上解腳步。地面大多是局部平面：每格取身體前後左右四點地面高度擬合斜面，外層照斜面俯仰、側傾、放在平均高度，
+   腳就踩在斜面上。四點扭曲 > 8 cm 或坡度 > 11° 時（台階、陡坡）改回舊路徑（有遲滯）；受擊、死亡照舊用單次片段。完整地形版由 Astra T20 做。 */
+const MOBMV={boar_charge:1,boar_spin:1,boar_kick:1,tiger_lunge:1,tiger_pounce:1,tiger_swipe:1},MOBH=[0,0,0,0];
+function mobPlane(m,r,ha){const L=m.sp==='boar'?1.1:.65,W=m.sp==='boar'?.35:.22,fx=Math.sin(m.head),fy=Math.cos(m.head);
+ for(let i=0;i<4;i++){const a=i<2?L:-L,b=i%2?W:-W,X=m.X+fx*a+fy*b,Y=m.Y+fy*a-fx*b;MOBH[i]=ha(X-600,550-Y)}   /* 0 前左 1 前右 2 後左 3 後右 */
+ const tw=Math.abs(MOBH[0]+MOBH[3]-MOBH[1]-MOBH[2]),pit=Math.atan2(MOBH[0]+MOBH[1]-MOBH[2]-MOBH[3],4*L),rol=Math.atan2(MOBH[1]+MOBH[3]-MOBH[0]-MOBH[2],4*W);
+ const ok=r.flat?tw<.12&&Math.abs(pit)<.22&&Math.abs(rol)<.22:tw<.08&&Math.abs(pit)<.19&&Math.abs(rol)<.19;r.flat=ok;
+ if(ok){const k=r.pl0?1-Math.exp(-r.dt0*14):1;r.pl0=1;r.pY=(r.pY===undefined||k===1?(MOBH[0]+MOBH[1]+MOBH[2]+MOBH[3])/4:r.pY+((MOBH[0]+MOBH[1]+MOBH[2]+MOBH[3])/4-r.pY)*k);r.pP=(r.pP===undefined||k===1?pit:r.pP+(pit-r.pP)*k);r.pR=(r.pR===undefined||k===1?rol:r.pR+(rol-r.pR)*k)}else r.pl0=0;
+ return ok}
+function mobDrive(m,r,model,c,M,dt,dist,gy,ha){const st=c&&c.st,mv=M&&MOBMV[c.mv]&&(st==='wind'||st==='strike'||st==='recover'),la=m.la,other=st==='dead'||(la&&la.once&&!mv);r.dt0=dt;
+ if(other||!mobPlane(m,r,ha)){if(r.mode==='mob'){r.mob.reset();r.mode=null;r.gait.reset();r.os=null}return false}
+ if(r.mode!=='mob'){if(r.mode==='pn'&&r.pn)r.pn.restore();r.gait.reset();r.os=null;r.mob.reset();r.mode='mob'}
+ let t=0;if(mv){const w=M.wind,s=M.strike,q=M.recover;t=st==='wind'?w*CL(c.t/(c.wind||w),0,1):st==='strike'?w+Math.min(c.t,s):w+s+q*CL(c.t/(c.rec||q),0,1)}
+ m.g.position.y=r.pY-(c&&c.sink||0);m.g.rotation.x=-r.pP;m.g.rotation.z=-r.pR;m.g.updateMatrixWorld(true);   /* 模組自己做起伏、弧高；外層只放斜面高度、俯仰、側傾與朝向（不再加 c.lift、轉彎內傾） */
+ r.mob.update(dt,dist,mv?M:null,t);r.pst=st;return true}
 async function loadCreatures(){await wolfModInit();for(const sp of Object.keys(SPEC)){try{const spec=SPEC[sp];const[clipJ]=await Promise.all([loadJSON('c/'+sp+'.json')]);
   const cbx=spec.cbx?await loadJSON('c/'+spec.cbx+'.json').catch(()=>null):null,cbClips=cbx?Object.values(cbx).map(j=>THREE.AnimationClip.parse(j)):[];   // 12-13 戰鬥動作（同一物種共用一份）
   const base=await loadGLB('g/'+sp+'.json');for(const s of SPAWN.filter(s=>s[0]===sp))for(let i=0;i<s[3];i++){const gl={scene:THREE.SkeletonUtils.clone(base.scene)};const{g,k}=prepModel(gl,spec);const rig=WOLFMOD&&WOLFMOD.sp[sp]?wolfRigMake(g,cbx,sp):null;scene.add(g);
