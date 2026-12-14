@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>登界 動作實驗</title>
+<style>html,body{margin:0;background:#cfd8dc;overflow:hidden}canvas{display:block}
+#lab{position:absolute;left:0;top:0;width:100%;font:16px "Times New Roman","標楷體",serif;color:#123;pointer-events:none}
+.lb{position:absolute;top:8px;background:#fffc;padding:2px 8px;border-radius:4px}</style>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+</head><body><div id="lab"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Human as Bird } from './human.js';
+import { HUMAN_SC as BIRD_SC } from './humanclips.js';
+import { COMBAT_SC } from './combatclips.js'; Object.assign(BIRD_SC, COMBAT_SC);   // 12-13 戰鬥新動作
+
+const W = 1280, H = 560;
+const qs = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xcfd8dc);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x667766, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(3, 6, 4); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); scene.add(sun, sun.target);
+
+const group = new THREE.Group(); scene.add(group);
+const camS = new THREE.PerspectiveCamera(28, (W / 2) / H, 0.05, 100);
+const camD = new THREE.PerspectiveCamera(28, (W / 2) / H, 0.05, 100);
+let bird, ground, mesh;
+
+function makeGround(y) {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  g.fillStyle = '#9aa88a'; g.fillRect(0, 0, 512, 512); g.strokeStyle = '#6f7d62'; g.lineWidth = 3;
+  for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 512); g.stroke(); g.beginPath(); g.moveTo(0, i * 64); g.lineTo(512, i * 64); g.stroke(); }
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(40, 40); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+  m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; scene.add(m); return m;
+}
+
+const SPC = qs.get('m') || 'hero_m', CF = +(qs.get('cf') || 1.0);
+new GLTFLoader().load(`assets/${SPC}_rig_2k.glb`, (gl) => { try {
+  group.add(gl.scene);
+  gl.scene.traverse(o => { if (o.isSkinnedMesh) { mesh = o; o.castShadow = true; o.frustumCulled = false; } });
+  bird = new Bird(gl.scene, mesh); ground = makeGround(bird.groundY);
+  // NPC 個別手臂外張（例：露米右手避開包包）：?abR=度數 ?abL=度數
+  for (const [k, sd] of [['abR', 'aR'], ['abL', 'aL']]) if (qs.get(k)) { const off = +qs.get(k), f = bird.pose.bind(bird); bird.pose = (P) => f(P[sd] ? { ...P, [sd]: { ...P[sd], ab: (P[sd].ab ?? 10) + off } } : P); }
+  window.ready = true; window.rig = bird; window.G = { T: 1 };
+} catch (e) { console.log('ERR ' + e.stack); } }, undefined, (e) => console.log('LOADERR ' + e));
+function cams(x, z, psi, yc) {
+  const cy = bird.groundY + 0.55 * CF + (yc || 0), fx = Math.sin(psi), fz = Math.cos(psi), lx = fz, lz = -fx;
+  camS.position.set(x + lx * 6.2 * CF, cy + 0.15 * CF, z + lz * 6.2 * CF); camS.lookAt(x, cy, z);
+  camD.position.set(x + (lx + fx) * 3.1 * CF, cy + 1.2 * CF, z + (lz + fz) * 3.1 * CF); camD.lookAt(x, cy - 0.05 * CF, z);
+  sun.position.set(x + 3, 6 + (yc || 0), z + 4); sun.target.position.set(x, (yc || 0), z);
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, 0, W / 2, H); renderer.setScissor(0, 0, W / 2, H); renderer.render(scene, camS);
+  renderer.setViewport(W / 2, 0, W / 2, H); renderer.setScissor(W / 2, 0, W / 2, H); renderer.render(scene, camD);
+}
+const lab = (a, label) => { document.getElementById('lab').innerHTML = `<span class="lb" style="left:8px">側面</span><span class="lb" style="left:${W / 2 + 8}px">斜前方</span>` + (a ? `<span class="lb" style="left:8px;top:40px">${a}</span>` : '') + (label ? `<span class="lb" style="right:8px">${label}</span>` : ''); };
+function handCam() { const h = bird.wp(qs.get('hand') === 'L' ? 'LeftHand' : 'RightHand'), V = h.constructor, d = +(qs.get('hd') || 0.6);
+  camS.position.set(h.x - d, h.y + 0.05, h.z + 0.05); camS.lookAt(h.x, h.y - 0.05, h.z);
+  camD.position.set(h.x - 0.1, h.y + 0.05, h.z + d); camD.lookAt(h.x, h.y - 0.05, h.z);
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, 0, W / 2, H); renderer.setScissor(0, 0, W / 2, H); renderer.render(scene, camS);
+  renderer.setViewport(W / 2, 0, W / 2, H); renderer.setScissor(W / 2, 0, W / 2, H); renderer.render(scene, camD); }
+window.renderAt = (t, label) => { if (qs.get('hand')) { group.updateMatrixWorld(true); if (qs.get('bind')) bird.reset(); else bird.pose(BIRD_SC[qs.get('g') || 'Idle'].at(t || 0, bird)); handCam(); lab(qs.get('bind') ? '綁定' : (qs.get('g') || ''), label); return {}; } group.position.set(0, 0, 0); group.updateMatrixWorld(true); if (qs.get('bind')) bird.reset(); else bird.pose(BIRD_SC[qs.get('g') || 'idle'].at(0, bird)); cams(0, 0, 0); lab('', label); return {}; };
+// 12-13 &sword=軸：右手掛一把示意劍（找劍在手上的方向用）
+function addSword(){ if(!qs.get('sword')||window.__sword)return; const h=bird.B['RightHand']; if(!h)return; const g=new THREE.Group();
+ const m=new THREE.MeshStandardMaterial({color:0xd8dde6,metalness:.6,roughness:.3}),gm=new THREE.MeshStandardMaterial({color:0x6b4a2a});
+ const blade=new THREE.Mesh(new THREE.BoxGeometry(.05,.72,.012),m);blade.position.y=.46;const guard=new THREE.Mesh(new THREE.BoxGeometry(.2,.03,.04),gm);guard.position.y=.1;const grip=new THREE.Mesh(new THREE.CylinderGeometry(.017,.017,.17,8),gm);grip.position.y=0;
+ g.add(blade,guard,grip);const ax=qs.get('sword');const E=(qs.get('se')||'0,0,0').split(',').map(Number);g.rotation.set(E[0]*Math.PI/180,E[1]*Math.PI/180,E[2]*Math.PI/180);
+ const off=(qs.get('so')||'0,0.08,0.02').split(',').map(Number);g.position.set(...off);const ws=h.getWorldScale(new THREE.Vector3());g.scale.set(1/ws.x,1/ws.y,1/ws.z);h.add(g);window.__sword=g;}
+window.tlRun = (name) => { addSword(); window.TL = bird.run(BIRD_SC[name]); window.TLname = name; return window.TL.length; };
+window.tlRender = (i, label) => { const fr = window.TL[i];
+  group.position.set(0, 0, 0); group.rotation.y = 0; group.updateMatrixWorld(true); bird.pose(fr);
+  group.position.set(fr.x, 0, fr.z); group.rotation.y = fr.psi; group.updateMatrixWorld(true);
+  const fix = BIRD_SC[window.TLname].fixCam; cams(fix ? window.TL[0].x : fr.x, fix ? window.TL[0].z : fr.z, fix ? window.TL[0].psi : fr.psi, BIRD_SC[window.TLname].camY ? fr.lift * 0.85 : 0);
+  lab(`${fr.t.toFixed(2)} 秒　${fr.label || ''}`, label); return {}; };
+window.tlReport = () => window.TL.map(fr => { group.position.set(0, 0, 0); group.rotation.y = 0; group.updateMatrixWorld(true); return bird.pose(fr); });
+window.tlBake = (name) => JSON.stringify(THREE.AnimationClip.toJSON(bird.bake(window.TL, name)));
+</script></body></html>

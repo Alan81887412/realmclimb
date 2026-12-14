@@ -1,0 +1,666 @@
+// ===== COMBAT BEGIN =====
+// 12-13 戰鬥手感 v2：規則與數值一律照遊戲本體（night/game 的 js/core.js、js/game.js），這裡只做「看起來、聽起來、手感」。
+//   照搬的設定：MOVESET['1h']（輕三連、蓄力重劈、輕接重的踢擊／迴旋斬、衝刺躍斬、翻滾後翻身斬、後撤後突進刺）、COMBO_WIN、CHARGE、
+//   DODGES（翻滾／後撤步）、GUARD（單手：減傷 80%、精準格擋 0.2 秒、破防 0.9 秒）、PERFECT、COUNTER、FEEL（命中停頓／震動等級）、
+//   MON.wolf 與 MOVES.wolf_*（撲咬／啃咬／飛撲）、AI（出招間隔、狼群輪流）。動作片段名也用遊戲的名字。
+//   製作紀錄：專案文件「戰鬥手感製作紀錄（12-13）」
+// 操作（照遊戲預設鍵）：左鍵 輕攻擊｜F 重攻擊（按住蓄力）｜右鍵 格擋｜空白 閃避（有方向＝翻滾、沒方向＝後撤步）｜Shift 衝刺
+//   戰鬥測試開著或附近有敵人時才是戰鬥鍵（平常空白仍是跳）
+const at=(name,clip,dur,hit,dmg,range,arc,step,cost,fx,o)=>Object.assign({name,clip,dur,hit,dmg,range,arc,step,cost,fx},o);
+const M1H={
+ light:[at('斜斬','1H_Melee_Attack_Slice_Diagonal',.38,.15,12,3.0,1.15,2.4,7,'l'),at('橫斬','1H_Melee_Attack_Slice_Horizontal',.38,.15,12,3.0,1.15,2.4,7,'r'),at('直劈','1H_Melee_Attack_Chop',.52,.22,22,3.5,1.05,5.5,11,'h')],
+ heavy:at('蓄力重劈','1H_Melee_Attack_Chop',.56,.22,[22,46],3.8,1.1,6,[12,20],'h',{heavy:1,full:.9}),
+ a2:at('踢擊','Unarmed_Melee_Attack_Kick',.46,.2,9,2.8,.9,3,9,'p',{stag:8,push:9}),
+ b:at('迴旋斬','1H_Melee_Attack_Slice_Horizontal',.6,.26,27,3.6,3.2,1.5,14,'s',{spin:-1,heavy:1}),
+ sprint:at('躍斬','1H_Melee_Attack_Chop',.62,.32,24,3.6,1.05,0,12,'h',{lunge:5,hop:.9,heavy:1}),
+ dodge:at('翻身斬','1H_Melee_Attack_Slice_Horizontal',.34,.12,15,3.3,1.35,3,8,'r',{crit:2.5}),
+ back:at('突進刺','1H_Melee_Attack_Stab',.5,.24,20,3.9,.6,0,10,'t',{lunge:5.5})};
+const CMOVE=Object.assign({},M1H.back,{name:'反擊',stag:7,cost:5,cmove:1,lunge:5.5,heavy:1});
+const COMBO_WIN=.6,CHARGE={hold:.24,min:.3,max:2.6,move:.45},SPRINT={atk:.3},COUNTER={win:1.2};
+const DODGES={roll:{name:'翻滾',clip:'Dodge_Forward',dur:.56,dist:6.2,iframe:.38,cost:24,win:.35},step:{name:'快閃',clip:'Dodge_Left',dur:.3,dist:3.6,iframe:.2,cost:14,win:.45},back:{name:'後撤步',clip:'Dodge_Backward',dur:.36,dist:4.4,iframe:.16,cost:12,win:.45}};
+const LOCK={range:24,lose:32,arc:1.15,next:14};
+const MAGNET=1.3;   // 自動貼近上限（公尺）
+const PERFECT={st:22,counter:3,mul:1.5,slow:.16,mp:6};
+const GUARD={cut:.8,st:.9,arc:1.25,parry:.2,move:.4,stun:.9,heavyCut:.45};
+const FEEL={armor:{stop:.035,rc:.5,fl:.5,sh:.12,kick:.05},light:{stop:.05,rc:.45,fl:.62,sh:.16,kick:.1},heavy:{stop:.1,rc:.85,fl:.85,sh:.38,kick:.24},
+ crush:{stop:.14,rc:1.1,fl:1,sh:.5,kick:.34},brk:{stop:.16,rc:1.25,fl:1,sh:.55,kick:.4},parry:{stop:.13,rc:1.5,fl:.75,sh:.32,kick:.2},block:{stop:.05,rc:.4,fl:0,sh:.25,kick:.14}};
+const AI={cd:[.35,.5],far:8,rush:1.3,big:.22,packGap:.5};
+const D={maxHp:100,maxSt:100,maxMp:50,crit:.05};      // 遊戲 Lv.1 基礎值附近（實際由能力值算）；這裡只當測試
+// 片段裡「劍經過正前方」的秒數（遊戲把它對到招式的 hit）
+const HCLIP={'1H_Melee_Attack_Slice_Diagonal':.175,'1H_Melee_Attack_Slice_Horizontal':.172,'1H_Melee_Attack_Chop':.235,'1H_Melee_Attack_Stab':.215,'Unarmed_Melee_Attack_Kick':.42};
+let heroHandSword=null;const val=(v,k)=>Array.isArray(v)?v[0]+(v[1]-v[0])*k:v;
+const CB={mode:false,hp:D.maxHp,st:D.maxSt,mp:D.maxMp,atk:null,dodge:null,charge:null,guard:false,guardHeld:false,guardT:0,combo:0,comboT:0,lightN:0,queued:null,
+ dashWin:0,dashKind:'',cwin:0,counter:0,iframe:0,dodgeI:0,stun:0,stDelay:0,kx:0,ky:0,sprintT:0,hs:0,shake:0,kick:new THREE.Vector3(),engagedT:0,target:null,
+ hurt:null,dead:false,deadT:0,sword:null,swTip:new THREE.Vector3(),swBase:new THREE.Vector3(),visYaw:0,hop:0,log:[],stats:{perfect:0,parry:0,blocked:0,broken:0,hits:0}};
+// ---------- 聲音（WebAudio 合成，不用音檔） ----------
+let ACX=null;const sfxOn=()=>!document.getElementById('bSfx')||document.getElementById('bSfx').classList.contains('on');
+function acx(){if(!ACX){try{ACX=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ACX&&ACX.state==='suspended')ACX.resume();return ACX}
+let NOISE=null;function noiseBuf(a){if(NOISE)return NOISE;const b=a.createBuffer(1,a.sampleRate*.6,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return NOISE=b}
+function sfx(kind,vol=1){if(!sfxOn())return;const a=acx();if(!a)return;const t0=a.currentTime,out=a.createGain();out.gain.value=.55*vol;out.connect(a.destination);
+ const nz=(dur,f0,f1,q,g0,type='bandpass')=>{const s=a.createBufferSource();s.buffer=noiseBuf(a);const f=a.createBiquadFilter();f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t0);f.frequency.exponentialRampToValueAtTime(f1,t0+dur);
+  const g=a.createGain();g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(g0,t0+.012);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);s.connect(f);f.connect(g);g.connect(out);s.start(t0);s.stop(t0+dur+.02)};
+ const tone=(dur,f0,f1,g0,type='sine',dl=0)=>{const o=a.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t0+dl);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t0+dl+dur);
+  const g=a.createGain();g.gain.setValueAtTime(.0001,t0+dl);g.gain.exponentialRampToValueAtTime(g0,t0+dl+.006);g.gain.exponentialRampToValueAtTime(.0001,t0+dl+dur);o.connect(g);g.connect(out);o.start(t0+dl);o.stop(t0+dl+dur+.02)};
+ if(kind==='swing'){nz(.16,2600,500,1.2,.5)}
+ else if(kind==='swingH'){nz(.26,1800,260,1,.7);tone(.2,160,70,.15,'triangle')}
+ else if(kind==='hit'){nz(.11,1400,500,.8,.9,'lowpass');tone(.13,150,55,.8);nz(.05,4000,2500,2,.25)}
+ else if(kind==='hitH'){nz(.2,1100,300,.7,1,'lowpass');tone(.24,120,38,1);tone(.12,420,180,.25,'square')}
+ else if(kind==='block'){tone(.28,1850,1700,.22,'triangle');tone(.22,2760,2600,.14);tone(.18,4100,3900,.08);nz(.05,5000,3000,3,.3)}
+ else if(kind==='parry'){tone(.5,2200,2050,.3,'triangle');tone(.45,3300,3100,.18);tone(.4,1100,1000,.2);nz(.08,6000,3000,3,.45)}
+ else if(kind==='dodge'){nz(.22,900,300,1.5,.35)}
+ else if(kind==='hurt'){nz(.14,900,300,.8,.8,'lowpass');tone(.16,220,90,.5,'sawtooth')}
+ else if(kind==='growl'){nz(.5,220,140,4,.35,'bandpass');tone(.45,95,80,.18,'sawtooth')}
+ else if(kind==='bite'){nz(.08,2500,900,2,.6);tone(.07,300,120,.3,'square')}
+ else if(kind==='armor'){nz(.09,900,400,1.2,.7,'lowpass');tone(.1,260,180,.35,'square')}
+ else if(kind==='perfect'){tone(.45,1320,1560,.22);tone(.4,1980,2340,.14,'sine',.05);nz(.25,3000,8000,2,.2,'highpass')}
+ else if(kind==='ding'){tone(.35,1760,1760,.22);tone(.3,2640,2640,.1)}
+ else if(kind==='break'){tone(.3,180,60,.7,'sawtooth');nz(.25,1200,200,.7,.8,'lowpass')}
+ else if(kind==='down'){tone(.6,90,40,.6);nz(.4,600,150,.7,.4,'lowpass')}}
+// ---------- 劍（程式做的示意劍：菱形斷面劍身、護手、握把、劍首；之後換建模） ----------
+function makeSword(){const g=new THREE.Group();
+ const bl=new THREE.BufferGeometry(),L0=.11,L1=.82,W0=.032,T=.009,tipL=.09;const P=[],I=[];
+ // 斷面：左刃、前脊、右刃、後脊（菱形），從 L0 到 L1-tipL 等寬略收，最後收成尖
+ const sec=(y,w,t)=>[[-w,y,0],[0,y,t],[w,y,0],[0,y,-t]];const rows=[sec(L0,W0,T),sec((L0+L1-tipL)/2,W0*.92,T*.95),sec(L1-tipL,W0*.8,T*.85)];
+ rows.forEach(r=>r.forEach(p=>P.push(...p)));P.push(0,L1,0);const tip=P.length/3-1;
+ for(let r=0;r<2;r++)for(let k=0;k<4;k++){const a=r*4+k,b=r*4+(k+1)%4,c=a+4,d=b+4;I.push(a,b,d,a,d,c)}
+ for(let k=0;k<4;k++)I.push(8+k,8+(k+1)%4,tip);
+ bl.setAttribute('position',new THREE.Float32BufferAttribute(P,3));bl.setIndex(I);const nb=bl.toNonIndexed();nb.computeVertexNormals();
+ const steel=new THREE.MeshPhongMaterial({color:0xc9d3dc,specular:0xffffff,shininess:90,emissive:0x1a2430});
+ const blade=new THREE.Mesh(nb,steel);g.add(blade);
+ const brass=new THREE.MeshPhongMaterial({color:0xb08a3e,specular:0xffe2a0,shininess:60});const lea=new THREE.MeshLambertMaterial({color:0x4a2f1e});
+ const guard=new THREE.Mesh(new THREE.BoxGeometry(.2,.028,.04),brass);guard.position.y=.1;g.add(guard);
+ for(const s of[-1,1]){const k=new THREE.Mesh(new THREE.SphereGeometry(.021,8,6),brass);k.position.set(s*.1,.1,0);g.add(k)}
+ const grip=new THREE.Mesh(new THREE.CylinderGeometry(.019,.021,.17,10),lea);grip.position.y=0;g.add(grip);
+ const pom=new THREE.Mesh(new THREE.SphereGeometry(.03,10,8),brass);pom.position.y=-.095;g.add(pom);
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false}});g.userData.tipY=L1;g.userData.baseY=L0+.02;return g}
+// 12-13 單手劍換成建模（m/SW1.json，美術第一件）：先放程式示意劍，模型載好就換掉，以後換主角也直接套用
+//   模型座標：劍長沿 y（劍首 -0.951、護手 -0.408～-0.308、握把 -0.75～-0.41、劍尖 0.951），寬沿 x、厚沿 z，跟示意劍同方向
+//   縮放 0.497 → 全長約 0.95 m（同示意劍）；握把中心對到掌心（示意劍的 y=0）
+const SW1K=.497,SW1GRIP=-.58;let SW1P=null;
+function sw1Load(){return SW1P||(SW1P=loadGLB('m/SW1.json').then(gl=>{let m=null;gl.scene.traverse(o=>{if(o.isMesh&&!m)m=o});if(!m)throw new Error('SW1 no mesh');
+ m.material.roughness=.5;m.material.metalness=0;return m}).catch(e=>{console.log('SW1 fail',e.message);return null}))}
+function sw1Apply(g){sw1Load().then(m=>{if(!m||!g.parent)return;const c=m.clone();/* 模型的位置是整數壓縮過的，解壓用的縮放、位移在節點上：要乘上去，不能蓋掉 */c.scale.copy(m.scale).multiplyScalar(SW1K);c.position.copy(m.position).multiplyScalar(SW1K);c.position.y-=SW1GRIP*SW1K;c.castShadow=true;c.frustumCulled=false;
+ c.material=m.material.clone();while(g.children.length)g.remove(g.children[0]);g.add(c);g.userData.tipY=(.951-SW1GRIP)*SW1K;g.userData.baseY=(-.308-SW1GRIP)*SW1K+.02;CB.bem0=null})}
+function cbHeroReady(root){let h=null;root.traverse(o=>{if(o.isBone&&/RightHand$/.test(o.name)&&!h)h=o});if(!h){console.log('combat: no hand');return}
+ const sw=makeSword();sw.rotation.set(Math.PI/2,0,0);root.updateMatrixWorld(true);const ws=h.getWorldScale(new THREE.Vector3()),hs=hero.getWorldScale(new THREE.Vector3());
+ // 劍在世界的長度固定（全長約 0.92 m，比照動作實驗室），手骨縮放抵消掉；握把中心在掌心前 0.08 m
+ sw.scale.set(hs.x/ws.x,hs.y/ws.y,hs.z/ws.z);sw.position.set(0,.08*hs.y/ws.y,.02*hs.z/ws.z);if(typeof HANDC!=='undefined'&&HANDC){const qi=HANDC.clone().invert();sw.quaternion.premultiply(qi);sw.position.applyQuaternion(qi)}   /* 12-14 創角身體手骨方向不同：反轉回原本設計的劍角度 */CB.handWS=ws.x;h.add(sw);CB.sword=sw;heroHandSword=h;sw1Apply(sw)}
+// ---------- 拖影（劍身外側的軌跡；每格取樣一次，用 Catmull-Rom 曲線補成平滑弧線；0.16 秒內淡出，命中停頓時凍住） ----------
+const TRMAX=72,TRSUB=5;const trG=new THREE.BufferGeometry();trG.setAttribute('position',new THREE.BufferAttribute(new Float32Array(TRMAX*2*3),3));trG.setAttribute('a',new THREE.BufferAttribute(new Float32Array(TRMAX*2),1));
+{const I=[];for(let i=0;i<TRMAX-1;i++){const a=i*2,b=a+1,c=a+2,d=a+3;I.push(a,c,b,b,c,d)}trG.setIndex(I)}
+const trM=new THREE.ShaderMaterial({uniforms:{uC:{value:new THREE.Color(0xdff6ff)}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+ vertexShader:'attribute float a;varying float va;void main(){va=a;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform vec3 uC;varying float va;void main(){gl_FragColor=vec4(uC,va*.8);}'});
+const trail=new THREE.Mesh(trG,trM);trail.frustumCulled=false;trail.visible=false;trail.renderOrder=5;scene.add(trail);const TRS=[],TRL=.16;
+const cr=(p0,p1,p2,p3,u,o)=>{const u2=u*u,u3=u2*u;return o.set(0,0,0).addScaledVector(p0,-.5*u3+u2-.5*u).addScaledVector(p1,1.5*u3-2.5*u2+1).addScaledVector(p2,-1.5*u3+2*u2+.5*u).addScaledVector(p3,.5*u3-.5*u2)};
+const _b=new THREE.Vector3(),_t=new THREE.Vector3();
+function trailPush(on,col,gdt){for(const q of TRS)q.a+=gdt;while(TRS.length&&TRS[TRS.length-1].a>TRL)TRS.pop();
+ if(on&&CB.sword){const s=CB.sword;s.updateMatrixWorld(true);CB.swTip.set(0,s.userData.tipY+.03,0).applyMatrix4(s.matrixWorld);CB.swBase.set(0,s.userData.baseY+(s.userData.tipY-s.userData.baseY)*.42,0).applyMatrix4(s.matrixWorld);
+  const q0=TRS[0];if(!q0||q0.t.distanceToSquared(CB.swTip)>1e-6){TRS.unshift({b:CB.swBase.clone(),t:CB.swTip.clone(),a:0})}trM.uniforms.uC.value.setHex(col||0xdff6ff)}
+ const n=TRS.length;if(n<2){trail.visible=false;return}trail.visible=true;const p=trG.attributes.position.array,al=trG.attributes.a.array;let k=0;
+ for(let i=0;i<n-1&&k<TRMAX;i++){const A=TRS[Math.max(0,i-1)],B=TRS[i],C=TRS[i+1],D=TRS[Math.min(n-1,i+2)];
+  for(let j=0;j<TRSUB&&k<TRMAX;j++){const u=j/TRSUB;cr(A.b,B.b,C.b,D.b,u,_b);cr(A.t,B.t,C.t,D.t,u,_t);const age=B.a+(C.a-B.a)*u,f=Math.pow(Math.max(0,1-age/TRL),1.4);
+   p[k*6]=_b.x;p[k*6+1]=_b.y;p[k*6+2]=_b.z;p[k*6+3]=_t.x;p[k*6+4]=_t.y;p[k*6+5]=_t.z;al[k*2]=f*.04;al[k*2+1]=f;k++}}
+ if(k<TRMAX){const Z=TRS[n-1];p[k*6]=Z.b.x;p[k*6+1]=Z.b.y;p[k*6+2]=Z.b.z;p[k*6+3]=Z.t.x;p[k*6+4]=Z.t.y;p[k*6+5]=Z.t.z;al[k*2]=0;al[k*2+1]=0;k++}
+ trG.setDrawRange(0,(k-1)*6);trG.attributes.position.needsUpdate=true;trG.attributes.a.needsUpdate=true}
+// ---------- 火花、衝擊環、地面提示 ----------
+const SPN=160;const spG=new THREE.BufferGeometry();spG.setAttribute('position',new THREE.BufferAttribute(new Float32Array(SPN*3),3));spG.setAttribute('a',new THREE.BufferAttribute(new Float32Array(SPN),1));spG.setAttribute('c',new THREE.BufferAttribute(new Float32Array(SPN*3),3));
+const spM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uS:{value:1}},
+ vertexShader:'attribute float a;attribute vec3 c;varying float va;varying vec3 vc;uniform float uS;void main(){va=a;vc=c;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=uS*(.025+.05*a)/(-mv.z);gl_Position=projectionMatrix*mv;}',
+ fragmentShader:'varying float va;varying vec3 vc;void main(){if(va<=0.)discard;vec2 d=gl_PointCoord-.5;float r=length(d);if(r>.5)discard;gl_FragColor=vec4(vc*(1.-r*1.6)*1.6,va*(1.-r*2.));}'});
+const sparks=new THREE.Points(spG,spM);sparks.frustumCulled=false;sparks.renderOrder=6;scene.add(sparks);const SP=[];for(let i=0;i<SPN;i++)SP.push({l:0,L:1,p:new THREE.Vector3(),v:new THREE.Vector3(),c:new THREE.Color()});
+function burst(pos,n,col,spd=6,life=.28,up=1.5){let k=0;for(const s of SP){if(s.l>0)continue;s.l=s.L=life*(.6+Math.random()*.6);s.p.copy(pos);s.v.set(Math.random()-.5,Math.random()*.6-.1+up*.2,Math.random()-.5).normalize().multiplyScalar(spd*(.4+Math.random()*.8));s.c.setHex(col);if(++k>=n)break}}
+function gather(c,n,col,r){let k=0;for(const s of SP){if(s.l>0)continue;const d=new THREE.Vector3(Math.random()-.5,Math.random()-.3,Math.random()-.5).normalize();s.l=s.L=.24;s.p.copy(c).addScaledVector(d,r);s.v.copy(d).multiplyScalar(-r/.2);s.v.y+=9*.12;s.c.setHex(col);if(++k>=n)break}}
+function stepSparks(dt){const p=spG.attributes.position.array,a=spG.attributes.a.array,c=spG.attributes.c.array;let i=0;for(const s of SP){if(s.l>0){s.l-=dt;s.v.y-=9*dt;s.v.multiplyScalar(Math.exp(-dt*4));s.p.addScaledVector(s.v,dt)}
+  p[i*3]=s.p.x;p[i*3+1]=s.p.y;p[i*3+2]=s.p.z;a[i]=Math.max(0,s.l/s.L);c[i*3]=s.c.r;c[i*3+1]=s.c.g;c[i*3+2]=s.c.b;i++}spG.attributes.position.needsUpdate=spG.attributes.a.needsUpdate=spG.attributes.c.needsUpdate=true;spM.uniforms.uS.value=renderer.domElement.height/2}
+// 命中閃光：面向鏡頭的星形閃光（0.12 秒放大淡出）
+const flashTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,240,200,.8)');r.addColorStop(1,'rgba(255,200,120,0)');g.fillStyle=r;g.fillRect(0,0,128,128);
+ g.globalCompositeOperation='lighter';g.fillStyle='rgba(255,255,255,.9)';for(let k=0;k<4;k++){g.save();g.translate(64,64);g.rotate(k*Math.PI/4);g.beginPath();g.moveTo(-64,0);g.lineTo(0,-5);g.lineTo(64,0);g.lineTo(0,5);g.fill();g.restore()}return new THREE.CanvasTexture(c)})();
+const FL=[];for(let i=0;i<6;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:flashTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,color:0xffffff}));s.visible=false;s.renderOrder=7;scene.add(s);FL.push({s,t:1,L:.12,sz:1})}
+function flash(pos,sz,col,L=.12){const f=FL.find(q=>q.t>=q.L)||FL[0];f.t=0;f.L=L;f.sz=sz;f.s.position.copy(pos);f.s.material.color.setHex(col);f.s.visible=true;f.s.material.rotation=Math.random()*3}
+function stepFlash(dt){for(const f of FL){if(f.t>=f.L){f.s.visible=false;continue}f.t+=dt;const u=Math.min(1,f.t/f.L);f.s.scale.setScalar(f.sz*(.7+.6*u));f.s.material.opacity=.85*(1-u*u)}}
+// 地面提示（敵人出招範圍）：扇形或長方形，預備期間由內往外填滿，出手瞬間變亮
+const telMat=()=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uF:{value:0},uA:{value:0}},polygonOffset:true,polygonOffsetFactor:-4,
+ vertexShader:'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform float uF,uA;varying vec2 vu;void main(){float edge=smoothstep(.0,.06,vu.x)*smoothstep(1.,.94,vu.x)*smoothstep(.0,.04,vu.y)*smoothstep(1.,.96,vu.y);float fill=step(vu.y,uF);vec3 c=mix(vec3(1.,.35,.15),vec3(1.,.85,.4),uA);float a=(.16+.32*fill+.5*(1.-edge))*(.55+.45*uA);gl_FragColor=vec4(c,a*.85);}'});
+function makeTel(kind,len,wid){let g;if(kind==='rect'){g=new THREE.PlaneGeometry(wid,len,1,1);g.rotateX(Math.PI/2);g.translate(0,.06,len/2)}
+ else{const seg=24,P=[],U=[],I=[];const a0=-wid/2*Math.PI/180,a1=wid/2*Math.PI/180;for(let r=0;r<=1;r++)for(let k=0;k<=seg;k++){const a=a0+(a1-a0)*k/seg,rr=r?len:.3;P.push(Math.sin(a)*rr,.06,Math.cos(a)*rr);U.push(k/seg,r)}
+  for(let k=0;k<seg;k++){const a=k,b=k+1,c=seg+1+k,d=c+1;I.push(a,c,b,b,c,d)}g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I)}
+ const m=new THREE.Mesh(g,telMat());m.renderOrder=3;m.visible=false;scene.add(m);return m}
+// ---------- 傷害數字、血條 ----------
+const dmgLayer=document.createElement('div');dmgLayer.id='dmgL';document.body.appendChild(dmgLayer);const DN=[];
+function dmgNum(pos,txt,cls){const e=document.createElement('div');e.className='dn '+(cls||'');e.textContent=txt;dmgLayer.appendChild(e);DN.push({e,p:pos.clone(),t:0,L:cls==='big'?.95:.75,dx:(Math.random()-.5)*30})}
+const _v=new THREE.Vector3();function scr(p){_v.copy(p).project(camera);return[(_v.x*.5+.5)*innerWidth,(-_v.y*.5+.5)*innerHeight,_v.z<1]}
+function stepNums(dt){for(let i=DN.length-1;i>=0;i--){const d=DN[i];d.t+=dt;if(d.t>d.L){d.e.remove();DN.splice(i,1);continue}const u=d.t/d.L,[x,y,ok]=scr(d.p);
+  d.e.style.display=ok?'':'none';d.e.style.transform=`translate(${x+d.dx*u}px,${y-60*Math.sqrt(u)}px) translate(-50%,-50%) scale(${u<.12?1.6-5*u:1})`;d.e.style.opacity=u>.6?(1-u)/.4:1}}
+// ---------- 地面範圍提示：line 長方形、cone 扇形、leap 落點圓 ----------
+function makeTel2(shape,len,wid){let g;
+ if(shape==='line'){g=new THREE.PlaneGeometry(wid,len,1,1);g.rotateX(Math.PI/2);g.translate(0,.06,len/2)}
+ else if(shape==='leap'){const seg=40,P=[],U=[],I=[];for(let r=0;r<=1;r++)for(let k=0;k<=seg;k++){const a=k/seg*Math.PI*2,rr=r?len:.05;P.push(Math.sin(a)*rr,.06,Math.cos(a)*rr);U.push(k/seg,r)}
+  for(let k=0;k<seg;k++){const a=k,b=k+1,c=seg+1+k,d=c+1;I.push(a,c,b,b,c,d)}g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I)}
+ else return makeTel('arc',len,wid);
+ const m=new THREE.Mesh(g,telMat());m.renderOrder=3;m.visible=false;scene.add(m);return m}
+const WHIFF={rec:.3,skid:.75};
+// ---------- 敵人設定（照遊戲 MON.wolf、MOVES.wolf_*） ----------
+const MOBCB={wolf:{name:'灰狼',lv:4,hp:95,dmg:14,speed:6.6,aggro:14,orbit:4.6,body:.92,   /* 12-14 body 照遊戲算法乘體型：MON.wolf.body .8 × size 1.15 */
+ h:.5,mass:1,
+ moves:{wolf_bite:{name:'撲咬',clip:'wolf_bite',shape:'line',wind:.6,strike:.34,recover:.75,dash:7.4,w:1.6,min:2.4,max:6.2,dmg:1,off:.15},
+  wolf_snap:{name:'啃咬',clip:'wolf_snap',shape:'cone',wind:.42,strike:.18,recover:.55,dash:.6,r:2.8,arc:.8,at:.06,dmg:.7,min:0,max:2.6,off:.1},
+  wolf_leap:{name:'飛撲',clip:'wolf_leap',shape:'leap',wind:.8,strike:.5,recover:.9,r:2.3,min:6,max:10,dmg:1.25,at:.5,cd:4,heavy:1,off:.15}},
+ idle:'wolf_idle',walk:'wolf_walk',run:'wolf_gallop',trot:'wolf_trot',hitL:'wolf_hit1',hitH:'wolf_hitHeavy',death:['wolf_deathL','wolf_deathR']},
+ // 野豬（遊戲 MON.boar：中立、pace 0.75 出招比較慢；MOVES.boar_*）
+ boar:{name:'野豬',lv:3,hp:160,dmg:13,speed:5.4,aggro:11,orbit:5.2,pace:.75,body:.935,   /* 12-14 body .85 × size 1.1（照遊戲） */
+ h:.55,mass:1.2,
+ moves:{boar_charge:{name:'衝撞',clip:'boar_charge',shape:'line',wind:.78,strike:.6,recover:1.05,dash:11,w:1.9,min:3.4,max:10.5,dmg:1,heavy:1,off:.2},
+  boar_spin:{name:'甩牙旋身',clip:'boar_spin',shape:'circle',wind:.5,strike:.3,recover:.6,r:3.0,at:.14,dmg:.8,min:0,max:3.0,off:.2},
+  boar_kick:{name:'後蹬',clip:'boar_kick',shape:'cone',wind:.4,strike:.2,recover:.5,r:3.1,arc:.8,dir:Math.PI,at:.08,dmg:.75,min:0,max:3.2,behind:1,track:0,off:.2}},
+ idle:'boar_idle',walk:'boar_walk',run:'boar_trot',trot:'boar_walk',hitL:'boar_hit1',hitH:'boar_hitHeavy',hitHoff:.2,death:['boar_deathL','boar_deathR'],runTs:1.6}};
+// ---------- 小工具 ----------
+const ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const headPos=(h=2.1)=>hero.position.clone().add(new THREE.Vector3(0,h,0));
+function moveDir(){let f=0,r=0;if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;if(keys.KeyD||keys.ArrowRight)r+=1;if(keys.KeyA||keys.ArrowLeft)r-=1;f-=jv.y;r+=jv.x;
+ const l=Math.hypot(f,r);if(l<.2)return null;f/=l;r/=l;const fx=Math.sin(cam.yaw),fy=Math.cos(cam.yaw),rx=Math.cos(cam.yaw),ry=-Math.sin(cam.yaw);return Math.atan2(fx*f+rx*r,fy*f+ry*r)}
+const sprinting=()=>keys.ShiftLeft||keys.ShiftRight;
+function cbEnemies(){return MOBS.filter(m=>m.cb&&m.cb.st!=='dead'&&m.g.visible)}
+const bodyR=m=>m.cb?m.cb.body:.6;
+function nearest(maxD){let b=null,bd=maxD;for(const m of cbEnemies()){const d=Math.hypot(m.X-P.X,m.Y-P.Y);if(d<bd){bd=d;b=m}}return b}
+function pickTarget(maxD=6,cone=1.4){return nearest(maxD)}
+// 自動瞄準（遊戲 aimAngle）：輸入方向（沒有就面向）前方 1.15 弧度內最近的敵人
+function aimAt(maxD){if(lockOk(CB.lock)){CB.target=CB.lock;return Math.atan2(CB.lock.X-P.X,CB.lock.Y-P.Y)}const d0=moveDir(),base=d0!==null?d0:P.head;let best=null,bs=1e9;
+ for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy)-bodyR(m);if(d>maxD)continue;const da=Math.abs(ang(Math.atan2(dx,dy)-base));const s=da<1.15?da*9+d*.25:d<3?30+d:1e8;if(s<bs){bs=s;best=m}}
+ if(best)CB.target=best;return best?Math.atan2(best.X-P.X,best.Y-P.Y):base}
+// ---------- 鎖定（遊戲 LOCK：Tab／滑鼠中鍵 鎖定或解除、R 換目標；鎖定中面向目標、閃避變成快閃一小步） ----------
+const lockOk=v=>!!v&&!!v.cb&&v.cb.st!=='dead'&&v.g.visible;
+function lockPick(excl){const base=cam.yaw;let best=null,bs=1e9;for(const m of cbEnemies()){if(m===excl)continue;const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy);if(d>LOCK.range)continue;const a=Math.abs(ang(Math.atan2(dx,dy)-base));const sc=a<LOCK.arc?a*9+d*.25:d<10?30+d:1e8;if(sc<bs){bs=sc;best=m}}return best}
+function lockToggle(){if(CB.lock){CB.lock=null;sfx('dodge',.3);return}const t=lockPick(null);if(t){CB.lock=t;CB.target=t;CB.engagedT=Math.max(CB.engagedT,3);sfx('ding',.35)}}
+function lockNext(){if(!CB.lock)return lockToggle();let best=null,bd=1e9;for(const m of cbEnemies()){if(m===CB.lock)continue;const d=Math.hypot(m.X-P.X,m.Y-P.Y);if(d<LOCK.range&&d<bd){bd=d;best=m}}if(best){CB.lock=best;CB.target=best;sfx('ding',.3)}}
+function updLock(){const v=CB.lock;if(!v)return;if(lockOk(v)&&Math.hypot(v.X-P.X,v.Y-P.Y)<=LOCK.lose)return;let best=null,bd=LOCK.next;if(v.cb&&v.cb.st==='dead')for(const o of cbEnemies()){const d=Math.hypot(o.X-P.X,o.Y-P.Y);if(d<bd){bd=d;best=o}}CB.lock=best;if(!best)sfx('dodge',.3)}
+const lockRing=new THREE.Mesh(new THREE.RingGeometry(.9,1.05,40,1,0,Math.PI*1.6),new THREE.MeshBasicMaterial({color:0xff7a50,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}));lockRing.rotation.x=-Math.PI/2;lockRing.renderOrder=4;lockRing.visible=false;scene.add(lockRing);
+function stepLockFx(dt){const v=CB.lock;lockRing.visible=!!v;if(!v)return;lockRing.position.set(v.g.position.x,gridH(v.X,v.Y)+.08,v.g.position.z);lockRing.rotation.z+=dt*2.2;lockRing.scale.setScalar(bodyR(v)*1.25+.1*Math.sin(performance.now()/160))}
+// 鎖定中移動：面向目標，依方向用前進／後退／左右側跑整身片段
+let LMV=null;function lockMove(){const md=moveDir();let n='Sword_Idle',ts=1;if(md!==null){const rel=ang(md-P.head),ar=Math.abs(rel);n=ar<.8?'Running_A':ar>2.35?'Walking_Backwards':rel<0?'Running_Strafe_Left':'Running_Strafe_Right';ts=n==='Running_A'?.85:n==='Walking_Backwards'?1.3:.9}
+ if(LMV!==n||heroCur!==n){hPlay(n,.15,ts,true);LMV=n}else if(heroActs[n])heroActs[n].timeScale=ts}
+// ---------- 主角動作（招式時間對齊：片段裡劍經過正前方的那一格＝招式的 hit） ----------
+// ---------- 戰鬥中邊擋邊走、邊蓄邊走：上半身用格擋／蓄力姿勢，下半身用走路方向的片段（原本是整個人滑著走） ----------
+const LOWER=/(Hips|UpLeg|Leg|Foot|ToeBase)\./;let SPL=null,SPLM=null;/* 12-13 換主角模型（創角角色）後要重建：記住是哪個 mixer 建的 */
+function splitInit(){if((SPL&&SPLM===heroMix)||!heroMix||!heroActs.Sword_Block)return;const mk=(src,name,low)=>{const a=heroActs[src];if(!a)return null;const c=a.getClip();const tr=c.tracks.filter(t=>LOWER.test(t.name)===low);return heroMix.clipAction(new THREE.AnimationClip(name,c.duration,tr))};
+ SPLM=heroMix;SPL={U_Block:mk('Sword_Block','U_Block',false),U_Chop:mk('1H_Melee_Attack_Chop','U_Chop',false),L_Stand:mk('Sword_Block','L_Stand',true),L_f:mk('Running_A','L_f',true),L_b:mk('Walking_Backwards','L_b',true),L_l:mk('Running_Strafe_Left','L_l',true),L_r:mk('Running_Strafe_Right','L_r',true),cur:null,leg:null}}
+function splitOff(fd=.1){if(!SPL||!SPL.cur)return;for(const k in SPL){const a=SPL[k];if(a&&a.isRunning&&a.isRunning())a.fadeOut(fd)}SPL.cur=null;SPL.leg=null}
+function splitPose(upper,time,fd=.1){splitInit();if(!SPL)return;if(SPL.cur!==upper){const prev=heroActs[heroCur];if(prev)prev.fadeOut(fd);if(SPL.cur&&SPL[SPL.cur])SPL[SPL.cur].fadeOut(fd);const a=SPL[upper];a.reset();a.setLoop(THREE.LoopRepeat);a.fadeIn(fd).play();SPL.cur=upper;heroCur='__split'}
+ const a=SPL[upper];if(time!==undefined){a.timeScale=0;a.time=time}else a.timeScale=1;
+ const md=moveDir();let leg='L_Stand',ts=1;if(md!==null){const rel=ang(md-P.head),ar=Math.abs(rel);leg=ar<.8?'L_f':ar>2.35?'L_b':rel<0?'L_l':'L_r';ts=leg==='L_b'?.9:.42}
+ if(SPL.leg!==leg){if(SPL.leg&&SPL[SPL.leg])SPL[SPL.leg].fadeOut(.15);const l=SPL[leg];l.reset();l.setLoop(THREE.LoopRepeat);l.fadeIn(.15).play();SPL.leg=leg}SPL[leg].timeScale=ts}
+function hPlay(n,fd=.08,ts=1,loop=false){if(!heroMix||!heroActs[n])return null;splitOff(fd);const a=heroActs[n];const prev=heroActs[heroCur];if(prev&&prev!==a)prev.fadeOut(fd);
+ a.reset();a.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce);a.clampWhenFinished=!loop;a.timeScale=ts;a.fadeIn(fd).play();heroCur=n;return a}
+const heroPlayCB=(n,fd,ts,once)=>hPlay(n,fd,ts,!once);
+function hHold(n,time,fd=.06){const a=heroActs[n];if(!a)return;if(heroCur!==n||(SPL&&SPL.cur))hPlay(n,fd,0);a.timeScale=0;a.time=Math.max(0,Math.min(time,a.getClip().duration-1e-3))}
+function atkClipT(A,t,dur,hit){const imp=HCLIP[A.clip]||hit,cd=heroActs[A.clip]?heroActs[A.clip].getClip().duration:dur;if(t<=hit)return t/hit*imp;return imp+Math.min(1,(t-hit)/(dur-hit))*(cd-imp)*.8}
+function showMove(n){dmgNum(headPos(2.5),n,'mv')}
+// ---------- 玩家操作 ----------
+const canAct=()=>!CB.dead&&CB.stun<=0&&!CB.hurt&&!CB.cast&&!P.climb&&!P.swim;
+function startAttack(A,code,k=1){const cost=val(A.cost,k);if(CB.st<cost){dmgNum(headPos(),'體力不足','warn');return false}
+ const L0=A.lunge||0;P.head=aimAt(5.5+L0);let lunge=L0;const tg=CB.target&&CB.target.cb&&CB.target.cb.st!=='dead'?CB.target:null;
+ if(L0&&tg){const dd=Math.hypot(tg.X-P.X,tg.Y-P.Y);if(dd<L0+A.range+2)lunge=CL(dd-bodyR(tg)-Math.min(2.1,A.range*.58),.3,L0)}
+ // 12-13 製作人選 A：目標在判定距離內、但劍其實碰不到時，出招到命中之間自動往前貼近（最多 1.3 m），畫面上真的砍到；判定距離不變
+ else if(!L0&&tg){const dd=Math.hypot(tg.X-P.X,tg.Y-P.Y),b=bodyR(tg),reach=A.fx==='p'?.95:1.25;if(dd<=A.range+b&&dd-b>reach)lunge=Math.min(MAGNET,dd-b-reach)}
+ CB.atk={A,code,k,t:0,dur:A.dur,hit:A.hit,dmg:val(A.dmg,k),done:false,lunge,lx:Math.sin(P.head),ly:Math.cos(P.head)};
+ CB.queued=null;CB.st-=cost;CB.stDelay=.7;CB.sprintT=0;CB.guard=false;CB.charge=null;
+ CB.kx+=Math.sin(P.head)*A.step;CB.ky+=Math.cos(P.head)*A.step;CB.engagedT=6;CB.swingSnd=false;if(A.lunge)sfx('dodge',.6);
+ hHold(A.clip,0,code>0&&code<3?.04:.07);if(code>=8||A.cmove)showMove(A.name);CB.log.push(['atk',A.name,+(performance.now()/1000).toFixed(2)]);return true}
+function tryAttack(){if(!canAct()||CB.charge)return;
+ if(CB.dodge){CB.queued='L';return}
+ if(CB.atk){if(CB.atk.t>.1)CB.queued='L';return}
+ if(CB.cwin>0){CB.cwin=0;CB.dashWin=0;startAttack(CMOVE,14,1);return}
+ if(CB.dashWin>0){const back=CB.dashKind==='back';CB.dashWin=0;startAttack(back?M1H.back:M1H.dodge,back?14:9,1);return}
+ if(sprinting()&&CB.sprintT>=SPRINT.atk){startAttack(M1H.sprint,12,1);return}
+ const c=CB.comboT>0?CB.combo%M1H.light.length:0;startAttack(M1H.light[c],c,1)}
+function tryHeavy(){if(!canAct()||CB.charge)return;
+ if(CB.dodge||CB.atk){CB.queued='H';return}
+ if(CB.comboT>0&&CB.lightN>0){const b=CB.lightN>=2;CB.comboT=0;CB.combo=0;CB.lightN=0;startAttack(b?M1H.b:M1H.a2,b?11:10,1);return}
+ if(CB.guard||CB.st<=4){if(CB.st<=4)dmgNum(headPos(),'體力不足','warn');return}
+ CB.dashWin=0;CB.charge={t:0,k:0,full:M1H.heavy.full,ding:false,held:true};CB.engagedT=6}
+function releaseHeavy(){const c=CB.charge;if(!c)return;CB.charge=null;startAttack(M1H.heavy,8,c.k)}
+function tryDodge(){if(!canAct()||CB.dodge)return;const d=moveDir();let kind,dir,G;
+ if(d===null){kind='back';dir=P.head+Math.PI}else if(!lockOk(CB.lock)){kind='roll';dir=d}
+ else{const f=Math.atan2(CB.lock.X-P.X,CB.lock.Y-P.Y);P.head=f;const rel=ang(d-f),ar=Math.abs(rel);kind=ar>2.35?'back':ar<.8?'fwd':rel<0?'left':'right';dir=kind==='back'?f+Math.PI:d}
+ G=kind==='back'?DODGES.back:kind==='roll'?DODGES.roll:Object.assign({},DODGES.step,{clip:{left:'Dodge_Left',right:'Dodge_Right',fwd:'Dodge_Forward'}[kind]});if(CB.st<G.cost){dmgNum(headPos(),'體力不足','warn');return}
+ CB.dodge={t:0,kind,dir,G};CB.atk=null;CB.visYaw=0;CB.hop=0;CB.queued=null;CB.charge=null;CB.guard=false;if(kind==='roll')P.head=dir;
+ CB.st-=G.cost;CB.stDelay=.8;CB.dodgeI=G.iframe;CB.dashWin=0;CB.sprintT=0;CB.engagedT=Math.max(CB.engagedT,3);
+ const cl=heroActs[G.clip];hPlay(G.clip,.05,cl?cl.getClip().duration/G.dur*(kind==='roll'?1:.85):1);sfx('dodge');
+ burst(hero.position.clone().add(new THREE.Vector3(0,.2,0)),kind==='roll'?12:7,0x8a7a55,2.2,.5,.6)}
+function endAttack(){const a=CB.atk;CB.atk=null;CB.visYaw=0;CB.hop=0;
+ if(a.code<3){CB.combo=a.code+1;CB.lightN++;CB.comboT=COMBO_WIN}else{CB.combo=0;CB.lightN=0;CB.comboT=0}
+ const q=CB.queued;CB.queued=null;if(q==='L'){tryAttack();if(CB.atk)return}else if(q==='H'){tryHeavy();if(CB.atk||CB.charge)return}
+ afterAction()}
+function afterAction(){if(CB.guardHeld&&canAct()){CB.guard=true;CB.guardT=0;splitPose('U_Block',undefined,.1);return}hPlay(CB.engagedT>0?'Sword_Idle':'Idle',.15,1,true)}
+function cbPress(k){if(CB.dead)return;acx();
+ if(k==='atk')tryAttack();else if(k==='heavy')tryHeavy();else if(k==='heavyUp'){if(CB.charge)CB.charge.held=false}
+ else if(k==='dodge')tryDodge();else if(k==='block')CB.guardHeld=true;else if(k==='unblock')CB.guardHeld=false}
+// 鍵盤：戰鬥中（測試開著／6 秒內打過／8 m 內有敵人）照遊戲鍵位；回傳 true＝這個鍵給戰鬥用了
+const inCombat=()=>CB.mode||CB.engagedT>0||!!nearest(8);
+function cbKey(e,down){if(e.code==='Tab'&&inCombat()){e.preventDefault();if(down&&!e.repeat)lockToggle();return true}
+ if(e.code==='KeyR'&&inCombat()&&CB.lock){if(down&&!e.repeat)lockNext();return true}
+ if(/^Digit[1-7]$/.test(e.code)&&inCombat()){const L=CB.skPage?SK_B:SK_KEYS,k=L[+e.code.slice(5)-1];if(down&&!e.repeat&&k)trySkill(k);return true}
+ if(e.code==='Backquote'&&inCombat()){if(down&&!e.repeat)skPageSet(1-CB.skPage);return true}
+ if(e.code==='KeyF'){if(down&&!e.repeat)cbPress('heavy');else if(!down)cbPress('heavyUp');return true}
+ if(e.code==='Space'&&inCombat()){if(down&&!e.repeat){e.preventDefault();cbPress('dodge')}return true}
+ return false}
+// ---------- 每格（遊戲時間）：回傳 {lock 不能自由走, anim 動作由戰鬥決定, mul 移動速度倍率, face 不轉向移動方向} ----------
+function cbMove(dt){if(!heroMix)return null;
+ for(const k of['iframe','dodgeI','comboT','dashWin','counter','stun','stDelay','cwin','blkT','gcd'])CB[k]=Math.max(0,(CB[k]||0)-dt);for(const k in CB.skCd)CB.skCd[k]=Math.max(0,CB.skCd[k]-dt);
+ CB.engagedT=Math.max(0,CB.engagedT-dt);CB.flash=Math.max(0,(CB.flash||0)-dt*4);
+ if(CB.stDelay<=0&&!CB.guard)CB.st=Math.min(D.maxSt,CB.st+27*dt);
+ CB.mp=Math.min(D.maxMp,CB.mp+D.maxMp/75*dt);if(CB.engagedT<=0&&!CB.dead&&CB.hp<D.maxHp)CB.hp=Math.min(D.maxHp,CB.hp+6*dt);
+ if(Math.abs(CB.kx)+Math.abs(CB.ky)>.02){tryMove(P.X+CB.kx*dt,P.Y+CB.ky*dt);const f=Math.exp(-9*dt);CB.kx*=f;CB.ky*=f}else CB.kx=CB.ky=0;
+ if(sprinting()&&!CB.atk&&!CB.guard)CB.sprintT+=dt;else if(!sprinting())CB.sprintT=0;
+ if(CB.dead){CB.deadT+=dt;if(CB.deadT>3.6){CB.dead=false;CB.hp=D.maxHp;CB.st=D.maxSt;teleport(P.X-6,P.Y-6);hPlay('Idle',.2,1,true);toast('倒下了：在附近重新站起來（測試版不扣東西）')}return{lock:true,anim:true}}
+ if(CB.stun>0)return{lock:true,anim:true};
+ if(CB.hurt){CB.hurt.t+=dt;if(CB.hurt.t<CB.hurt.lock)return{lock:true,anim:true};CB.hurt=null;afterAction()}
+ if(CB.cast)return stepCast(dt);
+ if(CB.atk)return stepAtk(dt);
+ if(CB.dodge)return stepDodge(dt);
+ if(CB.charge){const c=CB.charge;c.t+=dt;c.k=Math.min(1,c.t/c.full);if(c.k>=1&&!c.ding){c.ding=true;sfx('ding');flash(headPos(1.2),.7,0xffe08a,.18);ringFx(hero.position.clone().add(new THREE.Vector3(0,.08,0)),2,0xffe08a,true)}
+  c.g=(c.g||0)+dt;if(c.g>.05&&CB.sword){c.g=0;CB.sword.updateMatrixWorld(true);const mid=new THREE.Vector3(0,.5,0).applyMatrix4(CB.sword.matrixWorld);gather(mid,c.k>=1?3:1+Math.round(c.k*2),c.k>=1?0xffe08a:0xfff4d8,.7+.3*c.k)}
+  if(!c.held||c.t>=CHARGE.max){releaseHeavy();return{lock:true,anim:true}}
+  splitPose('U_Chop',(HCLIP[M1H.heavy.clip])*(.25+.25*c.k)+Math.sin(c.t*30)*.008*c.k,.1);const tg=nearest(8);if(tg)P.head+=ang(Math.atan2(tg.X-P.X,tg.Y-P.Y)-P.head)*Math.min(1,dt*8);
+  return{lock:false,anim:true,mul:CHARGE.move,face:!!tg}}
+ updLock();
+ if(CB.guardHeld&&canAct()){if(!CB.guard){CB.guard=true;CB.guardT=0}CB.guardT+=dt;
+  if(CB.blkT<=0)splitPose('U_Block',undefined,.08);
+  const tg=nearest(8);if(tg)P.head+=ang(Math.atan2(tg.X-P.X,tg.Y-P.Y)-P.head)*Math.min(1,dt*10);return{lock:false,anim:true,mul:GUARD.move,face:true}}
+ else if(CB.guard){CB.guard=false;afterAction()}
+ if(lockOk(CB.lock)&&!sprinting()&&canAct()){P.head+=ang(Math.atan2(CB.lock.X-P.X,CB.lock.Y-P.Y)-P.head)*Math.min(1,dt*12);lockMove();return{lock:false,anim:true,face:true}}
+ if(LMV){LMV=null;afterAction()}
+ return null}
+function stepAtk(dt){const a=CB.atk,A=a.A;a.t+=dt;const t=a.t;
+ if(a.lunge>0&&t-dt<a.hit){const e=u=>1-(1-u)*(1-u),u0=Math.max(0,(t-dt)/a.hit),u1=Math.min(1,t/a.hit),s=(e(u1)-e(u0))*a.lunge;tryMove(P.X+a.lx*s,P.Y+a.ly*s)}
+ const tg=CB.target;if(t<a.hit*.7&&tg&&tg.cb&&tg.cb.st!=='dead'){P.head+=CL(ang(Math.atan2(tg.X-P.X,tg.Y-P.Y)-P.head),-dt*8,dt*8)}
+ CB.hop=A.hop?A.hop*Math.sin(Math.PI*Math.min(1,t/a.hit)):0;
+ CB.visYaw=A.spin?A.spin*2*Math.PI*SS(0,a.hit+(a.dur-a.hit)*.35,t):0;
+ hHold(A.clip,atkClipT(A,t,a.dur,a.hit));
+ if(!a.wave&&t>=a.hit-.035&&A.fx!=='p'&&A.fx!=='s'){a.wave=true;const fx=Math.sin(P.head),fy=Math.cos(P.head),roll={l:-.75,r:.12,h:Math.PI/2,t:0}[A.fx]||0,heavy=A.heavy||CB.counter>0;
+  if(A.fx==='t')spear(P.X+fx*.6,P.Y+fy*.6,P.y+1.0,P.head,A.range,heavy?0xffd27a:0xe8f4ff,1);else cresc(P.X+fx*.35,P.Y+fy*.35,P.y+(A.fx==='h'?.9:1.0),P.head,roll,A.range*.62,heavy?0xffd27a:0xdff0ff,.16,heavy?.85:.6,true)}
+ if(!CB.swingSnd&&t>a.hit-.06){CB.swingSnd=true;sfx(A.heavy||A.fx==='h'||A.fx==='s'?'swingH':A.fx==='p'?'dodge':'swing')}
+ if(!a.done&&t>=a.hit){a.done=true;meleeHit(a)}
+ if(t>=a.dur)endAttack();
+ return{lock:true,anim:true}}
+function stepDodge(dt){const d=CB.dodge,G=d.G,e=u=>1-Math.pow(1-u,2.2);if(d.t<G.dur*.7&&Math.random()<.35)dust(E(P.X,P.Y,gridH(P.X,P.Y)+.12),1,.25,.9,.45,0xb0a080,1,.4);const u0=Math.min(1,d.t/G.dur);d.t+=dt;const u1=Math.min(1,d.t/G.dur);const s=(e(u1)-e(u0))*G.dist;
+ tryMove(P.X+Math.sin(d.dir)*s,P.Y+Math.cos(d.dir)*s);
+ if(d.t>=G.dur){CB.dodge=null;CB.dashWin=G.win;CB.dashKind=d.kind;const q=CB.queued;CB.queued=null;if(q==='L')tryAttack();else if(q==='H')tryHeavy();if(!CB.atk&&!CB.charge)afterAction()}
+ return{lock:true,anim:true}}
+// ---------- 命中（照遊戲 inCone、gradeOf、FEEL） ----------
+function meleeHit(a){const A=a.A;let n=0;
+ for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy),b=bodyR(m);if(d>A.range+b)continue;
+  if(!(d<=1+b||A.arc>=3||Math.abs(ang(P.head-Math.atan2(dx,dy)))<=A.arc))continue;n++;hitMob(m,a,dx,dy)}
+ if(n&&CB.counter>0)CB.counter=0;CB.log.push(['hit',A.name,n])}
+const _hp=new THREE.Vector3();
+function hitPoint(m,dx,dy){const l=Math.hypot(dx,dy)||1,c=m.cb;return _hp.set(m.g.position.x-dx/l*bodyR(m)*.6,m.g.position.y+(c.h||.6),m.g.position.z+dy/l*bodyR(m)*.6).clone()}
+function hitMob(m,a,dx,dy){const A=a.A,c=m.cb;const counter=CB.counter>0,crit=counter||Math.random()<D.crit*(A.crit||1);
+ const acting=c.st==='wind'||c.st==='strike';const dmg=Math.max(1,Math.round(a.dmg*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));const big=!!A.heavy||a.code===8||dmg>=c.max*AI.big;
+ c.hp-=dmg;c.agg=true;CB.engagedT=6;CB.target=m;CB.stats.hits++;let G=FEEL.light,res='hit';
+ if(c.hp<=0){G=big||crit?FEEL.crush:FEEL.heavy;res='kill'}
+ else if(acting){if(c.st==='wind'&&big){G=FEEL.brk;res='brk'}else{G=FEEL.armor;res='armor'}}
+ else G=crit||(a.code===8&&a.k>=1)?FEEL.crush:big?FEEL.heavy:FEEL.light;
+ if(crit&&res!=='brk'&&res!=='armor')G=FEEL.crush;
+ const l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,hp=hitPoint(m,dx,dy);
+ if(A.push){c.vx+=ux*A.push*.6;c.vy+=uy*A.push*.6}
+ feelHit(m,G,ux,uy,res==='armor');
+ const grade=G===FEEL.crush||G===FEEL.brk?3:G===FEEL.heavy?2:res==='armor'?0:1;
+ burst(hp,[6,12,20,30][grade],[0xb8c8d8,0xfff0d0,0xffd27a,0xffc14a][grade],[4,6,8,10][grade],[.2,.26,.32,.38][grade]);
+ flash(hp,[.45,.75,1.0,1.35][grade],[0xd8e8ff,0xfff6e8,0xffe0a0,0xffd070][grade],[.08,.1,.13,.16][grade]);if(grade>=2)ringFx(hp,grade);
+ sfx(grade===0?'armor':grade>=2?'hitH':'hit',grade===3?1.2:1);
+ dmgNum(hp.clone().add(new THREE.Vector3(0,.5,0)),String(dmg),crit?'big':grade>=2?'hv':res==='armor'?'arm':'');
+ if(res==='kill'){mobDie(m,Math.atan2(dx,dy));return}
+ if(res==='brk'){mobStagger(m,A.stag?A.stag/10:.4);dmgNum(hp.clone().add(new THREE.Vector3(0,1,0)),'打斷','stag');return}
+ if(res==='armor')return;
+ if(c.immune<=0)mobStagger(m,A.stag?A.stag/10:big?.4:.18)}
+// 一次命中的畫面（遊戲 feelHit）：命中停頓、震動、鏡頭被推、怪閃白、怪往後縮
+function feelHit(m,G,ux,uy,armored,ks=1){CB.hs=Math.max(CB.hs,G.stop);if(G===FEEL.crush||G===FEEL.brk)punch(2.2);CB.shake=Math.max(CB.shake,G.sh*.12);camKick(ux*ks,uy*ks,G.kick);
+ if(!m||!m.cb)return;const c=m.cb;if(G.fl){c.flash=Math.max(c.flash,G.fl);c.ftone=armored?1:G===FEEL.crush||G===FEEL.brk||G===FEEL.parry?2:0}
+ const k=G.rc*(armored?.4:1)/(c.mass||1);c.rcV=(c.rcV||0)+k*2.2;c.rcX=ux;c.rcY=uy}
+function camKick(ux,uy,k){const v=E(P.X+ux,P.Y+uy,0).sub(E(P.X,P.Y,0)).multiplyScalar(k*.9);if(v.length()>CB.kick.length())CB.kick.copy(v)}
+// 衝擊環（重擊以上）
+const RINGS=[];{const g=new THREE.RingGeometry(.86,1,40);for(let i=0;i<4;i++){const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffe0a0,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));m.visible=false;m.renderOrder=6;scene.add(m);RINGS.push({m,t:1,L:.25,r:1})}}
+function ringFx(p,grade,col,flat){const R=RINGS.find(q=>q.t>=q.L)||RINGS[0];R.t=0;R.L=grade>=3?.3:.22;R.r=grade>=3?1.8:1.2;R.m.position.copy(p);R.m.material.color.setHex(col||(grade>=3?0xffd070:0xfff0c0));R.flat=!!flat;R.m.visible=true}
+function stepRings(dt){for(const R of RINGS){if(R.t>=R.L){R.m.visible=false;continue}R.t+=dt;const u=Math.min(1,R.t/R.L),s=R.r*(.2+.8*(1-(1-u)*(1-u)));R.m.scale.set(s,s,s);R.m.material.opacity=(1-u)*.8;
+ if(R.flat)R.m.rotation.set(-Math.PI/2,0,0);else R.m.quaternion.copy(camera.quaternion)}}
+// ---------- 玩家被打（照遊戲 hurtMe） ----------
+function hurtHero(raw,m,heavy){if(CB.dead)return'none';
+ if(CB.dodgeI>0){perfectDodge(m);return'dodged'}
+ if(CB.iframe>0)return'immune';
+ let dmg=raw,kb=9,res='hit';const wall=CB.buff&&CB.buff.wall>0;const fa=Math.atan2(m.X-P.X,m.Y-P.Y);const bp=hero.position.clone().add(new THREE.Vector3(Math.sin(fa)*.55,1.1,-Math.cos(fa)*.55));
+ if(CB.guard&&Math.abs(ang(P.head-fa))<=GUARD.arc){const need=raw*GUARD.st;
+  if(CB.guardT<=GUARD.parry){parry(m,bp);return'parried'}
+  if((heavy||CB.st<need)&&!wall){dmg*=heavy?1-GUARD.heavyCut:1-GUARD.cut*CL(CB.st/need,0,1);CB.st=0;CB.stDelay=1.4;CB.stun=GUARD.stun;CB.guard=false;res='broken';kb=5;CB.stats.broken++;
+   dmgNum(headPos(2.4),'破防','hurt');sfx('break');burst(bp,14,0xffb080,6,.3);flash(bp,.8,0xffc090,.12)}
+  else{dmg*=1-GUARD.cut;CB.st-=need;CB.stDelay=.9;kb=2.5;res='blocked';CB.stats.blocked++;feelHit(m,FEEL.block,Math.sin(fa),Math.cos(fa),false,-1);
+   burst(bp,12,0xfff1c8,6,.26);flash(bp,.6,0xffffff,.09);sfx('block');hPlay('Sword_BlockHit',.03,1,false);CB.blkT=.3}}
+ if(wall){dmg*=1-(CB.buff.wallCut||SK.wall.cut);kb=0}dmg=Math.max(1,Math.round(dmg));CB.hp=Math.max(0,CB.hp-dmg);CB.flash=res==='blocked'?.4:1;CB.engagedT=6;
+ const dx=P.X-m.X,dy=P.Y-m.Y,l=Math.hypot(dx,dy)||1;CB.kx+=dx/l*kb;CB.ky+=dy/l*kb;CB.shake=Math.max(CB.shake,(res==='blocked'?.25:.5)*.12);
+ if(res!=='blocked'){CB.hs=Math.max(CB.hs,res==='broken'?.09:.06);camKick(dx/l,dy/l,res==='broken'?.34:.26);CB.cwin=0;CB.atk=null;CB.cast=null;CB.trailOn=false;CB.visYaw=0;CB.hop=0;CB.queued=null;CB.charge=null;CB.dodge=null;CB.iframe=.45;
+  if(res==='hit'){CB.hurt={t:0,lock:heavy?.62:.3};hPlay(heavy?'Hit_Heavy':'Hit_Light',.03,1,false)}else hPlay('Hit_Heavy',.03,1,false);
+  burst(headPos(1.2),12,0xff5a40,4,.45);sfx('hurt');vignette(res==='broken'||heavy?.9:.6,'200,30,20')}else CB.iframe=.15;
+ dmgNum(headPos(1.9),'-'+dmg,res==='blocked'?'blk':'hurt');CB.log.push(['hurt',res,dmg]);
+ if(CB.hp<=0)heroDie();return res}
+function perfectDodge(m){CB.dodgeI=Math.max(CB.dodgeI,.12);CB.counter=PERFECT.counter;CB.st=Math.min(D.maxSt,CB.st+PERFECT.st);CB.mp=Math.min(D.maxMp,CB.mp+PERFECT.mp);CB.stats.perfect++;CB.hs=Math.max(CB.hs,PERFECT.slow);
+ dmgNum(headPos(2.5),'完美閃避','pf');vignette(.7,'150,210,255');const p=hero.position.clone().add(new THREE.Vector3(0,.08,0));ringFx(p,3,0x9fdcff,true);burst(headPos(1.2),16,0x9fdcff,4,.4);sfx('perfect');CB.cwin=COUNTER.win;CB.log.push(['perfect'])}
+function parry(m,bp){CB.counter=PERFECT.counter;CB.st=Math.min(D.maxSt,CB.st+12);CB.mp=Math.min(D.maxMp,CB.mp+PERFECT.mp);CB.iframe=.3;CB.stats.parry++;CB.hs=Math.max(CB.hs,.1);CB.shake=Math.max(CB.shake,.25*.12);
+ dmgNum(headPos(2.5),'精準格擋','pf');vignette(.55,'255,225,150');punch(1.6);ringFx(bp,3,0xffe9a8);burst(bp,22,0xffe9a8,7,.35);flash(bp,1.0,0xfff2c0,.14);sfx('parry');
+ feelHit(m,FEEL.parry,m.X-P.X,m.Y-P.Y,false);if(m.cb){mobStagger(m,m.cb.elite?.7:1.3)}CB.cwin=COUNTER.win;hPlay('Sword_BlockHit',.03,1,false);CB.blkT=.3;CB.log.push(['parry'])}
+function heroDie(){CB.hp=0;CB.dead=true;CB.deadT=0;CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;hPlay('Death_A',.08,1,false);sfx('down')}
+// ---------- 敵人 AI（照遊戲：預備→出招→收招、狼群輪流出手、撲空踉蹌、狂暴） ----------
+let PACK=null,PACK_T=0;
+function mobInit(m){const C=MOBCB[m.sp];if(!C||m.cb)return;m.cb={...C,st:'roam',t:0,hp:C.hp,max:C.hp,flash:0,ftone:0,vx:0,vy:0,cd:.5+Math.random()*.5,mcd:{},orbit:Math.random()<.5?1:-1,immune:0,rcV:0,rcP:0,rcX:0,rcY:0};
+ const mats=new Set();m.g.traverse(o=>{if(o.isMesh){o.material=Array.isArray(o.material)?o.material.map(x=>x.clone()):o.material.clone();(Array.isArray(o.material)?o.material:[o.material]).forEach(x=>mats.add(x))}});
+ m.cb.mats=[...mats].filter(x=>x.emissive);m.cb.em0=m.cb.mats.map(x=>x.emissive.clone());
+ m.cb.tel={};for(const k in C.moves){const M=C.moves[k];m.cb.tel[k]=M.shape==='line'?makeTel2('line',M.dash*M.strike+C.body,M.w):M.shape==='leap'||M.shape==='circle'?makeTel2('leap',M.r+(M.shape==='circle'?C.body*.5:0)):makeTel('arc',M.r+C.body*.5,M.arc*2*180/Math.PI)}}
+// off：片段開頭的準備時間（動作實驗室烤的招式片段，預備是從 0.1–0.2 秒才開始），從那裡開始播才會跟招式時間對上
+function mobAnim(m,name,fd=.12,once=false,ts=1,off=0){const a=m.acts[name];if(!a)return;for(const k in m.acts)if(m.acts[k]!==a&&m.acts[k].isRunning())m.acts[k].fadeOut(fd);a.reset();a.time=off;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.timeScale=ts;a.fadeIn(fd).play();m.cb.anim=name}
+function hideTel(m){for(const k in m.cb.tel)m.cb.tel[k].visible=false}
+function freePack(m){if(PACK===m){PACK=null;PACK_T=AI.packGap}}
+function mobStagger(m,dur){const c=m.cb;if(c.st==='dead')return;c.lift=0;c.lp=0;m.v1=0;c.st='stag';c.t=0;c.stagD=dur;c.immune=dur+.9;hideTel(m);freePack(m);mobAnim(m,dur>=.35?c.hitH:c.hitL,.05,true,dur>=.35?Math.max(.8,1.8/(dur+.4)):1.4,dur>=.35?(c.hitHoff||0):0)}
+function mobDie(m,dir){const c=m.cb;c.lift=0;c.lp=0;m.v1=0;c.st='dead';c.t=0;c.hp=0;hideTel(m);freePack(m);mobAnim(m,c.death[Math.random()<.5?0:1],.06,true,1);sfx('down',.6)}
+function mobFlash(m,dt){const c=m.cb;c.flash=Math.max(0,c.flash-dt*7);const k=c.flash,tone=c.ftone===1?[.35,.45,.6]:c.ftone===2?[1,.75,.35]:[.95,.9,.85];
+ c.mats.forEach((mt,i)=>{const o=c.em0[i];mt.emissive.setRGB(o.r+tone[0]*k*.7,o.g+tone[1]*k*.7,o.b+tone[2]*k*.7)})}
+// 12-14 野獸卡在障礙物裡（出生點、重生、被推進去）：由近到遠（0.5～15 m）16 個方向找最近的空地挪過去（Codex 審查 #4：大建築裡 2 m 不夠）
+function mobUnstick(m){if(mobFree(m.X,m.Y,m))return;for(const r of[.5,1,1.5,2,3,4,6,8,11,15])for(let k=0;k<16;k++){const a=k*Math.PI/8,x=m.X+Math.sin(a)*r,y=m.Y+Math.cos(a)*r;if(slopeAt(x,y)<.65&&mobFree(x,y,m)){m.X=x;m.Y=y;return}}}
+// 12-14 野獸移動手感（製作人回報：狼像物件飄來飄去）。原本：一起步就全速、說停就停、轉身幾乎瞬間、繞圈時身體盯著主角橫著滑、
+//   腳步播放速度固定（量測：奔跑片段腳掌只對應 2.26 m/s，追擊卻跑 6.6 m/s → 腳在地上滑）。
+//   改成：有加速度／減速度（m.v1 目前速度）、跑越快轉越慢、背對目標先減速轉身、到點前提早煞車；身體永遠朝前進方向；
+//   腳步播放速度＝實際速度÷片段步速（STRIDE），奔跑時再把腿的擺幅放大（legAmp），步幅跟速度對得上。
+const LOCO={acc:11,dec:15,amp:1.2,tsMax:2.0,tsMin:.45};
+const STRIDE={wolf_gallop:[2.26,1.45],wolf_trot:[1.47,1.45],wolf_walk:[.52,1.45]};   // 片段 1 倍速時，貼地腳掌往後掃的速度（m/s，12-14 量測時灰狼身長 1.45 m；體型放大時步速等比放大）
+function mobMoveTo(m,dt,tx,ty,spd,turn=7){const dx=tx-m.X,dy=ty-m.Y,d=Math.hypot(dx,dy);const v=m.v1||0,dh=ang(Math.atan2(dx,dy)-m.head);
+ const tr=turn*(1-.5*Math.min(1,v/7));m.head+=CL(dh,-dt*tr,dt*tr);
+ let tgt=d<.05?0:spd*Math.max(.15,Math.cos(Math.min(Math.abs(dh),1.45)));tgt=Math.min(tgt,Math.sqrt(2*LOCO.dec*.7*Math.max(0,d-.05)));
+ mobAccel(m,dt,tgt);return d}
+// 照目前速度往身體正前方走；前面擋住就稍微偏一點方向繞過去，完全擋住就煞車
+function mobAccel(m,dt,tgt,dec=LOCO.dec){let v=m.v1||0;v+=CL(tgt-v,-dec*dt,LOCO.acc*dt);if(v<.02)v=0;m.v1=v;m.mv=0;if(!v)return;const s=v*dt;
+ for(const da of[0,.45,-.45,.9,-.9]){const h=m.head+da,nx=m.X+Math.sin(h)*s,ny=m.Y+Math.cos(h)*s;if(slopeAt(nx,ny)<.75&&waterAt(nx,ny)-gridH(nx,ny)<.5&&mobFree(nx,ny,m)){m.X=nx;m.Y=ny;m.mv=v*Math.cos(da);if(da)m.head+=CL(da,-dt*2.5,dt*2.5);return}}m.v1=v*.4}
+// 依目前速度選 站／小跑／奔跑，並把播放速度對上實際速度（有遲滯，避免在兩個動作間來回跳）
+function locoAnim(m){const c=m.cb,v=m.v1||0,run=c.anim===c.run;const n=v<.35?c.idle:(run?v>2.9:v>3.5)?c.run:c.trot;if(n!==c.anim)mobAnim(m,n,n===c.idle?.3:.22,false,1,n===c.idle?0:Math.random()*.3);
+ const a=m.acts[n];if(!a||n===c.idle)return;const sv=STRIDE[n]&&STRIDE[n][0]*(m.spec.len||STRIDE[n][1])/STRIDE[n][1];a.timeScale=sv?CL(v/(sv*(n===c.run?LOCO.amp:1)),LOCO.tsMin,LOCO.tsMax):(n===c.run?(c.runTs||1):1)*CL(v/(n===c.run?c.speed:2.4),.5,1.3)}
+// 奔跑時把腿部骨頭相對「奔跑片段的平均姿勢」的擺動放大，步幅變大（片段本身步幅只有約 0.9 m）
+const _qa=new THREE.Quaternion();
+function legPrep(m){const c=m.cb,a=m.acts[c.run];if(!a)return null;const clip=a.getClip(),L=[];
+ m.g.traverse(o=>{if(!o.isBone||!/^(rear|front)(Upr|Lwr|Horselink|Foot|Toe)/.test(o.name))return;const tr=clip.tracks.find(t=>t.name===o.name+'.quaternion');if(!tr)return;
+  const v=tr.values,q=new THREE.Quaternion(),s=new THREE.Quaternion(0,0,0,0);let ref=null;for(let i=0;i<v.length;i+=4){q.fromArray(v,i);if(!ref)ref=q.clone();const g=q.dot(ref)<0?-1:1;s.x+=q.x*g;s.y+=q.y*g;s.z+=q.z*g;s.w+=q.w*g}s.normalize();L.push([o,s])});return L}
+function legAmp(m){const c=m.cb;if(!c)return;if(c.legs===undefined)c.legs=legPrep(m);if(!c.legs||!c.legs.length)return;const a=m.acts[c.run],w=a&&a.isRunning()?a.getEffectiveWeight():0;if(w<.05)return;const f=1+(LOCO.amp-1)*w;
+ for(const[b,q0]of c.legs){_qa.copy(q0).slerp(b.quaternion,f);b.quaternion.copy(_qa)}}
+// 身體貼地：前後腳的地面高度差 → 身體前後傾；轉彎時往內側壓；撲擊時拋物線（c.lift）、起跳抬頭落地低頭（c.lp）
+function mobPose(m,dt){const h=m.head,fx=Math.sin(h),fy=Math.cos(h),L=m.cb?Math.max(.5,m.cb.body*.75):Math.max(.4,m.r*1.2);
+ const pit=Math.atan2(gridH(m.X+fx*L,m.Y+fy*L)-gridH(m.X-fx*L,m.Y-fy*L),2*L);const yr=ang(h-(m.ph===undefined?h:m.ph))/Math.max(dt,1e-3);m.ph=h;
+ const tp=CL(pit,-.35,.35)+(m.cb&&m.cb.lp||0),tl=m.cb?CL(-yr*(m.v1||0)*.035,-.22,.22):0,k=1-Math.exp(-dt*10);
+ m.pp=(m.pp||0)+(tp-(m.pp||0))*k;m.pl=(m.pl||0)+(tl-(m.pl||0))*k;m.g.rotation.order='YXZ';m.g.rotation.x=m.pp;m.g.rotation.z=m.pl
+ // 12-14 腳貼地：奔跑片段整段腳掌離地 0.1～0.4 m（量測），看起來像飄在空中。每格找最低的腳掌，把整隻往下放到腳掌貼地（撲擊騰空時不做）
+ const c=m.cb;if(c&&c.legs&&c.legs.length&&!(c.lift>0)&&c.st!=='dead'){m.g.updateMatrixWorld(true);let mn=1e9;for(const[b]of c.legs)if(/Toe/.test(b.name)){b.getWorldPosition(_pv);mn=Math.min(mn,_pv.y-gridH(_pv.x+600,550-_pv.z))}
+  if(mn<1e8){const tg=CL(mn,0,.6);m.snap=(m.snap||0)+(tg-(m.snap||0))*(1-Math.exp(-dt*30));m.g.position.y-=m.snap}}}
+const _pv=new THREE.Vector3();
+// 12-13 野獸碰撞：跟主角用同一套碰撞（房子、城牆、樹、NPC）。之前只檢查坡度和水，叫出來的狼會直接穿過房子和城牆
+function mobFree(x,y,m){/* 野獸本身也是玩家的障礙物（m.o），檢查時先把自己拿掉，不然永遠撞到自己 */const o=m&&m.o;if(m)m.o=false;const r=!blocked(x,y,walkTop(x,y,gridH(x,y)+.4));if(m)m.o=o;return r}
+// 撲擊、衝刺的落點：沿路一步一步檢查，撞到東西就停在前一步
+function mobReach(x0,y0,dir,L,m){let l=0;const st=.25;while(l+st<=L){const x=x0+Math.sin(dir)*(l+st),y=y0+Math.cos(dir)*(l+st);if(!mobFree(x,y,m))break;l+=st}return l}
+function chooseMove(m,d){const c=m.cb;if(c.force&&c.force.length)return c.force.shift();const L=[];const back=Math.abs(ang(Math.atan2(P.X-m.X,P.Y-m.Y)-m.head))>Math.PI/2;for(const k in c.moves){const M=c.moves[k];if(d>=M.min&&d<=M.max&&!(c.mcd[k]>0)&&(!M.behind||back)&&!(M.shape==='cone'&&!M.behind&&back&&c.moves.boar_kick))L.push(k)}return L.length?L[Math.floor(Math.random()*L.length)]:null}
+function placeTel(m,k){const c=m.cb,M=c.moves[k],T=c.tel[k];T.visible=true;if(M.shape==='leap'){T.position.copy(E(c.lx,c.ly,gridH(c.lx,c.ly)))}else{T.position.copy(E(m.X,m.Y,gridH(m.X,m.Y)));T.rotation.y=Math.PI-m.head-(M.dir||0)}}
+// 回傳 true＝這隻在戰鬥中（一般遊走邏輯跳過）
+function cbMob(m,dt){const c=m.cb;if(!c)return false;const dx=P.X-m.X,dy=P.Y-m.Y,d=Math.hypot(dx,dy);mobFlash(m,dt);
+ for(const k in c.mcd)c.mcd[k]-=dt;c.immune=Math.max(0,c.immune-dt);
+ // 被打往後縮（彈簧）
+ c.rcP+=c.rcV*dt;c.rcV+=(-c.rcP*220-c.rcV*22)*dt;
+ if(c.vx||c.vy){const nx=m.X+c.vx*dt,ny=m.Y+c.vy*dt;if(slopeAt(nx,ny)<.9&&waterAt(nx,ny)-gridH(nx,ny)<.6&&mobFree(nx,ny,m)){m.X=nx;m.Y=ny}else{c.vx=c.vy=0}const f=Math.exp(-dt*8);c.vx*=f;c.vy*=f;if(Math.hypot(c.vx,c.vy)<.05)c.vx=c.vy=0}
+ if(c.st==='dead'){c.t+=dt;c.sink=c.t>3.5?Math.min(1.2,(c.t-3.5)*.5):0;if(c.t>6&&!c.noRespawn){c.sink=0;c.st='roam';c.hp=c.max;c.agg=false;m.X=m.hx+(Math.random()-.5)*m.rad;m.Y=m.hy+(Math.random()-.5)*m.rad;m.st='idle';m.t=1;mobAnim(m,c.idle,.3)}return true}
+ // 12-14 改成只有野獸退開，主角不會被推著走（製作人回報：狼一碰到，主角就被推來推去）；主角只會被「攻擊」擊退
+ if(d<.5+c.body*.85&&d>1e-3&&c.st!=='strike'){const push=(.5+c.body*.85-d),px=m.X-dx/d*push,py=m.Y-dy/d*push;if(mobFree(px,py,m)){m.X=px;m.Y=py}m.v1=Math.min(m.v1||0,1.2)}
+ if(c.st==='roam'){if((c.agg||(CB.mode&&d<c.aggro&&!CB.dead))&&d<45){c.agg=true;c.st='chase';c.t=0}return c.agg}
+ if(CB.dead||d>45){c.agg=false;c.st='roam';hideTel(m);freePack(m);m.st='idle';m.t=1;mobAnim(m,c.idle,.3);return true}
+ c.t+=dt;c.cd-=dt;const face=Math.atan2(dx,dy),enr=c.hp<c.max*.35;
+ if(c.st==='stag'){m.v1=0;if(c.t>=c.stagD){c.st='chase';c.t=0;c.cd=Math.max(c.cd,.25)}return true}
+ if(c.st==='chase'){if(m===PACK&&PACK.cb.st==='chase')PACK=null;
+  const mine=!PACK&&PACK_T<=0;
+  if(mine&&c.cd<=0){const k=chooseMove(m,d);if(k){const M=c.moves[k];PACK=m;c.mv=k;c.st='wind';c.t=0;c.hitDone=false;m.head=face;mobAnim(m,M.clip,.1,true,enr?1/.72:1,M.off||0);
+    c.wind=M.wind*(enr?.72:1);if(M.shape==='leap'){const L=mobReach(m.X,m.Y,face,Math.min(M.max,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L}placeTel(m,k);c.tel[k].material.uniforms.uF.value=0;c.tel[k].material.uniforms.uA.value=0;sfx('growl',.45);return true}}
+  if(mine||PACK===m){c.orbitDir=c.orbitDir||(Math.random()<.5?1:-1);const want=2.2;if(d>want+.3)mobMoveTo(m,dt,P.X,P.Y,c.speed*(d>AI.far?AI.rush:1)*(d<5?.6:1));else{mobAccel(m,dt,0);if(m.v1<1)m.head+=CL(ang(face-m.head),-dt*5,dt*5)}locoAnim(m)}
+  else{const R=c.orbit+.0,a=Math.atan2(m.X-P.X,m.Y-P.Y)+(c.orbitDir||1)*dt*.5,tx=P.X+Math.sin(a)*R,ty=P.Y+Math.cos(a)*R;const far=Math.hypot(tx-m.X,ty-m.Y)>2;
+   mobMoveTo(m,dt,tx,ty,far?c.speed*.8:2.4,far?7:4);if((m.v1||0)<.6)m.head+=CL(ang(face-m.head),-dt*3,dt*3);locoAnim(m)}   /* 繞圈：身體朝前進方向走弧線（不再盯著主角橫著滑），停下來才轉頭看主角 */
+  return true}
+ const M=c.moves[c.mv],T=c.tel[c.mv];
+ if(c.st==='wind'){const u=c.t/c.wind;if(M.shape!=='leap')mobAccel(m,dt,0,28);else m.v1=0;   /* 起手前順著衝勢滑一小段才停（有重量），撲擊則是站定蓄力 */
+  if(M.shape!=='leap'&&M.track!==0)m.head+=CL(ang(face-m.head),-dt*(u<.7?5:.6),dt*(u<.7?5:.6));else if(u<.7){const L=mobReach(m.X,m.Y,face,Math.min(M.max,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L;m.head=face}
+  placeTel(m,c.mv);T.material.uniforms.uF.value=u;if(c.t>=c.wind){c.st='strike';if(enr&&m.acts[M.clip])m.acts[M.clip].timeScale=1;c.t=0;c.hitDone=false;c.miss=false;c.dodged=false;c.sx=m.X;c.sy=m.Y;T.material.uniforms.uA.value=1;sfx(M.shape==='leap'?'swingH':'bite',.6)}return true}
+ if(c.st==='strike'){const st=M.strike;
+  if(M.shape==='line'){const s=M.dash*dt;const nx=m.X+Math.sin(m.head)*s,ny=m.Y+Math.cos(m.head)*s;if(slopeAt(nx,ny)<.8&&mobFree(nx,ny,m)){m.X=nx;m.Y=ny}c.dT=(c.dT||0)+dt;if(c.dT>.05){c.dT=0;dust(E(m.X,m.Y,gridH(m.X,m.Y)+.15),1,.3,M.dash>9?1.6:1.1,.6,0xb0a080,1.2,.45)}
+   if(!c.hitDone){const fx=Math.sin(m.head),fy=Math.cos(m.head),hx=m.X+fx*c.body*.6,hy=m.Y+fy*c.body*.6,px=P.X-hx,py=P.Y-hy,al=px*fx+py*fy,sd=Math.abs(-px*fy+py*fx);
+    if(al>-c.body&&al<.9&&sd<M.w/2+.35){c.hitDone=true;mobHits(m,M)}}}
+  else if(M.shape==='circle'){if(!c.hitDone&&c.t>=M.at){c.hitDone=true;if(d<M.r+c.body*.5+.35)mobHits(m,M);else c.miss=true}}
+  else if(M.shape==='cone'){if(M.dash&&!M.dir&&d>c.body+.6){const s=M.dash/st*dt,nx=m.X+Math.sin(m.head)*s,ny=m.Y+Math.cos(m.head)*s;if(mobFree(nx,ny,m)){m.X=nx;m.Y=ny}}if(!c.hitDone&&c.t>=M.at){c.hitDone=true;const a2=Math.abs(ang(Math.atan2(dx,dy)-m.head-(M.dir||0)));if(d<M.r+c.body*.5+.35&&(d<.9||a2<M.arc+.12))mobHits(m,M);else c.miss=true}}
+  else if(M.shape==='leap'){const u=Math.min(1,c.t/st),e=u*.8+u*u*(3-2*u)*.2,Ld=Math.hypot(c.lx-c.sx,c.ly-c.sy);m.X=c.sx+(c.lx-c.sx)*e;m.Y=c.sy+(c.ly-c.sy)*e;
+   c.lift=CL(Ld*.16,.25,.9)*4*u*(1-u);c.lp=(.5-u)*.5;   /* 12-14 撲擊走拋物線（原本貼著地面平移過去）：水平幾乎等速、高度照重力弧線，起跳抬頭、落地低頭 */
+   if(!c.hitDone&&c.t>=M.at-1e-3){c.hitDone=true;const g=E(c.lx,c.ly,gridH(c.lx,c.ly)+.15);dust(g,4,.4,1.6,.7,0xb0a080,2.2,.5);if(Math.hypot(P.X-c.lx,P.Y-c.ly)<8)CB.shake=Math.max(CB.shake,.15*.12);if(Math.hypot(P.X-c.lx,P.Y-c.ly)<M.r+.35)mobHits(m,M);else c.miss=true}}
+  if(c.t>=st){c.st='recover';c.t=0;c.lift=0;c.lp=0;m.v1=0;T.visible=false;const lunging=M.shape==='leap'||M.dash>=3;c.rec=M.recover*(enr?.7:1);if(lunging&&(c.miss||!c.hitDone||c.dodged)){   // 遊戲：正在閃避的玩家不算碰到 → 一樣算撲空
+   c.rec+=WHIFF.rec;c.vx+=Math.sin(m.head)*WHIFF.skid*6;c.vy+=Math.cos(m.head)*WHIFF.skid*6}
+   if(M.cd)c.mcd[c.mv]=M.cd}return true}
+ if(c.st==='recover'){if(c.t>=c.rec){c.st='chase';c.t=0;c.cd=(AI.cd[0]+Math.random()*AI.cd[1])/(c.pace||1);freePack(m)}return true}
+ return true}
+function mobHits(m,M){const r=hurtHero(Math.round(m.cb.dmg*M.dmg*(.9+Math.random()*.2)),m,!!M.heavy);if(r==='dodged')m.cb.dodged=true;else m.cb.dodged=false}
+function cbHeroFx(dt){// 主角閃紅（被打）、蓄滿／反擊窗口發金光、劍上的蓄力光
+ if(!CB.hmats){if(!hero)return;const s=new Set();hero.traverse(o=>{if(o.isMesh&&o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(x=>{if(x.emissive)s.add(x)})}});CB.hmats=[...s];CB.hem0=CB.hmats.map(x=>x.emissive.clone())}
+ const red=CB.flash||0,gold=CB.cwin>0?.35+.25*Math.sin(performance.now()/60):CB.charge&&CB.charge.k>=1?.25+.2*Math.sin(performance.now()/45):0;
+ CB.hmats.forEach((mt,i)=>{const o=CB.hem0[i];mt.emissive.setRGB(o.r+red*.6+gold*.9,o.g+gold*.65,o.b+gold*.2)});
+ if(CB.sword){const bm=CB.sword.children[0].material;if(!CB.bem0)CB.bem0=bm.emissive.clone();const k=gold>0?gold*1.6:0;bm.emissive.setRGB(CB.bem0.r+k,CB.bem0.g+k*.75,CB.bem0.b+k*.25)}}
+function mobSep(){const A=MOBS.filter(m=>m.cb&&m.cb.agg&&m.cb.st!=='dead');for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++){const a=A[i],b=A[j],dx=b.X-a.X,dy=b.Y-a.Y,d=Math.hypot(dx,dy),r=(a.cb.body+b.cb.body)*.5;
+ if(d<r&&d>1e-3){const k=(r-d)*.5/d;const ax=a.X-dx*k,ay=a.Y-dy*k,bx=b.X+dx*k,by=b.Y+dy*k;if(a.cb.st!=='strike'&&mobFree(ax,ay,a)){a.X=ax;a.Y=ay}if(b.cb.st!=='strike'&&mobFree(bx,by,b)){b.X=bx;b.Y=by}}}}
+function cbUpdate(dt,gdt){mobSep();PACK_T-=gdt;stepLockFx(dt);stepProj(gdt);stepBuffs(gdt);stepVig(dt);stepPunch(dt);stepSparks(dt);stepFlash(dt);stepNums(dt);stepRings(dt);stepFx2(gdt);stepSpears(dt);stepHud();stepSkBar();cbHeroFx(dt);
+ const A=CB.atk?CB.atk.A:null,t=CB.atk?CB.atk.t:0;trailPush((!!A&&A.fx!=='p'&&t>=(A.fx==='s'?.04:A.hit-.07)&&t<=A.hit+(A.fx==='s'?.14:.1))||!!CB.trailOn,CB.cast?CB.cast.S.col:A&&(A.heavy||CB.counter>0?0xffd27a:0xdff6ff),gdt);
+ for(const m of MOBS)if(m.cb&&m.cb.rcP){const c=m.cb,k=c.rcP;m.g.position.x+=c.rcX*k*.12;m.g.position.z-=c.rcY*k*.12;m.g.rotation.x+=0;}}
+const vig=document.createElement('div');vig.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0';document.body.appendChild(vig);const VG={k:0,col:'200,30,20'};
+function vignette(k,col){if(k>=VG.k||col!==VG.col){VG.k=k;VG.col=col;vig.style.background=`radial-gradient(ellipse at center,transparent 55%,rgba(${col},.55) 100%)`}}
+function stepVig(dt){VG.k=Math.max(0,VG.k-dt*2.2);const low=!CB.dead&&CB.hp<D.maxHp*.3&&inCombat()?.25+.15*Math.sin(performance.now()/220):0;
+ if(low>VG.k&&VG.col!=='200,30,20'){VG.col='200,30,20';vig.style.background='radial-gradient(ellipse at center,transparent 55%,rgba(200,30,20,.55) 100%)'}vig.style.opacity=Math.max(VG.k,low)}
+let FOV0=null,PUNCH=0;function punch(k){PUNCH=Math.max(PUNCH,k)}
+function stepPunch(dt){if(FOV0===null)FOV0=camera.fov;PUNCH=Math.max(0,PUNCH-dt*9);const f=FOV0-PUNCH;if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}}
+// 時間與鏡頭
+function cbTime(dt){if(CB.hs>0){CB.hs-=dt;return dt*.06}return dt}
+const shakeV=new THREE.Vector3();function cbShake(dt){CB.kick.multiplyScalar(Math.exp(-dt*14));camera.position.add(CB.kick);if(CB.shake<.002){CB.shake=0;return}const a=CB.shake;shakeV.set((Math.random()-.5)*a,(Math.random()-.5)*a,(Math.random()-.5)*a);CB.shake*=Math.exp(-dt*12);camera.position.add(shakeV)}
+// 測試：在玩家附近叫出灰狼
+function cbSpawnWolves(n=3,sp='wolf'){const W=MOBS.filter(m=>m.sp===sp);if(!W.length){toast('灰狼模型還在載入');return}for(let i=0;i<n&&i<W.length;i++){const m=W[i];mobInit(m);if(m.ohx===undefined){m.ohx=m.hx;m.ohy=m.hy}const a0=i/n*6.28+1;let a=a0,R=12;/* 12-13 出生點避開房子、城牆、水：轉角度、縮距離找空地 */for(let k=0;k<24;k++){a=a0+(k%8)*.4*(k%2?1:-1);R=12-Math.floor(k/8)*3;const x=P.X+Math.sin(a)*R,y=P.Y+Math.cos(a)*R;if(mobFree(x,y,m)&&waterAt(x,y)-gridH(x,y)<.3&&slopeAt(x,y)<.75)break}m.X=P.X+Math.sin(a)*R;m.Y=P.Y+Math.cos(a)*R;m.hx=m.X;m.hy=m.Y;
+  const c=m.cb;c.hp=c.max;c.st='roam';c.agg=true;c.immune=0;m.g.visible=true}toast('戰鬥測試：叫出 '+Math.min(n,W.length)+' 隻'+(sp==='boar'?'野豬':'灰狼')+'（左鍵攻擊、F 重攻擊、空白閃避、右鍵格擋、1–6 技能）');CB.engagedT=6}
+// ---------- 技能（照遊戲 SKILLS 的近戰六招：範圍、時間、傷害、魔力、冷卻都用遊戲的數字） ----------
+// 技能三段（1 樸素／2 加技能顏色的能量／3 再加衝擊環、餘燼、畫面閃光），用相同天賦球升段，畫面和數值一起升（見 tiered）
+const SK={
+ cleave:{name:'重斬',col:0xe2725f,mp:14,cd:6,cast:.56,at:.26,dmg:54,len:8,w:2.8,clip:'1H_Melee_Attack_Chop'},
+ dash:{name:'疾步斬',col:0x8fd08a,mp:12,cd:5,cast:.34,at:.3,dmg:34,len:8.5,w:2.4,clip:'1H_Melee_Attack_Stab'},
+ quake:{name:'震地踏',col:0xc79a5a,mp:20,cd:9,cast:.6,at:.34,dmg:46,r:5.6,clip:'Jump_Full_Short',span:1.0},
+ flurry:{name:'連斬',col:0xe88a6a,mp:12,cd:6,cast:.68,at:.1,dmg:12,n:4,gap:.14,range:3.6,arc:1.15},
+ pierce:{name:'穿刺',col:0xd9a45f,mp:8,cd:4,cast:.46,at:.22,dmg:32,len:6.2,w:1.9,lunge:2.6,clip:'1H_Melee_Attack_Stab'},
+ kick:{name:'破勢踢',col:0xc9b072,mp:6,cd:6,cast:.46,at:.2,dmg:8,range:2.9,arc:1.0,clip:'Unarmed_Melee_Attack_Kick'}};
+const SK_KEYS=['cleave','dash','quake','flurry','pierce','kick'];
+// 技能圖示合成一張（ui/skills.png，13 格；網頁成品檔案數有上限）
+const SK_ICONS=['cleave','dash','quake','flurry','pierce','kick','wall','blade','fire','heal','warcry','blink','missile'],SKICON=k=>(SK_ICONS.indexOf(k)/(SK_ICONS.length-1)*100).toFixed(3);const GCD=1;
+CB.skCd={};CB.gcd=0;CB.cast=null;
+// 12-13 製作人決定：學會後再用「相同的天賦球」升段（第 2、3 段），畫面和數值一起升（基礎技能等級到就會，第 1 顆同名球升到第 2 段）
+//   數值提案（可再調）：傷害／治療 ×1.15、×1.30；鐵壁減傷 70→75→80%、時間 4→4.5→5 秒；戰吼 ×1.25→1.30→1.35、8→9→10 秒；影步必暴擊 3→3.5→4 秒；第 3 段冷卻 ×0.9。範圍、時間點不變
+CB.skTier={};const tierOf=id=>CB.skTier[id]||1;
+function tiered(S,T){if(T<=1)return S;const k=T===2?.15:.30,o=Object.assign({},S);if(o.dmg)o.dmg=o.dmg*(1+k);if(o.heal)o.heal=Math.round(o.heal*(1+k));
+ if(S===SK.wall){o.cut=S.cut+.05*(T-1);o.dur=S.dur+.5*(T-1)}if(S===SK.warcry){o.mul=S.mul+.05*(T-1);o.dur=S.dur+(T-1)}if(S===SK.blink)o.dur=S.dur+.5*(T-1);if(T>=3)o.cd=S.cd*.9;return o}
+// 共用特效：碎石（一個 InstancedMesh）、塵土（貼圖看板）、地面裂痕（貼地條帶）、新月刀光
+const ROCKN=72;const rockM=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.11,0),new THREE.MeshLambertMaterial({color:0x8a7f70}),ROCKN);rockM.frustumCulled=false;rockM.castShadow=true;scene.add(rockM);
+const ROCK=[];for(let i=0;i<ROCKN;i++)ROCK.push({l:0,p:new THREE.Vector3(),v:new THREE.Vector3(),r:new THREE.Euler(),w:new THREE.Vector3(),s:1});const _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_s=new THREE.Vector3();
+function rocks(x,y,n,spd,up,spread=.3){let k=0;const g=gridH(x,y);for(const r of ROCK){if(r.l>0)continue;r.l=1.2+Math.random()*.6;const a=Math.random()*6.283;r.p.copy(E(x+Math.sin(a)*spread*Math.random(),y+Math.cos(a)*spread*Math.random(),g+.05));
+  r.v.set(Math.sin(a)*spd*(.3+Math.random()),up*(.6+Math.random()*.6),Math.cos(a)*spd*(.3+Math.random()));r.w.set(Math.random()*12,Math.random()*12,Math.random()*12);r.s=.6+Math.random()*1.1;r.g=g;if(++k>=n)break}}
+function stepRocks(dt){let i=0;for(const r of ROCK){if(r.l>0){r.l-=dt;r.v.y-=14*dt;r.p.addScaledVector(r.v,dt);const gy=gridH(r.p.x+600,550-r.p.z);if(r.p.y<gy+.04){r.p.y=gy+.04;r.v.y*=-.3;r.v.x*=.6;r.v.z*=.6}r.r.x+=r.w.x*dt;r.r.y+=r.w.y*dt}
+  const sc=r.l>0?r.s*Math.min(1,r.l*2.5):0;_q.setFromEuler(r.r);_s.set(sc,sc,sc);_m4.compose(r.p,_q,_s);rockM.setMatrixAt(i++,_m4)}rockM.instanceMatrix.needsUpdate=true}
+const dustTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,.9)');r.addColorStop(.5,'rgba(255,255,255,.35)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+const DUST=[];for(let i=0;i<40;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:dustTex,transparent:true,depthWrite:false,color:0xb8a888}));s.visible=false;s.renderOrder=4;scene.add(s);DUST.push({s,t:1,L:1,v:new THREE.Vector3(),r0:.5,r1:2,o:.6})}
+function dust(p,n,r0,r1,L,col=0xb8a888,spd=1.5,o=.55){for(let k=0;k<n;k++){const d=DUST.find(q=>q.t>=q.L)||DUST[k%DUST.length];d.t=0;d.L=L*(.8+Math.random()*.4);d.r0=r0;d.r1=r1*(.8+Math.random()*.4);d.o=o;d.s.material.color.setHex(col);
+  d.s.position.copy(p).add(new THREE.Vector3((Math.random()-.5)*.6,Math.random()*.3,(Math.random()-.5)*.6));const a=Math.random()*6.283;d.v.set(Math.sin(a)*spd,.4+Math.random()*.6,Math.cos(a)*spd);d.s.visible=true;d.s.material.rotation=Math.random()*6}}
+function stepDust(dt){for(const d of DUST){if(d.t>=d.L){d.s.visible=false;continue}d.t+=dt;const u=d.t/d.L;d.s.position.addScaledVector(d.v,dt);d.v.multiplyScalar(Math.exp(-dt*2.5));d.s.scale.setScalar(d.r0+(d.r1-d.r0)*(1-(1-u)*(1-u)));d.s.material.opacity=d.o*(1-u)*(1-u*.3)}}
+// 地面裂痕：沿直線（重斬）或放射（震地踏）的貼地條帶，亮橘色的縫慢慢暗下去
+const crackTex=(()=>{const c=document.createElement('canvas');c.width=64;c.height=512;const g=c.getContext('2d');g.clearRect(0,0,64,512);
+ for(let pass=0;pass<2;pass++){g.strokeStyle=pass?'rgba(255,255,255,1)':'rgba(255,255,255,.35)';g.lineWidth=pass?2.2:7;g.lineCap='round';g.beginPath();let x=32;g.moveTo(x,512);for(let y=512;y>0;y-=16){x=CL(x+(Math.random()-.5)*14,10,54);g.lineTo(x,y)}g.stroke();
+  for(let b=0;b<9;b++){let bx=32+(Math.random()-.5)*16,by=Math.random()*480+16;g.beginPath();g.moveTo(bx,by);for(let s=0;s<4;s++){bx+=(Math.random()<.5?-1:1)*(4+Math.random()*7);by-=6+Math.random()*10;g.lineTo(bx,by)}g.stroke()}}
+ const t=new THREE.CanvasTexture(c);return t})();
+const CRACKS=[];
+function crack(x0,y0,dir,len,wid,col,life=1.1){const seg=Math.max(2,Math.ceil(len/.5)),P=[],U=[],I=[];const fx=Math.sin(dir),fy=Math.cos(dir),rx=Math.cos(dir),ry=-Math.sin(dir);
+ for(let i=0;i<=seg;i++){const s=i/seg*len;for(const side of[-1,1]){const X=x0+fx*s+rx*side*wid/2,Y=y0+fy*s+ry*side*wid/2,v=E(X,Y,gridH(X,Y)+.06);P.push(v.x,v.y,v.z);U.push(side<0?0:1,i/seg)}}
+ for(let i=0;i<seg;i++){const a=i*2,b=a+1,c=a+2,d=a+3;I.push(a,c,b,b,c,d)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);
+ const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-6,uniforms:{map:{value:crackTex},uC:{value:new THREE.Color(col)},uP:{value:0},uG:{value:1},uF:{value:0}},
+  vertexShader:'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform sampler2D map;uniform vec3 uC;uniform float uP,uG,uF;varying vec2 vu;void main(){if(vu.y>uP)discard;float a=texture2D(map,vu).r;vec3 dark=vec3(.12,.09,.07);vec3 c=mix(dark,uC*2.2,uG*a);gl_FragColor=vec4(c,a*(.55+.45*uG)*(1.-uF));}'});
+ const mesh=new THREE.Mesh(g,m);mesh.renderOrder=3;mesh.frustumCulled=false;scene.add(mesh);CRACKS.push({mesh,t:0,L:life,grow:.16});}
+function stepCracks(dt){for(let i=CRACKS.length-1;i>=0;i--){const c=CRACKS[i];c.t+=dt;const U=c.mesh.material.uniforms;U.uP.value=Math.min(1,c.t/c.grow);U.uG.value=Math.max(0,1-c.t/.6);U.uF.value=CL((c.t-c.L)/1.2,0,1);
+  if(c.t>c.L+1.2){scene.remove(c.mesh);c.mesh.geometry.dispose();c.mesh.material.dispose();CRACKS.splice(i,1)}}}
+// 新月刀光（連斬、反擊、重擊）：薄弧面，往外擴、淡出
+const crescMk=(r0,span)=>{const P=[],U=[],I=[],seg=24;for(let i=0;i<=seg;i++){const a=(-.5+i/seg)*Math.PI*span;for(const r of[r0,1]){P.push(Math.sin(a)*r,0,Math.cos(a)*r);U.push(i/seg,r>.9?1:0)}}
+ for(let i=0;i<seg;i++){const a=i*2,b=a+1,c=a+2,d=a+3;I.push(a,c,b,b,c,d)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);return g};const crescG=crescMk(.55,.9),crescThin=crescMk(.84,.75);
+const CRES=[];for(let i=0;i<8;i++){const m=new THREE.Mesh(crescG,new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,uniforms:{uC:{value:new THREE.Color()},uO:{value:0}},
+ vertexShader:'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform vec3 uC;uniform float uO;varying vec2 vu;void main(){float e=sin(vu.x*3.14159);float a=pow(vu.y,2.)*e*uO;gl_FragColor=vec4(uC,a);}'}));m.visible=false;m.renderOrder=6;scene.add(m);CRES.push({m,t:1,L:.2})}
+function cresc(x,y,h,dir,roll,r,col,L=.18,o=1,thin){const c=CRES.find(q=>q.t>=q.L)||CRES[0];c.t=0;c.L=L;c.r=r;c.o=o;c.m.geometry=thin?crescThin:crescG;c.m.position.copy(E(x,y,h));c.m.rotation.set(0,Math.PI-dir,0);c.m.rotateZ(roll);c.m.material.uniforms.uC.value.setHex(col);c.m.visible=true}
+function stepCresc(dt){for(const c of CRES){if(c.t>=c.L){c.m.visible=false;continue}c.t+=dt;const u=c.t/c.L;c.m.scale.setScalar(c.r*(.75+.35*u));c.m.material.uniforms.uO.value=(c.o??1)*(1-u)*(u<.15?u/.15:1)}}
+// 畫面閃光（第三段）
+const scrFlash=document.createElement('div');scrFlash.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;background:radial-gradient(circle,rgba(255,240,210,.55),rgba(255,220,160,.15) 60%,transparent)';document.body.appendChild(scrFlash);let scrT=0;
+function screenFlash(k){scrT=Math.max(scrT,k)}
+const LATER=[];function later(t,f){LATER.push([t,f])}
+function stepFx2(dt){for(let i=LATER.length-1;i>=0;i--){LATER[i][0]-=dt;if(LATER[i][0]<=0){const f=LATER[i][1];LATER.splice(i,1);f()}}stepRocks(dt);stepDust(dt);stepCracks(dt);stepCresc(dt);scrT=Math.max(0,scrT-dt*4);scrFlash.style.opacity=scrT}
+// 範圍判定（遊戲 inLane／圓）
+function inLane(m,x,y,dir,len,w){const dx=m.X-x,dy=m.Y-y,fx=Math.sin(dir),fy=Math.cos(dir),al=dx*fx+dy*fy,sd=Math.abs(-dx*fy+dy*fx),b=bodyR(m);return al>-b&&al<len+b&&sd<w/2+b}
+// 放技能
+function trySkill(id){const S=SK[id];if(!S||!canAct()||CB.cast)return false;
+ if((CB.skCd[id]||0)>0){dmgNum(headPos(),'冷卻中','warn');return false}if(CB.gcd>0)return false;if(CB.mp<S.mp){dmgNum(headPos(),'魔力不足','warn');return false}
+ CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;CB.queued=null;CB.visYaw=0;CB.hop=0;const TT=tierOf(id),S2=tiered(S,TT);
+ P.head=aimAt(S.len||S.range||5.5);CB.mp-=S.mp;CB.skCd[id]=S2.cd;CB.gcd=GCD;CB.engagedT=6;
+ CB.cast={id,S:S2,T:TT,t:0,x0:P.X,y0:P.Y,dir:P.head,hitN:0,done:false};showMove(S.name);
+ if(S.clip)hHold(S.clip,0,.06);if(id==='dash'){CB.dodgeI=Math.max(CB.dodgeI,S.at+.05)}
+ if(id==='quake')sfx('swingH',.6);return true}
+function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;const col=S.col;
+ if(SK_B.indexOf(id)>=0){castB(c,dt);if(t>=S.cast){CB.cast=null;CB.trailOn=false;CB.hop=0;afterAction()}return{lock:id!=='wall'&&id!=='warcry',anim:true}}
+ const pose=(clip,hit)=>{const imp=HCLIP[clip]||hit;const cd=heroActs[clip]?heroActs[clip].getClip().duration:S.cast;hHold(clip,t<=hit?t/hit*imp:imp+Math.min(1,(t-hit)/(S.cast-hit))*(cd-imp)*.8)};
+ if(id==='cleave'){pose(S.clip,S.at);if(t<S.at*.7&&CB.target)P.head+=CL(ang(Math.atan2(CB.target.X-P.X,CB.target.Y-P.Y)-P.head),-dt*6,dt*6);
+  if(!c.done&&t>=S.at){c.done=true;const x=P.X+Math.sin(P.head)*.9,y=P.Y+Math.cos(P.head)*.9;crack(x,y,P.head,S.len,T>=2?1.5:1.0,T>=2?col:0xffb070,1.2);const hd=P.head;
+   for(let i=0;i<=8;i++){const s=i/8*S.len;const X=x+Math.sin(hd)*s,Y=y+Math.cos(hd)*s;later(i/8*.16,()=>{rocks(X,Y,T>=3?5:T>=2?3:2,2.2,5+3*(1-i/8),.4);dust(E(X,Y,gridH(X,Y)+.2),1,.5,1.8+T*.3,.9);if(T>=2&&i%2===0)burst(E(X,Y,gridH(X,Y)+.15),4,col,3,.3,2)})}
+   if(T>=3){ringFx(E(x,y,gridH(x,y)+.1),3,col,true);screenFlash(.5)}
+   let any=0;for(const m of cbEnemies())if(inLane(m,x-Math.sin(P.head)*.9,y-Math.cos(P.head)*.9,P.head,S.len,S.w)){skillHit(m,S.dmg,{strong:1,G:FEEL.heavy});any=1}
+   CB.shake=Math.max(CB.shake,.5*.12);if(any)CB.hs=Math.max(CB.hs,.1);sfx('hitH',1.2);sfx('down',.7)}}
+ else if(id==='dash'){pose(S.clip,S.at*.35);const u0=Math.min(1,(t-dt)/S.at),u1=Math.min(1,t/S.at),e=u=>u<.5?2*u*u:1-2*(1-u)*(1-u),s=(e(u1)-e(u0))*S.len*.94;
+  if(s>0){const ox=P.X,oy=P.Y;tryMove(P.X+Math.sin(c.dir)*s,P.Y+Math.cos(c.dir)*s);
+   if(T>=1){const p=hero.position.clone().add(new THREE.Vector3(0,.9,0));burst(p,T>=3?6:3,T>=2?col:0xe8f0ff,2,.3,.2)}
+   if(Math.random()<.6)dust(E(P.X,P.Y,gridH(P.X,P.Y)+.15),1,.3,1.2,.5,0xc8b898,1)}
+  CB.trailOn=t<S.at+.04;
+  if(!c.done&&t>=S.at){c.done=true;const x0=c.x0,y0=c.y0;for(const m of cbEnemies())if(inLane(m,x0,y0,c.dir,S.len,S.w)){skillHit(m,S.dmg,{strong:1,G:FEEL.heavy});
+     const hp=hitPoint(m,m.X-P.X,m.Y-P.Y);cresc(m.X,m.Y,gridH(m.X,m.Y)+.7,c.dir+Math.PI/2,.35,1.6,T>=2?col:0xffffff,.22)}
+   crack(x0,y0,c.dir,Math.hypot(P.X-x0,P.Y-y0),.25,T>=2?col:0xffffff,.5);sfx('swingH',1)}}
+ else if(id==='quake'){const span=S.span,cd=heroActs[S.clip]?heroActs[S.clip].getClip().duration:1;const land=.62*cd*span;hHold(S.clip,t<=S.at?t/S.at*land:land+Math.min(1,(t-S.at)/(S.cast-S.at))*(cd*span-land));
+  CB.hop=t<S.at?.55*Math.sin(Math.PI*t/S.at):0;
+  if(!c.done&&t>=S.at){c.done=true;const g=E(P.X,P.Y,gridH(P.X,P.Y)+.08);ringFx(g,3,T>=2?col:0xe8dcc8,true);if(T>=2){setTimeout(()=>ringFx(g.clone(),3,0xfff0c0,true),60)}
+   for(let k=0;k<(T>=2?7:5);k++){const a=k/(T>=2?7:5)*6.283+Math.random()*.4;crack(P.X+Math.sin(a)*.4,P.Y+Math.cos(a)*.4,a,S.r*(.55+Math.random()*.35),.55,T>=2?col:0xffb070,1)}
+   rocks(P.X,P.Y,T>=3?40:T>=2?28:18,5.5,4.5,1.2);for(let k=0;k<(T>=2?12:8);k++){const a=k/(T>=2?12:8)*6.283;const X=P.X+Math.sin(a)*2.2,Y=P.Y+Math.cos(a)*2.2;dust(E(X,Y,gridH(X,Y)+.2),1,.6,2.4,1.1,0xb8a888,3)}
+   if(T>=3){screenFlash(.6);burst(hero.position.clone().add(new THREE.Vector3(0,.3,0)),30,col,9,.5,2)}
+   let any=0;for(const m of cbEnemies())if(Math.hypot(m.X-P.X,m.Y-P.Y)<S.r+bodyR(m)){skillHit(m,S.dmg,{strong:1,G:FEEL.brk,up:1});any=1}
+   CB.shake=Math.max(CB.shake,.6*.12);CB.hs=Math.max(CB.hs,any?.12:.06);sfx('down',1.2);sfx('hitH',1)}}
+ else if(id==='flurry'){const k=Math.min(S.n-1,Math.floor(Math.max(0,t-S.at+S.gap*.5)/S.gap));const clip=k%2?'1H_Melee_Attack_Slice_Horizontal':'1H_Melee_Attack_Slice_Diagonal';
+  const tk=t-(S.at+k*S.gap),seg=S.gap;const imp=HCLIP[clip];hHold(clip,CL(imp+tk/seg*.12*(k===S.n-1?1:.8),0,1),.03);CB.trailOn=true;
+  while(c.hitN<S.n&&t>=S.at+c.hitN*S.gap){const i=c.hitN++,last=i===S.n-1;let any=0;
+   for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy),b=bodyR(m);if(d<=S.range+b&&(d<=1+b||Math.abs(ang(P.head-Math.atan2(dx,dy)))<=S.arc)){skillHit(m,S.dmg*(last?1.6:1),{strong:last,G:last?FEEL.heavy:FEEL.light});any=1}}
+   const fx=Math.sin(P.head),fy=Math.cos(P.head);cresc(P.X+fx*.6,P.Y+fy*.6,P.y+1.0,P.head,(i%2?-1:1)*(.4+.2*i),last?2.6:2.0,T>=2?col:0xf0f4ff,last?.24:.16);
+   if(T>=3&&last){ringFx(E(P.X+fx*1.6,P.Y+fy*1.6,P.y+1),3,col)}sfx(last?'swingH':'swing',1)}}
+ else if(id==='pierce'){pose(S.clip,S.at);if(t<S.at){const u0=Math.max(0,(t-dt)/S.at),u1=Math.min(1,t/S.at),e=u=>1-(1-u)*(1-u);tryMove(P.X+Math.sin(c.dir)*(e(u1)-e(u0))*S.lunge,P.Y+Math.cos(c.dir)*(e(u1)-e(u0))*S.lunge)}
+  if(!c.done&&t>=S.at){c.done=true;const x=P.X,y=P.Y;let any=0;for(const m of cbEnemies())if(inLane(m,x,y,c.dir,S.len,S.w)){skillHit(m,S.dmg,{strong:1,G:FEEL.heavy});any=1}
+   spear(x,y,P.y+1.0,c.dir,S.len,T>=2?col:0xf4f0e8,T);if(any)CB.hs=Math.max(CB.hs,.06);CB.shake=Math.max(CB.shake,.3*.12);sfx('swingH',1)}}
+ else if(id==='kick'){pose(S.clip,S.at);if(!c.done&&t>=S.at){c.done=true;let any=0;for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy),b=bodyR(m);if(d<=S.range+b&&(d<=1+b||Math.abs(ang(P.head-Math.atan2(dx,dy)))<=S.arc)){skillHit(m,S.dmg,{kick:1,G:FEEL.brk});any=1}}
+   const fx=Math.sin(P.head),fy=Math.cos(P.head);dust(E(P.X+fx*1.2,P.Y+fy*1.2,P.y+.6),T>=2?4:2,.3,1.3,.5,0xe8e0d0,2,.5);if(any)CB.hs=Math.max(CB.hs,.07);sfx(any?'hitH':'dodge',1)}}
+ if(t>=S.cast){CB.cast=null;CB.trailOn=false;CB.hop=0;afterAction()}
+ return{lock:true,anim:true}}
+// 穿刺的氣流：一條往前衝出去的錐形光，第二段加螺旋
+const SPEARS=[];const spearG=(()=>{const g=new THREE.CylinderGeometry(.02,.32,1,14,1,true);g.rotateX(Math.PI/2);g.translate(0,0,.5);return g})();
+function spear(x,y,h,dir,len,col,T){const m=new THREE.Mesh(spearG,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+ m.position.copy(E(x,y,h));m.rotation.y=Math.PI-dir;m.scale.set(1,1,.1);m.renderOrder=6;scene.add(m);SPEARS.push({m,t:0,L:.28,len,T})}
+function stepSpears(dt){for(let i=SPEARS.length-1;i>=0;i--){const s=SPEARS[i];s.t+=dt;const u=s.t/s.L;if(u>=1){scene.remove(s.m);s.m.material.dispose();SPEARS.splice(i,1);continue}
+ s.m.scale.set(1+u*.6,1+u*.6,s.len*Math.min(1,u*4));s.m.material.opacity=(1-u)*.75;s.m.rotation.z+=dt*(s.T>=2?18:0)}}
+// 技能命中（遊戲 hitMon 的 skill 版：strong＝能打斷預備）
+function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter||Math.random()<D.crit*(o.crit2?2:1);const d=Math.max(1,Math.round(dmg*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));
+ const acting=c.st==='wind'||c.st==='strike';c.hp-=d;c.agg=true;CB.target=m;let G=o.G||FEEL.light,res='hit';
+ if(c.hp<=0)res='kill';else if(acting){if(c.st==='wind'&&(o.strong||o.kick)){res='brk';G=FEEL.brk}else{res='armor';G=FEEL.armor}}
+ const dx=m.X-P.X,dy=m.Y-P.Y,l=Math.hypot(dx,dy)||1;feelHit(m,crit&&res!=='armor'?FEEL.crush:G,dx/l,dy/l,res==='armor');
+ if(o.kick&&res!=='armor'){c.vx+=dx/l*5.5;c.vy+=dy/l*5.5}if(o.up&&res!=='armor'){c.vx+=dx/l*3;c.vy+=dy/l*3}
+ const hp=hitPoint(m,dx,dy),grade=res==='armor'?0:crit||res==='brk'?3:o.strong?2:1;burst(hp,[6,12,20,28][grade],[0xb8c8d8,0xfff0d0,0xffd27a,0xffc14a][grade],[4,6,8,10][grade],[.2,.26,.32,.38][grade]);flash(hp,[.45,.75,1.0,1.3][grade],[0xd8e8ff,0xfff6e8,0xffe0a0,0xffd070][grade],[.08,.1,.13,.16][grade]);
+ sfx(grade===0?'armor':grade>=2?'hitH':'hit');dmgNum(hp.clone().add(new THREE.Vector3(0,.5,0)),String(d),crit?'big':grade>=2?'hv':res==='armor'?'arm':'');
+ if(counter&&res!=='armor')CB.counter=0;   // 反擊／影步的必定暴擊只算下一擊
+ if(res==='kill'){mobDie(m,Math.atan2(dx,dy));return}if(res==='brk'){mobStagger(m,o.kick?.5:.6);dmgNum(hp.clone().add(new THREE.Vector3(0,1,0)),'打斷','stag');return}if(res==='armor')return;
+ if(c.immune<=0)mobStagger(m,o.strong||o.kick?.4:.18)}
+// 技能列（畫面下方）
+const skBar=document.createElement('div');skBar.id='skBar';skBar.innerHTML=SK_KEYS.map((k,i)=>`<div class="sk" data-k="${k}"><s class="ic" style="background-position:${SKICON(k)}% 0"></s><i></i><b>${i+1}</b><u></u><span>${SK[k].name}</span></div>`).join('')+'<div class="sk tier"><em>段數</em><strong>Ⅰ</strong></div>';document.body.appendChild(skBar);
+const skEls=[...skBar.querySelectorAll('.sk[data-k]')];skEls.forEach(e=>e.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();trySkill(e.dataset.k)}));
+skBar.querySelector('.tier').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();const n=tierOf('cleave')%3+1;for(const k of SK_ICONS)CB.skTier[k]=n});
+function stepSkBar(){skBar.classList.toggle('on',inCombat());{const t=skBar.querySelector('.tier strong'),v=TIER_TX[tierOf('cleave')];if(t&&t.textContent!==v)t.textContent=v}for(const e of skEls){const u=e.querySelector('u'),v=tierOf(e.dataset.k)>1?TIER_TX[tierOf(e.dataset.k)]:'';if(u&&u.textContent!==v)u.textContent=v}for(const e of skEls){const k=e.dataset.k,S=SK[k],cd=CB.skCd[k]||0;e.querySelector('i').style.background=cd>0?`conic-gradient(rgba(0,0,0,.65) ${cd/S.cd*360}deg,transparent 0)`:'';e.classList.toggle('nomp',CB.mp<S.mp)}}
+// ---------- 其餘技能（照遊戲 SKILLS；主角拿單手劍能用的七招：鐵壁、飛刃、火球術、治癒之光、戰吼、影步、魔法飛彈） ----------
+Object.assign(SK,{
+ wall:{name:'鐵壁',col:0xe8c25c,mp:18,cd:14,cast:.3,at:.1,dur:4,cut:.7,r:10,clip:'Sword_Block'},
+ blade:{name:'飛刃',col:0x9fc4e0,mp:10,cd:3,cast:.44,at:.24,dmg:27,range:18,speed:26,clip:'Throw'},
+ fire:{name:'火球術',col:0xf2a24a,mp:16,cd:2.5,cast:.5,at:.3,dmg:34,range:22,speed:20,r:3.2,clip:'Spellcast_Shoot'},
+ heal:{name:'治癒之光',col:0x7fd6c4,mp:30,cd:16,cast:.7,at:.45,heal:40,r:8,clip:'Spellcast_Raise'},
+ warcry:{name:'戰吼',col:0xff8a5c,mp:22,cd:20,cast:.5,at:.2,dur:8,mul:1.25,r:10,clip:'Cheer'},
+ blink:{name:'影步',col:0xa58bd6,mp:14,cd:8,cast:.2,at:.08,range:13,dur:3,clip:'Dodge_Forward'},
+ missile:{name:'魔法飛彈',col:0x8f8be8,mp:9,cd:4,cast:.56,at:.2,dmg:12,n:3,gap:.11,range:21,speed:16,clip:'Spellcast_Shoot'}});
+Object.assign(HCLIP,{Throw:.5,Spellcast_Shoot:.38,Spellcast_Raise:.7,Cheer:.4});
+const SK_B=['wall','blade','fire','heal','warcry','blink','missile'];const TIER_TX=['','Ⅰ','Ⅱ','Ⅲ'];CB.buff={wall:0,warcry:0};CB.skPage=0;
+// 飛行物：飛刃（迴旋氣刃、貫穿）、火球（命中爆炸）、魔法飛彈（追蹤）
+const PROJ=[];
+function proj(kind,x,y,h,dir,S,o={}){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:flashTex,color:S.col,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));sp.renderOrder=7;
+ sp.scale.setScalar(kind==='fire'?1.1:kind==='missile'?.55:.4);scene.add(sp);let mesh=null;if(kind==='blade'){mesh=new THREE.Mesh(crescG,new THREE.MeshBasicMaterial({color:S.col,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));mesh.scale.setScalar(.75);mesh.renderOrder=7;scene.add(mesh)}
+ PROJ.push({kind,S,T:o.T||1,x,y,h,dir,t:0,d:0,sp,mesh,hit:new Set(),tgt:o.tgt||null,vx:Math.sin(dir),vy:Math.cos(dir),wob:o.wob||0})}
+function stepProj(dt){for(let i=PROJ.length-1;i>=0;i--){const q=PROJ[i],S=q.S;q.t+=dt;
+ if(q.kind==='missile'&&q.tgt&&q.tgt.cb&&q.tgt.cb.st!=='dead'){const want=Math.atan2(q.tgt.X-q.x,q.tgt.Y-q.y),cur=Math.atan2(q.vx,q.vy);const nd=cur+CL(ang(want-cur),-dt*5,dt*5)+Math.sin(q.t*14+q.wob)*dt*2;q.vx=Math.sin(nd);q.vy=Math.cos(nd)}
+ const s=S.speed*dt;q.x+=q.vx*s;q.y+=q.vy*s;q.d+=s;const g=gridH(q.x,q.y);q.h=Math.max(q.h,g+.4);const p=E(q.x,q.y,q.h);q.sp.position.copy(p);
+ if(q.mesh){q.mesh.position.copy(p);q.mesh.rotation.set(0,q.t*28,0)}
+ if(Math.random()<.9)burst(p,q.kind==='fire'?2:1,S.col,1,q.kind==='fire'?.35:.22,.3);if(q.kind==='fire'&&Math.random()<.5)dust(p.clone(),1,.25,.7,.5,0x553322,.4,.35);
+ let done=q.d>=S.range;
+ for(const m of cbEnemies()){if(done)break;if(q.hit.has(m))continue;const dd=Math.hypot(m.X-q.x,m.Y-q.y);if(dd<bodyR(m)+.35){q.hit.add(m);
+   if(q.kind==='blade'){skillHit(m,S.dmg,{G:FEEL.light,crit2:1})}
+   else if(q.kind==='missile'){skillHit(m,S.dmg,{G:FEEL.light});done=true}
+   else if(q.kind==='fire'){done=true}}}
+ if(done){if(q.kind==='fire')explode(q.x,q.y,q.h,S,q.T);else if(q.kind==='missile')burst(p,10,S.col,4,.3);
+  scene.remove(q.sp);q.sp.material.dispose();if(q.mesh){scene.remove(q.mesh);q.mesh.material.dispose()}PROJ.splice(i,1)}}}
+function explode(x,y,h,S,T=1){p=E(x,y,h);flash(p,1.6+.3*T,0xffc070,.2);burst(p,T>=2?36:20,0xffa040,9,.45,2);ringFx(E(x,y,gridH(x,y)+.08),3,0xff9040,true);
+ for(let k=0;k<(T>=2?6:3);k++)dust(p.clone(),1,.5,2.2,.9,0x3a2a20,2.5,.55);if(T>=3){rocks(x,y,10,4,4,.6);screenFlash(.3)}crack(x,y,Math.random()*6.28,.01,2.6,0xff8030,.6);
+ for(const m of cbEnemies())if(Math.hypot(m.X-x,m.Y-y)<S.r+bodyR(m))skillHit(m,S.dmg,{strong:1,G:FEEL.heavy});CB.shake=Math.max(CB.shake,.35*.12);sfx('hitH',1.2);sfx('down',.5)}
+// 鐵壁的護盾、戰吼的氣焰
+const shieldM=new THREE.Mesh(new THREE.IcosahedronGeometry(1.15,2),new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uO:{value:0},uC:{value:new THREE.Color(0xe8c25c)},uT:{value:0}},
+ vertexShader:'varying vec3 vn,vp;void main(){vn=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vp=-mv.xyz;gl_Position=projectionMatrix*mv;}',
+ fragmentShader:'uniform float uO,uT;uniform vec3 uC;varying vec3 vn,vp;void main(){float f=pow(1.-abs(dot(normalize(vn),normalize(vp))),2.2);float hex=.5+.5*sin(vp.y*18.+uT*4.);gl_FragColor=vec4(uC,(f*.9+.08*hex)*uO);}'}));
+shieldM.visible=false;shieldM.renderOrder=7;scene.add(shieldM);
+function stepBuffs(dt){CB.buff.wall=Math.max(0,CB.buff.wall-dt);CB.buff.warcry=Math.max(0,CB.buff.warcry-dt);
+ const w=CB.buff.wall;shieldM.visible=w>0;if(w>0){shieldM.position.copy(hero.position).add(new THREE.Vector3(0,.85,0));shieldM.material.uniforms.uO.value=Math.min(1,w*3)*((CB.buff.wallT||1)>=2?1:.6)*(1+.15*Math.sin(performance.now()/90));shieldM.material.uniforms.uT.value=performance.now()/1000}
+ if(CB.buff.warcry>0&&Math.random()<dt*((CB.buff.wcT||1)>=2?14:6))burst(hero.position.clone().add(new THREE.Vector3((Math.random()-.5)*.6,.2+Math.random()*1.2,(Math.random()-.5)*.6)),1,0xff7040,1.2,.5,1.5)}
+// 施放（stepCast 會先呼叫這個；處理七招）
+function castB(c,dt){const S=c.S,id=c.id,t=c.t,T=c.T;const imp=HCLIP[S.clip]||S.at,cd=heroActs[S.clip]?heroActs[S.clip].getClip().duration:S.cast;
+ if(id==='blink'){hHold(S.clip,Math.min(cd*.4,t/S.cast*cd*.4))}else if(id==='wall'){hHold(S.clip,.3)}else hHold(S.clip,t<=S.at?t/S.at*imp:imp+Math.min(1,(t-S.at)/(S.cast-S.at))*(cd-imp)*.8);
+ if(c.done||t<S.at)return;c.done=true;const fx=Math.sin(P.head),fy=Math.cos(P.head),hh=P.y+1.1;
+ if(id==='wall'){CB.buff.wall=S.dur;CB.buff.wallCut=S.cut;CB.buff.wallT=T;ringFx(E(P.X,P.Y,gridH(P.X,P.Y)+.08),3,S.col,true);if(T>=2)setTimeout(()=>ringFx(E(P.X,P.Y,gridH(P.X,P.Y)+.08),3,0xfff0c0,true),80);sfx('parry',.8);
+  for(const m of cbEnemies())if(Math.hypot(m.X-P.X,m.Y-P.Y)<S.r){m.cb.agg=true;dmgNum(new THREE.Vector3().copy(m.g.position).add(new THREE.Vector3(0,1.4,0)),'！','stag')}}
+ else if(id==='blade'){proj('blade',P.X+fx*.6,P.Y+fy*.6,hh,P.head,S,{T});sfx('swing',1)}
+ else if(id==='fire'){proj('fire',P.X+fx*.7,P.Y+fy*.7,hh+.1,P.head,S,{T});sfx('swingH',.7)}
+ else if(id==='missile'){const tg=CB.target&&CB.target.cb&&CB.target.cb.st!=='dead'?CB.target:nearest(S.range);for(let k=0;k<S.n;k++)later(k*S.gap,()=>{proj('missile',P.X+fx*.6,P.Y+fy*.6,hh+.2,P.head+(k-1)*.35,S,{tgt:tg,wob:k*2,T});sfx('swing',.5)})}
+ else if(id==='heal'){CB.hp=Math.min(D.maxHp,CB.hp+S.heal);dmgNum(headPos(2.2),'+'+S.heal,'heal');ringFx(E(P.X,P.Y,gridH(P.X,P.Y)+.08),3,S.col,true);
+  for(let k=0;k<(T>=2?24:12);k++)later(k*.02,()=>gather(hero.position.clone().add(new THREE.Vector3(0,1.1,0)),2,S.col,1.6));for(let k=0;k<(T>=2?18:8);k++)later(k*.03,()=>burst(hero.position.clone().add(new THREE.Vector3((Math.random()-.5)*1.4,.1,(Math.random()-.5)*1.4)),1,0xbff8e8,1.5,.8,3));sfx('perfect',.8)}
+ else if(id==='warcry'){CB.buff.warcry=S.dur;CB.buff.wcMul=S.mul;CB.buff.wcT=T;const g=E(P.X,P.Y,gridH(P.X,P.Y)+.1);ringFx(g,3,S.col,true);later(.08,()=>ringFx(g.clone(),3,0xffc080,true));if(T>=3)later(.16,()=>ringFx(g.clone(),3,0xff6040,true));
+  CB.shake=Math.max(CB.shake,.3*.12);punch(2);sfx('growl',1.2);sfx('down',.6);dust(g.clone(),T>=2?8:4,.6,2.6,.8,0xc8a888,4)}
+ else if(id==='blink'){const tg=CB.target&&CB.target.cb&&CB.target.cb.st!=='dead'&&Math.hypot(CB.target.X-P.X,CB.target.Y-P.Y)<S.range?CB.target:nearest(S.range);
+  const ox=P.X,oy=P.Y;dust(E(ox,oy,gridH(ox,oy)+.6),T>=2?6:3,.4,1.6,.6,0x4a3a6a,1.5,.7);burst(E(ox,oy,gridH(ox,oy)+.9),14,S.col,3,.35);
+  if(tg){const a=tg.head,bx=tg.X-Math.sin(a)*(bodyR(tg)+.9),by=tg.Y-Math.cos(a)*(bodyR(tg)+.9);teleport(bx,by);P.head=Math.atan2(tg.X-P.X,tg.Y-P.Y);CB.target=tg}
+  else{teleport(P.X+fx*6,P.Y+fy*6)}CB.counter=Math.max(CB.counter,S.dur);CB.kx=CB.ky=0;crack(ox,oy,Math.atan2(P.X-ox,P.Y-oy),Math.hypot(P.X-ox,P.Y-oy),.3,S.col,.35);
+  dust(E(P.X,P.Y,gridH(P.X,P.Y)+.6),T>=2?6:3,.4,1.6,.6,0x4a3a6a,1.5,.7);burst(headPos(1),16,S.col,3,.35);sfx('perfect',.6)}}
+// 技能列換頁（A 近戰六招／B 其他七招）
+function skPageSet(p){CB.skPage=p;const list=p?SK_B:SK_KEYS;skBar.innerHTML=list.map((k,i)=>`<div class="sk" data-k="${k}"><s class="ic" style="background-position:${SKICON(k)}% 0"></s><i></i><b>${i+1}</b><u></u><span>${SK[k].name}</span></div>`).join('')+`<div class="sk tier"><em>段數</em><strong>${TIER_TX[tierOf('cleave')]}</strong></div><div class="sk pg"><em>技能組</em><strong>${p?'B':'A'}</strong></div>`;
+ skEls.length=0;skBar.querySelectorAll('.sk[data-k]').forEach(e=>{skEls.push(e);e.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();trySkill(e.dataset.k)})});
+ skBar.querySelector('.tier').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();const n=tierOf('cleave')%3+1;for(const k of SK_ICONS)CB.skTier[k]=n});
+ skBar.querySelector('.pg').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();skPageSet(1-CB.skPage)})}
+skPageSet(0);
+// ---------- 畫面上的條：生命／體力／魔力、目標生命 ----------
+const hud=document.createElement('div');hud.id='cbHud';hud.innerHTML='<div class="hpb hp"><i></i><b></b></div><div class="hpb st"><i></i></div><div class="hpb mp"><i></i></div><div class="cbtip">左鍵 攻擊　F 重攻擊（按住蓄力）　空白 閃避　右鍵 格擋（命中前一瞬間舉＝精準格擋）　Tab 鎖定　1–7 技能</div>';document.body.appendChild(hud);
+// 目標血條另外放（放在 #cbHud 裡面會被它的 transform 綁住位置）
+const tgE=document.createElement('div');tgE.id='cbTgt';tgE.innerHTML='<span></span><div class="hpb t"><i></i></div>';document.body.appendChild(tgE);
+const hpI=hud.querySelector('.hp i'),hpB=hud.querySelector('.hp b'),stI=hud.querySelector('.st i'),mpI=hud.querySelector('.mp i'),tgN=tgE.querySelector('span'),tgI=tgE.querySelector('.t i');
+function stepHud(){hpI.style.width=(100*CB.hp/D.maxHp)+'%';hpB.textContent=Math.ceil(CB.hp)+' / '+D.maxHp;stI.style.width=(100*Math.max(0,CB.st)/D.maxSt)+'%';mpI.style.width=(100*CB.mp/D.maxMp)+'%';
+ const t=CB.target;if(t&&t.cb&&t.cb.st!=='dead'&&Math.hypot(t.X-P.X,t.Y-P.Y)<25){tgE.style.display='block';tgN.textContent=t.cb.name+' Lv.'+t.cb.lv;tgI.style.width=(100*Math.max(0,t.cb.hp)/t.cb.max)+'%'}else tgE.style.display='none';
+ hud.classList.toggle('on',inCombat()||CB.hp<D.maxHp||CB.st<D.maxSt)}
+// ===== COMBAT END =====

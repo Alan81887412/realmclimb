@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>登界 動作實驗</title>
+<style>html,body{margin:0;background:#cfd8dc;overflow:hidden}canvas{display:block}
+#lab{position:absolute;left:0;top:0;width:100%;font:16px "Times New Roman","標楷體",serif;color:#123;pointer-events:none}
+.lb{position:absolute;top:8px;background:#fffc;padding:2px 8px;border-radius:4px}</style>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+</head><body><div id="lab"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Rig, GAITS, planBody, applyPose, bakeClip, scaleGaits, setGaits, scaleTable, CANID } from './gait.js';
+import { simulate, applyFrame, bakeFrames, pickGait, GAIT_THR } from './timeline.js';
+import { ACTIONS } from './actions.js';
+import { lynxTable } from './lynx.js';
+import { CAPY_LEGS, capySetup, capyGaits } from './capy.js';
+import { CROC_TABLE, crocSetup } from './croc.js';
+import { rollGround, crocDeathSim, crocDeathApply, crocDeathBake } from './crocact.js';
+import { simulateDeath, applyDeathFrame, bakeDeath, trunkOf } from './death.js';
+
+const W = 1280, H = 560;
+const qs = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xcfd8dc);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x667766, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(3, 6, 4); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); scene.add(sun, sun.target);
+
+const group = new THREE.Group(); scene.add(group);
+const camS = new THREE.PerspectiveCamera(28, (W / 2) / H, 0.05, 100);
+const camD = new THREE.PerspectiveCamera(28, (W / 2) / H, 0.05, 100);
+let rig, plan, G = GAITS[qs.get('g') || 'walk'], ground, mesh, skel; window.G = G;
+
+function makeGround(y) {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  g.fillStyle = '#9aa88a'; g.fillRect(0, 0, 512, 512); g.strokeStyle = '#6f7d62'; g.lineWidth = 3;
+  for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 512); g.stroke(); g.beginPath(); g.moveTo(0, i * 64); g.lineTo(512, i * 64); g.stroke(); }
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(40, 40); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+  m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; scene.add(m); return m;
+}
+
+const SPC = qs.get('m') || 'ibex';
+const FELID = ['tiger', 'lynx'].includes(SPC);
+const CF = SPC === 'croc' ? 0.66 : SPC === 'capy' ? 1.1 : SPC === 'lynx' ? 0.88 : SPC === 'bear' ? 1.3 : SPC === 'monkey' ? 1.15 : SPC === 'gorilla' ? 1.7 : SPC === 'wolf' ? 0.6 : SPC === 'tiger' ? 0.8 : FELID ? 0.6 : 1;      // 鏡頭距離倍率（灰狼體型小；猛虎頭大，0.6 會切到頭）
+let PS = 1;      // 掌型腿物種相對灰狼的體型（肩→腕長）
+new GLTFLoader().load(`assets/${SPC}_rig_2k.glb`, (gl) => { try {
+  group.add(gl.scene);
+  gl.scene.traverse(o => { if (o.isSkinnedMesh) { mesh = o; o.castShadow = true; o.frustumCulled = false; } });
+  rig = new Rig(gl.scene, { plant: ['porc', 'bear', 'capy', 'monkey', 'gorilla', 'croc'].includes(SPC), paw: FELID, legNames: SPC === 'capy' ? CAPY_LEGS : undefined }); rig.useTrunkPivot = !['ibex', 'deer'].includes(SPC);
+  window.gscale = scaleGaits(rig);
+  if (SPC === 'capy') capyGaits(GAITS, qs.get('ov') ? JSON.parse(qs.get('ov')) : undefined);
+  if (SPC === 'lynx') { rig.deathK = [70, 40, 80]; rig.deathLat = 0.2; rig.deathFK = 0.35; for (const k in rig.legs) rig.legs[k].felid = false; }      // 夜鉤猞倒地參數；掌角不用阻尼（代理版，已認可）
+  if (SPC === 'lynx') rig.tailChain = [['tail1', 0.3], ['tail_02', 0.25], ['tail2', 0.25], ['tail3', 0.2]];
+  if (rig.paw && SPC === 'lynx') { PS = (rig.legs.LF.seg[0] + rig.legs.LF.seg[1]) / 0.54; const r = Math.sqrt(PS);      // 夜鉤猞：代理版步態表
+    setGaits(lynxTable(PS, qs.get('ov') ? JSON.parse(qs.get('ov')) : null)); Object.assign(GAIT_THR, { a: 1.2 * r, b: 2.75 * r, h: 0.1 * r }); Object.assign(VS, { w: 0.74 * r, t: 2.0 * r, g: 3.4 * r }); }
+  else if (rig.paw) {
+    // 貓科體型：前腳（肩→腕）與後腳（髖→掌）對灰狼的比例取平均；後腳飛節角依綁定姿勢平移（灰狼綁定約 50°）
+    const LH = rig.legs.LH, hockK = (() => { const J = LH.bindJ, a = [J[1].y - J[2].y, J[1].z - J[2].z], b = [J[3].y - J[2].y, J[3].z - J[2].z];
+      return 180 - Math.acos((a[0] * b[0] + a[1] * b[1]) / Math.hypot(...a) / Math.hypot(...b)) * 57.2958; })();
+    PS = FELID ? ((rig.legs.LF.seg[0] + rig.legs.LF.seg[1]) / 0.54 + (LH.seg[0] + LH.seg[1] + LH.seg[2]) / 0.695) / 2 : 1; const r = Math.sqrt(PS);
+    const tbl = FELID ? scaleTable(CANID, PS) : CANID;
+    if (FELID) { const dk = 0;      // 飛節角照灰狼（平移到綁定角會讓後腳蹲太低、看起來縮成一團）
+      for (const g in tbl) { const T = tbl[g], R = T.rear; R.kStance = R.kStance.map(x => x + dk); if (R.kSwingMax) R.kSwingMax += dk;
+        // 貓科前腳短、撐地接近打直：落點往前（撐地段以肩為中心，前腳不會一直往後拖）、後腳落點稍後（參考夜鉤猞代理的調法）
+        if (!T.idle) { T.reach = 0.99; T.front.zStrike += 0.06; T.rear.zStrike -= 0.03; } }
+      console.log('hockK', hockK.toFixed(1)); }
+    setGaits(tbl); Object.assign(GAIT_THR, { a: 1.2 * r, b: 2.75 * r, h: 0.1 * r });
+    if (FELID) Object.assign(VS, { w: 0.74 * r, t: 2.0 * r, g: 3.4 * r }); console.log('PS', PS.toFixed(3), JSON.stringify(Object.fromEntries(Object.entries(rig.legs).map(([k, L]) => [k, [L.names.join(','), (L.psiB * 57.3).toFixed(1), (L.relB * 57.3).toFixed(1), L.seg.map(x => x.toFixed(3)).join('/'), L.pawLen.toFixed(3), L.bindJ[L.last].z.toFixed(3)]])))); }
+  if (SPC === 'porc') Object.assign(GAIT_THR, { a: 0.95, b: 2.1, h: 0.08 });      // 箭豬腿短：自然速度 走 0.57／小跑 1.49／奔跑 2.83
+  if (SPC === 'monkey') Object.assign(GAIT_THR, { a: 1.2, b: 2.6, h: 0.1 });     // 果脊猴：自然速度 走 0.72／小跑 1.84／奔跑 3.53（腿長和熊幾乎一樣）
+  if (SPC === 'gorilla') Object.assign(GAIT_THR, { a: 1.5, b: 3.2, h: 0.12 });     // 猩猩：自然速度 走 0.89／小跑 2.28／奔跑 4.39
+  if (SPC === 'bear') Object.assign(GAIT_THR, { a: 1.2, b: 2.6, h: 0.1 });       // 棕熊：自然速度 走 0.72／小跑 1.83／奔跑 3.52
+  if (SPC === 'capy') { Object.assign(GAIT_THR, { a: 1.1, b: 2.25, h: 0.09 }); Object.assign(VS, { w: 0.62, t: 1.6, g: 2.75, pt: -0.1, ps: -0.2 }); }      // 水豚：自然速度 走 0.67／小跑 1.72／奔跑 2.92
+  const hm = rig.measureHooves(mesh);
+  if (SPC === 'capy') console.log('capy toeD', JSON.stringify(capySetup(rig, mesh)));
+  if (SPC === 'croc') { console.log('croc toeD', JSON.stringify(crocSetup(rig, mesh))); GAITS.drag = GAITS.drag || {}; setGaits(CROC_TABLE); G = GAITS[qs.get('g') || 'walk']; window.G = G;      // 鱷魚：自己的步態表（croc.js）
+    Object.assign(GAIT_THR, { a: 0.42, b: 99, h: 0.05 }); Object.assign(VS, { w: 0.243, t: 0.645, g: 0.72, pt: 0.1, ps: 0.2 }); }      // 自然速度 走 0.243／小跑 0.645。12-03 製作人：鱷魚不會那樣奔跑 → 取消奔跑，最快就是快速小跑（b 99、情境最高 0.72）
+  ground = makeGround(rig.groundY);
+  plan = planBody(rig, G);
+  if (qs.get('skel')) { skel = new THREE.SkeletonHelper(gl.scene); skel.material.depthTest = false; scene.add(skel); }
+  window.ready = true; window.hm = hm; window.rig = rig;
+  if (!qs.get('cap')) { let t0 = performance.now(); renderer.setAnimationLoop(() => renderAt((performance.now() - t0) / 1000 * (+qs.get('spd') || 1))); }
+} catch (e) { console.log('ERR ' + e.stack); } }, undefined, (e) => console.log('LOADERR ' + e));
+
+window.renderAt = (t, label) => {
+  const ph = t / G.T;
+  group.position.z = 0; group.updateMatrixWorld(true);
+  const d = qs.get('bind') ? (Object.keys(rig.B).forEach(n => { rig.B[n].quaternion.copy(rig.bind[n].q); rig.B[n].position.copy(rig.bind[n].p); }), null) : applyPose(rig, G, plan, ph);
+  const v = G.stride / G.T, zw = v * t;
+  group.position.z = zw; group.updateMatrixWorld(true);
+  const cy = rig.groundY + 0.55 * CF, cz = zw - 0.1 * CF;
+  camS.position.set(-6.2 * CF, cy + 0.15 * CF, cz); camS.lookAt(0, cy, cz);
+  camD.position.set(-4.4 * CF, cy + 1.2 * CF, cz + 4.4 * CF); camD.lookAt(0, cy - 0.05 * CF, cz);
+  sun.position.set(3, 6, cz + 4); sun.target.position.set(0, 0, cz);
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, 0, W / 2, H); renderer.setScissor(0, 0, W / 2, H); renderer.render(scene, camS);
+  renderer.setViewport(W / 2, 0, W / 2, H); renderer.setScissor(W / 2, 0, W / 2, H); renderer.render(scene, camD);
+  document.getElementById('lab').innerHTML = `<span class="lb" style="left:8px">側面</span><span class="lb" style="left:${W / 2 + 8}px">斜前方</span>` + (label ? `<span class="lb" style="right:8px">${label}</span>` : '');
+  return d;
+};
+
+// 量測：整段每格診斷＋撐地蹄的世界位置滑動
+window.report = (n = 120) => {
+  const v = G.stride / G.T, rows = [];
+  for (let i = 0; i < n; i++) { const t = i / n * G.T; const d = applyPose(rig, G, plan, t / G.T); d.zw = v * t; if (SPC === 'croc') d.low = window.meshLow(); rows.push(d); }
+  return rows;
+};
+// ---- 時間軸模式
+// 情境速度：走／小跑／奔跑（其他物種沿用原值；灰狼依自己的步態自然速度）
+const VS = SPC === 'wolf' || FELID ? { w: 0.74, t: 2.0, g: 3.4, pt: -0.05, ps: -0.05 } : SPC === 'porc' ? { w: 0.55, t: 1.4, g: 2.6, pt: -0.1, ps: -0.2 } : SPC === 'bear' || SPC === 'monkey' ? { w: 0.7, t: 1.8, g: 3.4, pt: -0.12, ps: -0.25 } : SPC === 'gorilla' ? { w: 0.85, t: 2.2, g: 4.2, pt: -0.15, ps: -0.3 } : { w: 0.905, t: 2.3, g: 4.45, pt: -0.15, ps: -0.3 };
+const SC = {
+  start: { dur: 2.6, start: 'idle', v: (t) => VS.w * (t < 0.3 ? 0 : Math.min(1, (t - 0.3) / 0.8) ** 2 * (3 - 2 * Math.min(1, (t - 0.3) / 0.8))) },
+  stop:  { dur: 2.6, start: { gait: 'walk', phase: 0.35 }, v: (t) => VS.w * (1 - (t < 0.2 ? 0 : Math.min(1, (t - 0.2) / 0.8) ** 2 * (3 - 2 * Math.min(1, (t - 0.2) / 0.8)))) },
+  turn:  { dur: 9.0, start: 'idle', pivot: VS.pt, v: (t) => { const K = [[0, 0], [0.6, 0], [1.4, VS.w], [7.4, VS.w], [8.2, 0], [9, 0]];
+      for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { const u = (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]); const s = u * u * (3 - 2 * u); return K[i - 1][1] + (K[i][1] - K[i - 1][1]) * s; } return 0; },
+    w: (t) => { const ramp = (a, b, c, d) => t < a || t > d ? 0 : t < b ? (t - a) / (b - a) : t < c ? 1 : (d - t) / (d - c);
+      return 0.6 * ramp(2.4, 2.8, 4.6, 5.0) - 0.6 * ramp(5.4, 5.8, 6.6, 7.0); } },
+  spin:  { dur: 8.0, start: 'idle', pivot: VS.ps, v: () => 0,
+    w: (t) => { const ramp = (a, b, c, d) => t < a || t > d ? 0 : t < b ? (t - a) / (b - a) : t < c ? 1 : (d - t) / (d - c);
+      return 0.75 * ramp(0.8, 1.1, 2.6, 2.9) - 0.75 * ramp(4.3, 4.6, 6.1, 6.4); } },
+  full:  { dur: 12.0, start: 'idle', v: (t) => { const K = [[0, 0], [0.8, 0], [1.6, VS.w], [3.4, VS.w], [4.2, VS.t], [5.8, VS.t], [6.6, VS.g], [8.2, VS.g], [9.4, VS.w], [10.0, VS.w], [10.8, 0], [12, 0]];
+    for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { const u = (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]); const s = u * u * (3 - 2 * u); return K[i - 1][1] + (K[i][1] - K[i - 1][1]) * s; } return 0; } },
+};
+window.tlRun = (name) => { window.TL = simulate(rig, SC[name] || ACTIONS[name]); window.TLname = name;
+  if (ACTIONS[name] && ACTIONS[name].rollFix) { group.position.set(0, 0, 0); group.rotation.y = 0; group.updateMatrixWorld(true); window.rollNeed = rollGround(rig, window.TL, applyFrame, window.meshLow, ACTIONS[name].rollFix); }      // 鱷魚翻滾：逐格貼地
+  return window.TL.length; };
+window.tlRender = (i, label) => {
+  const fr = window.TL[i];
+  group.position.z = 0; group.updateMatrixWorld(true);
+  group.rotation.y = 0; group.position.x = 0; group.updateMatrixWorld(true);
+  const d = applyFrame(rig, fr);
+  group.position.set(fr.x, 0, fr.z); group.rotation.y = fr.psi; group.updateMatrixWorld(true);
+  const fixCam = ['boar_spin', 'tiger_tailsweep', 'lynx_sweep'].includes(window.TLname);      // 鏡頭固定在起始朝向，才看得出前身甩多少
+  const cpsi = fixCam ? window.TL[0].psi : fr.psi;
+  const cy = rig.groundY + 0.55 * CF, fx = Math.sin(cpsi), fz = Math.cos(cpsi), lx = fz, lz = -fx;
+  const turning = Math.abs(fr.w || 0) > 0.01 || window.TLname === 'spin';
+  const cxs = fr.x - 0.1 * CF * fx, czs = fr.z - 0.1 * CF * fz;
+  if (window.TLname === 'spin') {      // 原地轉身：鏡頭固定在世界，才看得出轉身
+    camS.position.set(fr.x - 6.2 * CF, cy + 0.15 * CF, fr.z); camS.lookAt(fr.x, cy, fr.z);
+    const kS = SPC === 'croc' ? 1.35 : 1;      // 鱷魚身體長：俯視鏡頭拉遠
+    camD.position.set(fr.x - 0.5 * CF * kS, cy + 4.2 * CF * kS, fr.z + 3.2 * CF * kS); camD.lookAt(fr.x, cy - 0.3 * CF, fr.z);
+  } else {
+    camS.position.set(cxs + lx * 6.2 * CF, cy + 0.15 * CF, czs + lz * 6.2 * CF); camS.lookAt(cxs, cy, czs);
+    const kD = SPC === 'croc' ? 1.4 : 1;      // 鱷魚身體長：斜前方鏡頭拉遠，頭才不會出畫面
+    camD.position.set(cxs + (lx + fx) * 3.1 * CF * kD, cy + 1.2 * CF * kD, czs + (lz + fz) * 3.1 * CF * kD); camD.lookAt(cxs, cy - 0.05 * CF, czs);
+  }
+  sun.position.set(fr.x + 3, 6, fr.z + 4); sun.target.position.set(fr.x, 0, fr.z);
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, 0, W / 2, H); renderer.setScissor(0, 0, W / 2, H); renderer.render(scene, camS);
+  renderer.setViewport(W / 2, 0, W / 2, H); renderer.setScissor(W / 2, 0, W / 2, H); renderer.render(scene, camD);
+  const gl = { idle: '站立', walk: '走', trot: '小跑', gallop: '奔跑', sprint: '衝刺' }[fr.g];
+  document.getElementById('lab').innerHTML = `<span class="lb" style="left:8px">側面</span><span class="lb" style="left:${W / 2 + 8}px">斜前方</span><span class="lb" style="left:8px;top:40px">${fr.t.toFixed(2)} 秒　速度 ${fr.v.toFixed(2)}　${Math.abs(fr.w || 0) > 0.01 ? (fr.w > 0 ? '左轉 ' : '右轉 ') : ''}${fr.v < 0.02 ? (Math.abs(fr.w || 0) > 0.01 ? '原地' : '站立') : gl}　朝向 ${Math.round(fr.psi * 57.3)}°</span>` + (label ? `<span class="lb" style="right:8px">${label}</span>` : '');
+  d.Z = fr.Z; d.v = fr.v; d.g = fr.g; d.t = fr.t; return d;
+};
+window.tlReport = () => window.TL.map((fr, i) => { group.position.set(0, 0, 0); group.rotation.y = 0; group.updateMatrixWorld(true); const d = applyFrame(rig, fr);
+  for (const k in d.legs) { const h = d.legs[k].hoof, c = Math.cos(fr.psi), s = Math.sin(fr.psi); d.legs[k].hw = [fr.x + h[0] * c + h[2] * s, h[1], fr.z - h[0] * s + h[2] * c];
+    if (d.legs[k].toe) { const q = d.legs[k].toe; d.legs[k].tw = [fr.x + q[0] * c + q[2] * s, q[1], fr.z - q[0] * s + q[2] * c]; } }      // 鱷魚：趾尖支點世界位置
+  if (SPC === 'croc') d.low = window.meshLow();
+  d.v = fr.v; d.w = fr.w; d.g = fr.g; d.t = fr.t; d.psi = fr.psi; return d; });
+window.tlBake = (name) => JSON.stringify(THREE.AnimationClip.toJSON(bakeFrames(rig, window.TL, name, 30, !!(ACTIONS[window.TLname] && ACTIONS[window.TLname].rootMotion), !!(ACTIONS[window.TLname] && ACTIONS[window.TLname].rootYaw))));
+window.dBake = (name) => JSON.stringify(THREE.AnimationClip.toJSON(SPC === 'croc' ? crocDeathBake(rig, window.DF, window.Ddir, name) : bakeDeath(rig, window.DF, window.Ddir, name)));
+// ---- 倒地
+window.dRun = (dir) => { window.__TY = +(qs.get('ty') || 0); console.log('trunk', JSON.stringify(trunkOf(rig, mesh)), rig.legLen.toFixed(3)); window.DF = SPC === 'croc' ? crocDeathSim(rig, window.meshLow, dir) : simulateDeath(rig, mesh, dir); window.Ddir = dir; return window.DF.length; };
+window.dRender = (i, label) => {
+  const fr = window.DF[i];
+  group.position.set(0, 0, 0); group.rotation.y = 0; group.updateMatrixWorld(true);
+  if (SPC === 'croc') window.__dl = crocDeathApply(rig, fr, window.Ddir).legs; else applyDeathFrame(rig, fr, window.Ddir);
+  const cy = rig.groundY + 0.45 * CF, dz = SPC === 'lynx' ? 0.3 : 0;      // 夜鉤猞：鏡頭往頭那側移，倒地時頭才不會出畫面
+  camS.position.set(-6.2 * CF, cy + 0.6 * CF, -0.1 * CF + dz); camS.lookAt(0, cy - 0.1 * CF, -0.1 * CF + dz);
+  camD.position.set(-3.2 * CF, cy + 1.6 * CF, 3.6 * CF + dz); camD.lookAt(0, cy - 0.2 * CF, -0.1 * CF + dz);
+  sun.position.set(3, 6, 4); sun.target.position.set(0, 0, 0);
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, 0, W / 2, H); renderer.setScissor(0, 0, W / 2, H); renderer.render(scene, camS);
+  renderer.setViewport(W / 2, 0, W / 2, H); renderer.setScissor(W / 2, 0, W / 2, H); renderer.render(scene, camD);
+  document.getElementById('lab').innerHTML = `<span class="lb" style="left:8px">側面</span><span class="lb" style="left:${W / 2 + 8}px">斜前方</span><span class="lb" style="left:8px;top:40px">倒地 ${fr.t.toFixed(2)} 秒</span>` + (label ? `<span class="lb" style="right:8px">${label}</span>` : '');
+  const tb = rig.B['tail_07'] || rig.B[rig.tailName]; const tw = tb ? tb.getWorldPosition(new THREE.Vector3()) : null;
+  return { t: fr.t, roll: fr.roll, dy: fr.dy, need: fr.need, LF: window.__dl && window.__dl.LF, legs: window.__dl, tailY: tw ? tw.y - rig.groundY : null };
+};
+window.boneMin = () => { mesh.updateMatrixWorld(true); mesh.skeleton.update(); const g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, v = new THREE.Vector3(), o = {};
+  for (let i = 0; i < g.attributes.position.count; i += 2) { let b = -1, bw = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; b = si.getComponent(i, k); } }
+    mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld); const n = mesh.skeleton.bones[b].name; o[n] = Math.min(o[n] ?? 9, v.y - rig.groundY); }
+  return Object.entries(o).sort((a, b) => a[1] - b[1]).slice(0, 6).map(([n, y]) => n + ' ' + (y * 100).toFixed(1)); };
+// 鱷魚量測：身體（腳掌以外）網格最低點離地、腳掌最低點離地（公分以模型單位回傳）
+window.meshLow = () => { mesh.updateMatrixWorld(true); mesh.skeleton.update(); const g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, v = new THREE.Vector3();
+  if (!window.__footB) { window.__footB = new Set(); for (const k in rig.legs) { const a = rig.B[rig.legs[k].names[rig.legs[k].last]]; mesh.skeleton.bones.forEach((b, i) => { let p = b; while (p) { if (p === a) window.__footB.add(i); p = p.parent; } }); } }
+  let body = 9, foot = 9, bodyN = '';
+  for (let i = 0; i < g.attributes.position.count; i += 3) { let b = -1, bw = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; b = si.getComponent(i, k); } }
+    mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld); const y = v.y - rig.groundY;
+    if (window.__footB.has(b)) foot = Math.min(foot, y); else if (y < body) { body = y; bodyN = mesh.skeleton.bones[b].name; } }
+  return { body, foot, bodyN }; };
+window.bake = () => { const c = bakeClip(rig, G, plan, 30, rig.paw ? SPC : undefined); return JSON.stringify(THREE.AnimationClip.toJSON(c)); };
+</script></body></html>
