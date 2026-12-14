@@ -35,5 +35,5 @@ export async function make(s) {
   const { root, model } = await load(s)
   const sup = read('c/' + s + '_support')
   const species = { ...(s === 'boar' ? boarRig : lynxRig), ...sup.species }
-  return { rig: wolfRig(T, root, {}, model, species) }
+  return { rig: wolfRig(T, root, read('c/' + s + '_meshy'), model, species) }
 }

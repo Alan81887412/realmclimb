@@ -1,303 +1,357 @@
 import { headClearance } from './mob_head.mjs'
-// 平地近景。原點正向 +Z 建立，外層只負責世界座標、朝向和地面高度。
-// 腳步依實際行程定相，攻擊時由呼叫端傳入 MOVES 項與從蓄力開始的秒數。
-import { clamp, wrap, ease as smooth } from './timing.mjs'
-const tau = 2 * Math.PI
-// 擺腿中央等速，兩端漸變，限制蹬離後的過伸。
-function returning(t) {
-  const k = 0.1
-  return t < k
-    ? (t * t) / (2 * k * (1 - k))
-    : t > 1 - k
-      ? 1 - (1 - t) ** 2 / (2 * k * (1 - k))
-      : (t - k * 0.5) / (1 - k)
+import { clamp, wrap, ease } from './timing.mjs'
+import { meshContacts } from './contacts.mjs'
+import { foreleg } from './foreleg.mjs'
+// A 版。上半身、步態相位、擺腿取自 Meshy。實際行程由外層提供，這裡不改世界位移。
+const mix = (a, b, x) => a + (b - a) * x
+const limit = (x, k) => Math.max(-k, Math.min(k, x))
+const pulse = (t, a, b, c) => ease((t - a) / (b - a)) * ease((c - t) / (c - b))
+// 相位取逐腳後掃區間中心。步行與奔跑先對齊同側落掌，再混合。
+const bw = [0.5, 0.03, 0.075, 0.59],
+  br = [0.711, 0.595, 1.018, 0.159]
+const lw = [0.274, 0.775, 0.917, 0.429],
+  lr = [0.574, 0.544, 1.016, 0.862]
+
+const gallop = (v) => ease((v - 2.05) / 2.15)
+export function cadence(boar, v) {
+  return mix(boar ? 1 + 0.22 * v : 1.15 + 0.28 * v, boar ? 1.37 + 0.146 * v : 1.53 + 0.155 * v, gallop(v))
 }
-const walk = [0, 0.5, 0.72, 0.22],
-  trot = [0, 0.5, 0.5, 0],
-  run = [0.18, 0.32, 0.68, -0.18]
-function pulse(t, a, b, c) {
-  return smooth((t - a) / (b - a)) * smooth((c - t) / (c - b))
-}
-export const cadence = (boar, speed) => (boar ? 1.45 + 0.31 * speed : 1.85 + 0.33 * speed)
 export function mobMotion(T, r, model, species) {
-  const boar = species === 'boar'
-  if (!boar && species !== 'lynx') throw Error(species)
-  const corrected = headClearance(r.skin, species)
+  if (species !== 'boar' && species !== 'lynx') throw Error(species)
+  const boar = species === 'boar',
+    corrected = headClearance(r.skin, species)
   const { root, feet } = r,
-    bones = r.skin.skeleton.bones
+    bones = r.skin.skeleton.bones,
+    scale = root.scale.x
   const V = T.Vector3,
     Q = T.Quaternion
   const bone = (n) => bones.find((b) => b.name === n)
-  const pelvis = bone('hips'),
+  const boneRoot = bone('root'),
+    upper = bone('spine_03'),
+    pelvis = bone('hips'),
+    chest = bone('chest'),
     neck = bone('neck_01'),
     neck2 = bone('neck1'),
-    head = bone('head'),
-    tail = bone(boar ? 'tail2' : 'tail1'),
-    spine = bone('spine2')
-  const rest = bones.map((b) => b.quaternion.clone()),
+    spine = bone('spine2'),
     base = model.position.clone()
-  const a = new V(),
-    b = new V(),
-    c = new V(),
-    dir = new V(),
-    pole = new V(),
-    v = new V(),
-    elbow = new V(),
-    delta = new V()
-  const target = new V(),
-    world = new V(),
-    parent = new Q(),
-    q = new Q(),
-    axis = new V(1, 0, 0),
-    rot = new Q()
-  const pos = (o, out) => out.setFromMatrixPosition(o.matrixWorld)
-  function orient(o, goal) {
-    o.quaternion.copy(o.parent.getWorldQuaternion(parent).invert().multiply(goal))
-    o.updateMatrixWorld(true)
+  const tailIndex = bones.indexOf(bone('tail1'))
+  const rigid = bones.filter((b) => /^(ear|jaw|head)/.test(b.name))
+  const source = bones.map((b) => ({
+    b,
+    p: b.position.clone(),
+    q: b.quaternion.clone(),
+    rest: b.position.clone(),
+    bind: b.quaternion.clone(),
+  }))
+  const restore = () => {
+    for (let i = 0; i < source.length; i++) {
+      const o = source[i]
+      o.b.position.copy(o.p)
+      o.b.quaternion.copy(o.q)
+    }
+    model.position.copy(base)
   }
-  function aim(o, from, to) {
-    q.setFromUnitVectors(from.normalize(), to.normalize()).multiply(o.getWorldQuaternion(rot))
-    orient(o, q)
-  }
-  // 固定肘膝的彎曲側，留出伸直前的緩衝。
-  function solve(f, goal) {
-    pos(f.hip, a)
-    pos(f.knee, b)
-    pos(f.link, c)
-    const l = a.distanceTo(b),
-      m = b.distanceTo(c)
-    dir.subVectors(goal, a)
-    const d = T.MathUtils.clamp(dir.length(), Math.abs(l - m) + 0.0003, l + m - 0.0003)
-    dir.normalize()
-    pole.set(f.hip.position.x > 0 ? 0.05 : -0.05, -dir.z, dir.y).multiplyScalar(f.front ? 1 : -1)
-    pole.addScaledVector(dir, -pole.dot(dir)).normalize()
-    const x = (l * l - m * m + d * d) / (2 * d)
-    elbow
-      .copy(dir)
-      .multiplyScalar(x)
-      .addScaledVector(pole, Math.sqrt(Math.max(0, l * l - x * x)))
-    aim(f.hip, b.sub(a), v.copy(elbow))
-    aim(f.knee, pos(f.link, c).sub(pos(f.knee, b)), dir.multiplyScalar(d).sub(elbow))
-  }
+  const clips = r.species.clips
+  const contact = meshContacts(T, r)
+  const pos = (o, v) => v.setFromMatrixPosition(o.matrixWorld)
   const states = feet.map((f) => ({
     f,
     locked: false,
+    early: false,
     anchor: new V(),
+    raw: new V(),
+    upper: f.hip.position.clone(),
     phase: 0,
     duty: 0,
-    correction: 0,
-    lat: 0,
-    early: false,
+    // 野豬的兩前腿共用胸骨，F 的兩個轉軸下移到各自的上臂、前臂。
+    arm: boar ? { hip: f.knee, link: f.link, toe: f.toe } : f,
+    window: { start: 0, duty: 0 },
   }))
-  // 迭代以實際蒙皮掌墊回授；僅轉動骨頭，骨長固定。
-  function place(f, angle, link) {
-    for (let j = 0; j < 4; j++) {
-      if (f.link !== f.wrist) orient(f.link, q.setFromAxisAngle(axis, link))
-      orient(f.wrist, q.setFromAxisAngle(axis, angle))
-      orient(f.toe, q)
-      if (j === 3) return
-      let low = Infinity
-      delta.setScalar(0)
-      for (let k = 0; k < f.probes.length; k++) {
-        r.vertex(f.probes[k], v)
-        delta.add(v)
-        low = Math.min(low, v.y)
-      }
-      delta.divideScalar(f.probes.length)
-      delta.y = low
-      delta.subVectors(target, delta)
-      if (delta.lengthSq() < 1e-10) return
-      solve(f, pos(f.link, v).add(delta))
-    }
-  }
+  const adjust = foreleg(T, { span: boar ? 0.08 : 0.1, reach: boar ? 0.65 : 0.35, angle: 0.118 })
+  const tmp = new V(),
+    world = new V(),
+    saved = new Q(),
+    hip = new V(),
+    target = new V(),
+    forward = new V(0, 0, 1)
   let phase = 0,
     time = 0
-  // 遠近交接、受擊、死亡、傳送與切招時清空上一段的錨點，交還靜姿。
   function reset() {
-    phase = time = 0
-    for (let i = 0; i < 4; i++) {
-      const state = states[i]
-      state.locked = state.early = false
-      state.correction = state.lat = 0
+    restore()
+    for (const a in r.actions) r.actions[a].stop()
+    for (let i = 0; i < source.length; i++) {
+      const o = source[i]
+      o.b.position.copy(o.rest)
+      o.p.copy(o.rest)
+      o.b.quaternion.copy(o.bind)
+      o.q.copy(o.bind)
     }
-    for (let i = 0; i < bones.length; i++) bones[i].quaternion.copy(rest[i])
-    model.position.copy(base)
+    phase = time = 0
+    for (let i = 0; i < 4; i++) states[i].early = states[i].locked = false
     root.updateMatrixWorld(true)
   }
   function update(dt, dist, M = null, t = 0) {
-    // 解算用未旋轉的局部公尺座標。地面錨點保留在世界座標，最後還原外層變換。
     const speed = dt > 0 ? dist / dt : 0,
-      move = M?.id ?? M?.clip
+      id = M?.id ?? M?.clip
+    const charge = id === 'boar_charge',
+      kick = id === 'boar_kick',
+      spin = id === 'boar_spin',
+      swipe = id === 'tiger_swipe',
+      jump = id === 'tiger_pounce',
+      low = id === 'tiger_lunge'
+    const u = M ? (t - M.wind) / M.strike : 0,
+      end = M ? M.wind + M.strike : 0,
+      hit = M ? M.wind + (M.at || 0) : 0
+    const flight = (jump || low) && u > 0 && u < 1
+    const drive = charge ? ease((t - M.wind + 0.16) / 0.16) * ease((end + 0.18 - t) / 0.18) : 0
+    const run = M ? drive : gallop(speed),
+      moving = M ? drive : ease(speed / 0.78)
+    const hz = cadence(boar, speed)
+    time += dt
+    if (!M) phase = wrap(phase + dt * hz)
+    const p = charge ? wrap(3 * clamp(u) + 0.32) : phase
+    const stride = M ? ((M.dash || 0) * drive) / 3 : speed / hz
     const dx = root.position.x,
       dz = root.position.z,
       h = root.rotation.y,
       cs = Math.cos(h),
       sn = Math.sin(h)
     world.copy(root.position)
-    const yaw = root.quaternion
-    const savedX = yaw.x,
-      savedY = yaw.y,
-      savedZ = yaw.z,
-      savedW = yaw.w
+    saved.copy(root.quaternion)
     root.position.setScalar(0)
-    yaw.identity()
-    for (let i = 0; i < bones.length; i++) bones[i].quaternion.copy(rest[i])
-    time += dt
-    const charge = move === 'boar_charge',
-      kick = move === 'boar_kick',
-      spin = move === 'boar_spin',
-      swipe = move === 'tiger_swipe',
-      leap = move === 'tiger_pounce' || move === 'tiger_lunge'
-    const u = M ? (t - M.wind) / M.strike : 0,
-      hit = M ? M.wind + (M.at ?? 0) : 0,
-      end = M ? M.wind + M.strike : 0
-    const flying = leap && u > 0 && u < 1
-    const drive = charge ? smooth((t - M.wind + 0.17) / 0.17) * smooth((end + 0.18 - t) / 0.18) : 0
-    const w = M ? drive : smooth(speed / 0.85)
-    const tr = M ? drive : smooth((speed - 1.55) / 1.25),
-      g = M ? drive : smooth((speed - 3) / 1.9)
-    const hz = cadence(boar, speed)
-    const stride = M ? ((M.dash ?? 0) / 3) * drive : speed / hz
-    if (!M) phase = wrap(phase + dt * hz)
-    const p = charge ? 3 * clamp(u) + 0.32 : phase
-    // 連續混合四拍步、對角小跑及前後兩組錯相的奔跑。衝撞在出招期間跑三個週期。
-    const duty = charge ? 0.095 : (boar ? 0.59 : 0.52) - (boar ? 0.24 : 0.265) * tr - (boar ? 0.16 : 0.11) * g
-    const wave = tau * p
-    const crouch = M ? pulse(t, 0, M.wind * 0.76, M.wind + 0.04) : 0
-    const impact = M ? pulse(t, end - 0.045, end + 0.095, end + 0.38) : 0
-    const thrust = kick ? pulse(t, M.wind - 0.1, hit, end + 0.18) : 0
-    const sweep = spin ? pulse(t, M.wind - 0.13, hit, end + 0.26) - 0.65 * pulse(t, 0, M.wind - 0.12, hit) : 0
-    const claw = swipe ? pulse(t, 0.13, hit, end + 0.26) : 0
-    const reach = flying ? Math.sin(Math.PI * u) : 0
-    const lift = flying ? 4 * u * (1 - u) * (move === 'tiger_pounce' ? 0.9 : 0.16) : 0
-    const breath = 0.006 * Math.sin(time * 3) * (1 - w) * (M ? 0 : 1)
-    const bob = -Math.cos(2 * wave - 2.9) * w * (0.011 + (boar ? 0.026 : 0.011) * g)
-    const y =
-      (boar ? 0.657 : 0.354) +
-      breath +
-      (boar ? 1 : 0.55) * (bob - 0.05 * crouch - 0.042 * impact - 0.024 * g) +
-      lift
-    model.position.copy(base)
-    model.position.y += y / root.scale.x
-    pelvis.rotation.x =
-      (boar ? 0.07 : 0.04) * w * Math.sin(wave + 1.5) +
-      0.28 * thrust +
-      0.09 * crouch +
-      0.12 * reach * Math.cos(Math.PI * u)
-    pelvis.rotation.y = 0.036 * w * Math.cos(wave) + 0.21 * sweep
-    pelvis.rotation.z = 0.035 * w * Math.sin(wave - 0.6)
-    spine.rotation.x = -0.035 * w * Math.sin(wave) + 0.045 * claw
-    spine.rotation.y = 0.26 * sweep - 0.19 * claw
-    const nod =
-      0.05 * w * Math.sin(wave - 0.8) +
-      0.16 * crouch -
-      0.28 * thrust -
-      (charge ? 0.48 * pulse(t, end - 0.22, end, end + 0.33) : 0) -
-      0.2 * reach -
-      3 * breath
-    neck.rotation.x = 0.55 * nod - (boar ? 0 : 0.1)
-    neck2.rotation.x = 0.3 * nod
-    head.rotation.x = 0.15 * nod
-    neck.rotation.y = 0.28 * sweep + 0.055 * Math.sin(time * 2) * (M ? 0 : 1)
-    neck2.rotation.y = 0.16 * sweep
-    tail.rotation.y = 0.22 * Math.sin(time * 4) + 0.18 * w * Math.cos(wave) - 0.4 * sweep
-    tail.rotation.x = 0.15 * w * Math.sin(wave - 0.9) + 0.24 * thrust
+    root.quaternion.identity()
+    // 還原上一個原始取樣，讓 r128 的常數軌和混合快取也能正確復原。
+    restore()
+    // 衝撞三個奔跑週期。野豬攻擊原片都有 0.2 秒前導。
+    if (boar && M) {
+      const k = charge ? 'B_charge' : kick ? 'B_kick' : 'B_spin'
+      r.sample(k, Math.min(t + 0.2, r.duration(k)), clips.run, p * r.duration(clips.run), drive * 0.83)
+    } else if (low) {
+      const at =
+        u < 0
+          ? 0.047 * ease(t / M.wind)
+          : u <= 1
+            ? 0.047 + 0.513 * u
+            : 0.56 + 0.54 * clamp((t - end) / M.recover)
+      r.sample('L_leopard_skill_feipu', at)
+    } else if (jump) {
+      const a = 'L_leopard_jump_start',
+        b = 'L_leopard_jump_loop',
+        c = 'L_leopard_jump_end'
+      if (u < 0.5)
+        r.sample(
+          a,
+          Math.min(1.16, (t / M.wind) * 0.43 + Math.max(0, u) * 1.4),
+          b,
+          0.8 * clamp(u),
+          ease((u - 0.22) / 0.28),
+        )
+      else
+        r.sample(
+          b,
+          0.8 * clamp(u),
+          c,
+          Math.min(0.86, 0.39 + Math.min(0, u - 1) * 0.78 + Math.max(0, t - end) * 0.79),
+          ease((u - 0.53) / 0.36),
+        )
+    } else if (swipe) {
+      r.sample(
+        'tiger_swipe',
+        1.3 * clamp(t / hit),
+        clips.idle,
+        Math.max(0, t - hit),
+        ease((t - hit) / M.recover),
+      )
+    } else if (moving < 1) {
+      const next = boar ? clips.walk : clips.fight
+      r.sample(clips.idle, time % r.duration(clips.idle), next, p * r.duration(next), moving)
+    } else if (!boar && speed < 1.5) {
+      r.sample(
+        clips.fight,
+        p * r.duration(clips.fight),
+        clips.walk,
+        p * r.duration(clips.walk),
+        ease((speed - 0.78) / 0.72),
+      )
+    } else r.sample(clips.walk, p * r.duration(clips.walk), clips.run, p * r.duration(clips.run), run)
+    for (let i = 0; i < source.length; i++) {
+      const o = source[i]
+      o.p.copy(o.b.position)
+      o.q.copy(o.b.quaternion)
+    }
+    pos(pelvis, hip)
+    const rawY = hip.y,
+      rawZ = hip.z
+    // 依肩髖行程限制承重窗，避免慢速步行拖過伸展極限。
+    const duty = Math.min(
+      mix(boar ? 0.415 : 0.385, boar ? 0.138 : 0.105, run),
+      (boar ? 0.456 : 0.35) / Math.max(0.001, stride),
+    )
+    // 兩原片基準步幅為支撐後掃速度乘以週期。
+    const factor = stride / (boar ? 2.476 : 2.025)
+    for (let i = 0; i < 4; i++) {
+      const st = states[i],
+        f = st.f
+      const a = boar ? bw[i] : lw[i],
+        b = boar ? br[i] : lr[i]
+      st.duty = duty
+      st.phase = wrap(p - a - wrap(b - a + 0.5) * run + 0.5 * run + duty / 2)
+      st.window.start = wrap(b - duty / 2)
+      st.window.duty = duty
+      if (f.front && run) adjust(st.arm, st.window, p, factor, forward, run)
+      pos(f.toe, st.raw).sub(hip)
+    }
+    // 取 Meshy 的收身程度分配腰背彎曲。保留尾巴、軀幹、頸部與左右重心差。
+    const extension = (states[0].raw.z + states[1].raw.z - states[2].raw.z - states[3].raw.z) * 0.5
+    const fold = run * limit((0.64 - extension) * 0.52, 0.32)
+    const blow = kick ? ease((t - M.wind + 0.115) / 0.195) * ease((end + 0.25 - t) / 0.235) : 0
+    const swipeW = swipe ? pulse(t, 0.11, hit, end + 0.29) : 0
+    const lift = flight ? 4 * u * (1 - u) * (jump ? 0.9 : 0.16) : 0
+    const launch = flight ? Math.sin(Math.PI * u) : 0
+    const crouch = M ? pulse(t, 0, 0.8 * M.wind, M.wind + 0.05) : 0,
+      land = M ? pulse(t, end - 0.05, end + 0.09, end + 0.36) : 0
+    for (let i = 0; i < rigid.length; i++) rigid[i].quaternion.identity()
+    const nod = neck.rotation.x + neck2.rotation.x
+    // 旋身使用局部根骨放大原片的旋轉，回正時外層朝向不變。
+    const yaw = spin ? pelvis.rotation.y : 0
+    const pitch = boneRoot.rotation.x + pelvis.rotation.x
+    if (boar) {
+      pelvis.rotation.x +=
+        limit((pitch - (M ? 0.12 : mix(0.4, 0.16, run))) * 0.58, 0.18) - pitch + 0.04 + 0.2 * blow
+      pelvis.rotation.y -= yaw * 0.34
+      boneRoot.rotation.y += yaw * 3.98
+      spine.rotation.y *= 0.51
+      chest.rotation.x = limit((chest.rotation.x - 0.16) * 0.29, 0.092)
+      neck.rotation.x = M ? limit(nod * 0.155 - 0.108, 0.144) - 0.075 * blow : limit(nod * 0.2 - 0.155, 0.18)
+      neck2.rotation.x = M ? limit(nod * 0.068, 0.042) : limit(nod * 0.085, 0.05)
+      neck.rotation.y *= 0.25
+      neck2.rotation.y *= 0.27
+    } else {
+      boneRoot.rotation.y *= 0.65
+      boneRoot.rotation.z *= 0.6
+      chest.rotation.z *= 0.45
+      chest.rotation.y *= 0.5
+      pelvis.rotation.z *= 0.55
+      pelvis.rotation.y *= 0.5
+      const lean = limit(pitch * 0.49, 0.21)
+      pelvis.rotation.x += lean - pitch - fold * 0.86
+      spine.rotation.x += fold * 1.05
+      upper.rotation.x += fold * 0.76
+      chest.rotation.x = limit(chest.rotation.x * 0.54, 0.18) - fold * 0.58
+      neck.rotation.x = -0.11 + limit(nod * 0.34, 0.075) - lean * 0.24
+      neck2.rotation.x = limit(nod * 0.16, 0.06)
+    }
+    const y = boar
+      ? 0.795 + limit((rawY - mix(0.17, 0.06, run)) * (0.6 - 0.2 * run), 0.082) + 0.14 * blow
+      : 0.513 +
+        (M ? -0.035 * crouch - 0.03 * land : limit(rawY - mix(0.148, 0.203, run), 0.05) * 0.58) +
+        run * 0.061 * Math.cos((p - 0.255) * Math.PI * 2)
+    if (!boar) {
+      const tail = bones[tailIndex]
+      tail.rotation.x = limit(tail.rotation.x, 0.29) - 0.18 * fold
+    }
+    // 消除素材的累積位移，保留骨盆相對質心的前後起伏。
+    const z = boar
+      ? limit(rawZ - mix(0.5, 0.57, run), 0.17) * 0.63 + 0.115 * blow
+      : limit(rawZ + 0.05, 0.1) * 0.55
+    root.updateMatrixWorld(true)
+    pos(pelvis, tmp)
+    model.position.y += (y + lift - tmp.y) / scale
+    model.position.z += (z - tmp.z) / scale
+    model.position.x -= (tmp.x * 0.58) / scale
     root.updateMatrixWorld(true)
     for (let i = 0; i < 4; i++) {
-      const state = states[i],
-        f = state.f,
-        side = i % 2 ? -1 : 1
-      const offset = walk[i] + (trot[i] - walk[i]) * tr + (run[i] - trot[i]) * g
-      const z0 = boar ? (f.front ? 0.56 : -0.51) : f.front ? 0.325 : -0.305
-      const x0 = side * (boar ? 0.32 : f.front ? 0.14 : 0.16)
-      const ph = wrap(p - offset + duty * 0.5),
-        swing = clamp((ph - duty) / (1 - duty)),
-        arc = Math.sin(Math.PI * swing) ** 2
-      state.phase = ph
-      state.duty = duty
-      let z = z0 + stride * (duty * 0.5 - ph + returning(swing)),
-        x = x0
-      // 騰空時後肢向後伸展，前肢向前探出，腰背反向屈伸。
-      if (!charge) z -= (boar ? 0.09 : 0.035) * g * Math.sin(tau * swing) * arc
-      let up = w * arc * (boar ? 0.105 + 0.035 * g : 0.046 + 0.017 * g)
-      let angle = w * arc * (f.front ? 0.45 : 0.35) * Math.cos(Math.PI * swing),
-        link = angle + (f.front ? 0 : -0.19 * w * arc * Math.cos(Math.PI * swing))
-      let lock = w === 0 || ph <= duty
-      if (kick && !f.front) {
-        up = 0.68 * thrust
-        z -= 0.82 * thrust
-        angle = 1.27 * thrust
-        link = 1.36 * thrust
-        lock = thrust === 0
-      }
+      const st = states[i],
+        f = st.f,
+        side = i % 2 ? -1 : 1,
+        raw = st.raw
+      const center = boar ? (f.front ? 0.54 : -0.51) : f.front ? 0.32 : -0.304
+      const x0 = (boar ? 0.323 : f.front ? 0.14 : 0.16) * side
+      const ph = st.phase,
+        swing = clamp((ph - duty) / (1 - duty))
+      const arc = Math.sin(swing * Math.PI) ** 2,
+        free = ease(Math.min(swing, 1 - swing) / 0.28)
+      // 擺腿跟隨原片相對髖部的趾端，接觸窗兩側平滑切入等速後掃。
+      const rz = limit((raw.z - center) * (boar ? 0.83 : 1.01), boar ? 0.55 : 0.39)
+      let lock = !moving || ph <= duty
+      let x = x0 + moving * free * limit(raw.x - x0, 0.05)
+      let z1 = center + mix(stride * (duty / 2 - ph + ease(swing)), rz * moving, free)
+      let up =
+        moving *
+        (arc * (boar ? 0.102 : 0.046) +
+          free * limit((raw.y + (boar ? 0.7 : 0.49)) * 0.55, boar ? 0.123 : 0.088))
+      up = Math.max(up, arc * moving * (boar ? 0.09 : 0.055))
+      if (boar && f.front) up *= 0.74
+      if (!boar && f.front) up *= 0.85
+      let angle = arc * 0.34 * Math.cos(Math.PI * swing) * moving
       if (spin) {
-        const step = i === 0 || i === 3 ? pulse(t, 0.12, 0.35, 0.55) : pulse(t, 0.55, 0.78, 1.05)
-        up = 0.1 * step
-        x += step * (f.front ? 0.16 : -0.13)
-        z -= side * 0.12 * step
-        lock = step === 0
+        const dt = t - M.wind
+        // 對角兩腳先後踏換，另一對維持承重；局部姿勢在收勢時歸零。
+        const turn = dt - (i === 0 || i === 3 ? -0.078 : 0.078)
+        const rot =
+          -0.46 * ease((turn + 0.338) / 0.137) +
+          0.89 * ease((turn - 0.041) / 0.137) -
+          0.43 * ease((turn - 0.406) / 0.137)
+        up =
+          0.085 *
+          (pulse(turn, -0.34, -0.27, -0.199) +
+            pulse(turn, 0.04, 0.11, 0.18) +
+            pulse(turn, 0.404, 0.475, 0.545))
+        x = x0 * Math.cos(rot) + center * Math.sin(rot)
+        z1 = center * Math.cos(rot) - x0 * Math.sin(rot)
+        lock = up < 0.00001
       }
-      if (swipe && i === 1) {
-        x += claw * (-0.098 + 0.105 * Math.sin((t - hit) * 12))
-        z += 0.245 * claw
-        up = 0.155 * claw
-        angle = -0.2 * claw
-        lock = !claw
+      if (kick && !f.front) {
+        const tuck = pulse(t, 0.17, 0.3, 0.425)
+        z1 += tuck * 0.115 - 0.965 * blow
+        up = 0.135 * tuck + 0.69 * blow
+        angle = 1.38 * blow
+        lock = !up
       }
-      if (flying) {
-        z += reach * (f.front ? 0.22 : -0.22)
-        angle = reach * (f.front ? -0.48 : 0.66)
-        link = angle
-        up = 0.08 * reach
+      if (flight) {
+        z1 += launch * limit((raw.z - center) * 0.17 + (f.front ? 0.169 : -0.155), 0.268)
+        up = launch * (0.034 + clamp(raw.y + 0.54) * 0.16)
+        angle = launch * (f.front ? -0.46 : 0.38)
         lock = false
       }
-      // 減速時承重窗會變長。到達蹬離位置即開始擺腿，保留離地瞬間的殘差並漸消。
-      if (!M && w > 0) {
-        const az = state.anchor.z - dz,
-          ax = state.anchor.x - dx
-        const behind = ax * sn + az * cs - z0
-        if (state.locked && behind < -(boar ? 0.255 : 0.19)) state.early = true
-        if (ph > duty) state.early = false
-        if (state.early) {
+      if (swipe && i === 1) {
+        x += swipeW * (-0.149 + 0.092 * Math.sin((t - hit) * 12))
+        z1 += 0.288 * swipeW
+        up = 0.14 * swipeW
+        angle = -0.28 * swipeW
+        lock = !swipeW
+      }
+      if (!M && moving) {
+        const d = (st.anchor.x - dx) * sn + (st.anchor.z - dz) * cs - center
+        const range = boar ? 0.243 : 0.187
+        if (ph > duty) st.early = false
+        if (st.locked && lock && d < -range) st.early = true
+        if (st.early) {
           lock = false
-          up += 0.014 * smooth((-behind - (boar ? 0.255 : 0.19)) * 12)
+          up += 0.02
+          z1 = center - range
         }
-        if (state.locked && !lock) {
-          state.correction = behind - (z - z0) + Math.min(dist, stride * 0.07) * smooth(swing * 6)
-          state.lat = ax * cs - az * sn - x
-        }
-        if (!lock) {
-          const blend = 1 - smooth(swing * 2)
-          x += state.lat * blend
-          z += Math.max(-0.08, Math.min(0.08, state.correction)) * blend
-        }
-      } else {
-        state.early = false
-        state.correction = state.lat = 0
       }
-      if (!state.locked && lock) state.anchor.set(dx + cs * x + sn * z, 0, dz - sn * x + cs * z)
-      if (lock) {
-        const ax = state.anchor.x - dx,
-          az = state.anchor.z - dz
-        x = ax * cs - az * sn
-        z = ax * sn + az * cs
-      }
-      state.locked = lock
-      target.set(x, (boar ? 0.003 : 0.007) + up + lift, z)
-      if (!boar && f.front) {
-        const shoulder = f.hip.parent
-        shoulder.rotation.x = -Math.max(-0.26, Math.min(0.27, (z - z0) * 1.95))
-        shoulder.updateMatrixWorld(true)
-      }
-      // 跗關節分擔水平行程，避免落地時膝部急伸。
-      if (!M || charge)
-        link -= Math.max(-0.87, Math.min(0.87, (z - z0) * (boar ? (f.front ? 0.88 : 1.8) : 3.15)))
-      place(f, angle, link)
+      if (boar) angle += 0.025
+      const dz1 = z1 - center
+      f.hip.position.copy(st.upper)
+      f.hip.quaternion.identity()
+      f.knee.quaternion.identity()
+      if (!boar && f.front) f.hip.parent.rotation.set(-limit(dz1 * 1.85, 0.34), 0, 0)
+      f.hip.parent.updateMatrixWorld(true)
+      let link = angle - limit(dz1 * (boar ? (f.front ? 0.8 : 1.42) : 2.7), 0.96)
+      if (kick && !f.front) link = 1.5 * Math.sin(blow * 1.57)
+      if (!f.front && (low || jump)) link = launch * 0.86
+      if (!boar && !f.front && !M) link = angle * 0.42 - limit(dz1 * 2.33, 0.88)
+      if (!boar && f.front && swipe) link = angle
+
+      target.set(x, (boar ? 0.003 : 0.007) + up + lift, z1)
+      contact(st, target, angle, link, lock, dx, dz, cs, sn)
     }
     root.position.copy(world)
-    yaw.set(savedX, savedY, savedZ, savedW)
+    root.quaternion.copy(saved)
     root.updateMatrixWorld(true)
     return states
   }
-  return { update, reset, states, corrected }
+  return { reset, update, corrected, states }
 }

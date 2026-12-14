@@ -34,7 +34,10 @@ export async function film() {
   const size = new T.Box3().setFromObject(model).getSize(new T.Vector3())
   root.scale.setScalar((boar ? 2.55 : 1.35) / Math.max(size.x, size.z))
   const data = await (await fetch('/map/c/' + s + '_support.json')).json()
-  const rig = wolfRig(T, root, {}, model, { ...(boar ? boarRig : lynxRig), ...data.species })
+  const rig = wolfRig(T, root, await (await fetch('/map/c/' + s + '_meshy.json')).json(), model, {
+    ...(boar ? boarRig : lynxRig),
+    ...data.species,
+  })
   rig.skin.frustumCulled = false
   const view = studio({ root: focus, minY: rig.minY })
   view.scene.add(root)
@@ -65,18 +68,18 @@ export async function film() {
       zoom = boar ? 0.86 : 1.53
     if (mark) {
       const { M, dist } = take
-      const pillar = M.behind ? -1.51 : M.dash ? M.max : dist + (boar ? 1.45 : 0.84)
+      const pillar = M.behind ? -1.51 : M.dash ? M.max : dist + (boar ? 1.5 : 0.99)
       const at = M.wind + (M.dash ? (M.strike * pillar) / dist : M.at)
       mark(
         dist,
-        M.dash ? (boar ? 0.81 : 0.56) : M.shape === 'leap' ? 0.65 : 0,
+        M.dash ? (boar ? 0.81 : 0.56) : M.shape === 'leap' ? 0.65 : M.id === 'tiger_swipe' ? 0.43 : 0,
         pillar,
         t >= at && t < at + 0.13,
       )
       if (M.shape === 'leap') {
         zoom = 0.86
         mid = 0.88
-      } else zoom *= 0.82
+      } else zoom *= M.dash ? 0.82 : 0.94
     }
     if (mode === 'F' || mode === 'G') {
       const head = mode === 'G'
@@ -86,11 +89,26 @@ export async function film() {
       mid = head ? focus.position.y + (boar ? 0.275 : 0.175) : boar ? 0.43 : 0.22
       zoom *= head ? 2 : 1.56
     }
+    const clip =
+      take.M?.id ||
+      (v < 0.01
+        ? 'idle'
+        : v >= 4.2
+          ? boar
+            ? 'B_wolf_run_fight_forward'
+            : 'L_cat_run'
+          : v > 2.05
+            ? 'walk + run'
+            : boar
+              ? 'B_wolf_walk_forward'
+              : v < 1.5
+                ? 'L_leopard_walk_fight_forward'
+                : 'L_cat_walk')
     return view.draw(
-      title,
+      title + '  A',
       label +
         '　　' +
-        (take.M?.id || '行進') +
+        clip +
         '　　' +
         v.toFixed(2) +
         ' m/s　　行程 ' +

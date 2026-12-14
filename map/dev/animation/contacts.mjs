@@ -291,3 +291,102 @@ export function contacts(T, rig) {
   }
   return { apply, restore, reset, states }
 }
+
+// 野豬與猞猁的支撐解算。野豬沒有獨立肩胛，使用每腳各自的上肢起點。
+export function meshContacts(T, r) {
+  const V = T.Vector3,
+    Q = T.Quaternion
+  const a = new V(),
+    b = new V(),
+    c = new V(),
+    dir = new V(),
+    pole = new V(),
+    v = new V(),
+    elbow = new V(),
+    delta = new V()
+  const parent = new Q(),
+    q = new Q(),
+    axis = new V(1, 0, 0),
+    rot = new Q()
+  const pos = (o, out) => out.setFromMatrixPosition(o.matrixWorld)
+  function orient(o, goal) {
+    o.quaternion.copy(o.parent.getWorldQuaternion(parent).invert().multiply(goal))
+    o.updateMatrixWorld(true)
+  }
+  function aim(o, from, to) {
+    q.setFromUnitVectors(from.normalize(), to.normalize()).multiply(o.getWorldQuaternion(rot))
+    orient(o, q)
+  }
+  // 固定肘膝的彎曲側，留出伸直前的緩衝。
+  function solve(f, goal) {
+    pos(f.hip, a)
+    pos(f.knee, b)
+    pos(f.link, c)
+    const l = a.distanceTo(b),
+      m = b.distanceTo(c)
+    dir.subVectors(goal, a)
+    let d = T.MathUtils.clamp(dir.length(), Math.abs(l - m) + 0.0003, l + m - 0.0003)
+    // 同灰狼 F 先讓整條腿接近落點，快伸直時以小量肩胛滑移補足。
+    const excess = dir.length() - l - m + 0.004
+    if (excess > 0) {
+      const scale = r.root.scale.x
+      const shift = Math.min(excess, Math.max(0, (f.front ? 0.1 : 0.07) - f.slide))
+      f.slide += shift
+      f.hip.position.addScaledVector(
+        v.copy(dir).normalize().applyQuaternion(f.hip.parent.getWorldQuaternion(parent).invert()),
+        shift / scale,
+      )
+      f.hip.updateMatrixWorld(true)
+      pos(f.hip, a)
+      pos(f.knee, b)
+      pos(f.link, c)
+      dir.setLength(dir.length() - shift)
+      d = Math.min(l + m - 0.0003, dir.length())
+    }
+    dir.normalize()
+    pole.set(f.hip.position.x > 0 ? 0.05 : -0.05, -dir.z, dir.y).multiplyScalar(f.front ? 1 : -1)
+    pole.addScaledVector(dir, -pole.dot(dir)).normalize()
+    const x = (l * l - m * m + d * d) / (2 * d)
+    elbow
+      .copy(dir)
+      .multiplyScalar(x)
+      .addScaledVector(pole, Math.sqrt(Math.max(0, l * l - x * x)))
+    aim(f.hip, b.sub(a), v.copy(elbow))
+    aim(f.knee, pos(f.link, c).sub(pos(f.knee, b)), dir.multiplyScalar(d).sub(elbow))
+  }
+  // 迭代以實際蒙皮掌墊回授；僅轉動骨頭，骨長固定。
+  function place(f, target, angle, link) {
+    f.slide = 0
+    for (let j = 0; j < 6; j++) {
+      if (f.link !== f.wrist) orient(f.link, q.setFromAxisAngle(axis, link))
+      orient(f.wrist, q.setFromAxisAngle(axis, angle))
+      orient(f.toe, q)
+      if (j === 5) return
+      let low = Infinity
+      delta.setScalar(0)
+      for (let k = 0; k < f.probes.length; k++) {
+        r.vertex(f.probes[k], v)
+        delta.add(v)
+        low = Math.min(low, v.y)
+      }
+      delta.divideScalar(f.probes.length)
+      delta.y = low
+      delta.subVectors(target, delta)
+      if (delta.lengthSq() < 1e-10) return
+      solve(f, pos(f.link, v).add(delta))
+    }
+  }
+
+  return function contact(state, target, angle, link, lock, dx, dz, cs, sn) {
+    const p = state.anchor
+    if (lock) {
+      if (!state.locked) p.set(dx + cs * target.x + sn * target.z, 0, dz - sn * target.x + cs * target.z)
+      const x = p.x - dx,
+        z = p.z - dz
+      target.x = x * cs - z * sn
+      target.z = x * sn + z * cs
+    }
+    state.locked = lock
+    place(state.f, target, angle, link)
+  }
+}
