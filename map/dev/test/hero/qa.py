@@ -54,6 +54,8 @@ def load(browser, url, sex):
     assert html.count(jump) == 1
     html = html.replace(jump, "Math.max(0,P.y)")
     page.route(url, lambda r: r.fulfill(body=html, content_type="text/html; charset=utf-8"))
+    # 正式頁的 hero_contact 接線由攝影棚自己的 contactModule 取代（含原始基準模式），避免二次修正
+    page.add_init_script("window.qaNoHeroContact=true")
     if args.original:
         page.add_init_script("window.qaOriginal=true")
     if args.source:

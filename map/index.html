@@ -2342,7 +2342,7 @@ function gripSetup(root){GRIP=null;let h=null;root.traverse(o=>{if(o.isBone&&/Ri
 const gq=new THREE.Quaternion();function gripTick(){if(!GRIP)return;for(const g of GRIP){gq.setFromAxisAngle(g.ax,g.ang*GRIPS);g.b.quaternion.copy(g.rest).multiply(gq)}}
 /* 12-15 Astra T22 hero_contact：女體走跑逐格貼腳補髖、煞停與接刀、躍斬落地補高；只改 heroRoot 局部平移（顯示），不動 P、碰撞與命中時鐘 */
 var HCM=null,heroContact=null;   /* var：避免在宣告前被呼叫（TDZ） */
-function heroContactMake(){if(!HCM||!heroActs.MH_RUN||!CCH||heroRoot!==CCH.root()||!CCH.api.S||/oldmh/.test(location.search))return;try{heroContact=HCM.heroContacts(THREE,hero,heroRoot,CCH.api.S.sex)}catch(e){console.log('hero contact fail',e.message);heroContact=null}}
+function heroContactMake(){if(window.qaNoHeroContact||!HCM||!heroActs.MH_RUN||!CCH||heroRoot!==CCH.root()||!CCH.api.S||/oldmh/.test(location.search))return;try{heroContact=HCM.heroContacts(THREE,hero,heroRoot,CCH.api.S.sex)}catch(e){console.log('hero contact fail',e.message);heroContact=null}}
 import('./dev/animation/hero_contact.mjs').then(m=>{HCM=m;if(!heroContact&&heroMix)heroContactMake()}).catch(e=>console.log('hero contact load fail',e.message));
 function heroSet(root){if(heroContact){heroContact.reset();heroContact=null}root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});if(root.parent)root.parent.remove(root);
  const nh=new THREE.Group();nh.position.copy(hero.position);nh.rotation.copy(hero.rotation);scene.remove(hero);hero=nh;hero.add(root);scene.add(hero);heroRoot=root;
