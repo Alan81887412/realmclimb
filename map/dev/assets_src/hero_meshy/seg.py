@@ -39,6 +39,10 @@ SEGS = {
  'MH_HITL': ('H_Hit_Reaction_1', 0.0, 1.2),          # 輕受擊（取代 Hit_Light）
  'MH_HITH': ('H_Hit_Reaction', 0.0, 1.6333),         # 重受擊（取代 Hit_Heavy）
  'MH_DEAD': ('H_Dead', 0.0, 2.9667),                 # 倒地（取代 Death_A）
+ # 第三輪：衝刺躍斬、翻身斬、突進刺（反擊同片段）
+ 'MH_JUMP': ('H_Sword_Judgment', 0.65, 1.70),        # 跳起下劈，落地劈在 1.10
+ 'MH_TURN': ('H_Left_Slash', 0.55, 1.10),            # 橫斬，劍過正前方 0.75
+ 'MH_THRUST': ('H_Thrust_Slash', 0.40, 1.05),        # 前刺，手臂最直 0.70
 }
 def sample_vec(t, times, vals, n):
     if t <= times[0]: return vals[0:n]
