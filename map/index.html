@@ -1776,7 +1776,16 @@ function instM(tpl,list){const bb=tpl.userData.bb;const meshes=[];tpl.traverse(o
    g.boundingSphere=bs.getBoundingSphere(new THREE.Sphere());g.boundingBox=bs.clone();scene.add(im)}}}
 // v6：近景模型（名稱後面 n，建築 12 萬面、民居 6 萬、道具 2.5～4 萬）走近才載入、走遠就釋放；中景、遠景一開始就載（省記憶體、省耗能）
 const LAZY={};let lazyT=0;const camW=new THREE.Vector3();
-function updLazy(dt){lazyT-=dt;if(lazyT>0)return;lazyT=.35;camera.getWorldPosition(camW);const cX=camW.x+600,cY=550-camW.z;
+/* 12-15 效能：霧（FogExp2 0.005）在 560 m 外已濃到 99.97%，那裡的小物件畫了也看不到，但每個都要一次繪製（出生點約 95 次）。
+   每 0.4 秒把 560 m 外（外框球表面算起）的靜態網格移到第 2 層（主鏡頭、陰影都不畫），回到範圍內再移回第 0 層；關掉霧或切俯瞰時全部還原。
+   只動「原本只在第 0 層、可裁切、非蒙皮、材質吃霧」的網格；不碰 visible，不會和其他顯示開關打架。 */
+const FCULL={list:null,t:0,rb:0,hid:new Set(),S:new THREE.Sphere(),D:560};
+function fogCull(dt){if((FCULL.t-=dt)>0)return;FCULL.t=.4;const on=scene.fog===FOG;
+ if(!on){if(FCULL.hid.size){for(const o of FCULL.hid)o.layers.set(0);FCULL.hid.clear()}return}
+ if(!FCULL.list||(FCULL.rb-=.4)<=0){FCULL.rb=10;const L=FCULL.list=[];scene.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||!o.frustumCulled)return;const m=[].concat(o.material);if(m.some(x=>!x||x.fog===false))return;if(o.layers.mask!==1&&!FCULL.hid.has(o))return;L.push(o)})}
+ const cp=camera.position,S=FCULL.S;for(const o of FCULL.list){const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();S.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);const far=S.center.distanceTo(cp)-S.radius>FCULL.D;
+  if(far){if(o.layers.mask===1){o.layers.set(2);FCULL.hid.add(o)}}else if(FCULL.hid.has(o)){o.layers.set(0);FCULL.hid.delete(o)}}}
+function updLazy(dt){fogCull(dt);lazyT-=dt;if(lazyT>0)return;lazyT=.35;camera.getWorldPosition(camW);const cX=camW.x+600,cY=550-camW.z;
  for(const n in LAZY){const z=LAZY[n];let dm=1e9;for(const sl of z.slots){const d=Math.hypot(sl.X-cX,sl.Y-cY,camW.y-sl.y);if(d<dm)dm=d}
   if(z.st===0&&dm<z.d+30){z.st=1;mdl(n).then(t=>{z.tpl=t;z.st=2;for(const sl of z.slots){sl.g.clear();sl.g.add(sl.mk(t))}}).catch(e=>{console.log('near fail',n,e.message);z.st=-1})}
   else if(z.st===2&&dm>z.d+90){for(const sl of z.slots){sl.g.clear();sl.g.add(sl.mk(z.mid))}z.tpl.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const k of['map','normalMap'])if(o.material[k])o.material[k].dispose();o.material.dispose()}});z.tpl=null;delete MREG[n];z.st=0}}}
