@@ -1,13 +1,37 @@
 """從根目錄執行，沿用灰狼攝影棚與雙速編碼。"""
 
 from pathlib import Path
-import sys, os
+import sys, os, tempfile, subprocess
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "wolf"))
+import record
 from record import run, film
 
 
+def review(p, mode, title):
+    # 每個主題合成一支，兩物種各有原速及半速。
+    out = record.OUT
+    with tempfile.TemporaryDirectory() as folder:
+        record.OUT = Path(folder)
+        try:
+            for s, name in [("boar", "野豬"), ("lynx", "夜鉤猞")]:
+                p.evaluate("a=>window.plan=a", dict(s=s, mode=mode, title=name+"　"+title))
+                n = p.evaluate("""async ({mode,s})=>
+                    (await import('../mob/film.mjs')).reviewFrames(mode,s==='boar')""",
+                    dict(mode=mode,s=s))
+                film(p, ["../mob/film", "film"], n, s)
+            files = record.OUT / "files.txt"
+            files.write_text("file boar.mp4\nfile lynx.mp4\n")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-i", str(files),
+                            "-c", "copy", "-movflags", "+faststart", str(out / ("T20d_"+title+".mp4"))], check=True)
+        finally:
+            record.OUT = out
+
+
 def render(p):
+    for mode, title in [("J","快速換階"), ("K","撲空滑行")]:
+        if mode in sys.argv[1:]:
+            review(p, mode, title)
     for s, name in [("boar", "野豬"), ("lynx", "夜鉤猞")]:
         if os.getenv("SPECIES", s) != s:
             continue
@@ -68,7 +92,7 @@ def mesa():
 
 
 def wolf_check(p):
-    result = p.evaluate("async()=> (await import('../mob/wolf.mjs')).regression()")
+    result = p.evaluate("async angles=> (await import('../mob/wolf.mjs')).regression(angles)", bool(os.getenv("ANGLES")))
     print(result)
     if not all(row["pass"] for row in result["C"]):
         raise SystemExit(1)
@@ -79,9 +103,9 @@ if __name__ == "__main__":
         run(wolf_check)
         raise SystemExit(0)
     if os.getenv("SPECIES", "boar") not in ("boar", "lynx") or any(
-        k not in list("DEFGHTRS") for k in sys.argv[1:]
+        k not in list("DEFGHTRSJK") for k in sys.argv[1:]
     ):
-        raise SystemExit("指定 SPECIES=boar 或 lynx，影片代號為 D E F G H T R S")
+        raise SystemExit("指定 SPECIES=boar 或 lynx，影片代號為 D E F G H T R S J K")
     if os.getenv("MESA"):
         mesa()
     else:

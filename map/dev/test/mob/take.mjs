@@ -48,7 +48,10 @@ export function takes(T, r, s) {
   let total
   function step(take, i) {
     const { dt, M, dist } = take,
-      t = (i + 1) * dt
+      t =
+        take.path && i + 1 >= take.landing
+          ? M.wind + M.strike + ((i + 1 - take.landing) * dt * M.recover) / take.duration
+          : (i + 1) * dt
     if (!i) {
       player.reset()
       r.root.position.setScalar(0)
@@ -58,7 +61,10 @@ export function takes(T, r, s) {
       h = take.heading ? take.heading(t) : take.h || 0,
       label = take.name
     if (M) {
-      const next = dist * Math.max(0, Math.min(1, (t - M.wind) / M.strike))
+      const u = Math.max(0, Math.min(1, (t - M.wind) / M.strike))
+      const next =
+        dist * (take.path && M.shape === 'leap' ? u * 0.8 + u * u * (3 - 2 * u) * 0.2 : u) +
+        (take.path?.[i + 1 - take.landing] || 0)
       v = (next - total) / dt
       label = M.name + ' ' + (t < M.wind ? '蓄力' : t < M.wind + M.strike ? '出招' : '收勢')
     } else if (v === undefined) {
@@ -78,4 +84,38 @@ export function takes(T, r, s) {
     return { t, v, h, total, states, label }
   }
   return { list, step }
+}
+
+// 依 cbMob 的撲空衝量、阻尼和截止速度重播。另測中途撞停，收招時間照 mobDrive 換算。
+export function misses(list) {
+  const out = []
+  for (const a of list.filter((t) => ['boar_charge', 'tiger_pounce', 'tiger_lunge'].includes(t.name))) {
+    for (const fps of [30, 60])
+      for (const stop of [false, true]) {
+        const M = a.M,
+          dt = 1 / fps,
+          end = M.wind + M.strike,
+          landing = Math.ceil(end * fps - 1e-8),
+          duration = M.recover + (M.wrec ?? 0.3)
+        let v = 0.75 * 6
+        const path = [0]
+        for (let i = 1; i <= Math.floor(duration * fps); i++) {
+          if (stop && i > Math.round(0.067 * fps)) v = 0
+          path.push(path[i - 1] + v * dt)
+          v *= Math.exp(-dt * 8)
+          if (v < 0.05) v = 0
+        }
+        out.push({
+          ...a,
+          name: a.name + (stop ? '撞停' : '撲空') + fps,
+          ha: () => 0,
+          dt,
+          n: landing + path.length - 1,
+          landing,
+          path,
+          duration,
+        })
+      }
+  }
+  return out
 }
