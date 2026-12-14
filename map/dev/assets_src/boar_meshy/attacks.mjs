@@ -133,21 +133,22 @@ function body(key, t, at) {
   const wind = charge ? pulse(t, -0.66, -0.12, 0.01, 0.16) : pulse(t, -0.38, -0.06, 0, 0.14)
   const brake = charge ? pulse(t, 0.54, 0.69, 0.73, 1.14) : 0
   const thrust = charge ? pulse(t, 0.19, 0.3, 0.33, 0.5) : 0
-  const kick = key === 'kick' ? pulse(t, -0.095, at, at + 0.025, 0.37) : 0
+  // 後蹬先移重心再伸腿。前肢承重，胸背少下栽，蹄尖在尾巴下方收回。
+  const kick = key === 'kick' ? pulse(t, -0.15, at, at + 0.025, 0.38) : 0
   const sweep = spin ? -ramp(t, -0.42, -0.02) + 2 * ramp(t, -0.02, at + 0.16) - ramp(t, at + 0.17, 0.76) : 0
   const twist = spin
     ? -ramp(t, -0.44, -0.065) + 2 * ramp(t, -0.065, at + 0.205) - ramp(t, at + 0.21, 0.72)
     : 0
-  const pitch = 0.14 * wind + 0.09 * brake + 0.12 * rush - 0.38 * thrust + 0.11 * kick
+  const pitch = 0.14 * wind + 0.09 * brake + 0.12 * rush - 0.38 * thrust + 0.055 * kick
   root.updateMatrixWorld(true)
-  turn(joint('hips'), -0.33 + 0.075 * kick, 0.14 * twist)
-  turn(joint('spine2'), 0.055 * wind + 0.08 * kick, 0.19 * twist, -0.07 * twist)
+  turn(joint('hips'), -0.33 + 0.028 * kick, 0.14 * twist)
+  turn(joint('spine2'), 0.055 * wind + 0.03 * kick, 0.19 * twist, -0.07 * twist)
   turn(joint('chest'), -0.18 + pitch * 0.24, 0.17 * twist)
   turn(joint('neck_01'), -0.13 + pitch * 0.5, 0.35 * sweep)
   turn(joint('neck1'), -0.08 + pitch * 0.52, 0.35 * sweep)
   turn(joint('head'), pitch * 0.45, 0.25 * sweep)
   pelvis.position.y +=
-    (-0.055 * wind - 0.065 * brake + 0.032 * kick + 0.022 * rush * Math.sin(phase * 2 * Math.PI)) /
+    (-0.055 * wind - 0.065 * brake + 0.015 * kick + 0.022 * rush * Math.sin(phase * 2 * Math.PI)) /
     root.scale.x
   root.updateMatrixWorld(true)
   return kick
@@ -197,8 +198,8 @@ function pose(m, t) {
       p.y +=
         0.11 * (Math.sin(Math.PI * ramp(t, a, a + 0.15)) ** 2 + Math.sin(Math.PI * ramp(t, b, b + 0.15)) ** 2)
     } else if (!f.front) {
-      p.z += 0.1 * pulse(t, -0.176, -0.095, -0.095, 0.025) - 0.78 * pulse(t, -0.095, m.at, m.at + 0.025, 0.32)
-      p.y += 0.115 * pulse(t, -0.21, -0.095, 0.13, 0.38) + 0.54 * kick
+      p.z += 0.06 * pulse(t, -0.235, -0.15, -0.15, -0.03) - 0.64 * pulse(t, -0.15, m.at, m.at + 0.025, 0.36)
+      p.y += 0.105 * pulse(t, -0.29, -0.15, 0.13, 0.38) + 0.43 * kick
     }
     place(f, p, f.front ? 0 : kick)
   })
