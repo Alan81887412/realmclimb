@@ -951,7 +951,7 @@ function wolfDrive(m,dt,dP){const r=m.rig;if(!r)return;const model=m.g.children[
  if(!(dP<WOLF_NEAR&&m.g.visible)){if(r.on){r.on=false;if(r.mode==='mob')r.mob.reset();model.position.y=r.off;if(r.mode==='pn'&&r.pn)r.pn.restore();r.gait.reset();for(const k in r.actions)r.actions[k].stop();r.mode=null}return}
  if(!r.on){r.on=true;model.position.y=0;r.gait.reset();r.mode=null;r.px_=null}
  r.my=m.y;const c=m.cb,NB=walkNear(m.X,m.Y,2.5,r.nb||(r.nb={pl:[],wk:[]})),ha=r.ha||(r.ha=(x,z)=>walkTop(x+600,550-z,r.my+.6,r.nb)),gy=m.y-(c&&c.sink||0);
- let dist=r.px_===null?0:Math.hypot(m.X-r.px_,m.Y-r.py_);r.px_=m.X;r.py_=m.Y;if(dist>3){dist=0;r.gait.reset()}   /* 傳送、重生：不當成一格跑了好幾公尺 */
+ let dist=r.px_===null?0:Math.hypot(m.X-r.px_,m.Y-r.py_);r.px_=m.X;r.py_=m.Y;if(dist>3){dist=0;r.gait.reset();if(r.mode==='mob'){r.mob.reset();r.mode=null}}   /* 跳位時新模組的鎖腳錨點也要清（Codex #52） */   /* 傳送、重生：不當成一格跑了好幾公尺 */
  const M=c&&c.mv&&c.moves[c.mv],atk=r.pn&&c&&M&&r.pnClips[c.mv]&&(c.st==='wind'||c.st==='strike'||c.st==='recover');
  if(r.mob&&mobDrive(m,r,model,c,M,dt,dist,gy,ha))return;
  if(atk){if(r.mode!=='pn'||(c.st==='wind'&&r.pst!=='wind')){r.gait.reset();r.pn.play(Object.assign({},M,{wind:c.wind}),M.shape==='leap'?Math.hypot(c.lx-m.X,c.ly-m.Y):M.dash);r.mode='pn';r.hit=false;r.fin=false}
@@ -974,7 +974,7 @@ function mobPlane(m,r,ha){const L=m.sp==='boar'?1.1:.65,W=m.sp==='boar'?.35:.22,
  for(let i=0;i<4;i++){const a=i<2?L:-L,b=i%2?W:-W,X=m.X+fx*a+fy*b,Y=m.Y+fy*a-fx*b;MOBH[i]=ha(X-600,550-Y)}   /* 0 前左 1 前右 2 後左 3 後右 */
  const tw=Math.abs(MOBH[0]+MOBH[3]-MOBH[1]-MOBH[2]),pit=Math.atan2(MOBH[0]+MOBH[1]-MOBH[2]-MOBH[3],4*L),rol=Math.atan2(MOBH[1]+MOBH[3]-MOBH[0]-MOBH[2],4*W);
  const ok=r.flat?tw<.12&&Math.abs(pit)<.22&&Math.abs(rol)<.22:tw<.08&&Math.abs(pit)<.19&&Math.abs(rol)<.19;r.flat=ok;
- if(ok){const k=r.pl0?1-Math.exp(-r.dt0*14):1;r.pl0=1;r.pY=(r.pY===undefined||k===1?(MOBH[0]+MOBH[1]+MOBH[2]+MOBH[3])/4:r.pY+((MOBH[0]+MOBH[1]+MOBH[2]+MOBH[3])/4-r.pY)*k);r.pP=(r.pP===undefined||k===1?pit:r.pP+(pit-r.pP)*k);r.pR=(r.pR===undefined||k===1?rol:r.pR+(rol-r.pR)*k)}else r.pl0=0;
+ if(ok){r.pY=(MOBH[0]+MOBH[1]+MOBH[2]+MOBH[3])/4;r.pP=pit;r.pR=rol}   /* 直接用當格擬合平面（平滑會讓高度落後地面，坡上穿地、坡下浮空：Codex #52） */
  return ok}
 function mobDrive(m,r,model,c,M,dt,dist,gy,ha){const st=c&&c.st,mv=M&&MOBMV[c.mv]&&(st==='wind'||st==='strike'||st==='recover'),la=m.la,other=st==='dead'||(la&&la.once&&!mv);r.dt0=dt;
  if(other||!mobPlane(m,r,ha)){if(r.mode==='mob'){r.mob.reset();r.mode=null;r.gait.reset();r.os=null}return false}
