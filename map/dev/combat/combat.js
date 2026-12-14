@@ -400,7 +400,7 @@ function mobMoveTo(m,dt,tx,ty,spd,turn=7){const dx=tx-m.X,dy=ty-m.Y,d=Math.hypot
  mobAccel(m,dt,tgt);return d}
 // 照目前速度往身體正前方走；前面擋住就稍微偏一點方向繞過去，完全擋住就停（Codex #8：不再保留速度原地踏步）
 function mobAccel(m,dt,tgt,dec=LOCO.dec){let v=m.v1||0;v+=CL(tgt-v,-dec*dt,LOCO.acc*dt);if(v<.02)v=0;m.v1=v;if(!v)return;const s=v*dt;
- for(const da of MOVEDIR){const h=m.head+da,nx=m.X+Math.sin(h)*s,ny=m.Y+Math.cos(h)*s;if(slopeAt(nx,ny)<.75&&waterAt(nx,ny)-gridH(nx,ny)<.5&&mobFree(nx,ny,m,h)){m.X=nx;m.Y=ny;if(da)m.head+=CL(da,-dt*2.5,dt*2.5);return}}m.v1=0}
+ for(const da of MOVEDIR){const h=m.head+da,nh=m.head+CL(da,-dt*2.5,dt*2.5),nx=m.X+Math.sin(h)*s,ny=m.Y+Math.cos(h)*s;if(slopeAt(nx,ny)<.75&&waterAt(nx,ny)-gridH(nx,ny)<.5&&mobFree(nx,ny,m,nh)){m.X=nx;m.Y=ny;m.head=nh;return}}m.v1=0}   /* Codex 審查（PR #7 第二輪）：用這格實際採用的朝向 nh 檢查身體，不能用還沒轉到的方向 h 放行 */
 // 每格結束時記錄實際移動速度（平滑過）
 function mobVel(m,dt){if(m.px===undefined){m.px=m.X;m.py=m.Y}const v=Math.hypot(m.X-m.px,m.Y-m.py)/Math.max(dt,1e-3);m.px=m.X;m.py=m.Y;m.va=(m.va||0)+(Math.min(v,20)-(m.va||0))*(1-Math.exp(-dt*12))}
 // 依實際速度選 站／小跑／奔跑，並把播放速度對上實際速度（有遲滯，避免在兩個動作間來回跳）
@@ -457,7 +457,7 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;const dx=P.X-m.X,dy=P.Y-m.Y
     if(al>-c.body&&al<.9&&sd<M.w/2+.35){c.hitDone=true;mobHits(m,M)}}}
   else if(M.shape==='circle'){if(!c.hitDone&&c.t>=M.at){c.hitDone=true;if(d<M.r+c.body*.5+.35)mobHits(m,M);else c.miss=true}}
   else if(M.shape==='cone'){if(M.dash&&!M.dir&&d>c.body+.6){const s=M.dash/st*dt;mobSweep(m,m.X+Math.sin(m.head)*s,m.Y+Math.cos(m.head)*s)}if(!c.hitDone&&c.t>=M.at){c.hitDone=true;const a2=Math.abs(ang(Math.atan2(dx,dy)-m.head-(M.dir||0)));if(d<M.r+c.body*.5+.35&&(d<.9||a2<M.arc+.12))mobHits(m,M);else c.miss=true}}
-  else if(M.shape==='leap'){const u=Math.min(1,c.t/st),e=u*.8+u*u*(3-2*u)*.2,Ld=Math.hypot(c.lx-c.sx,c.ly-c.sy);if(!c.lstop){const tx=c.sx+(c.lx-c.sx)*e,ty=c.sy+(c.ly-c.sy)*e,want=Math.hypot(tx-m.X,ty-m.Y);if(mobSweep(m,tx,ty,m.head)<want*.99)c.lstop=1}   /* 12-14 Codex #3：飛撲每格沿路檢查（蓄力後才走進路徑的 NPC、野獸也會擋住），撞到就停在那裡落地 */
+  else if(M.shape==='leap'){const u=Math.min(1,c.t/st),e=u*.8+u*u*(3-2*u)*.2,Ld=Math.hypot(c.lx-c.sx,c.ly-c.sy);if(!c.lstop){const tx=c.sx+(c.lx-c.sx)*e,ty=c.sy+(c.ly-c.sy)*e,want=Math.hypot(tx-m.X,ty-m.Y);if(mobSweep(m,tx,ty,m.head)<want*.99){c.lstop=1;c.lx=m.X;c.ly=m.Y}}   /* 被攔下：落地特效、震動、命中都改用實際停下的位置（Codex 審查第二輪） */   /* 12-14 Codex #3：飛撲每格沿路檢查（蓄力後才走進路徑的 NPC、野獸也會擋住），撞到就停在那裡落地 */
    
    c.lift=CL(Ld*.16,.25,.9)*4*u*(1-u);c.lp=(.5-u)*.5;   /* 12-14 撲擊走拋物線（原本貼著地面平移過去）：水平幾乎等速、高度照重力弧線，起跳抬頭、落地低頭 */
    if(!c.hitDone&&c.t>=M.at-1e-3){c.hitDone=true;const g=E(c.lx,c.ly,gridH(c.lx,c.ly)+.15);dust(g,4,.4,1.6,.7,0xb0a080,2.2,.5);if(Math.hypot(P.X-c.lx,P.Y-c.ly)<8)CB.shake=Math.max(CB.shake,.15*.12);if(Math.hypot(P.X-c.lx,P.Y-c.ly)<M.r+.35)mobHits(m,M);else c.miss=true}}
