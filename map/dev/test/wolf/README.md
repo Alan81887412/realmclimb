@@ -60,3 +60,9 @@ locomotion.mjs 的 gait 接收 r128、rig 與校正檔 clips。依碰撞實移�
 1. 在 prepModel 之後、舊 mixer 啟動之前，用 `wolfRig(THREE,g,{...meshClips,wolf_trot:combatClips.wolf_trot},g.children[0])` 一次建立 rig。新播放器接管該實例的 mixer、內層定位和接地，勿再同時執行舊播放與墊高。建議只對近景實例啟用，尚未驗證完整狼群的幀耗。
 2. `pounce(THREE,rig,m,mobSweep)` 以 play(move,distance) 開始，move 傳入本體對應的 MOVES 資料。以 step(dt) 驅動無重複推進的固定時步，外部控制朝向並在遊戲判定命中時呼叫 contact()，第一次 landed 時判定完再呼叫 finish()。讀取 recovery 決定何時離開。這一版只處理兩種普通攻擊，狂暴預備縮短應由呼叫端傳入實際 wind。
 3. 每次渲染執行 pose(heightAt)；預設按地圖 E(X,Y) 轉換到 (X−600,550−Y)，heightAt 的輸入是渲染世界 x、z，應映回可站面。攝影棚用 pose(flat,false)。中斷或結束呼叫 restore()，切回 gait 前重設步態。撲擊與追擊不可同時接管模型。此交付不變更遊戲入口與戰鬥原檔。
+
+### F　縮步幅與肘角
+
+執行 `python map/dev/test/wolf/compare.py elbow`（另需 numpy、matplotlib）。三欄共用甲的節奏和相位，第一欄取未修改的 Meshy 姿勢，後兩欄沿用 A 的 0.75 倍、87.1% 與 6.6 m/s。每輪 139 格、60 fps、四分之一速，重播三輪。地面格線每輪重置。這是單獨比較步幅的錄影，沒有 D 的地面鎖定。CSV 每輪等距取 480 點，肘內角為肩－肘－腕的三維夾角，180° 代表伸直。
+
+舊版在整個週期將腳趾往綁定姿勢的中心縮，連前伸的擺腿也被迫屈肘。新求解以肩胛下方為基準，支撐窗兩端各用 11.5% 週期淡入淡出。肩胛和上臂各最多轉 6.59°，腕部抵消，保留下臂局部旋轉。這是旋轉近似，不保證掌心行程精確等於輸入百分比。
