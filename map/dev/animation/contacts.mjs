@@ -1,0 +1,241 @@
+import { wrap, ease } from './timing.mjs'
+// 灰狼在原點、正向 +Z 的靜止姿勢建立一次。使用遊戲相同的 r128。
+export function wolfPads(T, root, skin) {
+  const V = T.Vector3
+  // 獨立測量蒙皮，r128 的 getX 等方法讀到的仍是原始整數。
+  const { skinIndex, skinWeight, position } = skin.geometry.attributes
+  const { bones, boneInverses } = skin.skeleton
+  const feet = ['frontToeL', 'frontToeR', 'rearToeL', 'rearToeR'].map((name) => {
+    const toe = root.getObjectByName(name),
+      wrist = toe.parent,
+      link = name.startsWith('rear') ? wrist.parent : wrist
+    return { name, toe, wrist, link, knee: link.parent, hip: link.parent.parent, probes: [], low: Infinity }
+  })
+  const point = new V()
+  function vertex(sample, out) {
+    out.setScalar(0)
+    for (const b of sample.weights) out.addScaledVector(point.copy(b.p).applyMatrix4(b.bone.matrixWorld), b.w)
+    return out
+  }
+  for (let i = 0; i < position.count; i++) {
+    const p = new V().fromBufferAttribute(position, i).applyMatrix4(skin.bindMatrix)
+    const weights = []
+    let sum = 0
+    for (let j = 0; j < 4; j++) {
+      const k = skinIndex.array[i * 4 + j],
+        w = skinWeight.array[i * 4 + j]
+      if (!w) continue
+      sum += w
+      weights.push({ bone: bones[k], p: p.clone().applyMatrix4(boneInverses[k]), w })
+    }
+    for (const b of weights) b.w /= sum
+    const sample = { weights, i }
+    const v = vertex(sample, new V())
+    if (v.y > -0.52) continue
+    const f = feet.find(
+      (f) => f.name.endsWith(v.x > 0 ? 'L' : 'R') && f.name.startsWith(v.z > 0 ? 'front' : 'rear'),
+    )
+    f.low = Math.min(f.low, v.y)
+    sample.bind = v
+    f.probes.push(sample)
+  }
+  for (const f of feet) {
+    f.probes = f.probes.filter((s) => s.bind.y < f.low + 0.045)
+    if (!f.probes.length) throw Error(f.name)
+    f.center = f.toe.getWorldPosition(new V()).z
+  }
+  const tmp = new V()
+  function bottom(f) {
+    let y = Infinity
+    for (const s of f.probes) y = Math.min(y, vertex(s, tmp).y)
+    return y
+  }
+  function minY() {
+    return Math.min(bottom(feet[0]), bottom(feet[1]), bottom(feet[2]), bottom(feet[3]))
+  }
+  return { feet, bottom, minY, vertex }
+}
+// 對應承重窗。邊界內逐漸加權，跨過週期末端不重設落點。
+// 校正檔的 floor 取全周期最低點。為保留彎膝餘裕，按片段減掉足底與根節點的基準差。
+export function padHeight(name, clip) {
+  const offset = name === 'M_wolf_run_fight_forward' ? 0.15 : name === 'M_wolf_walk_forward' ? 0.12 : 0.07
+  return clip.floor - offset
+}
+const flat = () => 0
+const unit = (x) => Math.max(-1, Math.min(1, x))
+export function contacts(T, rig) {
+  const V = T.Vector3,
+    Q = T.Quaternion
+  const v = new V(),
+    a = new V(),
+    b = new V(),
+    c = new V(),
+    dir = new V(),
+    pole = new V(),
+    elbow = new V(),
+    goal = new V()
+  const up = new V(0, 1, 0),
+    normal = new V(),
+    forward = new V()
+  const q = new Q(),
+    inv = new Q(),
+    turn = new Q(),
+    wristQ = new Q(),
+    toeQ = new Q(),
+    linkQ = new Q(),
+    plane = new Q()
+  const pos = (o, v) => v.setFromMatrixPosition(o.matrixWorld)
+  const world = (o, q) => o.getWorldQuaternion(q)
+  const states = rig.feet.map((f) => {
+    const chain = [...new Set([f.hip, f.knee, f.link, f.wrist, f.toe])]
+    const basis = f.probes.reduce((avg, s) => avg.add(s.bind), new V()).divideScalar(f.probes.length)
+    return {
+      f,
+      chain,
+      base: chain.map((b) => b.quaternion.clone()),
+      basis,
+      anchor: new V(),
+      p: new V(),
+      source: new V(),
+      active: false,
+      locked: false,
+      weight: 0,
+      drift: 0,
+    }
+  })
+  function orient(o, rotation) {
+    world(o.parent, inv).invert()
+    o.quaternion.multiplyQuaternions(inv, rotation)
+    o.updateMatrixWorld(true)
+  }
+  function point(o, from, to) {
+    turn.setFromUnitVectors(from.normalize(), to.normalize())
+    world(o, q).premultiply(turn)
+    orient(o, q)
+  }
+  // 只動旋轉。由來源的彎曲平面決定肘膝方向，不改骨長。
+  function solve(f, goal) {
+    pos(f.hip, a)
+    pos(f.knee, b)
+    pos(f.link, c)
+    const l = a.distanceTo(b),
+      m = b.distanceTo(c)
+    dir.subVectors(goal, a)
+    const d = Math.min(l + m - 0.00001, Math.max(Math.abs(l - m) + 0.00001, dir.length()))
+    dir.normalize()
+    pole.subVectors(b, a)
+    pole.addScaledVector(dir, -pole.dot(dir)).normalize()
+    const x = (l * l - m * m + d * d) / (2 * d)
+    elbow
+      .copy(dir)
+      .multiplyScalar(x)
+      .addScaledVector(pole, Math.sqrt(Math.max(0, l * l - x * x)))
+    point(f.hip, b.sub(a), v.copy(elbow))
+    point(f.knee, pos(f.link, c).sub(pos(f.knee, b)), dir.multiplyScalar(d).sub(elbow))
+    orient(f.link, linkQ)
+  }
+  // 同時量掌墊前後半部。高度按每個取樣點的局部地面求得。
+  function measure(s, height) {
+    const p = s.p.setScalar(0)
+    let low = Infinity,
+      front = 0,
+      rear = 0,
+      z1 = 0,
+      z2 = 0,
+      n = 0,
+      m = 0
+    for (const probe of s.f.probes) {
+      rig.vertex(probe, v)
+      p.add(v)
+      const y = v.y - height(v.x, v.z)
+      low = Math.min(low, y)
+      if (probe.bind.z >= s.basis.z) {
+        front += y
+        z1 += v.dot(forward)
+        n++
+      } else {
+        rear += y
+        z2 += v.dot(forward)
+        m++
+      }
+    }
+    p.divideScalar(n + m)
+    s.gap = low
+    s.pitch = (Math.atan2(front / n - rear / m, z1 / n - z2 / m) * 180) / Math.PI
+  }
+  function restore() {
+    for (const s of states)
+      if (s.active) {
+        for (let j = 0; j < s.chain.length; j++) s.chain[j].quaternion.copy(s.base[j])
+        s.active = false
+      }
+  }
+  function reset() {
+    restore()
+    for (const s of states) s.locked = s.releasing = false
+  }
+  // clip 來自逐腳校正。phase 為 [0,1)，stride 是目標與原始前後行程比。
+  function apply(clip, phase, stride = 1, height = flat, blend = 1) {
+    rig.root.updateMatrixWorld(true)
+    world(rig.root, q)
+    forward.set(0, 0, 1).applyQuaternion(q)
+    forward.y = 0
+    forward.normalize()
+    const yaw = Math.atan2(forward.x, forward.z)
+    for (const s of states) {
+      const f = s.f,
+        window = clip?.feet[f.name]
+      const d = window ? wrap(phase - window.start) : 0
+      const u = window ? d / window.duty : 0
+      const weight = blend * (window ? ease(Math.min(u, 1 - u) / 0.19) : 1)
+      const planted = weight > 0.999
+      s.weight = weight
+      s.active = true
+      for (let i = 0; i < s.chain.length; i++) s.base[i].copy(s.chain[i].quaternion)
+      measure(s, height)
+      s.source.copy(s.p)
+      const dz = v.subVectors(s.p, rig.root.position).dot(forward) - s.basis.z
+      s.source.addScaledVector(forward, (stride - 1) * dz)
+      if (!s.locked && (!s.releasing || u < 0.5 || !weight)) s.anchor.copy(s.source)
+      s.releasing = !!weight && u > 0.5
+      s.locked = planted
+      if (weight > 0) {
+        const px = s.source.x,
+          pz = s.source.z
+        normal
+          .set(
+            height(px - 0.05, pz) - height(px + 0.05, pz),
+            0.1,
+            height(px, pz - 0.05) - height(px, pz + 0.05),
+          )
+          .normalize()
+        plane.setFromAxisAngle(up, yaw).premultiply(turn.setFromUnitVectors(up, normal))
+        // 先解腕再算趾的局部角度，避免把父骨旋轉疊加兩次。
+        world(f.wrist, wristQ).slerp(plane, weight)
+        world(f.toe, toeQ).slerp(plane, weight)
+        orient(f.wrist, wristQ)
+        orient(f.toe, toeQ)
+      }
+      world(f.link, linkQ)
+      // 擺腿不因骨盆壓低而貼著地面前掃，離地高度仍由片段控制。
+      const swing =
+        window && d > window.duty ? Math.sin((Math.PI * (d - window.duty)) / (1 - window.duty)) : 0
+      const yTarget = Math.max(0.003 + 0.056 * swing * swing * blend, s.gap * (1 - weight))
+      s.source.lerp(s.anchor, weight)
+      for (let i = 0; i < 4; i++) {
+        measure(s, height)
+        v.set(s.source.x - s.p.x, yTarget - s.gap, s.source.z - s.p.z)
+        if (v.lengthSq() < 1e-9) break
+        goal.copy(pos(f.link, c)).add(v)
+        solve(f, goal)
+      }
+      measure(s, height)
+      s.drift = Math.hypot(s.anchor.x - s.p.x, s.anchor.z - s.p.z)
+      s.toePitch = weight
+        ? (Math.asin(unit(v.set(0, 0, 1).applyQuaternion(world(f.toe, q)).dot(normal))) * 180) / Math.PI
+        : 0
+    }
+    return states
+  }
+  return { apply, restore, reset, states }
+}

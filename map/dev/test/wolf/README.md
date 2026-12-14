@@ -26,3 +26,10 @@ python3 map/dev/test/wolf/record.py blind
 | 奔跑 | 12.915 | 45.87 |
 
 奔跑前左與後右的接觸速度尖峰很高，單腳中位數從 10.36 到 18.20 m/s。不存在一個可讓四腳同時穩定的純倍率。A 保留製作人指定的原始假設，後續改用實移與各腳接觸修正。mobstudio 對這四段讀校正檔，其他片段保留原估法。非循環跳躍、死亡和待機不以週期步速驅動。
+
+## C　遊戲接線與回歸
+
+- `node map/dev/test/wolf/timing.mjs` 檢查 30、60、90、120、144 Hz。timing.mjs 的 clock.advance 接受秒數與固定步回呼，回傳剩餘比例供渲染插值。單幀上限 0.25 秒。clipTime 以起始、命中、結束三點映射，crossed 在跨過事件時觸發一次。
+- `new Motion(m,mobSweep)` 直接傳入使用 X、Y 的遊戲物件和既有掃掠函式。move 接收位移增量，advance 接收上格與本格的累積進度、總長、朝向與 dt，受阻後鎖止至 reset。cycle 只使用實移，不能和原本的 step、貼近、突進重複相加。一次位移只呼叫一次 cycle。
+- 在模型位於原點、朝 +Z、靜止姿勢、縮放 1.52 時呼叫 `wolfPads(THREE,root,skin)`，把回傳值和 root 放入 rig，再建 `contacts(THREE,rig)`。每格先 restore、取樣動畫、設定世界位置及朝向，再 apply(clip,phase,stride,height,blend)。clip 是校正檔 clips 中的一筆，height(x,z) 回傳渲染世界的可站面高度，呼叫方需將座標轉回地圖及處理平台。碰撞後、繪圖前只做一次，此時不可再疊 mobSnap。切換、傳送或騰空前 reset，空中略過接地。此版本的骨鏈與高度基準限灰狼，宜限近景使用。
+- `python3 map/dev/test/wolf/record.py verify` 檢查四段各兩週期，每週期 240 相位，奔跑步幅 72%，其餘 100%。支撐前後各 19% 是接觸與蹬離漸變段，中間權重 >0.999 為承重期。檢查所有相位穿地、承重時四腳蒙皮前後半掌平均連線仰角和趾骨仰角 ≤8°、離地 <1 cm、相對同次承重首格的水平偏移 <2 cm。走路02／01 最大掌面仰角 7.24°／7.34°，漂移 2.77／5.85 mm。這些是平地單片段測試，不代表過渡段或轉向結果。

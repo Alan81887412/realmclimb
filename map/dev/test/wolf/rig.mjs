@@ -1,3 +1,4 @@
+import { wolfPads } from '../../animation/contacts.mjs'
 // 攝影棚使用正式版 r128、原始蒙皮與遊戲體長。+Z 是前方。
 const { Vector3: V, Quaternion: Q } = THREE
 const read = async (path) => {
@@ -29,57 +30,7 @@ export async function wolf() {
     a.clampWhenFinished = true
     actions[name] = a
   }
-  // 獨立測量蒙皮，r128 的 getX 等方法讀到的仍是原始整數。
-  const { skinIndex, skinWeight, position } = skin.geometry.attributes
-  const { bones, boneInverses } = skin.skeleton
-  const feet = ['frontToeL', 'frontToeR', 'rearToeL', 'rearToeR'].map((name) => {
-    const toe = root.getObjectByName(name),
-      wrist = toe.parent,
-      link = name.startsWith('rear') ? wrist.parent : wrist
-    return { name, toe, wrist, link, knee: link.parent, hip: link.parent.parent, probes: [], low: Infinity }
-  })
-  const point = new V()
-  function vertex(sample, out) {
-    out.setScalar(0)
-    for (const b of sample.weights) out.addScaledVector(point.copy(b.p).applyMatrix4(b.bone.matrixWorld), b.w)
-    return out
-  }
-  for (let i = 0; i < position.count; i++) {
-    const p = new V().fromBufferAttribute(position, i).applyMatrix4(skin.bindMatrix)
-    const weights = []
-    let sum = 0
-    for (let j = 0; j < 4; j++) {
-      const k = skinIndex.array[i * 4 + j],
-        w = skinWeight.array[i * 4 + j]
-      if (!w) continue
-      sum += w
-      weights.push({ bone: bones[k], p: p.clone().applyMatrix4(boneInverses[k]), w })
-    }
-    for (const b of weights) b.w /= sum
-    const sample = { weights, i }
-    const v = vertex(sample, new V())
-    if (v.y > -0.52) continue
-    const f = feet.find(
-      (f) => f.name.endsWith(v.x > 0 ? 'L' : 'R') && f.name.startsWith(v.z > 0 ? 'front' : 'rear'),
-    )
-    f.low = Math.min(f.low, v.y)
-    sample.bind = v
-    f.probes.push(sample)
-  }
-  for (const f of feet) {
-    f.probes = f.probes.filter((s) => s.bind.y < f.low + 0.045)
-    if (!f.probes.length) throw Error(f.name)
-    f.center = f.toe.getWorldPosition(new V()).z
-  }
-  const tmp = new V()
-  function bottom(f) {
-    let y = Infinity
-    for (const s of f.probes) y = Math.min(y, vertex(s, tmp).y)
-    return y
-  }
-  function minY() {
-    return Math.min(...feet.map(bottom))
-  }
+  const { feet, vertex, bottom, minY } = wolfPads(THREE, root, skin)
   let prev, other
   function sample(name, time, next, t2, alpha = 0) {
     const a = actions[name],

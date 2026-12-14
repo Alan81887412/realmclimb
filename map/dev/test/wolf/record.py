@@ -45,7 +45,13 @@ def film(page,mode,frames,output):
             '-filter_complex',graph,'-map','[out]','-c:v','libx264','-preset','veryfast',
             '-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',str(OUT/(output+'.mp4'))],check=True)
 if __name__=='__main__':
-    if sys.argv[1]=='measure':
+    if sys.argv[1]=='verify':
+        def check(p):
+            rows=p.evaluate('''async()=> (await import('./verify.mjs')).verify(rig)''')
+            for row in rows: print(row)
+            assert len(rows)==4 and all(r['pass'] for r in rows)
+        run(check)
+    elif sys.argv[1]=='measure':
         import json
         def measure(p):
             fine,coarse=p.evaluate('''async()=>{
