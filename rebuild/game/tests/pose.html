@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>雙視角步態檢查</title>
+<link rel="icon" href="data:," />
+<style>
+  body {
+    margin: 0;
+    background: #223145;
+    color: white;
+  }
+  canvas {
+    display: block;
+  }
+</style>
+<body>
+  <script type="module">
+    import * as T from '../vendor/engine.mjs'
+    import { hero } from '../hero.mjs'
+    import { step, dt, spawn } from '../motion.mjs'
+    const actor = await hero(),
+      p = spawn(574, 260)
+    const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+    r.setSize(640, 320)
+    document.body.append(r.domElement)
+    const scene = new T.Scene(),
+      light = new T.DirectionalLight(0xffe4c8, 2)
+    light.position.set(3, 6, 3)
+    scene.background = new T.Color(0x678296)
+    scene.add(actor.root, new T.HemisphereLight(0xffffff, 0xdfddd8, 1.7), light)
+    const grid = new T.GridHelper(80, 160, 0xffeeaa, 0xc6cacb)
+    grid.position.set(574, 6, -260)
+    scene.add(grid)
+    const camera = new T.OrthographicCamera(-1.55, 1.55, 1.55, -1.55, 0.1, 20)
+    let tick = 0
+    const pos = (b) => b.bone.getWorldPosition(new T.Vector3())
+    window.sample = () => {
+      for (let i = 0; i < 6; i++) {
+        const t = tick * dt
+        step(p, 0, t > 0.2 && t < 4.55 ? 1 : 0, t < 1.6, t > 3.65, tick === 324)
+        actor.pose(p, dt)
+        tick++
+      }
+      for (let i = 0; i < 2; i++) {
+        camera.position.set(p.x + (i ? 3 : -5), 7.65, -p.y - (i ? 4 : 0))
+        camera.lookAt(p.x, 7.36, -p.y)
+        r.setViewport(i * 320, 0, 320, 320)
+        r.setScissorTest(true)
+        r.setScissor(i * 320, 0, 320, 320)
+        r.render(scene, camera)
+      }
+      const angles = actor.legs.map((l) => {
+        const a = pos(l.upper),
+          b = pos(l.lower),
+          c = pos(l.ankle)
+        return (a.sub(b).angleTo(c.sub(b)) * 180) / Math.PI
+      })
+      const sole = new T.Box3().setFromObject(actor.root, true).min.y - p.h
+      return { angles, sole, image: r.domElement.toDataURL() }
+    }
+    if (!location.search) {
+      const report = document.createElement('pre')
+      document.body.append(report)
+      const timer = setInterval(() => {
+        const { angles, sole } = window.sample()
+        const warning = angles.some((a) => a < 40 || a > 180) || sole < 0 ? '　超界' : ''
+        report.textContent +=
+          '第 ' +
+          tick / 6 +
+          ' 格　左右膝內角 ' +
+          angles.map((a) => a.toFixed(1)).join(' / ') +
+          warning +
+          '°\n'
+        if (tick >= 600) clearInterval(timer)
+      }, 50)
+    }
+  </script>
+</body>

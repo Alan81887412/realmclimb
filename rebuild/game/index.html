@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>登界｜信落艾柏</title>
+  <link rel="icon" href="data:," />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #132731;
+      color: #fff8df;
+      overflow: hidden;
+      font:
+        15px system-ui,
+        sans-serif;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    aside,
+    header,
+    footer,
+    #load,
+    #debug {
+      position: fixed;
+      pointer-events: none;
+      text-shadow: 0 2px 4px #061b20;
+    }
+    header {
+      top: 0;
+      left: 0;
+      padding: 24px 60px 28px 32px;
+      background: linear-gradient(120deg, #102635ba, transparent 85%);
+      min-width: 300px;
+    }
+    small {
+      letter-spacing: 4px;
+      font-size: 12px;
+      color: #ffdd94;
+    }
+    h1 {
+      margin: 4px 0;
+      font: 600 24px serif;
+      letter-spacing: 4px;
+    }
+    aside {
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      width: 290px;
+      padding: 7px;
+      background: linear-gradient(90deg, transparent, #132938ad 30% 70%, transparent);
+    }
+    #bearing {
+      color: #ffe1a2;
+      letter-spacing: 3px;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    footer {
+      bottom: 0;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      padding: 50px 28px 22px;
+      background: linear-gradient(transparent, #091a26a6);
+      font-size: 13px;
+    }
+    kbd {
+      display: inline-block;
+      font: bold 12px system-ui;
+      padding: 3px 6px;
+      border: 1px solid #fff8;
+      border-radius: 4px;
+      background: #10263295;
+      margin: 0 4px 0 10px;
+    }
+    #track {
+      width: 155px;
+      background: #10212eaa;
+      margin-top: 6px;
+      height: 5px;
+    }
+    #bar {
+      height: 100%;
+      background: #90e6c2;
+    }
+    #load {
+      inset: 0;
+      display: grid;
+      place-content: center;
+      text-align: center;
+      background: radial-gradient(ellipse at center, #274653, #101f2d);
+      letter-spacing: 4px;
+      line-height: 2.6;
+    }
+    #debug {
+      right: 15px;
+      top: 15px;
+      white-space: pre;
+      background: #132534ae;
+      font: 13px monospace;
+    }
+    @media (max-width: 850px) {
+      footer {
+        padding: 30px 10px 12px;
+        font-size: 11px;
+      }
+      kbd {
+        margin: 2px;
+      }
+      header {
+        padding: 15px;
+      }
+      h1 {
+        font-size: 18px;
+      }
+    }
+  </style>
+  <body>
+    <header>
+      <small>第一幕　信落艾柏</small>
+      <h1 id="region">艾柏城</h1>
+    </header>
+    <aside>
+      <div id="bearing"></div>
+      <span id="poi"></span>
+    </aside>
+    <footer>
+      <div>
+        <span id="state"></span>
+        <div id="track"><div id="bar"></div></div>
+      </div>
+      <div>
+        <kbd>WASD</kbd>移動 <kbd>C</kbd>慢走 <kbd>Shift</kbd>衝刺 <kbd>空白</kbd>跳躍 <kbd>拖曳</kbd>轉向
+        <kbd>滾輪</kbd>遠近
+      </div>
+    </footer>
+    <div id="debug"></div>
+    <div id="load">
+      <small>REALMCLIMB</small>
+      <h1>信落艾柏</h1>
+      <span id="status">準備地形</span>
+    </div>
+    <script type="module" src="./main.mjs"></script>
+  </body>
+</html>
