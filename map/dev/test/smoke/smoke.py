@@ -1,8 +1,9 @@
 """正式地圖戰鬥冒煙測試。在儲存庫根目錄執行 python3 map/dev/test/smoke/smoke.py。
 需 Python Playwright、Chromium、npm install --no-save --no-package-lock three@0.128.0。
-亦可用 THREE 指向已安裝的 three 套件目錄。兩種模式都通過回傳 0，失敗回傳 1。
+亦可用 THREE 指向已安裝的 three 套件目錄。指定模式全通過回傳 0，失敗回傳 1。
 每格固定 1/30 秒，報告為手動 frame 的實際耗時，含介面更新，不含 WebGL 繪製。
 """
+import argparse
 import os
 import sys
 import threading
@@ -36,9 +37,39 @@ def scripts():
     }
 
 
-def check(browser, url, files, old):
+def female_preview():
+    """只在測試回應模擬 heroSet 接線。正式版接好後，改用 --female 直接驗收。"""
+    html = (ROOT / 'map/index.html').read_text(encoding='utf-8')
+    changes = [
+        ('async function loadHero(){try{',
+         """let parseFemale;
+async function loadHero(){try{
+ const [mod, male, female] = await Promise.all([import('./dev/animation/hero_retarget.mjs'),
+   loadJSON('cc/base_m.json'), loadJSON('cc/base_f.json')]);
+ parseFemale = mod.femaleMeshyParser(THREE, male, female);"""),
+        ("if(MHJ&&RT&&CCH.api.S.sex==='m'&&!/oldmh/.test(location.search)){",
+         """if(MHJ&&RT&&!/oldmh/.test(location.search)){
+ const female=CCH.api.S.sex==='f';"""),
+        ('const c=THREE.AnimationClip.parse(MHJ[n]);',
+         'const c=female?parseFemale(MHJ[n]):THREE.AnimationClip.parse(MHJ[n]);'),
+        ('for(const t of c.tracks)if(/Hips\\.position$/.test(t.name))for(let i=0;i<t.values.length;i++)t.values[i]*=f;',
+         'if(!female)for(const t of c.tracks)if(t.name==="mixamorigHips.position")for(let i=0;i<t.values.length;i++)t.values[i]*=f;'),
+    ]
+    for before, after in changes:
+        if html.count(before) != 1:
+            raise RuntimeError('測試接線位置已變更，正式接入後請用 --female')
+        html = html.replace(before, after)
+    return html
+
+
+def check(browser, url, files, old, female, preview):
     errors = []
     page = browser.new_page(viewport={'width': 640, 'height': 360})
+    if female:
+        page.add_init_script("localStorage.setItem('rc_look', btoa(JSON.stringify({sex:'f'})))")
+    if preview:
+        html = female_preview()
+        page.route(url, lambda r: r.fulfill(body=html, content_type='text/html; charset=utf-8'))
     page.on('pageerror', lambda e: errors.append(e.stack or str(e)))
 
     def console(message):
@@ -63,7 +94,9 @@ def check(browser, url, files, old):
           // 目前最後載入的物種是岩羊。
           return d.heroActs?.Idle && d.MOBS.some(m => m.sp === 'ibex')
         }""", polling=100, timeout=120000)
-        result = page.evaluate(TEST, old)
+        if female:
+            page.evaluate(VERIFY_FEMALE)
+        result = page.evaluate(TEST, {'old': old, 'female': female})
         print('動作通過', ' → '.join(result['seen']))
         print('近景灰狼', result['near'], '隻，各模式累計格數（三隻合計）', result['modes'], result['moves'])
         for label, key in [('全程', 'all'), ('圍攻', 'wolves')]:
@@ -81,6 +114,12 @@ def check(browser, url, files, old):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--female-preview', action='store_true', help='女性 Meshy，僅在本機回應模擬接線')
+    mode.add_argument('--female', action='store_true', help='女性 Meshy，直接驗收正式頁面')
+    args = parser.parse_args()
+    female = args.female or args.female_preview
     files = scripts()
     for path in files.values():
         if not path.is_file():
@@ -91,10 +130,11 @@ def main():
         browser = pw.chromium.launch(executable_path=which('chromium'), args=['--enable-unsafe-swiftshader'])
         url = f'http://127.0.0.1:{server.server_port}/map/index.html?go&q=low'
         failed = False
-        for old in (False, True):
-            print('舊片段' if old else 'Meshy', flush=True)
+        for old in ([False] if female else [False, True]):
+            label = '女性 Meshy' if female else ('舊片段' if old else 'Meshy')
+            print(label, '（測試接線）' if args.female_preview else '', flush=True)
             try:
-                check(browser, url, files, old)
+                check(browser, url, files, old, female, args.female_preview)
             except Exception as error:
                 print(error, file=sys.stderr)
                 failed = True
@@ -103,7 +143,27 @@ def main():
         return int(failed)
 
 
-TEST = r"""old => {
+# 同名片段可能仍套用男性旋轉，或在 heroSet 又把髖位移乘了一次。直接比對播放器資料。
+VERIFY_FEMALE = """async () => {
+  const [mod, male, female, clips] = await Promise.all([
+    import('./dev/animation/hero_retarget.mjs'),
+    ...['cc/base_m.json','cc/base_f.json','c/hero_meshy.json'].map(path => fetch(path).then(r => r.json()))
+  ])
+  const parse = mod.femaleMeshyParser(THREE, male, female)
+  for (const [name, raw] of Object.entries(clips)) {
+    const clip = window.__dbg.heroActs[name]?.getClip()
+    if (!clip) throw Error('缺少女性片段 ' + name)
+    for (const track of parse(raw).tracks) {
+      const v = clip.tracks.find(t => t.name === track.name)?.values
+      if (!v || v.length !== track.values.length ||
+          !v.every((x,i) => Math.abs(x - track.values[i]) < 1e-6))
+        throw Error('女性軌道不符 ' + name + ' ' + track.name)
+    }
+  }
+}"""
+
+
+TEST = r"""({old, female}) => {
   const d = window.__dbg, {CB, M1H, keys, heroActs, P} = d
   const times = [], seen = [], wolves = d.MOBS.filter(m => m.sp === 'wolf').slice(0, 3)
   const check = (ok, label) => {
@@ -111,7 +171,7 @@ TEST = r"""old => {
       '，體力=' + CB.st.toFixed(1) + '，位置=' + [P.X,P.Y].map(Math.round))
   }
   check(THREE.REVISION === '128', 'three 版本錯誤')
-  check(d.CCH?.api.S.sex === 'm' && d.heroRoot === d.CCH.root(), '未載入創角男性')
+  check(d.CCH?.api.S.sex === (female ? 'f' : 'm') && d.heroRoot === d.CCH.root(), '創角身體不符')
   check(!!heroActs.MH_A1 === !old, 'Meshy 開關失效')
   check(wolves.length === 3 && wolves.every(m => m.cb && m.rig), '灰狼未就緒')
   const press = d.cbPress
