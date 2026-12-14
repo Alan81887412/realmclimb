@@ -610,11 +610,14 @@ export function solveLegTg(rig, key, tg) {
 
 // ---- 烤成 three.js AnimationClip（遊戲直接播放）
 export function bakeClip(rig, G, plan, fps = 30, pre = 'ibex') {
-  const n = Math.round(G.T * fps), names = Object.keys(rig.B);
+  const n = Math.max(1, Math.round(G.T * fps)), names = Object.keys(rig.B);
   const times = [], tracks = {};
   for (const nm of names) tracks[nm] = { q: [], p: [] };
   for (let i = 0; i <= n; i++) {
-    applyPose(rig, G, plan, i / n); times.push(i / fps);
+    const t = i === n ? G.T : i * G.T / n;
+    // 步態循環的末格沿用起始相位。
+    applyPose(rig, G, plan, i === n ? 0 : t / G.T);
+    times.push(t);
     for (const nm of names) { const b = rig.B[nm]; tracks[nm].q.push(...b.quaternion.toArray()); tracks[nm].p.push(...b.position.toArray()); }
   }
   const kt = [];
@@ -622,6 +625,8 @@ export function bakeClip(rig, G, plan, fps = 30, pre = 'ibex') {
     kt.push(new THREE.QuaternionKeyframeTrack(nm + '.quaternion', times, tracks[nm].q));
     if (nm === 'root') kt.push(new THREE.VectorKeyframeTrack(nm + '.position', times, tracks[nm].p));
   }
+  // three.js 預設轉成單精度，保留原始時間才能精確對齊片段長度。
+  for (const track of kt) track.times = new Float64Array(times);
   return new THREE.AnimationClip(pre + '_' + G.name, G.T, kt);
 }
 

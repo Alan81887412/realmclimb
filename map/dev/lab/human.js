@@ -108,11 +108,31 @@ export class Human {
   }
   dq(n) { return this.B[n].getWorldQuaternion(new Q()).multiply(this.WQ[n].clone().invert()); }      // 該骨相對綁定的世界旋轉
   axisB(n, ax) { return ax.clone().applyQuaternion(this.dq(n)); }
-  run(SC) { const fps = 30, n = Math.round(SC.dur * fps), fr = []; let x = 0, z = 0, psi = 0;
-    for (let i = 0; i <= n; i++) { const t = i / fps, P = SC.at(t, this); if (i) { const v = SC.v ? SC.v(t) : 0; psi += (SC.w ? SC.w(t) : 0) / fps; x += Math.sin(psi) * v / fps; z += Math.cos(psi) * v / fps; }
-      fr.push({ ...P, t, x, z, psi, lift: 0 }); } return fr; }
+  run(SC) {
+    const n = Math.max(1, Math.round(SC.dur * 30)), dt = SC.dur / n, fr = [];
+    let x = 0, z = 0, psi = 0;
+    for (let i = 0; i <= n; i++) {
+      const t = i === n ? SC.dur : i * SC.dur / n, P = SC.at(t, this);
+      if (i) {
+        const v = SC.v ? SC.v(t) : 0;
+        psi += (SC.w ? SC.w(t) : 0) * dt;
+        x += Math.sin(psi) * v * dt;
+        z += Math.cos(psi) * v * dt;
+      }
+      fr.push({ ...P, t, x, z, psi, lift: 0 });
+    }
+    if (SC.loop !== undefined) fr.loop = SC.loop;
+    return fr;
+  }
   bake(frames, name) { const names = Object.keys(this.B), tr = {}, times = []; for (const n of names) tr[n] = { q: [], p: [] };
-    frames.forEach((fr, i) => { this.pose(fr); times.push(i / 30); for (const n of names) { tr[n].q.push(...this.B[n].quaternion.toArray()); tr[n].p.push(...this.B[n].position.toArray()); } });
+    // 現有的人形片段用名稱區分循環，另允許片段明確指定。
+    const loop = frames.loop ?? /(^|_)Idle$|^(Walking_|Running_|Blocking$|2H_Melee_Attack_Spinning$)/.test(name);
+    frames.forEach((fr, i) => {
+      this.pose(loop && i === frames.length - 1 ? frames[0] : fr);
+      times.push(fr.t);
+      for (const n of names) { tr[n].q.push(...this.B[n].quaternion.toArray()); tr[n].p.push(...this.B[n].position.toArray()); } });
     const kt = []; for (const n of names) { const bn = this.B[n].name; kt.push(new THREE.QuaternionKeyframeTrack(bn + '.quaternion', times, tr[n].q)); if (n === 'Hips') kt.push(new THREE.VectorKeyframeTrack(bn + '.position', times, tr[n].p)); }
-    return new THREE.AnimationClip(name, (frames.length - 1) / 30, kt); }
+    // 保留雙精度時間，避免末格因單精度捨入而偏離片段長度。
+    for (const track of kt) track.times = new Float64Array(times);
+    return new THREE.AnimationClip(name, times[times.length - 1], kt); }
 }
