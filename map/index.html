@@ -1765,7 +1765,7 @@ function instM(tpl,list){const bb=tpl.userData.bb;const meshes=[];tpl.traverse(o
  const M4=new THREE.Matrix4(),q=new THREE.Quaternion(),S=new THREE.Vector3(),Pp=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0),sp=new THREE.Sphere(),bs=new THREE.Box3();
  for(const me of meshes){if(!me.geometry.boundingSphere)me.geometry.computeBoundingSphere();
   for(const c of cells.values()){const g=new THREE.BufferGeometry();g.index=me.geometry.index;g.attributes=me.geometry.attributes;g.groups=me.geometry.groups;g.drawRange=me.geometry.drawRange;
-   const im=new THREE.InstancedMesh(g,me.material,c.length);im.castShadow=im.receiveShadow=true;bs.makeEmpty();
+   const im=new THREE.InstancedMesh(g,me.material,c.length);im.castShadow=im.receiveShadow=true;im.frustumCulled=true;bs.makeEmpty();   /* r128 的 InstancedMesh 建構時預設不裁切，要明確打開（Codex #49） */
    c.forEach((p,i)=>{q.setFromAxisAngle(UP,p.rot||0);S.set(p.s,p.sy??p.s,p.s);Pp.copy(E(p.X,p.Y,p.y));M4.compose(Pp,q,S).multiply(off).multiply(me.matrixWorld);im.setMatrixAt(i,M4);
     sp.copy(me.geometry.boundingSphere).applyMatrix4(M4);bs.expandByPoint(sp.center.clone().addScalar(sp.radius));bs.expandByPoint(sp.center.addScalar(-sp.radius))});
    g.boundingSphere=bs.getBoundingSphere(new THREE.Sphere());g.boundingBox=bs.clone();scene.add(im)}}}
@@ -2049,8 +2049,8 @@ async function wallModels(){try{
    現在每段只在「主鏡頭看得到」或「會投影到主角附近的陰影範圍」時才送；鏡頭轉向或移動才重排，避免每格重算。外觀不變。 */
 const WLD2=new THREE.Vector3(),WLF=new THREE.Frustum(),WLM=new THREE.Matrix4(),WLT=new THREE.Matrix4(),WLS=new THREE.Sphere(),WLD=new THREE.Vector3(),WLX=new THREE.Vector3(),WLY=new THREE.Vector3(),WLV=new THREE.Vector3(),WLUP=new THREE.Vector3(0,1,0),WLC=[0,0,0];
 function wallLOD(force){const c=camera.position,CX=c.x+600,CY=550-c.z;camera.getWorldDirection(WLD);let fr=false;
- for(const W of[WALLM,TOWERM,...BRM]){if(!W)continue;const L=W.last;if(!force&&L&&Math.hypot(CX-L[0],CY-L[1])<2&&WLD.x*L[2]+WLD.y*L[3]+WLD.z*L[4]>.9985&&Math.abs(sun.target.position.x-L[5])+Math.abs(sun.target.position.z-L[6])<2)continue;
-  if(!W.last)W.last=[0,0,0,0,0,0,0];W.last[0]=CX;W.last[1]=CY;W.last[2]=WLD.x;W.last[3]=WLD.y;W.last[4]=WLD.z;W.last[5]=sun.target.position.x;W.last[6]=sun.target.position.z;
+ for(const W of[WALLM,TOWERM,...BRM]){if(!W)continue;const L=W.last;if(!force&&L&&Math.hypot(CX-L[0],CY-L[1])<2&&WLD.x*L[2]+WLD.y*L[3]+WLD.z*L[4]>.9985&&Math.abs(sun.target.position.x-L[5])+Math.abs(sun.target.position.z-L[6])<2&&camera.projectionMatrix.elements[0]===L[7]&&camera.projectionMatrix.elements[5]===L[8])continue;   /* 視窗改大小、轉向手機時投影會變（Codex #49） */
+  if(!W.last)W.last=[0,0,0,0,0,0,0,0,0];W.last[7]=camera.projectionMatrix.elements[0];W.last[8]=camera.projectionMatrix.elements[5];W.last[0]=CX;W.last[1]=CY;W.last[2]=WLD.x;W.last[3]=WLD.y;W.last[4]=WLD.z;W.last[5]=sun.target.position.x;W.last[6]=sun.target.position.z;
   if(!fr){fr=true;camera.updateMatrixWorld();WLF.setFromProjectionMatrix(WLM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
    WLY.copy(SUNDIR).normalize();WLX.crossVectors(WLUP,WLY).normalize();WLV.crossVectors(WLY,WLX)}
   const g0=W.ims[0].geometry;if(!g0.boundingSphere)g0.computeBoundingSphere();const sc=sun.shadow.camera,tp=sun.target.position;
