@@ -376,7 +376,7 @@ function mobHalf(m){return Math.max(0,(m.spec.len||1)*.4-.35)}   // 頭尾檢查
 function mobSepR(a,b){return (a.r+b.r)*.6}
 function mobSupport(x,y,m,cur){return walkTop(x,y,cur!==undefined?cur:(m&&m.y!==undefined?m.y:gridH(x,y))+.05)}
 function mobFree(x,y,m,h,cur){const hh=h===undefined?(m?m.head:0):h,fx=Math.sin(hh),fy=Math.cos(hh),half=m?mobHalf(m):0;
- const sy=mobSupport(x,y,m,cur),y0=m&&m.y!==undefined&&cur===undefined?m.y:sy;if(sy-y0>STEP)return false;   // 一步最多踏上 0.6 m（同主角）
+ const sy=mobSupport(x,y,m,cur),y0=m&&cur===undefined?mobSupport(m.X,m.Y,m):sy;if(sy-y0>STEP)return false;   // 一步最多踏上 0.6 m（同主角）
  for(const k of MOBPTS){const px=x+fx*half*k,py=y+fy*half*k;if(blocked(px,py,sy,true))return false}
  if(m)for(const o of MOBS){if(o===m||!o.g.visible||(o.cb&&o.cb.st==='dead'))continue;const dx=x-o.X,dy=y-o.Y;if(dx*dx+dy*dy<mobSepR(m,o)**2&&(m.X-o.X)**2+(m.Y-o.Y)**2>=dx*dx+dy*dy)return false}   // 不能更靠近另一隻（已經重疊時允許分開）
  return true}
@@ -473,7 +473,7 @@ function cbHeroFx(dt){// 主角閃紅（被打）、蓄滿／反擊窗口發金�
 // 12-14 Codex #4：分開的目標距離和 mobFree 用同一個 mobSepR；兩隻完全同位置時用固定方向；mobFree 已允許「拉開距離」的移動，不會互相卡死
 const SEPA=[];function mobSep(){SEPA.length=0;for(const m of MOBS)if(m.cb&&m.cb.agg&&m.cb.st!=='dead')SEPA.push(m);const A=SEPA;
  for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++){const a=A[i],b=A[j];let dx=b.X-a.X,dy=b.Y-a.Y,d=Math.hypot(dx,dy);const r=mobSepR(a,b);if(d>=r)continue;
-  if(d<1e-3){dx=Math.sin(i*2.4);dy=Math.cos(i*2.4);d=1}else{dx/=d;dy/=d}const k=(r-Math.min(d,r))*.5;
+  if(d<1e-3){dx=Math.sin(i*2.4);dy=Math.cos(i*2.4);d=0}else{dx/=d;dy/=d}const k=(r-Math.min(d,r))*.5;
   if(!(a.cb.lift>.3))mobSweep(a,a.X-dx*k,a.Y-dy*k);if(!(b.cb.lift>.3))mobSweep(b,b.X+dx*k,b.Y+dy*k)}}
 function cbUpdate(dt,gdt){mobSep();PACK_T-=gdt;stepLockFx(dt);stepProj(gdt);stepBuffs(gdt);stepVig(dt);stepPunch(dt);stepSparks(dt);stepFlash(dt);stepNums(dt);stepRings(dt);stepFx2(gdt);stepSpears(dt);stepHud();stepSkBar();cbHeroFx(dt);
  const A=CB.atk?CB.atk.A:null,t=CB.atk?CB.atk.t:0;trailPush((!!A&&A.fx!=='p'&&t>=(A.fx==='s'?.04:A.hit-.07)&&t<=A.hit+(A.fx==='s'?.14:.1))||!!CB.trailOn,CB.cast?CB.cast.S.col:A&&(A.heavy||CB.counter>0?0xffd27a:0xdff6ff),gdt);
