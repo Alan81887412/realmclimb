@@ -935,13 +935,35 @@ const SPAWN=[['boar',330,150,3,40],['boar',250,330,2,30],['deer',480,420,3,40],[
 function prepModel(gltf,spec){const root=gltf.scene;root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
  const bb=new THREE.Box3().setFromObject(root);const sz=bb.getSize(new THREE.Vector3());const k=spec.hgt?spec.hgt/sz.y:spec.len/Math.max(sz.x,sz.z);
  const g=new THREE.Group();root.position.y=-bb.min.y;g.add(root);g.scale.setScalar(k);return{g,k}}
-async function loadCreatures(){for(const sp of Object.keys(SPEC)){try{const spec=SPEC[sp];const[clipJ]=await Promise.all([loadJSON('c/'+sp+'.json')]);
+// 12-14 灰狼新動作：Meshy 動作片段＋Astra 的接地與撲擊模組（map/dev/animation/），只接管近景（WOLF_NEAR 公尺內）的灰狼，遠景維持舊播放；網址加 ?oldwolf 可關掉比較
+let WOLFMOD=null;const WOLF_NEAR=35;
+async function wolfModInit(){if(/oldwolf/.test(location.search))return;try{const[R,L,Pn,ms,sup]=await Promise.all([import('./dev/animation/wolf_rig.mjs'),import('./dev/animation/locomotion.mjs'),import('./dev/animation/pounce.mjs'),loadJSON('c/wolf_meshy.json'),loadJSON('c/wolf_support.json')]);WOLFMOD={R,L,Pn,ms,sup:sup.clips}}catch(e){console.log('wolf anim fail',e.message)}}
+function wolfRigMake(g,cbx){const model=g.children[0],off=model.position.y;const r=WOLFMOD.R.wolfRig(THREE,g,Object.assign({},cbx||{},WOLFMOD.ms),model);model.position.y=off;r.off=off;r.on=false;
+ r.gait=WOLFMOD.L.gait(THREE,r,WOLFMOD.sup);r.px_=null;r.prox={X:0,Y:0,head:0};r.pn=WOLFMOD.Pn.pounce(THREE,r,r.prox,()=>{});r.mode=null;r.os=null;r.oh={};return r}
+const PNCLIP={wolf_bite:1,wolf_leap:1};
+function wolfDrive(m,dt,dP){const r=m.rig;if(!r)return;const model=m.g.children[0];
+ if(!(dP<WOLF_NEAR&&m.g.visible)){if(r.on){r.on=false;model.position.y=r.off;if(r.mode==='pn')r.pn.restore();r.gait.reset();for(const k in r.actions)r.actions[k].stop();r.mode=null}return}
+ if(!r.on){r.on=true;model.position.y=0;r.gait.reset();r.mode=null;r.px_=null}
+ const c=m.cb,ha=(x,z)=>walkTop(x+600,550-z,m.y+.6),gy=m.y-(c&&c.sink||0);
+ let dist=r.px_===null?0:Math.hypot(m.X-r.px_,m.Y-r.py_);r.px_=m.X;r.py_=m.Y;if(dist>3){dist=0;r.gait.reset()}   /* 傳送、重生：不當成一格跑了好幾公尺 */
+ const M=c&&c.mv&&c.moves[c.mv],atk=c&&M&&PNCLIP[c.mv]&&(c.st==='wind'||c.st==='strike'||c.st==='recover');
+ if(atk){if(r.mode!=='pn'||(c.st==='wind'&&r.pst!=='wind')){r.gait.reset();r.pn.play(Object.assign({},M,{wind:c.wind}),M.shape==='leap'?Math.hypot(c.lx-m.X,c.ly-m.Y):M.dash);r.mode='pn';r.hit=false;r.fin=false}
+  r.pn.step(dt);if(!r.hit&&c.hitDone&&!c.miss&&!c.dodged){r.hit=true;r.pn.contact()}if(!r.fin&&c.st==='recover'){r.fin=true;r.pn.finish()}
+  r.prox.X=m.X;r.prox.Y=m.Y;r.prox.head=Math.PI-m.g.rotation.y;r.pn.pose(ha);r.pst=c.st;return}   /* 位置、碰撞、命中都照遊戲；撲擊模組只負責姿勢與貼地（拋物線高度和遊戲的 c.lift 同一條公式） */
+ if(r.mode==='pn'){r.pn.restore();r.mode=null}r.pst=c&&c.st;
+ const la=m.la,one=c&&la&&la.once&&!PNCLIP[la.n]&&r.actions[la.n]&&c.st!=='chase'&&c.st!=='roam';
+ if(one){if(!r.os||r.os.la!==la){r.os={n:la.n,la,t:la.off||0,from:r.last||'M_wolf_idle',ft:r.lt||0,a:0};r.gait.reset()}const o=r.os;o.t=Math.min(o.t+dt*(la.ts||1),r.duration(o.n)-1e-3);o.a=Math.min(1,o.a+dt/.12);
+  r.sample(o.from,o.ft,o.n,o.t,o.a);const dead=c.st==='dead';let off;if(dead&&r.oh[o.n]!==undefined)off=r.oh[o.n];else{m.g.position.y=0;m.g.updateMatrixWorld(true);off=-r.minY();if(dead&&o.t>.05)r.oh[o.n]=off}
+  m.g.position.y=gy+off;m.g.updateMatrixWorld(true);return}   /* 受擊、啃咬、死亡等單次動作：沿用舊片段，從上一個姿勢 0.12 秒淡入 */
+ r.os=null;r.gait.update(dt,dist,gy+(c&&c.lift||0),ha,!!(c&&c.agg));r.last=r.gait.name;r.lt=r.actions[r.last]?r.actions[r.last].time:0}
+
+async function loadCreatures(){await wolfModInit();for(const sp of Object.keys(SPEC)){try{const spec=SPEC[sp];const[clipJ]=await Promise.all([loadJSON('c/'+sp+'.json')]);
   const cbx=spec.cbx?await loadJSON('c/'+spec.cbx+'.json').catch(()=>null):null,cbClips=cbx?Object.values(cbx).map(j=>THREE.AnimationClip.parse(j)):[];   // 12-13 戰鬥動作（同一物種共用一份）
-  const base=await loadGLB('g/'+sp+'.json');for(const s of SPAWN.filter(s=>s[0]===sp))for(let i=0;i<s[3];i++){const gl={scene:THREE.SkeletonUtils.clone(base.scene)};const{g,k}=prepModel(gl,spec);scene.add(g);
+  const base=await loadGLB('g/'+sp+'.json');for(const s of SPAWN.filter(s=>s[0]===sp))for(let i=0;i<s[3];i++){const gl={scene:THREE.SkeletonUtils.clone(base.scene)};const{g,k}=prepModel(gl,spec);const rig=sp==='wolf'&&WOLFMOD?wolfRigMake(g,cbx):null;scene.add(g);
    const mix=new THREE.AnimationMixer(g.children[0]);const acts={};for(const c of spec.clips)if(clipJ[c])acts[c]=mix.clipAction(THREE.AnimationClip.parse(clipJ[c]));
    for(const c of cbClips)acts[c.name]=mix.clipAction(c);const idle=acts[spec.clips[0]];if(idle){idle.play();idle.time=Math.random()*idle.getClip().duration}
    const X=s[1]+(Math.random()-.5)*s[4],Y=s[2]+(Math.random()-.5)*s[4];
-   MOBS.push({g,mix,acts,spec,sp,X,Y,y:gridH(X,Y),hx:s[1],hy:s[2],rad:s[4],head:Math.random()*6.28,st:'idle',t:2+Math.random()*5,v:spec.v*k,r:Math.max(.4,(spec.len||1)*.3),o:true});if(MOBCB[sp])mobInit(MOBS[MOBS.length-1])}}catch(e){console.log('creature fail',sp,e.message)}}}
+   MOBS.push({g,mix,acts,spec,sp,X,Y,y:gridH(X,Y),hx:s[1],hy:s[2],rad:s[4],head:Math.random()*6.28,st:'idle',t:2+Math.random()*5,v:spec.v*k,r:Math.max(.4,(spec.len||1)*.3),o:true,rig});if(MOBCB[sp])mobInit(MOBS[MOBS.length-1])}}catch(e){console.log('creature fail',sp,e.message)}}}
 // ===== COMBAT BEGIN =====
 // 12-13 戰鬥手感 v2：規則與數值一律照遊戲本體（night/game 的 js/core.js、js/game.js），這裡只做「看起來、聽起來、手感」。
 //   照搬的設定：MOVESET['1h']（輕三連、蓄力重劈、輕接重的踢擊／迴旋斬、衝刺躍斬、翻滾後翻身斬、後撤後突進刺）、COMBO_WIN、CHARGE、
@@ -1302,7 +1324,7 @@ function mobInit(m){const C=MOBCB[m.sp];if(!C||m.cb)return;m.cb={...C,st:'roam',
  m.cb.mats=[...mats].filter(x=>x.emissive);m.cb.em0=m.cb.mats.map(x=>x.emissive.clone());
  m.cb.tel={};for(const k in C.moves){const M=C.moves[k];m.cb.tel[k]=M.shape==='line'?makeTel2('line',M.dash*M.strike+C.body,M.w):M.shape==='leap'||M.shape==='circle'?makeTel2('leap',M.r+(M.shape==='circle'?C.body*.5:0)):makeTel('arc',M.r+C.body*.5,M.arc*2*180/Math.PI)}}
 // off：片段開頭的準備時間（動作實驗室烤的招式片段，預備是從 0.1–0.2 秒才開始），從那裡開始播才會跟招式時間對上
-function mobAnim(m,name,fd=.12,once=false,ts=1,off=0){const a=m.acts[name];if(!a)return;for(const k in m.acts)if(m.acts[k]!==a&&m.acts[k].isRunning())m.acts[k].fadeOut(fd);a.reset();a.time=off;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.timeScale=ts;a.fadeIn(fd).play();m.cb.anim=name}
+function mobAnim(m,name,fd=.12,once=false,ts=1,off=0){const a=m.acts[name];if(!a)return;for(const k in m.acts)if(m.acts[k]!==a&&m.acts[k].isRunning())m.acts[k].fadeOut(fd);a.reset();a.time=off;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.timeScale=ts;a.fadeIn(fd).play();m.cb.anim=name;m.la={n:name,once,ts,off}}   /* 12-14 m.la：給灰狼新播放器知道現在該播哪個單次動作 */
 function hideTel(m){for(const k in m.cb.tel)m.cb.tel[k].visible=false}
 function freePack(m){if(PACK===m){PACK=null;PACK_T=AI.packGap}}
 function mobStagger(m,dur){const c=m.cb;if(c.st==='dead')return;c.lift=0;c.lp=0;m.v1=0;c.st='stag';c.t=0;c.stagD=dur;c.immune=dur+.9;hideTel(m);freePack(m);mobAnim(m,dur>=.35?c.hitH:c.hitL,.05,true,dur>=.35?Math.max(.8,1.8/(dur+.4)):1.4,dur>=.35?(c.hitHoff||0):0)}
@@ -1390,7 +1412,7 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;const dx=P.X-m.X,dy=P.Y-m.Y
  if(c.st==='chase'){if(m===PACK&&PACK.cb.st==='chase')PACK=null;
   const mine=!PACK&&PACK_T<=0;
   if(mine&&c.cd<=0){const k=chooseMove(m,d);if(k){const M=c.moves[k];PACK=m;c.mv=k;c.st='wind';c.t=0;c.hitDone=false;m.head=face;mobAnim(m,M.clip,.1,true,enr?1/.72:1,M.off||0);
-    c.wind=M.wind*(enr?.72:1);if(M.shape==='leap'){const L=mobReach(m.X,m.Y,face,Math.min(M.max,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L}placeTel(m,k);c.tel[k].material.uniforms.uF.value=0;c.tel[k].material.uniforms.uA.value=0;sfx('growl',.45);return true}}
+    c.wind=Math.max(.4,M.wind*(enr?.72:1));   /* 12-14 共同決議：敵人預備時間（含狂暴）下限 0.4 秒 */if(M.shape==='leap'){const L=mobReach(m.X,m.Y,face,Math.min(M.max,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L}placeTel(m,k);c.tel[k].material.uniforms.uF.value=0;c.tel[k].material.uniforms.uA.value=0;sfx('growl',.45);return true}}
   if(mine||PACK===m){c.orbitDir=c.orbitDir||(Math.random()<.5?1:-1);const want=2.2;if(d>want+.3)mobMoveTo(m,dt,P.X,P.Y,c.speed*(d>AI.far?AI.rush:1)*(d<5?.6:1));else{mobAccel(m,dt,0);if(m.v1<1)m.head+=CL(ang(face-m.head),-dt*5,dt*5)}locoAnim(m)}
   else{const R=c.orbit+.0,a=Math.atan2(m.X-P.X,m.Y-P.Y)+(c.orbitDir||1)*dt*.5,tx=P.X+Math.sin(a)*R,ty=P.Y+Math.cos(a)*R;const far=Math.hypot(tx-m.X,ty-m.Y)>2;
    mobMoveTo(m,dt,tx,ty,far?c.speed*.8:2.4,far?7:4);if((m.v1||0)<.6)m.head+=CL(ang(face-m.head),-dt*3,dt*3);locoAnim(m)}   /* 繞圈：身體朝前進方向走弧線（不再盯著主角橫著滑），停下來才轉頭看主角 */
@@ -1641,7 +1663,7 @@ function stepHud(){hpI.style.width=(100*CB.hp/D.maxHp)+'%';hpB.textContent=Math.
  hud.classList.toggle('on',inCombat()||CB.hp<D.maxHp||CB.st<D.maxSt)}
 // ===== COMBAT END =====
 
-function stepMobs(dt){for(const m of MOBS){const dP=Math.hypot(m.X-P.X,m.Y-P.Y);m.g.visible=dP<170;if(dP<100)m.mix.update(dt);const h0=m.head;
+function stepMobs(dt){for(const m of MOBS){const dP=Math.hypot(m.X-P.X,m.Y-P.Y);m.g.visible=dP<170;if(dP<100&&!(m.rig&&m.rig.on))m.mix.update(dt);const h0=m.head;
  if(dP<100&&(m.uT=(m.uT||0)-dt)<=0){m.uT=1;mobUnstick(m)}   // 12-14 每秒檢查一次：卡在障礙物裡（出生、重生、被推進去）就挪到空地
  if(!(m.cb&&cbMob(m,dt))){m.t-=dt;   // 12-13：170 m 外不畫、100 m 外不算動作（原本 28 隻全圖都畫、都算）
  if(m.st==='idle'&&m.t<=0){for(let tr=0;tr<6;tr++){const a=Math.random()*6.28,d=5+Math.random()*m.rad;const tx=m.hx+Math.cos(a)*d*.8,ty=m.hy+Math.sin(a)*d*.8;const dep=waterAt(tx,ty)-gridH(tx,ty);if(dep>(m.sp==='heron'||m.sp==='croc'?.5:0)||slopeAt(tx,ty)>.6)continue;m.tx=tx;m.ty=ty;m.st='walk';m.t=30;fade(m,m.spec.clips[1]);break}if(m.st==='idle')m.t=2}
@@ -1651,7 +1673,7 @@ function stepMobs(dt){for(const m of MOBS){const dP=Math.hypot(m.X-P.X,m.Y-P.Y);
   if(d<1||m.t<=0){m.v1=0;m.st='idle';m.t=3+Math.random()*7;fade(m,m.spec.clips[0])}}}
  if(dP<100&&m.head!==h0&&!mobFree(m.X,m.Y,m,m.head)&&(mobFree(m.X,m.Y,m,h0)||mobClipN(m.X,m.Y,m,m.head)>mobClipN(m.X,m.Y,m,h0)))m.head=h0;   /* 12-14 原地轉身也要檢查：身體很長，貼牆轉頭會把頭尾甩進牆裡（全生物測試抓到灰狼、野豬穿模） */
  const g=mobSupport(m.X,m.Y,m),ws=waterAt(m.X,m.Y);m.y=ws-g>.6&&m.sp!=='croc'&&m.sp!=='heron'?ws-.4:g;   /* 12-14 Codex #5：擺放高度和碰撞檢查用同一個可站面（walkTop），站上平台時身體不會卡在平台裡 */
- m.g.position.copy(E(m.X,m.Y,m.y-(m.cb&&m.cb.sink||0)+(m.cb&&m.cb.lift||0)));m.g.rotation.y=Math.atan2(Math.sin(m.head),-Math.cos(m.head))*-1+Math.PI;if(dP<100){mobPose(m,dt);mobVel(m,dt)}}}
+ m.g.position.copy(E(m.X,m.Y,m.y-(m.cb&&m.cb.sink||0)+(m.cb&&m.cb.lift||0)));m.g.rotation.y=Math.atan2(Math.sin(m.head),-Math.cos(m.head))*-1+Math.PI;if(dP<100){mobPose(m,dt);mobVel(m,dt)}if(m.rig)wolfDrive(m,dt,dP)}}
 function fade(m,name){const to=m.acts[name];if(!to)return;for(const k in m.acts)if(m.acts[k]!==to)m.acts[k].fadeOut(.35);to.reset().fadeIn(.35).play()}
 
 
