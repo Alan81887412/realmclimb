@@ -949,7 +949,7 @@ function wolfDrive(m,dt,dP){const r=m.rig;if(!r)return;const model=m.g.children[
  const M=c&&c.mv&&c.moves[c.mv],atk=c&&M&&PNCLIP[c.mv]&&(c.st==='wind'||c.st==='strike'||c.st==='recover');
  if(atk){if(r.mode!=='pn'||(c.st==='wind'&&r.pst!=='wind')){r.gait.reset();r.pn.play(Object.assign({},M,{wind:c.wind}),M.shape==='leap'?Math.hypot(c.lx-m.X,c.ly-m.Y):M.dash);r.mode='pn';r.hit=false;r.fin=false}
   r.pn.step(dt);if(!r.hit&&c.hitDone&&!c.miss&&!c.dodged){r.hit=true;r.pn.contact()}if(!r.fin&&c.st==='recover'){r.fin=true;r.pn.finish()}
-  r.prox.X=m.X;r.prox.Y=m.Y;r.prox.head=Math.PI-m.g.rotation.y;r.pn.pose(ha);r.pst=c.st;return}   /* 位置、碰撞、命中都照遊戲；撲擊模組只負責姿勢與貼地（拋物線高度和遊戲的 c.lift 同一條公式） */
+  r.prox.X=m.X;r.prox.Y=m.Y;r.prox.head=m.head;r.pn.pose(ha);r.pst=c.st;return}   /* 位置、碰撞、命中都照遊戲；撲擊模組只負責姿勢與貼地（拋物線高度和遊戲的 c.lift 同一條公式） */
  if(r.mode==='pn'){r.pn.restore();r.mode=null}r.pst=c&&c.st;
  const la=m.la,one=c&&la&&la.once&&!PNCLIP[la.n]&&r.actions[la.n]&&c.st!=='chase'&&c.st!=='roam';
  if(one){if(!r.os||r.os.la!==la){r.os={n:la.n,la,t:la.off||0,from:r.last||'M_wolf_idle',ft:r.lt||0,a:0};r.gait.reset()}const o=r.os;o.t=Math.min(o.t+dt*(la.ts||1),r.duration(o.n)-1e-3);o.a=Math.min(1,o.a+dt/.12);
@@ -1673,7 +1673,7 @@ function stepMobs(dt){for(const m of MOBS){const dP=Math.hypot(m.X-P.X,m.Y-P.Y);
   if(d<1||m.t<=0){m.v1=0;m.st='idle';m.t=3+Math.random()*7;fade(m,m.spec.clips[0])}}}
  if(dP<100&&m.head!==h0&&!mobFree(m.X,m.Y,m,m.head)&&(mobFree(m.X,m.Y,m,h0)||mobClipN(m.X,m.Y,m,m.head)>mobClipN(m.X,m.Y,m,h0)))m.head=h0;   /* 12-14 原地轉身也要檢查：身體很長，貼牆轉頭會把頭尾甩進牆裡（全生物測試抓到灰狼、野豬穿模） */
  const g=mobSupport(m.X,m.Y,m),ws=waterAt(m.X,m.Y);m.y=ws-g>.6&&m.sp!=='croc'&&m.sp!=='heron'?ws-.4:g;   /* 12-14 Codex #5：擺放高度和碰撞檢查用同一個可站面（walkTop），站上平台時身體不會卡在平台裡 */
- m.g.position.copy(E(m.X,m.Y,m.y-(m.cb&&m.cb.sink||0)+(m.cb&&m.cb.lift||0)));m.g.rotation.y=Math.atan2(Math.sin(m.head),-Math.cos(m.head))*-1+Math.PI;if(dP<100){mobPose(m,dt);mobVel(m,dt)}if(m.rig)wolfDrive(m,dt,dP)}}
+ m.g.position.copy(E(m.X,m.Y,m.y-(m.cb&&m.cb.sink||0)+(m.cb&&m.cb.lift||0)));m.g.rotation.y=Math.PI-m.head;   /* 12-14 Codex 審查 PR#10：模型前方是局部 +Z，移動方向是 (sin h, −cos h)，原式等於 h 會南北鏡像（全部野獸都有），改成 π−h */if(dP<100){mobPose(m,dt);mobVel(m,dt)}if(m.rig)wolfDrive(m,dt,dP)}}
 function fade(m,name){const to=m.acts[name];if(!to)return;for(const k in m.acts)if(m.acts[k]!==to)m.acts[k].fadeOut(.35);to.reset().fadeIn(.35).play()}
 
 
