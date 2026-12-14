@@ -1,3 +1,4 @@
+import { turnSteps } from './mob_turn.mjs'
 import { mobGround } from './mob_ground.mjs'
 import { headClearance } from './mob_head.mjs'
 import { clamp, wrap, ease } from './timing.mjs'
@@ -57,6 +58,7 @@ export function mobMotion(T, r, model, species) {
   }
   const clips = r.species.clips
   const contact = meshContacts(T, r)
+  const turn = turnSteps(boar)
   const pos = (o, v) => v.setFromMatrixPosition(o.matrixWorld)
   const states = feet.map((f) => ({
     f,
@@ -64,6 +66,8 @@ export function mobMotion(T, r, model, species) {
     early: false,
     anchor: new V(),
     tilt: new Q(),
+    startX: 0,
+    startZ: 0,
     raw: new V(),
     upper: f.hip.position.clone(),
     phase: 0,
@@ -83,6 +87,7 @@ export function mobMotion(T, r, model, species) {
     time = 0
   function reset() {
     terrain.reset()
+    turn.reset()
     restore()
     for (const a in r.actions) r.actions[a].stop()
     for (let i = 0; i < source.length; i++) {
@@ -111,13 +116,15 @@ export function mobMotion(T, r, model, species) {
       hit = M ? M.wind + (M.at || 0) : 0
     const flight = (jump || low) && u > 0 && u < 1
     const drive = charge ? ease((t - M.wind + 0.16) / 0.16) * ease((end + 0.18 - t) / 0.18) : 0
+    // 只讀外層實際轉角。後蹬保留原姿，飛撲離地與衝鋒啟動後交回原有擺腿。
+    turn.advance(root.rotation.y, dt, M ? u < 0 && !kick && !drive : speed < 0.55)
     const run = M ? drive : gallop(speed),
-      moving = M ? drive : ease(speed / 0.78)
+      moving = M ? drive : turn.active ? 0 : ease(speed / 0.78)
     const hz = cadence(boar, speed)
     time += dt
     if (!M) phase = wrap(phase + dt * hz)
     const p = charge ? wrap(3 * clamp(u) + 0.32) : phase
-    const stride = M ? ((M.dash || 0) * drive) / 3 : speed / hz
+    const stride = M ? ((M.dash || 0) * drive) / 3 : turn.active ? 0 : speed / hz
     const dx = root.position.x,
       dz = root.position.z,
       h = root.rotation.y,
@@ -344,7 +351,9 @@ export function mobMotion(T, r, model, species) {
         }
       }
       if (boar) angle += 0.025
-      const dz1 = z1 - center
+      target.set(x, (boar ? 0.003 : 0.007) + up + lift, z1)
+      lock = turn.foot(st, i, target, lock, dx, dz, cs, sn)
+      const dz1 = target.z - center
       f.hip.position.copy(st.upper)
       f.hip.quaternion.identity()
       f.knee.quaternion.identity()
@@ -356,7 +365,6 @@ export function mobMotion(T, r, model, species) {
       if (!boar && !f.front && !M) link = angle * 0.42 - limit(dz1 * 2.33, 0.88)
       if (!boar && f.front && swipe) link = angle
 
-      target.set(x, (boar ? 0.003 : 0.007) + up + lift, z1)
       contact(st, target, angle, link, lock, dx, dz, cs, sn, ha ? terrain : null)
     }
     root.position.copy(world)
