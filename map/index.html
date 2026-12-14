@@ -533,7 +533,7 @@ const MCOFF=[[.28,0],[-.28,0],[0,.28],[0,-.28]];   // 12-14 Codex #12：常數�
 function blocked(X,Y,y,noMob){for(const w of WALKERS)if(Math.hypot(X-w.X,Y-w.Y)<.45+PR&&y<w.y+1.5)return true;const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL));if(a)for(const c of a){if(c.mesh){if(mcolBlocks(c,X,Y,y))return true;for(const[ox,oy]of MCOFF)if(mcolBlocks(c,X+ox,Y+oy,y))return true;continue}if(c.tree){if(treeHit(c,X,Y,y))return true;continue}if(y>=c.top-.3||(c.bot!==undefined&&y+1.7<c.bot))continue;
   if(c.circle){if(Math.hypot(X-c.x,Y-c.y)<c.r+PR)return true}else{const dx=X-c.x,dy=Y-c.y,u=dx*c.c+dy*c.s,v=-dx*c.s+dy*c.c;if(Math.abs(u)<c.hl+PR&&Math.abs(v)<c.hw+PR)return true}}
  if(!noMob)for(const m of MOBS)if(m.o&&Math.hypot(X-m.X,Y-m.Y)<m.r+PR&&y<m.y+m.r)return true;return false}
-function walkNear(X,Y,R){return{pl:PLAZA.filter(q=>(X-q.x)**2+(Y-q.y)**2<(q.r+R)**2),wk:WALK.filter(w=>{const dx=X-w.x,dy=Y-w.y,u=dx*w.c+dy*w.s,v=-dx*w.s+dy*w.c;return Math.abs(u)<=w.hl+R&&Math.abs(v)<=w.hw+R})}}   /* 12-14 灰狼近景每格查數百次地面高度：先挑出半徑 R 內的廣場與步道，結果與 walkTop 完全相同（Codex PR#10：不可量化快取） */
+function walkNear(X,Y,R,o={pl:[],wk:[]}){o.pl.length=0;o.wk.length=0;for(const q of PLAZA)if((X-q.x)**2+(Y-q.y)**2<(q.r+R)**2)o.pl.push(q);for(const w of WALK){const dx=X-w.x,dy=Y-w.y,u=dx*w.c+dy*w.s,v=-dx*w.s+dy*w.c;if(Math.abs(u)<=w.hl+R&&Math.abs(v)<=w.hw+R)o.wk.push(w)}return o}   /* 傳入 o 重複使用陣列，每格不新建（AGENTS.md） */   /* 12-14 灰狼近景每格查數百次地面高度：先挑出半徑 R 內的廣場與步道，結果與 walkTop 完全相同（Codex PR#10：不可量化快取） */
 function walkTop(X,Y,cur,nb){let g=gridH(X,Y);for(const q of nb?nb.pl:PLAZA)if((X-q.x)**2+(Y-q.y)**2<q.r*q.r)g+=.06;const ca=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL));if(ca)for(const c of ca)if(c.mesh)g=mcolTop(c,X,Y,cur,g);for(const w of nb?nb.wk:WALK){const dx=X-w.x,dy=Y-w.y;const u=dx*w.c+dy*w.s,v=-dx*w.s+dy*w.c;if(Math.abs(u)<=w.hl&&Math.abs(v)<=w.hw){const top=w.ta===undefined?w.top:L(w.ta,w.tb,(u+w.hl)/(2*w.hl));if(top>g&&cur>=top-1.0)g=top}}return g}
 
 // ===================== 物件 =====================
@@ -945,7 +945,7 @@ const PNCLIP={wolf_bite:1,wolf_leap:1};
 function wolfDrive(m,dt,dP){const r=m.rig;if(!r)return;const model=m.g.children[0];
  if(!(dP<WOLF_NEAR&&m.g.visible)){if(r.on){r.on=false;model.position.y=r.off;if(r.mode==='pn')r.pn.restore();r.gait.reset();for(const k in r.actions)r.actions[k].stop();r.mode=null}return}
  if(!r.on){r.on=true;model.position.y=0;r.gait.reset();r.mode=null;r.px_=null}
- const c=m.cb,NB=walkNear(m.X,m.Y,2.5),ha=(x,z)=>walkTop(x+600,550-z,m.y+.6,NB),gy=m.y-(c&&c.sink||0);
+ r.my=m.y;const c=m.cb,NB=walkNear(m.X,m.Y,2.5,r.nb||(r.nb={pl:[],wk:[]})),ha=r.ha||(r.ha=(x,z)=>walkTop(x+600,550-z,r.my+.6,r.nb)),gy=m.y-(c&&c.sink||0);
  let dist=r.px_===null?0:Math.hypot(m.X-r.px_,m.Y-r.py_);r.px_=m.X;r.py_=m.Y;if(dist>3){dist=0;r.gait.reset()}   /* 傳送、重生：不當成一格跑了好幾公尺 */
  const M=c&&c.mv&&c.moves[c.mv],atk=c&&M&&PNCLIP[c.mv]&&(c.st==='wind'||c.st==='strike'||c.st==='recover');
  if(atk){if(r.mode!=='pn'||(c.st==='wind'&&r.pst!=='wind')){r.gait.reset();r.pn.play(Object.assign({},M,{wind:c.wind}),M.shape==='leap'?Math.hypot(c.lx-m.X,c.ly-m.Y):M.dash);r.mode='pn';r.hit=false;r.fin=false}
