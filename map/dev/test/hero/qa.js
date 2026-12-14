@@ -226,6 +226,8 @@ window.qa = async () => {
   hero.traverse((o) => {
     if (o.material?.map) o.material.map.anisotropy = 1
   })
+  const contactModule = window.qaOriginal ? null : await import('./dev/animation/hero_contact.mjs')
+  const contacts = contactModule?.heroContacts(T, hero, heroRoot, sex)
   const dt = 1 / 60,
     old = new Float32Array(verts.array.length)
   const pose = bones.map((b) => b.quaternion.clone()),
@@ -241,6 +243,7 @@ window.qa = async () => {
     heroMix.update(dt)
     gripTick()
     ccTick(dt)
+    contacts?.update(dt, name, hero.position.y === 0)
     const y = skinPose(),
       [cut, arm] = collisions()
     const soles = feet.map((ids) => {
@@ -323,6 +326,7 @@ window.qa = async () => {
       y: hero.position.y,
       yaw: hero.rotation.y,
       hip: hip.position.clone(),
+      modelPosition: heroRoot.position.clone(),
       q: bones.map((o) => o.quaternion.clone()),
       at,
     }
@@ -330,6 +334,7 @@ window.qa = async () => {
     prev = snap
   }
   function group(k) {
+    contacts?.reset()
     title = k
     logs[k] = []
     movies[k] = []
@@ -366,7 +371,7 @@ window.qa = async () => {
     const d = short ? a.chain : a.dur
     const ease = (t) => 1 - (1 - Math.min(1, t / a.hit)) ** 2
     velocity += a.step
-    hHold(a.clip, 0, /^MH_[ABC][23]$/.test(a.clip) ? 0.04 : 0.07)
+    hHold(a.clip, 0, /^MH_[ABC][23]$/.test(a.clip) ? 0.08 : 0.07)
     seq(d, (t) => {
       hero.position.z += (a.lunge || 0) * (ease(t) - ease(t - dt))
       hero.rotation.y = a.spin ? -a.spin * Math.PI * 2 * SS(0, a.hit + (a.dur - a.hit) * 0.35, t) : 0
@@ -400,7 +405,9 @@ window.qa = async () => {
     ]) {
       const turn = n === 'MH_WALK' && hero.position.z > 5
       seq(d, (t) => {
+        const previous = heroActs[heroCur]
         heroPlay(n, 1)
+        if (sex === 'f') contactModule?.matchPhase(previous, heroActs[n])
         if (turn) hero.rotation.y = Math.PI * SS(0, 0.68, t)
         hero.position.x += Math.sin(hero.rotation.y) * v * dt
         hero.position.z += Math.cos(hero.rotation.y) * v * dt
@@ -503,6 +510,7 @@ window.qa = async () => {
     hero.position.set(f.x, f.y, f.z + (alt ? f.follow : 0))
     hero.rotation.y = f.yaw
     hip.position.copy(f.hip)
+    heroRoot.position.copy(f.modelPosition)
     bones.forEach((b, j) => b.quaternion.copy(f.q[j]))
     hero.updateMatrixWorld(true)
     ccTick(dt)
