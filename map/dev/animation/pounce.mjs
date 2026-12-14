@@ -1,23 +1,58 @@
 import { contacts } from './contacts.mjs'
 import { Motion, leapProgress, leapHeight } from './root_motion.mjs'
 import { clamp, ease, crossed } from './timing.mjs'
-const idle = 'M_wolf_idle',
-  bite = 'M_leopard_skill_feipu',
-  start = 'M_wolf_jump_start',
-  loop = 'M_wolf_jump_loop',
-  end = 'M_wolf_jump_end'
+import { bone, wolf } from './species.mjs'
+
+// 動作表獨立於步態校正。頸鏈及待機沿用 rig.species，局部根骨用模型單位，外層高度用公尺。
+export const wolfPounce = {
+  bite: 'M_leopard_skill_feipu',
+  start: 'M_wolf_jump_start',
+  loop: 'M_wolf_jump_loop',
+  end: 'M_wolf_jump_end',
+  jaw: ['jaw_01', 'jaw'],
+  root: 'root',
+  y: 0.115,
+  z: 0.064,
+  height: 0.77,
+  press: 0.04,
+  arc: 0.57,
+  wrec: 0.3,
+}
+export const lynxPounce = {
+  bite: 'L_leopard_skill_feipu',
+  start: 'L_leopard_jump_start',
+  loop: 'L_leopard_jump_loop',
+  end: 'L_leopard_jump_end',
+  jaw: ['jaw_01', 'jaw'],
+  root: 'root',
+  y: 0.04,
+  z: -0.23447,
+  height: 0.39,
+  press: 0.03,
+  arc: 0.16,
+  wrec: 0.1,
+  // 掌面偏移為公尺，蹬伸與落地修正為局部根骨單位。
+  timing: {
+    foreOffset: -0.045,
+    padLift: 0.0025,
+    extension: 0.3,
+    impact: 0.075,
+    // 以下為原片時間（秒）。起跳前先完成蹲伏，落掌後保留吸震段。
+    takeoff: 0.39,
+    biteLand: 0.56,
+    jumpLand: 0.39,
+  },
+}
 // 每次起手以 play 啟動。水平位移只有 sweep 能寫入。命中交給遊戲，接觸結果決定合口與落空。
-export function pounce(T, rig, actor, sweep) {
+export function pounce(T, rig, actor, sweep, config = rig.species?.pounce ?? wolfPounce) {
   const pads = contacts(T, rig),
     motion = new Motion(actor, sweep)
-  const bone = (n) => rig.root.getObjectByName(n)
-  const root = bone('root'),
-    neck = bone('neck1'),
-    throat = bone('neck2'),
-    head = bone('head'),
-    jaw = bone('jaw_01'),
-    chin = bone('jaw')
-  const parts = [neck, throat, head, jaw, chin],
+  const species = rig.species ?? wolf
+  const { idle } = species.clips
+  const { bite, start, loop, end, timing } = config
+  const root = bone(rig.root, config.root)
+  const parts = [...species.neck, ...config.jaw].map((name) => bone(rig.root, name))
+  const [neck, throat, head, jaw, chin] = parts,
     saved = parts.map(() => new T.Quaternion()),
     base = new T.Vector3()
   let M,
@@ -27,6 +62,7 @@ export function pounce(T, rig, actor, sweep) {
     hitTime,
     miss,
     edited = false,
+    planted = false,
     landed = false
   const progress = (time) => (line ? clamp(time / M.strike) : leapProgress(time / M.strike))
   function restore() {
@@ -45,7 +81,7 @@ export function pounce(T, rig, actor, sweep) {
     length = line ? M.dash : Math.max(M.min, Math.min(M.max, distance))
     t = -M.wind
     hitTime = null
-    miss = landed = false
+    planted = miss = landed = false
   }
   function contact() {
     if (hitTime === null) hitTime = t
@@ -58,6 +94,7 @@ export function pounce(T, rig, actor, sweep) {
       motion.advance(progress(prev), progress(t), length, actor.head, dt)
       if (crossed(prev, t + 1e-10, M.strike)) {
         landed = true
+        planted = false
         t = Math.max(t, M.strike)
       }
     } else if (miss && t - M.strike < 0.6) {
@@ -66,9 +103,41 @@ export function pounce(T, rig, actor, sweep) {
       motion.move(Math.sin(actor.head) * d, Math.cos(actor.head) * d, dt, actor.head)
     }
   }
+  // 以出招進度對齊兩次交疊。落掌固定在 u=1，收招依實際長度播放剩餘原片。
+  function timedSample(u, recovery) {
+    if (t < 0) {
+      const w = (t + M.wind) / M.wind
+      rig.sample(idle, t + M.wind, line ? bite : start, line ? 0 : timing.takeoff * w, ease(w))
+    } else if (recovery >= 0) {
+      const clip = line ? bite : end
+      const land = line ? timing.biteLand : timing.jumpLand
+      const v = clamp(recovery / M.recover)
+      rig.sample(clip, land + (rig.duration(clip) - land) * v, idle, recovery, ease((v - 0.45) / 0.55))
+    } else if (line) {
+      rig.sample(bite, timing.biteLand * u)
+    } else {
+      const loopTime = clamp((u - 0.18) / 0.48) * rig.duration(loop)
+      if (u < 0.44) {
+        const a = timing.takeoff
+        rig.sample(
+          start,
+          a + (rig.duration(start) - a) * clamp(u / 0.44),
+          loop,
+          loopTime,
+          ease((u - 0.18) / 0.26),
+        )
+      } else {
+        rig.sample(loop, loopTime, end, (timing.jumpLand * (u - 0.44)) / 0.56, ease((u - 0.44) / 0.22))
+      }
+    }
+  }
   function sample() {
     const u = clamp(t / M.strike),
       recovery = t - M.strike
+    if (timing) {
+      timedSample(u, recovery)
+      return u
+    }
     const launch = line ? bite : start
     if (t < 0) {
       const w = ease((t + M.wind) / M.wind)
@@ -98,6 +167,33 @@ export function pounce(T, rig, actor, sweep) {
     }
     return u
   }
+  const stance =
+    timing &&
+    pads.states.map((s) => {
+      const p = s.basis.clone()
+      if (s.f.front) p.z += timing.foreOffset
+      return p
+    })
+  let ground, clearance
+  const airFloor = (x, z) => ground(x, z) + clearance
+  // 低撲原片落地時兩前腳前後相距半公尺，直接鎖住會超出肘部可達距離。
+  // 空中逐漸收至可承重的落點。撲空滑行時跟隨碰撞後實移，煞停後再鎖世界座標。
+  function timedPads(u, recovery, heightAt, h) {
+    const air = t > 0 && !landed
+    const sliding = miss && recovery < 0.6
+    if (air || sliding || !planted) {
+      for (let i = 0; i < pads.states.length; i++) {
+        const s = pads.states[i]
+        s.anchor.copy(stance[i]).applyQuaternion(rig.root.quaternion).add(rig.root.position)
+        s.locked = true
+      }
+      planted = !air && !sliding
+    }
+    ground = heightAt
+    clearance = timing.padLift + Math.min(0.055, h * 0.3)
+    const weight = air ? 1 - ease(u / 0.18) + ease((u - 0.7) / 0.3) : 1
+    pads.apply(null, 0, 1, airFloor, weight)
+  }
   // 正式地圖使用 E(X,Y) 的座標轉換。攝影棚令 X、Y 直接映射到 x、z。
   function pose(heightAt, mapSpace = true) {
     restore()
@@ -108,11 +204,17 @@ export function pounce(T, rig, actor, sweep) {
     const recovery = Math.max(0, t - M.strike)
     const load = t < 0 ? ease((t + M.wind) / M.wind) : 1 - ease(u / 0.3)
     const airborne = t > 0 && t < M.strike
-    const settle = ease(recovery / 0.15)
+    const settle = ease(recovery / (timing ? M.recover : 0.15))
     // 去掉素材位移，保留四肢、胸背及落地吸震。只有一條垂直飛行曲線。
     const influence = t < 0 ? ease((t + M.wind) / M.wind) : 1 - settle
-    root.position.z = 0.064
-    root.position.y += influence * (0.115 - root.position.y)
+    root.position.z = config.z
+    root.position.y += influence * (config.y - root.position.y)
+    if (timing) {
+      // 蹬伸與落地屈肘只改局部身姿，外層仍由遊戲的單一拋物線定位。
+      const landing = ease((u - 0.8) / 0.2)
+      root.position.y +=
+        timing.extension * ease(u / 0.35) * (1 - landing) + timing.impact * landing * (1 - settle)
+    }
     const closing = hitTime ?? (line ? 0.72 * M.strike : M.strike)
     const gape = ease((t + 0.12) / 0.19) * (1 - ease((t - closing + 0.065) / 0.08))
     const nod = ease((t - closing + 0.105) / 0.11) * (1 - ease((t - closing) / 0.22))
@@ -126,10 +228,11 @@ export function pounce(T, rig, actor, sweep) {
     const x = mapSpace ? actor.X - 600 : actor.X,
       z = mapSpace ? 550 - actor.Y : actor.Y
     const floor = heightAt(x, z)
-    const h = line ? 0.57 * 4 * u * (1 - u) : leapHeight(u, length)
+    const h = line ? config.arc * 4 * u * (1 - u) : leapHeight(u, length)
     rig.root.rotation.set(0, mapSpace ? Math.PI - actor.head : actor.head, 0)
-    rig.root.position.set(x, floor + 0.77 - 0.04 * load + h, z)
+    rig.root.position.set(x, floor + config.height - config.press * load + h, z)
     rig.root.updateMatrixWorld(true)
+    if (timing) return timedPads(u, recovery, heightAt, h)
     if (airborne) {
       pads.reset()
       rig.root.position.y += Math.max(0, 0.003 + Math.min(0.055, h * 0.3) - rig.minY() + floor)
@@ -158,7 +261,7 @@ export function pounce(T, rig, actor, sweep) {
       return hitTime !== null
     },
     get recovery() {
-      return M.recover + (miss ? 0.3 : 0)
+      return M.recover + (miss ? (M.wrec ?? config.wrec) : 0)
     },
     finish() {
       miss = hitTime === null
