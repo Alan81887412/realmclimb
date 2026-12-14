@@ -1,7 +1,8 @@
+import { wolf } from './species.mjs'
 import { wolfPads } from './contacts.mjs'
-// 接管新建立、位於原點且尚未播放舊動作的灰狼。外層負責渲染比例與場景定位。
+// 接管新建立、位於原點且尚未播放舊動作的四足模型。外層負責渲染比例與場景定位。
 // map 的 prepModel 會先墊高內層；本播放器自行根據掌面定高，不能重複墊高。
-export function wolfRig(THREE, root, clips, model = root) {
+export function wolfRig(THREE, root, clips, model = root, species = wolf) {
   if (model !== root) model.position.y = 0
   root.updateMatrixWorld(true)
   const skin = model.getObjectByProperty('isSkinnedMesh', true)
@@ -14,7 +15,7 @@ export function wolfRig(THREE, root, clips, model = root) {
     a.clampWhenFinished = true
     actions[name] = a
   }
-  const { feet, vertex, bottom, minY } = wolfPads(THREE, root, skin)
+  const { feet, vertex, bottom, minY } = wolfPads(THREE, root, skin, species)
   let prev, other
   function sample(name, time, next, t2, alpha = 0) {
     const a = actions[name],
@@ -35,6 +36,7 @@ export function wolfRig(THREE, root, clips, model = root) {
     root.updateMatrixWorld(true)
   }
   return {
+    species,
     root,
     skin,
     feet,

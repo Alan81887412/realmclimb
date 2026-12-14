@@ -1,16 +1,22 @@
+import { wolf, bone } from './species.mjs'
 import { foreleg } from './foreleg.mjs'
 import { wrap, ease } from './timing.mjs'
-// 灰狼在原點、正向 +Z 的靜止姿勢建立一次。使用遊戲相同的 r128。
-export function wolfPads(T, root, skin) {
+// 四足模型在原點、正向 +Z 的靜止姿勢建立一次。使用遊戲相同的 r128。
+export function wolfPads(T, root, skin, species = wolf) {
+  const { pads } = species
   const V = T.Vector3
   // 獨立測量蒙皮，r128 的 getX 等方法讀到的仍是原始整數。
   const { skinIndex, skinWeight, position } = skin.geometry.attributes
   const { bones, boneInverses } = skin.skeleton
-  const feet = ['frontToeL', 'frontToeR', 'rearToeL', 'rearToeR'].map((name) => {
-    const toe = root.getObjectByName(name),
-      wrist = toe.parent,
-      link = name.startsWith('rear') ? wrist.parent : wrist
-    return { name, toe, wrist, link, knee: link.parent, hip: link.parent.parent, probes: [], low: Infinity }
+  const feet = ['frontLeft', 'frontRight', 'rearLeft', 'rearRight'].map((role, i) => {
+    const spec = species.feet[role],
+      front = i < 2
+    const toe = bone(root, spec.toe)
+    const wrist = spec.wrist ? bone(root, spec.wrist) : toe.parent
+    const link = spec.link ? bone(root, spec.link) : front ? wrist : wrist.parent
+    const knee = spec.knee ? bone(root, spec.knee) : link.parent
+    const hip = spec.hip ? bone(root, spec.hip) : knee.parent
+    return { name: spec.toe, front, toe, wrist, link, knee, hip, probes: [], low: Infinity }
   })
   const point = new V()
   function vertex(sample, out) {
@@ -32,16 +38,14 @@ export function wolfPads(T, root, skin) {
     for (const b of weights) b.w /= sum
     const sample = { weights, i }
     const v = vertex(sample, new V())
-    if (v.y > -0.52) continue
-    const f = feet.find(
-      (f) => f.name.endsWith(v.x > 0 ? 'L' : 'R') && f.name.startsWith(v.z > 0 ? 'front' : 'rear'),
-    )
+    if (v.y > pads.maxY) continue
+    const f = feet[(v.z > 0 ? 0 : 2) + (v.x > 0 ? 0 : 1)]
     f.low = Math.min(f.low, v.y)
     sample.bind = v
     f.probes.push(sample)
   }
   for (const f of feet) {
-    f.probes = f.probes.filter((s) => s.bind.y < f.low + 0.045)
+    f.probes = f.probes.filter((s) => s.bind.y < f.low + pads.thickness)
     if (!f.probes.length) throw Error(f.name)
     f.center = f.toe.getWorldPosition(new V()).z
   }
@@ -58,8 +62,10 @@ export function wolfPads(T, root, skin) {
 }
 // 對應承重窗。邊界內逐漸加權，跨過週期末端不重設落點。
 // 校正檔的 floor 取全周期最低點。為保留彎膝餘裕，按片段減掉足底與根節點的基準差。
-export function padHeight(name, clip) {
-  const offset = name === 'M_wolf_run_fight_forward' ? 0.15 : name === 'M_wolf_walk_forward' ? 0.12 : 0.07
+export function padHeight(name, clip, species = wolf) {
+  const { clips, height } = species
+  const offset =
+    name === clips.run ? height.runOffset : name === clips.walk ? height.walkOffset : height.offset
   return clip.floor - offset
 }
 const flat = () => 0
@@ -87,7 +93,8 @@ export function contacts(T, rig) {
     plane = new Q()
   const pos = (o, v) => v.setFromMatrixPosition(o.matrixWorld)
   const world = (o, q) => o.getWorldQuaternion(q)
-  const adjust = foreleg(T)
+  const { pads, shoulder } = rig.species ?? wolf
+  const adjust = shoulder && foreleg(T, shoulder)
   const states = rig.feet.map((f) => {
     const chain = [...new Set([f.hip.parent, f.hip, f.knee, f.link, f.wrist, f.toe])]
     const basis = f.probes.reduce((avg, s) => avg.add(s.bind), new V()).divideScalar(f.probes.length)
@@ -199,7 +206,7 @@ export function contacts(T, rig) {
       s.rest.copy(f.hip.parent.position)
       s.glide = 0
       for (let i = 0; i < s.chain.length; i++) s.base[i].copy(s.chain[i].quaternion)
-      const front = running && f.name.startsWith('front')
+      const front = running && f.front && adjust && window
       if (front) adjust(f, window, phase, stride, forward, blend)
       measure(s, height)
       s.source.copy(s.p)
@@ -229,7 +236,7 @@ export function contacts(T, rig) {
       // 擺腿不因骨盆壓低而貼著地面前掃，離地高度仍由片段控制。
       const swing =
         window && d > window.duty ? Math.sin((Math.PI * (d - window.duty)) / (1 - window.duty)) : 0
-      const yTarget = Math.max(0.003 + 0.056 * swing * swing * blend, s.gap * (1 - weight))
+      const yTarget = Math.max(pads.clearance + pads.swing * swing * swing * blend, s.gap * (1 - weight))
       s.source.lerp(s.anchor, weight)
       for (let i = 0; i < 4; i++) {
         measure(s, height)
@@ -251,12 +258,12 @@ export function contacts(T, rig) {
           )
           f.hip.parent.position
             .sub(s.rest)
-            .clampLength(0, 0.105 / b.x)
+            .clampLength(0, shoulder.glide / b.x)
             .add(s.rest)
           s.glide = f.hip.parent.position.distanceTo(s.rest) * b.x
           f.hip.parent.updateMatrixWorld(true)
           // 混合步態或地面落差超過肩胛餘裕，才用雙節解剩餘誤差。
-          if (s.glide >= 0.10499) solve(f, goal)
+          if (s.glide >= shoulder.glide - 0.00001) solve(f, goal)
         } else solve(f, goal)
       }
       measure(s, height)
