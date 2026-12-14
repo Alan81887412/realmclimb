@@ -1,3 +1,4 @@
+import { foreleg } from './foreleg.mjs'
 import { wrap, ease } from './timing.mjs'
 // 灰狼在原點、正向 +Z 的靜止姿勢建立一次。使用遊戲相同的 r128。
 export function wolfPads(T, root, skin) {
@@ -86,12 +87,15 @@ export function contacts(T, rig) {
     plane = new Q()
   const pos = (o, v) => v.setFromMatrixPosition(o.matrixWorld)
   const world = (o, q) => o.getWorldQuaternion(q)
+  const adjust = foreleg(T)
   const states = rig.feet.map((f) => {
-    const chain = [...new Set([f.hip, f.knee, f.link, f.wrist, f.toe])]
+    const chain = [...new Set([f.hip.parent, f.hip, f.knee, f.link, f.wrist, f.toe])]
     const basis = f.probes.reduce((avg, s) => avg.add(s.bind), new V()).divideScalar(f.probes.length)
     return {
       f,
       chain,
+      rest: f.hip.parent.position.clone(),
+      glide: 0,
       base: chain.map((b) => b.quaternion.clone()),
       basis,
       anchor: new V(),
@@ -167,6 +171,7 @@ export function contacts(T, rig) {
     for (const s of states)
       if (s.active) {
         for (let j = 0; j < s.chain.length; j++) s.chain[j].quaternion.copy(s.base[j])
+        s.f.hip.parent.position.copy(s.rest)
         s.active = false
       }
   }
@@ -175,7 +180,7 @@ export function contacts(T, rig) {
     for (const s of states) s.locked = s.releasing = false
   }
   // clip 來自逐腳校正。phase 為 [0,1)，stride 是目標與原始前後行程比。
-  function apply(clip, phase, stride = 1, height = flat, blend = 1) {
+  function apply(clip, phase, stride = 1, height = flat, blend = 1, running = false) {
     rig.root.updateMatrixWorld(true)
     world(rig.root, q)
     forward.set(0, 0, 1).applyQuaternion(q)
@@ -191,11 +196,15 @@ export function contacts(T, rig) {
       const planted = weight > 0.999
       s.weight = weight
       s.active = true
+      s.rest.copy(f.hip.parent.position)
+      s.glide = 0
       for (let i = 0; i < s.chain.length; i++) s.base[i].copy(s.chain[i].quaternion)
+      const front = running && f.name.startsWith('front')
+      if (front) adjust(f, window, phase, stride, forward, blend)
       measure(s, height)
       s.source.copy(s.p)
       const dz = v.subVectors(s.p, rig.root.position).dot(forward) - s.basis.z
-      s.source.addScaledVector(forward, (stride - 1) * dz)
+      if (!front) s.source.addScaledVector(forward, (stride - 1) * dz)
       if (!s.locked && (!s.releasing || u < 0.5 || !weight)) s.anchor.copy(s.source)
       s.releasing = !!weight && u > 0.5
       s.locked = planted
@@ -227,7 +236,28 @@ export function contacts(T, rig) {
         v.set(s.source.x - s.p.x, yTarget - s.gap, s.source.z - s.p.z)
         if (v.lengthSq() < 1e-9) break
         goal.copy(pos(f.link, c)).add(v)
-        solve(f, goal)
+        // 前肢整體朝向目標，剩餘距離由肩胛沿胸廓滑移，避免鎖腳再折肘。
+        if (front) {
+          pos(f.hip, a)
+          dir.subVectors(goal, a)
+          v.subVectors(c, a)
+          point(f.hip, v, dir)
+          orient(f.link, linkQ)
+          pos(f.link, c)
+          v.subVectors(goal, c)
+          world(f.hip.parent.parent, inv).invert()
+          f.hip.parent.position.add(
+            v.applyQuaternion(inv).divideScalar(f.hip.parent.parent.getWorldScale(b).x),
+          )
+          f.hip.parent.position
+            .sub(s.rest)
+            .clampLength(0, 0.105 / b.x)
+            .add(s.rest)
+          s.glide = f.hip.parent.position.distanceTo(s.rest) * b.x
+          f.hip.parent.updateMatrixWorld(true)
+          // 混合步態或地面落差超過肩胛餘裕，才用雙節解剩餘誤差。
+          if (s.glide >= 0.10499) solve(f, goal)
+        } else solve(f, goal)
       }
       measure(s, height)
       s.drift = Math.hypot(s.anchor.x - s.p.x, s.anchor.z - s.p.z)

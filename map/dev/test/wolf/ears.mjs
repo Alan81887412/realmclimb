@@ -44,7 +44,7 @@ export function ears(rig) {
     for (const i of tips) {
       const { v, side } = vertices.get(i)
       ray.origin.copy(v)
-      ray.direction.set(side, 0, 0)
+      ray.direction.set(side, 0, 0).applyQuaternion(r.root.quaternion)
       if (faces.some(([a, b, c]) => ray.intersectTriangle(a, b, c, false, tmp))) hidden++
     }
     return { tips: tips.length, faces: faces.length, hidden }

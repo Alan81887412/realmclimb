@@ -79,9 +79,13 @@ if __name__=='__main__':
         run(lambda p:print(p.evaluate("async()=> (await import('./attack.mjs')).checkAttack(rig)")))
     elif sys.argv[1]=='attack':
         run(lambda p:film(p,['attack','attacks'],672,'wolf_attacks'))
+    elif sys.argv[1]=='check-chase':
+        run(lambda p:print(p.evaluate("async()=> (await import('./chase.mjs')).inspect(rig)")))
+    elif sys.argv[1]=='chase':
+        run(lambda p:film(p,['chase','chase'],201,'wolf_chase'))
     elif sys.argv[1]=='move':
         run(lambda p:film(p,['move','movement'],600,'wolf_move'))
     elif sys.argv[1]=='blind':
         run(lambda p:film(p,['film','blind'],720,'wolf_blind'))
     else:
-        raise SystemExit('請指定 blind、measure、verify、move、check-move、attack 或 check-attack')
+        raise SystemExit('請指定 blind、measure、verify、move、check-move、chase、check-chase、attack 或 check-attack')

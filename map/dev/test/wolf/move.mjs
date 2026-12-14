@@ -6,7 +6,7 @@ import { studio } from './film.mjs'
 export function actor() {
   return { X: 0, Y: 0, r: 0.92, spec: { len: 2.87 }, head: 0 }
 }
-export async function movement(rig, render = true) {
+export async function movement(rig, render = true, probe = null, start = 0) {
   const clips = (await (await fetch('/map/dev/out/wolf_support.json')).json()).clips
   const wolf = actor(),
     sim = clock(),
@@ -69,6 +69,7 @@ export async function movement(rig, render = true) {
     rig.root.rotation.set(0, wolf.head, -bank, 'YXZ')
     const states = player.update(1 / 60, dist, 0)
     const t = (i + 1) / 60
+    if (probe) probe(t, player, states)
     if (metrics.stages.at(-1) !== player.name) metrics.stages.push(player.name)
     metrics.speed = Math.max(metrics.speed, v)
     for (const s of states) {
@@ -79,7 +80,7 @@ export async function movement(rig, render = true) {
       metrics.pitch = Math.max(metrics.pitch, s.pitch)
     }
     const label = t >= 6.32 && t <= 7.46 ? '轉向' : labels[section]
-    return render
+    return render && i >= start
       ? view.draw(
           '灰狼　／　' + label,
           player.name + '　　　' + v.toFixed(2) + ' m/s　　行程 ' + motion.distance.toFixed(2) + ' m',
