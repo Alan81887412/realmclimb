@@ -987,11 +987,13 @@ const M1H={
 //   時間（命中／可接下一招／結束）照共同決議第 5 條：斜斬 0.22／0.39／0.44、橫斬 0.20／0.38／0.42、直劈 0.30／—／0.64、蓄力重劈放開後 0.24／—／0.66。
 const MHSET={A:{c:['MH_A1','MH_A2','MH_A3'],fx:['l','r','r']},B:{c:['MH_B1','MH_B2','MH_B3'],fx:['h','r','h']},C:{c:['MH_C1','MH_C2','MH_C3'],fx:['r','l','h']}};
 const MHT=[[.22,.39,.44],[.20,.38,.42],[.30,0,.64]];
-const MH0=[...M1H.light,M1H.heavy,M1H.a2].map(A=>({A,o:{clip:A.clip,fx:A.fx,hit:A.hit,dur:A.dur,chain:A.chain}}));
-function mhApply(){if(!heroActs.MH_A1){if(M1H.mh){for(const r of MH0)Object.assign(r.A,r.o);M1H.mh=null}return}if(M1H.mh)return;   /* 換成沒有 Meshy 片段的身體（女性、舊測試身體）時還原 */
+let MH0=null;const mh0=()=>MH0||(MH0=[...M1H.light,M1H.heavy,M1H.a2,M1H.sprint,M1H.dodge,M1H.back,CMOVE].map(A=>({A,o:{clip:A.clip,fx:A.fx,hit:A.hit,dur:A.dur,chain:A.chain,hop:A.hop}})));
+function mhApply(){if(!heroActs.MH_A1){if(M1H.mh){for(const r of mh0())Object.assign(r.A,r.o);M1H.mh=null}return}if(M1H.mh)return;mh0();   /* 換成沒有 Meshy 片段的身體（女性、舊測試身體）時還原 */
  const q=(location.search.match(/[?&]hc=([ABC])/)||[])[1]||'A',S=MHSET[q];
  M1H.light.forEach((A,i)=>{A.clip=S.c[i];A.fx=S.fx[i];A.hit=MHT[i][0];A.chain=MHT[i][1];A.dur=MHT[i][2];HCLIP[S.c[i]]=[.22,.2,.3][i]});
- Object.assign(M1H.heavy,{clip:'MH_HV',hit:.24,dur:.66});HCLIP.MH_HV=.6;M1H.a2.clip='MH_KICK';HCLIP.MH_KICK=.39;M1H.mh=q;console.log('hero meshy',q)}
+ Object.assign(M1H.heavy,{clip:'MH_HV',hit:.24,dur:.66});HCLIP.MH_HV=.6;M1H.a2.clip='MH_KICK';HCLIP.MH_KICK=.39;
+ M1H.sprint.clip='MH_JUMP';M1H.sprint.hop=0;HCLIP.MH_JUMP=.45;   /* 片段自己會跳，遊戲的 hop 拿掉避免跳兩次 */
+ M1H.dodge.clip='MH_TURN';HCLIP.MH_TURN=.2;M1H.back.clip=CMOVE.clip='MH_THRUST';HCLIP.MH_THRUST=.3;M1H.mh=q;console.log('hero meshy',q)}
 const CMOVE=Object.assign({},M1H.back,{name:'反擊',stag:7,cost:5,cmove:1,lunge:5.5,heavy:1});
 const COMBO_WIN=.6,CHARGE={hold:.24,min:.3,max:2.6,move:.45},SPRINT={atk:.3},COUNTER={win:1.2};
 const DODGES={roll:{name:'翻滾',clip:'Dodge_Forward',dur:.56,dist:6.2,iframe:.38,cost:24,win:.35},step:{name:'快閃',clip:'Dodge_Left',dur:.3,dist:3.6,iframe:.2,cost:14,win:.45},back:{name:'後撤步',clip:'Dodge_Backward',dur:.36,dist:4.4,iframe:.16,cost:12,win:.45}};
