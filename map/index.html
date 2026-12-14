@@ -545,7 +545,7 @@ function triMat(tex,color,scale){const m=new THREE.MeshLambertMaterial({color,ma
  m.customProgramCacheKey=()=>'tri'+scale;return m}
 // v6：棧道、碼頭、橋面、坡道用 P27 木板貼圖（一張 6 片板＝1.8 m，板子橫跨整個寬度、兩端有釘）
 function plankGeo(l){const g=boxG.clone();const uv=g.attributes.uv;const ku=Math.max(1,Math.round(l/1.8));
- for(let f=0;f<6;f++)for(let i=0;i<4;i++){const k=f*4+i;let u=uv.getX(k),v=uv.getY(k);if(f===2||f===3)u*=ku;else if(f===4||f===5){u*=ku;v=.64+v*.08}else{u*=.25;v=.64+v*.08}uv.setXY(k,u,v)}return g}
+ for(let f=0;f<6;f++)for(let i=0;i<4;i++){const k=f*4+i;let u=uv.getX(k),v=uv.getY(k);if(f===2||f===3)u*=ku;else if(f===4||f===5){u*=ku;v=.64+v*.08}else{u*=.25;v=.64+v*.08}uv.setXY(k,u,v)}g.userData.mergeOK=1;return g}   /* 12-15 木板可併入靜態合批（出生點 90 片各自送主畫面＋陰影 = 180 次） */
 const M=(c,o={})=>new THREE.MeshLambertMaterial(Object.assign({color:c},o));
 let mats={};
 const boxG=new THREE.BoxGeometry(1,1,1);
@@ -2283,7 +2283,7 @@ let fpsN=0,fpsT=0;// 12-13 城裡繪製次數：程式蓋的城牆、碼頭、�
 // 載入完 3 秒後，把「直接放在場景裡、不透明、3 秒內沒動過」的這類網格，依材質＋陰影設定＋160 m 格子合併成一個；只合併外觀，碰撞另有資料不受影響
 const PRIM=/^(Box|Cylinder|Sphere|Cone|Plane|Circle|Torus|Dodecahedron|Icosahedron|Octahedron|Tetrahedron|Lathe|Extrude|Shape|Ring)/;
 function staticCands(){const C=[];for(const o of scene.children){if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.visible||o.children.length)continue;const m=o.material;
- if(Array.isArray(m)||!m||m.transparent||!(m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshStandardMaterial||m.isMeshBasicMaterial))continue;if(!PRIM.test(o.geometry.type)||Object.keys(o.userData).length)continue;
+ if(Array.isArray(m)||!m||m.transparent||!(m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshStandardMaterial||m.isMeshBasicMaterial))continue;if(!(PRIM.test(o.geometry.type)||o.geometry.userData.mergeOK)||Object.keys(o.userData).length)continue;
  o.updateMatrixWorld();C.push([o,o.matrixWorld.clone()])}return C}
 function mergeStatic(C){const t0=performance.now(),G=new Map();let n=0;
  for(const[o,m0]of C){if(o.parent!==scene||!o.visible)continue;o.updateMatrixWorld();if(!o.matrixWorld.equals(m0))continue;const g=o.geometry,p=new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
