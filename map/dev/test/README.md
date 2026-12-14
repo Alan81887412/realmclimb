@@ -57,7 +57,7 @@ await import('./dev/test/creatures.js')
 OUT="$(mktemp -d)" SHOTS='[]' EVAL="$(cat map/dev/test/perf.js)" node map/dev/test/shot.mjs
 ```
 
-也可在主控台執行 `await import('./dev/test/perf.js')`，等第三筆 `scn PERF` 出現後讀取 `window.__perf`。每個場景跑 300 格，依序為城鎮中心 `town`、遠離生物 `remote`、野外 3 隻灰狼圍攻 `wolves`。圍攻排最後以免影響其他場景。`start` 是實際起點，`minDistance` 是整段最近的生物中心距離（公尺），遠景若小於 170 公尺就中止。
+`shot.mjs` 的 Puppeteer 指令逾時為 30 分鐘。雲端用 SwiftShader 軟體繪圖時，整輪可能超過此限制。這種環境建議直接開啟上面的測試頁，在主控台執行 `await import('./dev/test/perf.js')`，等第三筆 `scn PERF` 出現後讀取 `window.__perf`。每個場景跑 300 格，依序為城鎮中心 `town`、遠離生物 `remote`、野外 3 隻灰狼圍攻 `wolves`。圍攻排最後以免影響其他場景。`start` 是實際起點，`minDistance` 是整段最近的生物中心距離（公尺），遠景若小於 170 公尺就中止。
 
 - `frame` 是以 `performance.now()` 量測 `__dbg.frame(1,1/30)` 的耗時（毫秒）。保留繪圖，每 30 格讓瀏覽器處理佇列，等待不計時。固定模擬步長不代表實際每格耗時。
 - `stepMobs`、`cbUpdate`、`updTrees`、`updGrass`、`updLazy` 是各函式每格累計耗時（毫秒）。只暫時包裝可替換的全域函式，結束時還原。若無法替換，或地圖使用區塊內部的函式而未經包裝，結果為 `null`，原因列在 `unavailable`。在 `74bab07` 實測，五個函式都能從 `window` 取得，但 `frame` 呼叫的是主程式區塊內的版本，所以五項都為 `null`。若將來包裝成功，計時解析度也可能讓短函式顯示 0。
