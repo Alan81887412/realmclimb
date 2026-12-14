@@ -5,6 +5,11 @@ import numpy as np
 
 def render(p):
     head = sys.argv[1]=='head'
+    if head:
+        audit=p.evaluate("async()=> (await import('./ears.mjs')).audit(rig)")
+        print(audit,flush=True)
+        assert audit[0]["peak"]>0 and audit[1]["peak"]==0
+        p.evaluate("async()=>{window.rig=await (await import('./rig.mjs')).wolf()}")
     path = 'wolf_head' if head else 'wolf_elbow'
     p.evaluate("""async head=>{
       window.comparison=await (await import('./compare.mjs')).compare(rig,head)

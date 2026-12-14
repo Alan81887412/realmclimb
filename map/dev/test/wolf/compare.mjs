@@ -1,3 +1,4 @@
+import { headroom } from '../../animation/headroom.mjs'
 import { wolf, run, stride } from './rig.mjs'
 import { foreleg } from '../../animation/foreleg.mjs'
 const T = THREE,
@@ -7,6 +8,7 @@ export async function compare(rig, head = false) {
   const clip = (await (await fetch('/map/dev/out/wolf_support.json')).json()).clips[run]
   const adjust = foreleg(T),
     forward = new V(0, 0, 1)
+  const cap = headroom(T, rigs[1])
   const saved = rigs.map((r) => r.skin.skeleton.bones.map((b) => [b, b.quaternion.clone()]))
   function pose(j, p) {
     const r = rigs[j]
@@ -14,6 +16,7 @@ export async function compare(rig, head = false) {
     r.root.position.setScalar(0)
     r.sample(run, p * r.duration(run))
     for (const [b, q] of saved[j]) q.copy(b.quaternion)
+    if (head && j) cap()
     if (!head && j)
       for (const [i, f] of r.feet.entries()) {
         if (j === 2 && i < 2) adjust(f, clip.feet[f.name], p, 0.871, forward)
@@ -48,7 +51,7 @@ export async function compare(rig, head = false) {
     floor.rotation.x = -Math.PI / 2
     floor.position.y = -0.002
     scene.add(sun, new T.HemisphereLight(0xfffaff, 0xa5b2ab, 0.97), grid, floor)
-    const span = head ? 0.7 : 2.03,
+    const span = head ? 1.04 : 2.03,
       h = (span * H) / W
     const cam = new T.OrthographicCamera(-span, span, h, -h, 0.1, 80)
     const heights = rigs.map((r, j) =>
@@ -63,8 +66,8 @@ export async function compare(rig, head = false) {
         r.root.position.y = heights[j]
         r.root.updateMatrixWorld(true)
         grid.position.z = -(p * rig.duration(run) * (j ? 6.6 / 0.75 : 10.1)) % 0.5
-        const z = head ? 1.48 : 0.6,
-          y = head ? 1.21 : 0.87
+        const z = head ? 1.72 : 0.6,
+          y = head ? 1.045 : 0.87
         cam.position.set(10, y + (head ? 0 : 0.85), z)
         cam.lookAt(0, y, z)
         scene.add(r.root)
