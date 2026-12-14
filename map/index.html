@@ -737,7 +737,7 @@ function farGeo(t){if(t==='fir'||t==='pine'){const g=new THREE.ConeGeometry(.28,
 function initTreeMeshes(){for(const t in TREE_T){const cnt=TREES.filter(e=>e.t===t).length;if(!cnt)continue;
  treeFar[t]=new THREE.InstancedMesh(farGeo(t),M(TREE_T[t].col),cnt);treeFar[t].castShadow=false;scene.add(treeFar[t]);
  const trunk=new THREE.CylinderGeometry(.03,.05,.5,5);trunk.translate(0,.25,0);treeFar[t+'_tr']=new THREE.InstancedMesh(trunk,mats.pole,cnt);scene.add(treeFar[t+'_tr'])}}
-function setTreeGLB(t,geo){treeGeo[t]=geo;const cnt=Math.min(1600,TREES.filter(e=>e.t===t).length);treeNear[t]=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({vertexColors:true}),cnt);treeNear[t].userData.cap=cnt;treeNear[t].castShadow=true;treeNear[t].receiveShadow=true;treeNear[t].frustumCulled=false;scene.add(treeNear[t]);lastTreeUpd=null}
+function setTreeGLB(t,geo){treeGeo[t]=geo;const cnt=Math.min(1600,TREES.filter(e=>e.t===t).length);treeNear[t]=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({vertexColors:true}),cnt);treeNear[t].userData.cap=cnt;treeNear[t].castShadow=true;treeNear[t].receiveShadow=true;treeNear[t].frustumCulled=false;scene.add(treeNear[t]);lastTreeUpd=null;if(t==='dead')bindTrees()}
 // 12-12 S1 蘋果樹（無果）：Meshy 高模 390 萬面 → 焊接減面＋重展 UV＋從高模烘顏色和法線（work/s1tree）
 //   四級：貼近 <15 m 3 萬面（2048 顏色＋法線）、近 15–45 m 8000 面（1024）、中 45–160 m 2000 面（512）、遠 600 面（256 顏色），都用 InstancedMesh
 //   貼近那級較大（4 MB），等其他三級好了才在背景載入；樹的分級每走 4 m 重算一次（原本 12 m，貼近那級會跟不上）
@@ -756,10 +756,17 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,Q.pr));sun.shadow.mapSize.set(Q
 const DRS={k:1,ema:16.7,t:0};
 function drsTick(ms){if(!(ms>0&&ms<500))return;DRS.ema+=(ms-DRS.ema)*.05;DRS.t+=ms;if(DRS.t<1200)return;const fps=1000/DRS.ema;let k=DRS.k;
  if(fps<50&&k>.6)k=Math.max(.6,k*.88);else if(fps>57&&k<1)k=Math.min(1,k/.94);if(k!==DRS.k){DRS.k=k;DRS.t=0;renderer.setPixelRatio(Math.min(devicePixelRatio,Q.pr)*k)}else DRS.t=600}
-function setQual(n){if(!QUAL[n])return;QN=n;Q=QUAL[n];DRS.k=1;DRS.t=0;try{localStorage.setItem('rc_qual',n)}catch(e){}renderer.setPixelRatio(Math.min(devicePixelRatio,Q.pr));
+function setQual(n){if(!QUAL[n])return;QN=n;Q=QUAL[n];syncTreeCards();DRS.k=1;DRS.t=0;try{localStorage.setItem('rc_qual',n)}catch(e){}renderer.setPixelRatio(Math.min(devicePixelRatio,Q.pr));
  sun.shadow.mapSize.set(Q.sm,Q.sm);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}lastTreeUpd=null;lastGrass=null;if(typeof lastCover!=='undefined')lastCover=null;
  document.querySelectorAll('#qSel button').forEach(b=>b.classList.toggle('on',b.dataset.q===n));if(typeof resize==='function')resize()}
 const S1T={oak:'TA',birch:'TA',fir:'FR',pine:'FR'},s1M={},tc=new THREE.Color();
+/* 12-15 Astra T25 遠景樹看板：160 m 外每棵樹兩個三角形（五種樹共用一張圖集，依視角選格、吃霧、不投影），144～156 m 點陣漸變。
+   先只在低、中畫質用（高畫質維持網格）；?nocards 關閉。模組或圖集沒到就照舊用網格。 */
+let cards=null;
+function bindTrees(){if(!cards)return;for(const t in S1T)cards.bind(t,S1T[t],s1M[t]&&s1M[t].f);if(treeNear.dead)cards.bind('dead','dead',treeNear.dead);lastTreeUpd=null}
+let cardsTok=0;
+function loadTreeCards(){if(QN==='high'||/nocards/.test(location.search)||cards)return;const tok=++cardsTok;import('./dev/render/impostor.mjs').then(m=>m.createTreeCards(THREE,scene,TREES.length)).then(c=>{if(tok!==cardsTok||QN==='high'){c.dispose();return}cards=c;bindTrees()}).catch(e=>console.warn('沿用樹網格',e&&e.message))}
+function syncTreeCards(){if(QN==='high'){cardsTok++;if(cards){cards.dispose();cards=null;lastTreeUpd=null}}else if(!cards&&TREES.length)loadTreeCards()}   /* 遊戲內切畫質時同步（Codex #64）；載入中切到高畫質，載好就丟掉 */
 function s1Geo(sc,X){sc.updateMatrixWorld(true);let ms=null;sc.traverse(o=>{if(o.isMesh&&!ms)ms=o});const A=ms.geometry.attributes,mw=ms.matrixWorld,nmx=new THREE.Matrix3().getNormalMatrix(mw);
  const dn=a=>!a.normalized?1:a.array instanceof Int16Array?1/32767:a.array instanceof Uint16Array?1/65535:a.array instanceof Int8Array?1/127:a.array instanceof Uint8Array?1/255:1;
  const n=A.position.count,p=new Float32Array(n*3),nr=new Float32Array(n*3),uv=new Float32Array(n*2),v=new THREE.Vector3(),kp=dn(A.position),kn=A.normal?dn(A.normal):1,ku=dn(A.uv);
@@ -778,7 +785,7 @@ async function loadS1Trees(){for(const K of new Set(Object.values(S1T)))loadS1Mo
 async function loadS1Model(K){try{const[n,m,f]=await Promise.all([K+'n',K,K+'f'].map(mdl));const N=s1Geo(n),M2=s1Geo(m,N.X),F=s1Geo(f,N.X);[N,M2,F].forEach(o=>s1Fade(o.m));
  for(const t in S1T){if(S1T[t]!==K)continue;const cap=TREES.filter(e=>e.t===t).length;if(!cap)continue;const mk=(o,sh)=>{const im=new THREE.InstancedMesh(o.g,o.m,cap);im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3),3);im.count=0;im.castShadow=sh;im.receiveShadow=true;im.frustumCulled=false;scene.add(im);return im};
   s1M[t]={n:mk(N,true),m:mk(M2,false),f:mk(F,false),mk}}
- lastTreeUpd=null;console.log('S1 trees ok',K);
+ lastTreeUpd=null;bindTrees();console.log('S1 trees ok',K);
  const C=s1Geo(await mdl(K+'c'),N.X);s1Fade(C.m);for(const t in S1T)if(S1T[t]===K&&s1M[t])s1M[t].c=s1M[t].mk(C,true);lastTreeUpd=null;console.log('S1 trees close ok',K)}catch(e){console.log('S1 trees fail',K,e&&e.message)}}
 // ===== 12-12 晚 地面植被（S2 灌木叢 SB*）=====
 // 不做碰撞，玩家直接穿過：身體半徑 0.5 m 內的枝葉不畫、周圍枝葉稍微往外彎；平常隨風擺（只動畫面，影子不動）；只畫鏡頭周圍 Q.cover 內，成片擺放（低頻雜訊＋林緣加權）
@@ -827,15 +834,17 @@ const o3=new THREE.Object3D();
 // 12-12 晚 遠景的樹不再整張地圖都畫：霧裡看不到的（>380 m，開霧時）和鏡頭背後 60 m 外的都略過；鏡頭轉超過 12° 也重算
 const camDir=new THREE.Vector3();
 function updTrees(){const CX=camera.position.x+600,CY=550-camera.position.z,CZ=camera.position.y;camera.getWorldDirection(camDir);let fX=camDir.x,fY=-camDir.z;const fl=Math.hypot(fX,fY)||1;fX/=fl;fY/=fl;
- if(lastTreeUpd&&Math.hypot(CX-lastTreeUpd[0],CY-lastTreeUpd[1],CZ-lastTreeUpd[2])<4&&fX*lastTreeUpd[3]+fY*lastTreeUpd[4]>.978)return;lastTreeUpd=[CX,CY,CZ,fX,fY];const NR=160,FCUT=scene.fog?380:1e9,top=CZ>120;
+ if(lastTreeUpd&&Math.hypot(CX-lastTreeUpd[0],CY-lastTreeUpd[1],CZ-lastTreeUpd[2])<4&&fX*lastTreeUpd[3]+fY*lastTreeUpd[4]>.978)return;lastTreeUpd=[CX,CY,CZ,fX,fY];if(cards)cards.begin();const NR=160,FCUT=scene.fog?380:1e9,top=CZ>120;
  const nf={},nn={},sc={};for(const t in TREE_T){nf[t]=0;nn[t]=0;sc[t]={c:0,n:0,m:0,q:0,f:0}}
  for(const e of TREES){const d=Math.hypot(e.x-CX,e.y-CY,Math.max(0,CZ-e.h-e.s,e.h-CZ));if(d>FCUT||(!top&&d>60&&((e.x-CX)*fX+(e.y-CY)*fY)<-.25*d))continue;const S=s1M[e.t];
   if(S){const u=e.r*7.31%1,v=e.r*3.17%1,w=e.r*5.53%1,k=e.s;o3.position.copy(E(e.x,e.y,e.h-.04*k));o3.rotation.set(0,e.r,0);o3.scale.set(k*(.92+.16*v),k*(.94+.12*w),k*(1.08-.16*v));o3.updateMatrix();
-   const L=d<Q.close&&S.c?'c':d<Q.near?'n':d<Q.mid?'m':'f',i=sc[e.t][L]++;S[L].setMatrixAt(i,o3.matrix);const b=.91+.18*u,hh=(w-.5)*.08;tc.setRGB(b*(1+hh),b,b*(1-hh));S[L].setColorAt(i,tc);continue}
+   const L=d<Q.close&&S.c?'c':d<Q.near?'n':d<Q.mid?'m':'f',b=.91+.18*u,hh=(w-.5)*.08;tc.setRGB(b*(1+hh),b,b*(1-hh));if(L==='f'&&cards&&cards.add(e.t,o3.matrix,d,tc))continue;const i=sc[e.t][L]++;S[L].setMatrixAt(i,o3.matrix);S[L].setColorAt(i,tc);continue}
   const isNear=d<NR&&treeNear[e.t]&&nn[e.t]<treeNear[e.t].userData.cap;
   o3.position.copy(E(e.x,e.y,e.h-.3));o3.rotation.set(0,e.r,0);
+  if(cards&&e.t==='dead'&&treeNear.dead){o3.scale.setScalar(e.s/1.15);o3.updateMatrix();if(cards.add(e.t,o3.matrix,d))continue}
   if(isNear){const k=e.s/(e.t==='dead'?1.15:e.t==='birch'?1.49:e.t==='oak'?1.33:1.65);o3.scale.setScalar(k);o3.updateMatrix();treeNear[e.t].setMatrixAt(nn[e.t]++,o3.matrix)}
   else{o3.scale.setScalar(e.s);o3.updateMatrix();treeFar[e.t].setMatrixAt(nf[e.t],o3.matrix);treeFar[e.t+'_tr'].setMatrixAt(nf[e.t]++,o3.matrix)}}
+ if(cards)cards.end();
  for(const t in TREE_T){if(treeFar[t]){treeFar[t].count=nf[t];treeFar[t+'_tr'].count=nf[t];treeFar[t].instanceMatrix.needsUpdate=true;treeFar[t+'_tr'].instanceMatrix.needsUpdate=true}
   if(treeNear[t]){treeNear[t].count=nn[t];treeNear[t].instanceMatrix.needsUpdate=true}
   if(s1M[t])for(const L of['c','n','m','q','f']){const im=s1M[t][L];if(!im)continue;im.count=sc[t][L];im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true}}}
@@ -2588,7 +2597,7 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  msg('鋪水面、蓋城鎮與橋…');await wait();buildWater();buildObjects();buildLilies();autoBridges(ROUTES.ring.P);autoBridges(ROUTES.fall.P);
  msg('載入建築模型…');wallModels();towerModels();bridgeModels();dockModels();pileModels();act1Models();await placeModels((d,n)=>{const e=document.getElementById('lmsg');if(e)e.textContent='載入建築模型 '+d+'／'+n;const b=document.getElementById('lprog');if(b)b.style.width=(48+30*d/n)+'%'});
  msg('鋪城鎮地面、種花草…');await wait();try{buildTown();buildPlants()}catch(e){console.log('town fail',e.message)}for(const f of LATE)f();
- msg('種樹、放石頭與草…');await wait();placeTrees();initTreeMeshes();buildRocks();placeCover();buildReeds();buildGrass();buildRoutes();buildLabels();buildMinimap();
+ msg('種樹、放石頭與草…');await wait();placeTrees();initTreeMeshes();loadTreeCards();buildRocks();placeCover();buildReeds();buildGrass();buildRoutes();buildLabels();buildMinimap();
  teleport(P.X,P.Y);setTide('mid',true);updTrees();updGrass();{const SC=staticCands();setTimeout(()=>{try{mergeStatic(SC)}catch(e){console.log('merge fail',e.message)}},3000)}{const L=document.getElementById('load');document.getElementById('lprog').style.width='100%';document.getElementById('lmsg').textContent='完成';setTimeout(()=>{L.classList.add('out');setTimeout(()=>L.remove(),700)},350)}
  window.__v6={H,gridH,waterAt,FOOT,get TOWERM(){return TOWERM},get WALLM(){return WALLM},WSEG,WALKERS,NPC_ROUTES,get TOWNS(){return TOWNS},get PLANTS(){return PLANTS},FOOT,TREES,LAZY,NPCMIX,checkRoute,PLACE,TOWN,COLS,get mb(){return mBytes},get props(){return MODEL_PROPS},walkTop,blocked,gridH};
  window.__ok=true;window.__dbg={get CCH(){return CCH},get heroRoot(){return heroRoot},heroSet,lookSet,tryMove,PLACE,whoBlocks:(X,Y)=>{const y=walkTop(X,Y,999);const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL))||[];return {y,g:gridH(X,Y),c:a.filter(c=>!(y>=c.top-.3)&&(c.circle?Math.hypot(X-c.x,Y-c.y)<c.r+PR:Math.abs((X-c.x)*c.c+(Y-c.y)*c.s)<c.hl+PR&&Math.abs(-(X-c.x)*c.s+(Y-c.y)*c.c)<c.hw+PR)).map(c=>({x:c.x|0,y:c.y|0,r:c.r,hl:c.hl,hw:c.hw,top:c.top,bot:c.bot}))}},P,cam,renderer,scene,camera,setTide,teleport,walkTop,waterAt,gridH,ROUTES,plen,toggleOver,checkRoute,MOBS,blocked,keys,ROPES,useRope,hero,s1M,TREES,COLS,CELL,treeGeo,treeHit,treeBlocked,scene,COVER,cvM,CB,M1H,MOBCB,SK,cbPress,cbSpawnWolves,tryAttack,tryHeavy,tryDodge,releaseHeavy,trySkill,lockToggle,get heroActs(){return heroActs},get heroCur(){return heroCur},get hero(){return hero},pickTarget,heroPlayCB};
