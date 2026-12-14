@@ -2056,11 +2056,12 @@ function wallLOD(force){const c=camera.position,CX=c.x+600,CY=550-c.z;camera.get
   const g0=W.ims[0].geometry;if(!g0.boundingSphere)g0.computeBoundingSphere();const sc=sun.shadow.camera,tp=sun.target.position;
   WLC[0]=WLC[1]=WLC[2]=0;for(const s of W.segs){const d=Math.hypot(s.X-CX,s.Y-CY),k=d<35?0:d<110?1:2,im=W.ims[k];
    if(s.r===undefined){WLT.multiplyMatrices(s.M,W.ims[0].userData.loc);WLS.copy(g0.boundingSphere).applyMatrix4(WLT);s.c=WLS.center.clone();s.r=WLS.radius*1.1+1.5}
-   if(!force&&!WLF.intersectsSphere(WLS.set(s.c,s.r))){if(!im.castShadow)continue;const dx=s.c.x-tp.x,dy=s.c.y-tp.y,dz=s.c.z-tp.z,lx=dx*WLX.x+dy*WLX.y+dz*WLX.z,ly=dx*WLV.x+dy*WLV.y+dz*WLV.z;
+   const dc=c.distanceTo(s.c),rr=s.r+dc*.06+2.5;   /* 快取門檻內（轉 3°、移 2 m）新進畫面的段也要涵蓋：半徑加距離×tan(3.4°)＋2.5 m（Codex #49） */
+   if(!force&&!WLF.intersectsSphere(WLS.set(s.c,rr))){if(!im.castShadow)continue;const dx=s.c.x-tp.x,dy=s.c.y-tp.y,dz=s.c.z-tp.z,lx=dx*WLX.x+dy*WLX.y+dz*WLX.z,ly=dx*WLV.x+dy*WLV.y+dz*WLV.z;
     if(lx+s.r<sc.left-4||lx-s.r>sc.right+4||ly+s.r<sc.bottom-4||ly-s.r>sc.top+4)continue;
     /* 畫外的段只有影子可能落進畫面時才送：影子沿太陽反方向拉長（高 2r 的影長），把外框球往影子方向挪一半、半徑加一半影長再測畫面 */
     const L=2*s.r/Math.max(.2,SUNDIR.y),hx=-SUNDIR.x/Math.hypot(SUNDIR.x,SUNDIR.z),hz=-SUNDIR.z/Math.hypot(SUNDIR.x,SUNDIR.z);WLD2.set(s.c.x+hx*L*.5,s.c.y-s.r*.5,s.c.z+hz*L*.5);
-    if(!WLF.intersectsSphere(WLS.set(WLD2,s.r+L*.5+2)))continue}
+    if(!WLF.intersectsSphere(WLS.set(WLD2,rr+L*.5+2)))continue}
    WLT.multiplyMatrices(s.M,im.userData.loc);im.setMatrixAt(WLC[k]++,WLT)}
   for(let k=0;k<W.ims.length;k++){const im=W.ims[k];im.count=WLC[k];im.instanceMatrix.needsUpdate=true}}}
 let A13R=null;
