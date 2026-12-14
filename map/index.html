@@ -938,29 +938,32 @@ function prepModel(gltf,spec){const root=gltf.scene;root.traverse(o=>{if(o.isMes
  const g=new THREE.Group();root.position.y=-bb.min.y;g.add(root);g.scale.setScalar(k);return{g,k}}
 // 12-14 灰狼新動作：Meshy 動作片段＋Astra 的接地與撲擊模組（map/dev/animation/），只接管近景（WOLF_NEAR 公尺內）的灰狼，遠景維持舊播放；網址加 ?oldwolf 可關掉比較
 let WOLFMOD=null;const WOLF_NEAR=35;
-async function wolfModInit(){if(/oldwolf/.test(location.search))return;try{const[R,L,Pn,ms,sup]=await Promise.all([import('./dev/animation/wolf_rig.mjs'),import('./dev/animation/locomotion.mjs'),import('./dev/animation/pounce.mjs'),loadJSON('c/wolf_meshy.json'),loadJSON('c/wolf_support.json')]);WOLFMOD={R,L,Pn,ms,sup:sup.clips}}catch(e){console.log('wolf anim fail',e.message)}}
-function wolfRigMake(g,cbx){const model=g.children[0],off=model.position.y;const r=WOLFMOD.R.wolfRig(THREE,g,Object.assign({},cbx||{},WOLFMOD.ms),model);model.position.y=off;r.off=off;r.on=false;
- r.gait=WOLFMOD.L.gait(THREE,r,WOLFMOD.sup);r.px_=null;r.prox={X:0,Y:0,head:0};r.pn=WOLFMOD.Pn.pounce(THREE,r,r.prox,()=>{});r.mode=null;r.os=null;r.oh={};return r}
+// 12-14 四足 Meshy 近景播放（Astra 模組）：灰狼、野豬（PR #32 T11），物種資料各自載入，失敗的物種退回舊播放。?oldwolf 全部關閉
+const QSP={wolf:{ms:'c/wolf_meshy.json',sup:'c/wolf_support.json',idle:'M_wolf_idle'},boar:{ms:'c/boar_meshy.json',sup:'c/boar_support.json'}};
+async function wolfModInit(){if(/oldwolf/.test(location.search))return;try{const[R,L,Pn]=await Promise.all([import('./dev/animation/wolf_rig.mjs'),import('./dev/animation/locomotion.mjs'),import('./dev/animation/pounce.mjs')]);WOLFMOD={R,L,Pn,sp:{}};
+ await Promise.all(Object.entries(QSP).map(async([sp,q])=>{try{const[ms,sup]=await Promise.all([loadJSON(q.ms),loadJSON(q.sup)]);WOLFMOD.sp[sp]={ms,clips:sup.clips,species:sup.species||null,idle:sup.idle?sup.idle.name:q.idle}}catch(e){console.log('quad anim fail',sp,e.message)}}))}catch(e){console.log('wolf anim fail',e.message);WOLFMOD=null}}
+function wolfRigMake(g,cbx,sp){const Q=WOLFMOD.sp[sp];const model=g.children[0],off=model.position.y;const r=Q.species?WOLFMOD.R.wolfRig(THREE,g,Object.assign({},cbx||{},Q.ms),model,Q.species):WOLFMOD.R.wolfRig(THREE,g,Object.assign({},cbx||{},Q.ms),model);model.position.y=off;r.off=off;r.on=false;r.idleName=Q.idle;
+ r.gait=WOLFMOD.L.gait(THREE,r,Q.clips);r.px_=null;r.prox={X:0,Y:0,head:0};r.pn=sp==='wolf'?WOLFMOD.Pn.pounce(THREE,r,r.prox,()=>{}):null;r.mode=null;r.os=null;r.oh={};return r}   /* 撲擊模組只有灰狼用 */
 const PNCLIP={wolf_bite:1,wolf_leap:1};
 function wolfDrive(m,dt,dP){const r=m.rig;if(!r)return;const model=m.g.children[0];
- if(!(dP<WOLF_NEAR&&m.g.visible)){if(r.on){r.on=false;model.position.y=r.off;if(r.mode==='pn')r.pn.restore();r.gait.reset();for(const k in r.actions)r.actions[k].stop();r.mode=null}return}
+ if(!(dP<WOLF_NEAR&&m.g.visible)){if(r.on){r.on=false;model.position.y=r.off;if(r.mode==='pn'&&r.pn)r.pn.restore();r.gait.reset();for(const k in r.actions)r.actions[k].stop();r.mode=null}return}
  if(!r.on){r.on=true;model.position.y=0;r.gait.reset();r.mode=null;r.px_=null}
  r.my=m.y;const c=m.cb,NB=walkNear(m.X,m.Y,2.5,r.nb||(r.nb={pl:[],wk:[]})),ha=r.ha||(r.ha=(x,z)=>walkTop(x+600,550-z,r.my+.6,r.nb)),gy=m.y-(c&&c.sink||0);
  let dist=r.px_===null?0:Math.hypot(m.X-r.px_,m.Y-r.py_);r.px_=m.X;r.py_=m.Y;if(dist>3){dist=0;r.gait.reset()}   /* 傳送、重生：不當成一格跑了好幾公尺 */
- const M=c&&c.mv&&c.moves[c.mv],atk=c&&M&&PNCLIP[c.mv]&&(c.st==='wind'||c.st==='strike'||c.st==='recover');
+ const M=c&&c.mv&&c.moves[c.mv],atk=r.pn&&c&&M&&PNCLIP[c.mv]&&(c.st==='wind'||c.st==='strike'||c.st==='recover');
  if(atk){if(r.mode!=='pn'||(c.st==='wind'&&r.pst!=='wind')){r.gait.reset();r.pn.play(Object.assign({},M,{wind:c.wind}),M.shape==='leap'?Math.hypot(c.lx-m.X,c.ly-m.Y):M.dash);r.mode='pn';r.hit=false;r.fin=false}
   r.pn.step(dt);if(!r.hit&&c.hitDone&&!c.miss&&!c.dodged){r.hit=true;r.pn.contact()}if(!r.fin&&c.st==='recover'){r.fin=true;r.pn.finish()}
   r.prox.X=m.X;r.prox.Y=m.Y;r.prox.head=m.head;r.pn.pose(ha);r.pst=c.st;return}   /* 位置、碰撞、命中都照遊戲；撲擊模組只負責姿勢與貼地（拋物線高度和遊戲的 c.lift 同一條公式） */
- if(r.mode==='pn'){r.pn.restore();r.mode=null}r.pst=c&&c.st;
+ if(r.mode==='pn'&&r.pn){r.pn.restore();r.mode=null}r.pst=c&&c.st;
  const la=m.la,one=c&&la&&la.once&&!PNCLIP[la.n]&&r.actions[la.n]&&c.st!=='chase'&&c.st!=='roam';
- if(one){if(!r.os||r.os.la!==la){r.os={n:la.n,la,t:la.off||0,from:r.last||'M_wolf_idle',ft:r.lt||0,a:0};r.gait.reset()}const o=r.os;o.t=Math.min(o.t+dt*(la.ts||1),r.duration(o.n)-1e-3);o.a=Math.min(1,o.a+dt/.12);
+ if(one){if(!r.os||r.os.la!==la){r.os={n:la.n,la,t:la.off||0,from:r.last||r.idleName,ft:r.lt||0,a:0};r.gait.reset()}const o=r.os;o.t=Math.min(o.t+dt*(la.ts||1),r.duration(o.n)-1e-3);o.a=Math.min(1,o.a+dt/.12);
   r.sample(o.from,o.ft,o.n,o.t,o.a);const dead=c.st==='dead';let off;if(dead&&r.oh[o.n]!==undefined)off=r.oh[o.n];else{m.g.position.y=0;m.g.updateMatrixWorld(true);off=-r.minY();if(dead&&o.t>.05)r.oh[o.n]=off}
   m.g.position.y=gy+off;m.g.updateMatrixWorld(true);return}   /* 受擊、啃咬、死亡等單次動作：沿用舊片段，從上一個姿勢 0.12 秒淡入 */
  r.os=null;r.gait.update(dt,dist,gy+(c&&c.lift||0),ha,!!(c&&c.agg));r.last=r.gait.name;r.lt=r.actions[r.last]?r.actions[r.last].time:0}
 
 async function loadCreatures(){await wolfModInit();for(const sp of Object.keys(SPEC)){try{const spec=SPEC[sp];const[clipJ]=await Promise.all([loadJSON('c/'+sp+'.json')]);
   const cbx=spec.cbx?await loadJSON('c/'+spec.cbx+'.json').catch(()=>null):null,cbClips=cbx?Object.values(cbx).map(j=>THREE.AnimationClip.parse(j)):[];   // 12-13 戰鬥動作（同一物種共用一份）
-  const base=await loadGLB('g/'+sp+'.json');for(const s of SPAWN.filter(s=>s[0]===sp))for(let i=0;i<s[3];i++){const gl={scene:THREE.SkeletonUtils.clone(base.scene)};const{g,k}=prepModel(gl,spec);const rig=sp==='wolf'&&WOLFMOD?wolfRigMake(g,cbx):null;scene.add(g);
+  const base=await loadGLB('g/'+sp+'.json');for(const s of SPAWN.filter(s=>s[0]===sp))for(let i=0;i<s[3];i++){const gl={scene:THREE.SkeletonUtils.clone(base.scene)};const{g,k}=prepModel(gl,spec);const rig=WOLFMOD&&WOLFMOD.sp[sp]?wolfRigMake(g,cbx,sp):null;scene.add(g);
    const mix=new THREE.AnimationMixer(g.children[0]);const acts={};for(const c of spec.clips)if(clipJ[c])acts[c]=mix.clipAction(THREE.AnimationClip.parse(clipJ[c]));
    for(const c of cbClips)acts[c.name]=mix.clipAction(c);const idle=acts[spec.clips[0]];if(idle){idle.play();idle.time=Math.random()*idle.getClip().duration}
    const X=s[1]+(Math.random()-.5)*s[4],Y=s[2]+(Math.random()-.5)*s[4];
