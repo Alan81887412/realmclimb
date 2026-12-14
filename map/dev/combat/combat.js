@@ -358,7 +358,7 @@ function mobInit(m){const C=MOBCB[m.sp];if(!C||m.cb)return;m.cb={...C,st:'roam',
  m.cb.mats=[...mats].filter(x=>x.emissive);m.cb.em0=m.cb.mats.map(x=>x.emissive.clone());
  m.cb.tel={};for(const k in C.moves){const M=C.moves[k];m.cb.tel[k]=M.shape==='line'?makeTel2('line',M.dash*M.strike+C.body,M.w):M.shape==='leap'||M.shape==='circle'?makeTel2('leap',M.r+(M.shape==='circle'?C.body*.5:0)):makeTel('arc',M.r+C.body*.5,M.arc*2*180/Math.PI)}}
 // off：片段開頭的準備時間（動作實驗室烤的招式片段，預備是從 0.1–0.2 秒才開始），從那裡開始播才會跟招式時間對上
-function mobAnim(m,name,fd=.12,once=false,ts=1,off=0){const a=m.acts[name];if(!a)return;for(const k in m.acts)if(m.acts[k]!==a&&m.acts[k].isRunning())m.acts[k].fadeOut(fd);a.reset();a.time=off;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.timeScale=ts;a.fadeIn(fd).play();m.cb.anim=name}
+function mobAnim(m,name,fd=.12,once=false,ts=1,off=0){const a=m.acts[name];if(!a)return;for(const k in m.acts)if(m.acts[k]!==a&&m.acts[k].isRunning())m.acts[k].fadeOut(fd);a.reset();a.time=off;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.timeScale=ts;a.fadeIn(fd).play();m.cb.anim=name;m.la={n:name,once,ts,off}}   /* 12-14 m.la：給灰狼新播放器知道現在該播哪個單次動作 */
 function hideTel(m){for(const k in m.cb.tel)m.cb.tel[k].visible=false}
 function freePack(m){if(PACK===m){PACK=null;PACK_T=AI.packGap}}
 function mobStagger(m,dur){const c=m.cb;if(c.st==='dead')return;c.lift=0;c.lp=0;m.v1=0;c.st='stag';c.t=0;c.stagD=dur;c.immune=dur+.9;hideTel(m);freePack(m);mobAnim(m,dur>=.35?c.hitH:c.hitL,.05,true,dur>=.35?Math.max(.8,1.8/(dur+.4)):1.4,dur>=.35?(c.hitHoff||0):0)}
@@ -446,7 +446,7 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;const dx=P.X-m.X,dy=P.Y-m.Y
  if(c.st==='chase'){if(m===PACK&&PACK.cb.st==='chase')PACK=null;
   const mine=!PACK&&PACK_T<=0;
   if(mine&&c.cd<=0){const k=chooseMove(m,d);if(k){const M=c.moves[k];PACK=m;c.mv=k;c.st='wind';c.t=0;c.hitDone=false;m.head=face;mobAnim(m,M.clip,.1,true,enr?1/.72:1,M.off||0);
-    c.wind=M.wind*(enr?.72:1);if(M.shape==='leap'){const L=mobReach(m.X,m.Y,face,Math.min(M.max,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L}placeTel(m,k);c.tel[k].material.uniforms.uF.value=0;c.tel[k].material.uniforms.uA.value=0;sfx('growl',.45);return true}}
+    c.wind=Math.max(.4,M.wind*(enr?.72:1));   /* 12-14 共同決議：敵人預備時間（含狂暴）下限 0.4 秒 */if(M.shape==='leap'){const L=mobReach(m.X,m.Y,face,Math.min(M.max,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L}placeTel(m,k);c.tel[k].material.uniforms.uF.value=0;c.tel[k].material.uniforms.uA.value=0;sfx('growl',.45);return true}}
   if(mine||PACK===m){c.orbitDir=c.orbitDir||(Math.random()<.5?1:-1);const want=2.2;if(d>want+.3)mobMoveTo(m,dt,P.X,P.Y,c.speed*(d>AI.far?AI.rush:1)*(d<5?.6:1));else{mobAccel(m,dt,0);if(m.v1<1)m.head+=CL(ang(face-m.head),-dt*5,dt*5)}locoAnim(m)}
   else{const R=c.orbit+.0,a=Math.atan2(m.X-P.X,m.Y-P.Y)+(c.orbitDir||1)*dt*.5,tx=P.X+Math.sin(a)*R,ty=P.Y+Math.cos(a)*R;const far=Math.hypot(tx-m.X,ty-m.Y)>2;
    mobMoveTo(m,dt,tx,ty,far?c.speed*.8:2.4,far?7:4);if((m.v1||0)<.6)m.head+=CL(ang(face-m.head),-dt*3,dt*3);locoAnim(m)}   /* 繞圈：身體朝前進方向走弧線（不再盯著主角橫著滑），停下來才轉頭看主角 */

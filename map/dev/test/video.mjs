@@ -19,13 +19,15 @@ await new Promise(ok => setTimeout(ok, 4000));
 await p.evaluate(() => { document.querySelectorAll('.pn,#bMus,#mm,#hud,#help,#fps').forEach(e => e.style.display = 'none'); });
 
 await p.evaluate(() => { document.querySelectorAll('.pn,#bMus,#mm,#hud,#help,#fps').forEach(e => e.style.display = 'none'); document.querySelectorAll('body > div').forEach(e=>{const cs=getComputedStyle(e);if((cs.position==='fixed'||cs.position==='absolute')&&!e.querySelector('canvas'))e.style.display='none'}); });
-await p.evaluate(async () => { const d=__dbg; d.manual(true); d.teleport(+((window.__TX)||250), 385); d.frame(10,1/30); window.__Y0 = d.P.head + 2.3; });
+await p.evaluate(async (clean, yaw) => { const d=__dbg; d.manual(true); d.teleport(+((window.__TX)||250), 385); d.frame(10,1/30); window.__Y0 = d.P.head + yaw;
+  if (clean) { const S=d.scene, hero=d.heroRoot.parent; S.background=null; d.renderer.setClearColor(0xc9ced3,1); S.fog=null; S.children.forEach(c=>{ if(c!==hero && !c.isLight) c.visible=false }); const g=new THREE.GridHelper(12,24,0x555555,0x888888); g.position.copy(hero.position); S.add(g); window.__HIDE=()=>S.children.forEach(c=>{ if(c!==hero && c!==g && !c.isLight) c.visible=false }); } }, !!process.env.CLEAN, +(process.env.CAMYAW||2.3));
 const N = +(process.env.N || 240);
-const EV = { 15:'atk', 27:'atk', 39:'atk', 80:'heavy', 92:'release', 140:'atk', 148:'heavy', 152:'release', 200:'skill5' };
+const EV = process.env.EVS ? JSON.parse(process.env.EVS) : { 15:'atk', 27:'atk', 39:'atk', 80:'heavy', 92:'release', 140:'atk', 148:'heavy', 152:'release', 200:'skill5' };
 for (let f = 0; f < N; f++) {
-  await p.evaluate((ev) => { const d=__dbg; if(ev==='atk')d.tryAttack(); if(ev==='heavy')d.tryHeavy(); if(ev==='release')d.releaseHeavy(); if(ev==='skill5')d.trySkill(5);
-    d.frame(1,1/30); const h=d.hero.position, Y=window.__Y0; d.camera.position.set(h.x+Math.sin(Y)*3.6, h.y+1.25, h.z-Math.cos(Y)*3.6); d.camera.lookAt(h.x, h.y+.85, h.z); d.camera.updateMatrixWorld(); d.renderer.render(d.scene, d.camera); }, EV[f] || '');
+  await p.evaluate((ev) => { const d=__dbg; if(ev==='atk')d.tryAttack(); if(ev==='heavy')d.tryHeavy(); if(ev==='release')d.releaseHeavy(); if(ev==='skill5')d.trySkill(5); if(ev==='kick')d.tryKick&&d.tryKick();
+    d.frame(1,1/30); if(window.__HIDE)window.__HIDE(); if(!window.__FB){window.__FB=[];d.heroRoot.traverse(o=>{if(o.isBone&&/(Left|Right)ToeBase$/.test(o.name))window.__FB.push(o)});window.__FT=[]} d.heroRoot.updateMatrixWorld(true); window.__FT.push(window.__FB.map(b=>{const v=b.getWorldPosition(d.hero.position.clone());const g=d.walkTop?d.walkTop(v.x+600,550-v.z,v.y+1):0;return [+v.x.toFixed(4),+v.y.toFixed(4),+v.z.toFixed(4),+(+g).toFixed(4)]}).concat([[d.hero.position.x,d.hero.position.y,d.hero.position.z].map(x=>+x.toFixed(4))])); const h=d.hero.position, Y=window.__Y0; d.camera.position.set(h.x+Math.sin(Y)*3.6, h.y+1.25, h.z-Math.cos(Y)*3.6); d.camera.lookAt(h.x, h.y+.85, h.z); d.camera.updateMatrixWorld(); d.renderer.render(d.scene, d.camera); }, EV[f] || '');
   await p.screenshot({ path: `${OUT}/f${String(f).padStart(4,'0')}.jpg`, type: 'jpeg', quality: 88 });
 }
+if(process.env.FEET)fs.writeFileSync(process.env.FEET,JSON.stringify(await p.evaluate(()=>window.__FT)));
 console.log(logs.join('\n'));
 await b.close(); srv.close();
