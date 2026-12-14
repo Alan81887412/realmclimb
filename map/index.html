@@ -1776,6 +1776,19 @@ function instM(tpl,list){const bb=tpl.userData.bb;const meshes=[];tpl.traverse(o
    g.boundingSphere=bs.getBoundingSphere(new THREE.Sphere());g.boundingBox=bs.clone();scene.add(im)}}}
 // v6：近景模型（名稱後面 n，建築 12 萬面、民居 6 萬、道具 2.5～4 萬）走近才載入、走遠就釋放；中景、遠景一開始就載（省記憶體、省耗能）
 const LAZY={};let lazyT=0;const camW=new THREE.Vector3();
+/* 12-15 效能：霧（FogExp2 0.005，依鏡頭空間深度算）在深度 560 m 外已濃到 99.97%，那裡的小物件畫了也看不到，但每個都要一次繪製（出生點約 95 次）。
+   每格把「外框球最近點的鏡頭深度」> 560 m 的靜態網格移到第 2 層（主鏡頭、陰影都不畫），回到範圍內馬上移回第 0 層；關掉霧或切俯瞰時全部還原。
+   用深度不用直線距離（Codex #60：寬螢幕畫面邊緣同樣距離的物件霧較淡）；每格判斷，轉鏡頭不會延遲。
+   只動「原本只在第 0 層、可裁切、非蒙皮、材質吃霧」的網格；不碰 visible。候選清單每 10 秒重建，順便清掉已離開場景的（Codex #60：避免卸載模型仍被引用）。 */
+const FCULL={list:null,rb:0,hid:new Set(),V:new THREE.Vector3(),D:560};
+const inScene=o=>{while(o){if(o===scene)return true;o=o.parent}return false};
+function fogCull(dt){const on=scene.fog===FOG;
+ if(!on){if(FCULL.hid.size){for(const o of FCULL.hid)o.layers.set(0);FCULL.hid.clear()}return}
+ if(!FCULL.list||(FCULL.rb-=dt)<=0){FCULL.rb=10;for(const o of FCULL.hid)if(!inScene(o)){o.layers.set(0);FCULL.hid.delete(o)}
+  const L=FCULL.list=[];scene.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||!o.frustumCulled)return;const m=[].concat(o.material);if(m.some(x=>!x||x.fog===false))return;if(o.layers.mask!==1&&!FCULL.hid.has(o))return;L.push(o)})}
+ const V=FCULL.V,MI=camera.matrixWorldInverse;for(const o of FCULL.list){const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();
+  V.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);const r=g.boundingSphere.radius*o.matrixWorld.getMaxScaleOnAxis();V.applyMatrix4(MI);const far=-V.z-r>FCULL.D;
+  if(far){if(o.layers.mask===1){o.layers.set(2);FCULL.hid.add(o)}}else if(FCULL.hid.has(o)){o.layers.set(0);FCULL.hid.delete(o)}}}
 function updLazy(dt){lazyT-=dt;if(lazyT>0)return;lazyT=.35;camera.getWorldPosition(camW);const cX=camW.x+600,cY=550-camW.z;
  for(const n in LAZY){const z=LAZY[n];let dm=1e9;for(const sl of z.slots){const d=Math.hypot(sl.X-cX,sl.Y-cY,camW.y-sl.y);if(d<dm)dm=d}
   if(z.st===0&&dm<z.d+30){z.st=1;mdl(n).then(t=>{z.tpl=t;z.st=2;for(const sl of z.slots){sl.g.clear();sl.g.add(sl.mk(t))}}).catch(e=>{console.log('near fail',n,e.message);z.st=-1})}
@@ -2580,7 +2593,7 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
   for(const p of PINS)p.position.y=p.userData.bob+Math.sin(t/500)*.2,p.rotation.y=t/800;
   WU.uT.value=t/1000;
   {const k=scene.fog?Math.min(.9,.42+.48*SS(60,600,cam.dist)):0;for(const m of ringMats)m.uniforms.fogK.value=k}   // 霧開著時鏡頭拉越遠，遠山越淡（不能比前景清楚）
-  cbShake(dt);camera.updateMatrixWorld();OCC.value.copy(E(P.X,P.Y,P.y+1.0)).applyMatrix4(camera.matrixWorldInverse);updLabels();drawMinimap();renderer.render(scene,camera);fpsTick(t)}
+  cbShake(dt);camera.updateMatrixWorld();fogCull(dt);OCC.value.copy(E(P.X,P.Y,P.y+1.0)).applyMatrix4(camera.matrixWorldInverse);updLabels();drawMinimap();renderer.render(scene,camera);fpsTick(t)}
  (function loop(t){if(!MANUAL){const raw=t-last,dt=Math.min(.05,raw/1000);last=t;drsTick(raw);frame(dt,t)}requestAnimationFrame(loop)})(last);
  // 錄影／自我檢查用：停掉即時迴圈、用固定時間一格一格算（每格可插入按鍵）
  window.__dbg.manual=on=>{MANUAL=on};let fT=0;window.__dbg.frame=(n=1,dt=1/30)=>{for(let i=0;i<n;i++){fT+=dt*1000;frame(dt,fT)}};
