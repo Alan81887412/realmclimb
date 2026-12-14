@@ -2369,7 +2369,7 @@ function jumpPose(dt){const J=JMP;if(P.onG){if(J.st!=='land'){J.st='land';J.t=0}
  const F=r<=D?L(61,71,CL(1-r/D,0,1)):61+2*Math.sin(Math.PI*J.a/.24)**2*SS(0,.08,r-D);jumpHold('MH_JUMP_AIR',F,58);return true}
 let ropeNear=null;
 function useRope(){if(!ropeNear||P.climb)return;const rp=ropeNear.rp,up=ropeNear.end==='a';const s=up?rp.a:rp.b,e=up?rp.b:rp.a;
- P.climb={sx:s[0],sy:s[1],sh:gridH(...s),ex:e[0],ey:e[1],eh:gridH(...e),t:0,up};P.climb.dur=Math.abs(P.climb.eh-P.climb.sh)/(up?4:6)+.6;toast(up?'攀繩上崖中…':'沿繩下崖中…')}
+ JMP=null;   /* 攀繩時 step() 走另一條分支，清不到跳躍狀態，在這裡清（Codex PR#34） */P.climb={sx:s[0],sy:s[1],sh:gridH(...s),ex:e[0],ey:e[1],eh:gridH(...e),t:0,up};P.climb.dur=Math.abs(P.climb.eh-P.climb.sh)/(up?4:6)+.6;toast(up?'攀繩上崖中…':'沿繩下崖中…')}
 const MAXRISE=1.0;// 坡度上限 45°
 // 12-11 游泳：深度與門檻照游泳片段量出的數值（work/swim/swim_meta.json）；游泳速度 1.8 m/s（衝刺 ×1.38），蛙式片段設計速度 1.4 m/s
 const SW_D=1.078,SW_IN=1.108,SW_OUT=1.028,SWV=1.8;
