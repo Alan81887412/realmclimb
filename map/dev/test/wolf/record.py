@@ -23,13 +23,21 @@ def run(task):
         p.on('console',lambda m:print(m.text[:500],flush=True) if m.type!='warning' else None)
         p.goto(f'http://127.0.0.1:{srv.server_port}/map/dev/test/wolf/studio.html')
         p.wait_for_function('!!window.rig',timeout=15000)
+        # 使用正式版的掃掠、身體五點與可站面檢查，攝影棚只提供簡化地形及障礙物。
+        source=(ROOT/'map/dev/combat/combat.js').read_text()
+        start=source.index('const MOBPTS=')
+        end=source.index('return w}',source.index('function mobSweep(',start))+len('return w}')
+        p.add_script_tag(content="""(()=>{
+            const STEP=.6,MOBS=[],slopeAt=()=>0,waterAt=()=>0,gridH=()=>0,walkTop=()=>0
+            const blocked=(x,y)=>window.obstacle?.(x,y)??false
+        """+source[start:end]+";window.sweep=mobSweep})()")
         task(p)
         b.close()
         srv.shutdown()
 def film(page,mode,frames,output):
     page.evaluate("""async mode=>{
       const m=await import('./'+mode[0]+'.mjs')
-      window.draw=m[mode[1]](rig)
+      window.draw=await m[mode[1]](rig)
     }""",mode)
     with tempfile.TemporaryDirectory() as tmp:
         for i in range(frames):
@@ -65,6 +73,10 @@ if __name__=='__main__':
                 assert all(f['count']>20 and f['p05']<=f['speed']<=f['p95'] for f in c['feet'].values())
             (OUT/'wolf_support.json').write_text(json.dumps(fine,indent=2)+'\n')
         run(measure)
+    elif sys.argv[1]=='check-move':
+        run(lambda p:print(p.evaluate("async()=> (await import('./move.mjs')).checkMotion(rig)")))
+    elif sys.argv[1]=='move':
+        run(lambda p:film(p,['move','movement'],600,'wolf_move'))
     elif sys.argv[1]=='blind':
         run(lambda p:film(p,['film','blind'],720,'wolf_blind'))
     else:

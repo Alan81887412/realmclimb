@@ -33,3 +33,11 @@ python3 map/dev/test/wolf/record.py blind
 - `new Motion(m,mobSweep)` 直接傳入使用 X、Y 的遊戲物件和既有掃掠函式。move 接收位移增量，advance 接收上格與本格的累積進度、總長、朝向與 dt，受阻後鎖止至 reset。cycle 只使用實移，不能和原本的 step、貼近、突進重複相加。一次位移只呼叫一次 cycle。
 - 在模型位於原點、朝 +Z、靜止姿勢、縮放 1.52 時呼叫 `wolfPads(THREE,root,skin)`，把回傳值和 root 放入 rig，再建 `contacts(THREE,rig)`。每格先 restore、取樣動畫、設定世界位置及朝向，再 apply(clip,phase,stride,height,blend)。clip 是校正檔 clips 中的一筆，height(x,z) 回傳渲染世界的可站面高度，呼叫方需將座標轉回地圖及處理平台。碰撞後、繪圖前只做一次，此時不可再疊 mobSnap。切換、傳送或騰空前 reset，空中略過接地。此版本的骨鏈與高度基準限灰狼，宜限近景使用。
 - `python3 map/dev/test/wolf/record.py verify` 檢查四段各兩週期，每週期 240 相位，奔跑步幅 72%，其餘 100%。支撐前後各 19% 是接觸與蹬離漸變段，中間權重 >0.999 為承重期。檢查所有相位穿地、承重時四腳蒙皮前後半掌平均連線仰角和趾骨仰角 ≤8°、離地 <1 cm、相對同次承重首格的水平偏移 <2 cm。走路02／01 最大掌面仰角 7.24°／7.34°，漂移 2.77／5.85 mm。這些是平地單片段測試，不代表過渡段或轉向結果。
+
+## D　完整移動
+
+`python3 map/dev/test/wolf/record.py check-move` 重播 600 格並驗證狀態與落腳，`python3 map/dev/test/wolf/record.py move` 輸出[雙視角影片](../../out/wolf_move.mp4)。原速 10 秒、半速 20 秒。兩個鏡頭維持初始觀察方向，以地格顯示轉向。
+
+locomotion.mjs 的 gait 接收 r128、rig 與校正檔 clips。依碰撞實移選擇步態，切換時比對四腳相位，0.2 秒淡入。一般走路用走路02，update 的 combat 旗標改用走路01。小跑讀 map/c/wolf_combat.json 的 wolf_trot。奔跑採 B 的速度校正，在普通追擊與遠距追擊間連續調節步幅（70–80%），未把 A 的任一盲測組視為製作人定案。轉向有身體側傾。攝影棚直接讀 combat.js 的 mobFree、mobSweep 等函式，提供平地、無水與測試障礙查詢，不載入正式地圖。
+
+實測最高 8.58 m/s，所有取樣無穿地。滿權重承重樣本的最大掌面仰角 7.26°、最大離地 6.94 mm、對目標落點最大水平殘差 2.82 mm。漸變時仍檢查穿地，尚未將混合中整段的滑動列為已通過。
