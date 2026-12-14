@@ -24,8 +24,8 @@ for (const [name, t0, t1, K, RD] of CL) { for (const v of views) { for (let k = 
   const t = Array.isArray(t0) ? t0[k] : t0 + (t1 - t0) * k / (K - 1); const rd = RD ? RD[k] : 0;
   const ok = await p.evaluate((name, t, v, rd) => { const d = __dbg; const a = d.heroActs[name]; if (!a) return 'no ' + name; a._mixer.stopAllAction(); a.reset(); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.play(); a.weight = 1; a.time = Math.min(t, a.getClip().duration - 1e-4); a._mixer.update(0);
     const hero = d.heroRoot.parent; const h = d.P.head; const fx = Math.sin(h), fz = -Math.cos(h); if (window.__H0 == null) window.__H0 = hero.position.clone(); hero.position.copy(window.__H0); const P = hero.position.clone(); hero.position.x += fx * rd; hero.position.z += fz * rd; hero.updateMatrixWorld(true);   // 角色面向（地圖座標 → 世界：x=sin, z=-cos）
-    const cam = d.camera; if (v === 'side') cam.position.set(P.x + fz * -4.2 + fx * 0.8, P.y + 1.0, P.z - fx * -4.2 + fz * 0.8); else cam.position.set(P.x + fx * 4.2, P.y + 1.0, P.z + fz * 4.2);
-    cam.lookAt(P.x + fx * 0.8, P.y + 0.85, P.z + fz * 0.8); cam.fov = 40; cam.aspect = 1; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); d.renderer.render(d.scene, cam); return 'ok' }, name, t, v, rd);
+    const cam = d.camera; if (v === 'side') cam.position.set(P.x + fz * -4.6 + fx * 0.5, P.y + 1.0, P.z - fx * -4.6 + fz * 0.5); else cam.position.set(P.x + fx * 4.6 + fz * 1.6, P.y + 1.3, P.z + fz * 4.6 - fx * 1.6);
+    cam.lookAt(P.x + fx * 0.5, P.y + 0.8, P.z + fz * 0.5); cam.fov = 40; cam.aspect = 1; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); d.renderer.render(d.scene, cam); return 'ok' }, name, t, v, rd);
   if (ok !== 'ok') { console.log(ok); break }
   const f = `${OUT}/${String(idx).padStart(3, '0')}.jpg`; await p.screenshot({ path: f, type: 'jpeg', quality: 88 }); meta.push([f, name, v, +t.toFixed(3)]); idx++ } } }
 fs.writeFileSync(`${OUT}/meta.json`, JSON.stringify(meta)); console.log(idx + ' frames', logs.join('\n'));
