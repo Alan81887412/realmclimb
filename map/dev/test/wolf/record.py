@@ -1,0 +1,51 @@
+"""由儲存庫根目錄執行。THREE 指向 three@0.128.0 的套件目錄。"""
+import base64, os, sys, subprocess, tempfile, threading
+from pathlib import Path
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from playwright.sync_api import sync_playwright
+from shutil import which
+ROOT=Path(__file__).resolve().parents[4]
+OUT=ROOT/'map/dev/out'
+class Local(SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+    def translate_path(self,path):
+        path=super().translate_path(path)
+        rel=Path(path).relative_to(Path.cwd())
+        if rel.parts[:1]==('three',):
+            return str(Path(os.environ['THREE']).joinpath(*rel.parts[1:]))
+        return str(ROOT/rel)
+def run(task):
+    with ThreadingHTTPServer(('127.0.0.1',0),Local) as srv, sync_playwright() as pw:
+        threading.Thread(target=srv.serve_forever,daemon=True).start()
+        b=pw.chromium.launch(executable_path=which('chromium'),args=['--enable-unsafe-swiftshader'])
+        p=b.new_page()
+        p.on('pageerror',lambda e:print(e.stack,flush=True))
+        p.on('console',lambda m:print(m.text[:500],flush=True) if m.type!='warning' else None)
+        p.goto(f'http://127.0.0.1:{srv.server_port}/map/dev/test/wolf/studio.html')
+        p.wait_for_function('!!window.rig',timeout=15000)
+        task(p)
+        b.close()
+        srv.shutdown()
+def film(page,mode,frames,output):
+    page.evaluate("""async mode=>{
+      const m=await import('./'+mode[0]+'.mjs')
+      window.draw=m[mode[1]](rig)
+    }""",mode)
+    with tempfile.TemporaryDirectory() as tmp:
+        for i in range(frames):
+            jpg=base64.b64decode(page.evaluate('i=>draw(i)',i))
+            (Path(tmp)/f'{i:05}.jpg').write_bytes(jpg)
+            if i%60==0: print(output,i,flush=True)
+            if os.getenv("FRAMES") and i%30==5:
+                (Path(os.environ["FRAMES"])/f"{output}{i}.jpg").write_bytes(jpg)
+        text='drawtext=fontcolor=white:fontsize=19:x=1010:y=15:text='
+        graph=(f'[0:v]split[a][b];[a]{text}1x[n];'
+               f'[b]setpts=2*PTS,{text}0.5x[s];[n][s]concat=n=2:v=1:a=0,fps=60[out]')
+        subprocess.run(['ffmpeg','-v','error','-y','-framerate','60','-i',tmp+'/%05d.jpg',
+            '-filter_complex',graph,'-map','[out]','-c:v','libx264','-preset','veryfast',
+            '-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',str(OUT/(output+'.mp4'))],check=True)
+if __name__=='__main__':
+    if sys.argv[1]=='blind':
+        run(lambda p:film(p,['film','blind'],720,'wolf_blind'))
+    else:
+        run(lambda p:print(p.evaluate(sys.argv[1])))
