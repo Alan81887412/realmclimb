@@ -756,7 +756,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,Q.pr));sun.shadow.mapSize.set(Q
 const DRS={k:1,ema:16.7,t:0};
 function drsTick(ms){if(!(ms>0&&ms<500))return;DRS.ema+=(ms-DRS.ema)*.05;DRS.t+=ms;if(DRS.t<1200)return;const fps=1000/DRS.ema;let k=DRS.k;
  if(fps<50&&k>.6)k=Math.max(.6,k*.88);else if(fps>57&&k<1)k=Math.min(1,k/.94);if(k!==DRS.k){DRS.k=k;DRS.t=0;renderer.setPixelRatio(Math.min(devicePixelRatio,Q.pr)*k)}else DRS.t=600}
-function setQual(n){if(!QUAL[n])return;QN=n;Q=QUAL[n];DRS.k=1;DRS.t=0;try{localStorage.setItem('rc_qual',n)}catch(e){}renderer.setPixelRatio(Math.min(devicePixelRatio,Q.pr));
+function setQual(n){if(!QUAL[n])return;QN=n;Q=QUAL[n];syncTreeCards();DRS.k=1;DRS.t=0;try{localStorage.setItem('rc_qual',n)}catch(e){}renderer.setPixelRatio(Math.min(devicePixelRatio,Q.pr));
  sun.shadow.mapSize.set(Q.sm,Q.sm);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}lastTreeUpd=null;lastGrass=null;if(typeof lastCover!=='undefined')lastCover=null;
  document.querySelectorAll('#qSel button').forEach(b=>b.classList.toggle('on',b.dataset.q===n));if(typeof resize==='function')resize()}
 const S1T={oak:'TA',birch:'TA',fir:'FR',pine:'FR'},s1M={},tc=new THREE.Color();
@@ -764,7 +764,9 @@ const S1T={oak:'TA',birch:'TA',fir:'FR',pine:'FR'},s1M={},tc=new THREE.Color();
    先只在低、中畫質用（高畫質維持網格）；?nocards 關閉。模組或圖集沒到就照舊用網格。 */
 let cards=null;
 function bindTrees(){if(!cards)return;for(const t in S1T)cards.bind(t,S1T[t],s1M[t]&&s1M[t].f);if(treeNear.dead)cards.bind('dead','dead',treeNear.dead);lastTreeUpd=null}
-function loadTreeCards(){if(QN==='high'||/nocards/.test(location.search))return;import('./dev/render/impostor.mjs').then(m=>m.createTreeCards(THREE,scene,TREES.length)).then(c=>{cards=c;bindTrees()}).catch(e=>console.warn('沿用樹網格',e&&e.message))}
+let cardsTok=0;
+function loadTreeCards(){if(QN==='high'||/nocards/.test(location.search)||cards)return;const tok=++cardsTok;import('./dev/render/impostor.mjs').then(m=>m.createTreeCards(THREE,scene,TREES.length)).then(c=>{if(tok!==cardsTok||QN==='high'){c.dispose();return}cards=c;bindTrees()}).catch(e=>console.warn('沿用樹網格',e&&e.message))}
+function syncTreeCards(){if(QN==='high'){cardsTok++;if(cards){cards.dispose();cards=null;lastTreeUpd=null}}else if(!cards&&TREES.length)loadTreeCards()}   /* 遊戲內切畫質時同步（Codex #64）；載入中切到高畫質，載好就丟掉 */
 function s1Geo(sc,X){sc.updateMatrixWorld(true);let ms=null;sc.traverse(o=>{if(o.isMesh&&!ms)ms=o});const A=ms.geometry.attributes,mw=ms.matrixWorld,nmx=new THREE.Matrix3().getNormalMatrix(mw);
  const dn=a=>!a.normalized?1:a.array instanceof Int16Array?1/32767:a.array instanceof Uint16Array?1/65535:a.array instanceof Int8Array?1/127:a.array instanceof Uint8Array?1/255:1;
  const n=A.position.count,p=new Float32Array(n*3),nr=new Float32Array(n*3),uv=new Float32Array(n*2),v=new THREE.Vector3(),kp=dn(A.position),kn=A.normal?dn(A.normal):1,ku=dn(A.uv);

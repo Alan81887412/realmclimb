@@ -21,7 +21,11 @@ patch(
   'window.__ok=true;',
   'window.testTrees={S1T,TREE_T,treeNear,treeFar,SUNDIR,sun,updTrees,clearOcc(){OCC.value.set(0,0,0)},reset(){lastTreeUpd=null}};window.__ok=true;',
 )
-if (verify) {
+// 12-15 正式頁已接看板（#64）：烘圖與驗證都不載正式看板，驗證時改用工具自己建的 window.testCards
+const wired = html.includes('if(cards)cards.begin();')
+if (wired) patch('placeTrees();initTreeMeshes();loadTreeCards();', 'placeTrees();initTreeMeshes();')
+if (verify && wired) patch('if(cards)cards.begin();', 'const cards=window.testCards;if(cards)cards.begin();')
+else if (verify) {
   patch('const nf={},nn={},sc={};', 'const cards=window.testCards;cards?.begin();const nf={},nn={},sc={};')
   patch('i=sc[e.t][L]++;S[L].setMatrixAt(i,o3.matrix);const b=', 'b=')
   patch(
