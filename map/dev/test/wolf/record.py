@@ -45,7 +45,21 @@ def film(page,mode,frames,output):
             '-filter_complex',graph,'-map','[out]','-c:v','libx264','-preset','veryfast',
             '-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',str(OUT/(output+'.mp4'))],check=True)
 if __name__=='__main__':
-    if sys.argv[1]=='blind':
+    if sys.argv[1]=='measure':
+        import json
+        def measure(p):
+            fine,coarse=p.evaluate('''async()=>{
+                const {measure}=await import('./measure.mjs')
+                return [measure(rig),measure(rig,240)]
+            }''')
+            for n,c in fine['clips'].items():
+                delta=abs(c['speed']-coarse['clips'][n]['speed'])/c['speed']
+                print(n,c['speed'],round(delta*100,2),'%')
+                assert delta < .05 and len(c['feet'])==4 and c['speed']>0
+                assert all(f['count']>20 and f['p05']<=f['speed']<=f['p95'] for f in c['feet'].values())
+            (OUT/'wolf_support.json').write_text(json.dumps(fine,indent=2)+'\n')
+        run(measure)
+    elif sys.argv[1]=='blind':
         run(lambda p:film(p,['film','blind'],720,'wolf_blind'))
     else:
         run(lambda p:print(p.evaluate(sys.argv[1])))

@@ -12,14 +12,22 @@ p.on('request', q => { const u = q.url(); const loc = /three(\.min)?\.js$/.test(
 const CL = JSON.parse(process.env.CLIPS);
 await p.goto(`http://127.0.0.1:${srv.address().port}${process.env.PAGE || "/gh6/index.html"}?go&q=low`, { timeout: 600000 });
 await p.waitForFunction((sp, c) => window.__ok && window.__dbg.MOBS && window.__dbg.MOBS.some(m => m.sp === sp && m.acts && c.every(n => m.acts[n])), { timeout: 900000, polling: 1000 }, SP, CL);
-const info = await p.evaluate((sp, CL) => { document.querySelectorAll('body>*:not(canvas)').forEach(e => e.style.display = 'none'); const d = __dbg; d.manual(true); const m = d.MOBS.find(m => m.sp === sp); window.__M = m; const S = d.scene; S.background = null; d.renderer.setClearColor(0xc9ced3, 1); S.fog = null;
+// 已校正的灰狼步態直接採用逐腳量測。其他物種仍用舊估計。
+const support=SP==='wolf'?JSON.parse(fs.readFileSync(new URL('../out/wolf_support.json',import.meta.url),'utf8')):null;
+const info = await p.evaluate((sp, CL, support) => { document.querySelectorAll('body>*:not(canvas)').forEach(e => e.style.display = 'none'); const d = __dbg; d.manual(true); const m = d.MOBS.find(m => m.sp === sp); window.__M = m; const S = d.scene; S.background = null; d.renderer.setClearColor(0xc9ced3, 1); S.fog = null;
   const G = m.g; G.traverse(o => { o.frustumCulled = false }); G.visible = true; S.children.forEach(c => { if (c !== G && !c.isLight) c.visible = false }); G.rotation.set(0, 0, 0); G.position.set(0, 300, 0); const g = new THREE.GridHelper(40, 80, 0x555555, 0x8a8a8a); g.position.set(0, 300, 0); S.add(g); window.__GR = g;
   const toes = []; G.traverse(o => { if (o.isBone && /toe/i.test(o.name) && !o.children.some(k => k.isBone)) toes.push(o) }); window.__T = toes; const v = new THREE.Vector3(); const out = {};
   // 量腳步速度：每格取最低的腳，算它相對身體往後的速度，取中位數；順便量最低腳高（貼地偏移）
-  for (const n of CL) { const a = m.acts[n], D = a.getClip().duration; m.mix.stopAllAction(); a.reset(); a.setLoop(THREE.LoopRepeat); a.play(); const N = 120, P = []; for (let i = 0; i <= N; i++) { a.time = D * i / N % D; m.mix.update(0); G.updateMatrixWorld(true); P.push(toes.map(t => { t.getWorldPosition(v); return [v.x, v.y - 300, v.z] })) }
+  for (const n of CL) { const a = m.acts[n], D = a.getClip().duration; const fit=support?.clips[n];
+    if(fit){
+      if(Math.abs(fit.duration-D)>.0001)throw Error('灰狼片段長度已變動，請重新量測 '+n);
+      const ratio=G.scale.x/support.scale;
+      out[n]={D,vz:-fit.speed*ratio,vx:0,lo:-fit.floor*ratio};continue
+    }
+    m.mix.stopAllAction(); a.reset(); a.setLoop(THREE.LoopRepeat); a.play(); const N = 120, P = []; for (let i = 0; i <= N; i++) { a.time = D * i / N % D; m.mix.update(0); G.updateMatrixWorld(true); P.push(toes.map(t => { t.getWorldPosition(v); return [v.x, v.y - 300, v.z] })) }
     const sp = []; let lo = 9; for (let i = 1; i <= N; i++) { let k = 0; for (let j = 1; j < toes.length; j++) if (P[i][j][1] < P[i][k][1]) k = j; lo = Math.min(lo, P[i][k][1]); const dz = (P[i][k][2] - P[i - 1][k][2]) / (D / N), dx = (P[i][k][0] - P[i - 1][k][0]) / (D / N); sp.push([dz, dx]) }
     const zs = sp.map(s => s[0]).sort((a, b) => a - b), xs = sp.map(s => s[1]).sort((a, b) => a - b); out[n] = { D, vz: zs[N >> 1], vx: xs[N >> 1], lo } }
-  return { toes: toes.map(t => t.name), scale: G.scale.x, out } }, SP, CL);
+  return { toes: toes.map(t => t.name), scale: G.scale.x, out } }, SP, CL, support);
 console.log(JSON.stringify(info));
 let idx = 0; const meta = [];
 for (const n of CL) { const o = info.out[n]; const loop = !/dead|jump|skill|leap|bite|snap|death|hit|alert/i.test(n);
