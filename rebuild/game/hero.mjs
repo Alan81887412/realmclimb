@@ -88,15 +88,16 @@ export async function hero() {
     last = p.facing
     const speed = p.speed,
       run = smooth(2, 6, speed)
-    const cycle = 0.98 - 0.56 * run - 0.06 * smooth(7.2, 10, speed)
+    const cycle = 0.98 - 0.48 * run - 0.06 * smooth(7.2, 10, speed)
     phase = (phase + (delta * Math.min(1, speed / 1.8)) / cycle + turn * 0.09) % 1
     const ease = 1 - Math.exp(-delta * 19)
     blend += (Math.min(1, speed / 1.8 + turn * 3) - blend) * ease
     air += ((p.grounded ? 0 : 1) - air) * ease
     const gait = blend * (1 - air)
-    const bob = -0.012 + (0.012 + run * 0.021) * gait * (-cos(phase * 4 * PI) - 0.6) - 0.028 * air
+    const beat = phase * 4 * PI - 0.68
+    const bob = -0.003 + gait * (0.017 * run - (0.013 + 0.046 * run) * cos(beat)) - 0.028 * air
     hips.position.y = base.y + bob
-    orient(spine, 0.012 * sin(time * 2.4) + gait * (0.04 + 0.14 * run) + 0.08 * air)
+    orient(spine, 0.012 * sin(time * 2.4) + gait * (0.035 + 0.065 * run + 0.04 * sin(beat)) + 0.08 * air)
     for (const l of legs) {
       const u = (phase + l.i * 0.5) % 1
       const duty = Math.min(0.235, (0.414 * scale) / (Math.max(1.8, speed) * cycle))
@@ -105,15 +106,14 @@ export async function hero() {
       const reach = (speed * cycle * duty) / (2 * scale)
       const stride = u < duty ? 1 - (2 * u) / duty : -cos(PI * swing)
       const lift = sin(PI * swing)
-      const z = gait * (reach * stride - run * 0.105 * sin(2 * PI * swing)) + air * l.sign * 0.155
+      const z = gait * (reach * stride - run * 0.128 * sin(2 * PI * swing)) + air * l.sign * 0.155
       const x = -l.sign * 0.145 * scale,
         forward = (z + l.z) * scale
       const fx = p.x + x * cos(p.facing) + forward * sin(p.facing)
       const fy = p.y - x * sin(p.facing) + forward * cos(p.facing)
       const slope = clamp((ground(fx, fy) - ground(p.x, p.y)) / scale, -0.075, 0.075)
-      const raise =
-        gait * lift * (0.083 + run * (0.145 + 0.065 * cos(PI * swing))) + air * (l.i ? 0.12 : 0.18)
-      const y = l.hip + bob - l.floor - raise - (1 - air) * slope
+      const raise = gait * lift * (0.073 + run * (0.109 + 0.09 * cos(PI * swing))) + air * (l.i ? 0.12 : 0.18)
+      const y = l.hip + bob - l.floor - raise - run * gait * 0.078 * Math.pow(lift, 2) - (1 - air) * slope
       const length = clamp(hypot(y, z), 0.22, l.a + l.b - 0.0002)
       const bend = acos(clamp((length * length - l.a * l.a - l.b * l.b) / (2 * l.a * l.b), -1, 1))
       const pitch = -Math.atan2(z, y) - Math.atan2(l.b * sin(bend), l.a + l.b * cos(bend))
@@ -121,10 +121,10 @@ export async function hero() {
       orient(l.upper, pitch, spread)
       orient(l.lower, pitch + bend, spread)
       orient(l.ankle, gait * lift * (0.22 + 0.52 * run) * (1 - swing) + air * 0.28)
-      const pump = gait * cos((u - duty * 0.5) * 2 * PI)
-      const shoulder = 0.09 + pump * (0.36 + 0.39 * run) + 0.3 * run * gait + 0.42 * l.sign * air
+      const pump = gait * cos((u + 0.12) * 2 * PI)
+      const shoulder = 0.09 + pump * (0.56 + 0.44 * run) + 0.22 * run * gait + 0.42 * l.sign * air
       orient(l.arm, shoulder, l.sign * (0.29 + 0.22 * air))
-      orient(l.fore, shoulder - 0.24 - 0.86 * run * gait - 0.48 * air, l.sign * 0.12)
+      orient(l.fore, shoulder - 0.24 - 0.72 * run * gait + pump * 0.17 - 0.48 * air, l.sign * 0.12)
     }
     root.scale.setScalar(scale)
     root.rotation.y = PI - p.facing

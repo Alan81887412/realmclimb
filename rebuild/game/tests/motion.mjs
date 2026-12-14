@@ -132,7 +132,12 @@ for (let i = 0; i < queue.length && targets.size; i++) {
 }
 assert.equal(targets.size, 0, [...targets.keys()].join(','))
 
-for (const [x, y] of [[0, 0], [800, 598], [800, 600]]) assert(Number.isFinite(ground(x, y)))
+for (const [x, y] of [
+  [0, 0],
+  [800, 598],
+  [800, 600],
+])
+  assert(Number.isFinite(ground(x, y)))
 const corner = [shape(300, 300, 2, 20, 6), shape(300, 300, 20, 2, 6)]
 const trapped = spawn(295, 295)
 move(trapped, 10, 10, corner)
@@ -149,3 +154,27 @@ for (let i = 0; i < 360; i++) {
 }
 for (let i = 0; i < 120; i++) step(tower, 0, -1, false, false, false)
 assert(tower.grounded && tower.y < 244)
+
+const direct = spawn()
+for (let i = 0; i < 360; i++) {
+  step(direct, 0, 1, false, false, false)
+  assert(direct.y <= 229.3 + eps)
+  if (i === 179) close(direct.y, 229.3)
+}
+let scans = 0
+for (const o of solids.filter((o) =>
+  ['P5f', 'P32f', 'A35', 'A38L', 'A38Sf', 'P2f', 'A30', 'A36'].includes(o.id),
+)) {
+  for (let i = 0; i < 32; i++) {
+    const a = (i * PI) / 16,
+      dx = cos(a),
+      dy = sin(a)
+    const m = spawn(o.x + dx * 4, o.y + dy * 4)
+    for (let j = 0; j < 80; j++) {
+      move(m, -dx * 0.05, -dy * 0.05, [o])
+      assert(gap(m.x, m.y, o) >= radius - eps)
+    }
+    scans++
+  }
+}
+console.log('營火停止點、小道具掃描', direct.y, scans)

@@ -85,7 +85,7 @@ export function shape(x, y, w, d, h, angle = 0, r = 0) {
 function add(id, x, y, w, d, h, angle = 0, round = false, sink = 0) {
   props.push({ id, x, y, w, d, h, angle, sink })
   const r = round ? Math.min(w, d) / 2 : 0
-  solids.push(shape(x, y, w, d, h, angle, r))
+  solids.push({ ...shape(x, y, w, d, h, angle, r), id })
 }
 const pi = Math.PI
 add('A07', 588, 232, 16, 14, 9, -pi / 2)
@@ -97,17 +97,17 @@ for (let i = 0; i < 16; i++) {
   const a = (i * pi) / 8
   props.push({
     id: 'A38Sf',
-    x: 558 + 1.26 * sin(a),
-    y: 232 + 1.26 * cos(a),
-    w: 0.53,
-    d: 0.44,
+    x: 558 + 1.87 * sin(a),
+    y: 232 + 1.87 * cos(a),
+    w: 0.76,
+    d: 0.64,
     h: 0.31,
     angle: a,
     sink: 0.04,
   })
 }
-solids.at(-1).r = 1.5
-solids.at(-1).reach = 1.5
+// 柴堆與外圈獨立定義，整圈封閉，包含石塊接縫。
+solids.push({ ...shape(558, 232, 4.4, 4.4, 0.36, 0, 2.2), id: 'A38Sf' })
 for (let i = 0; i < 8; i++) {
   const a = ((i + 0.5) * pi) / 4
   add('A35', 558 + 14 * sin(a), 232 + 14 * cos(a), 0.87, 0.87, 4, a, true)
