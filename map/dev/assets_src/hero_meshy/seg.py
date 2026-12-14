@@ -29,6 +29,16 @@ SEGS = {
  'MH_KICK': ('H_Simple_Kick', 0.45, 1.30),
  # 戰鬥待機（取代舊 Sword_Idle）
  'MH_IDLE': ('H_Combat_Stance', 0.0, 1.6667),
+ # 第二輪（12-14 晚）：待機、閃避、格擋、受擊、死亡；看 studio 側面總覽選段
+ 'MH_IDLE0': ('H_Idle_11', 0.0, 1.8667),            # 平常待機（取代 Idle）
+ 'MH_ROLL': ('H_Roll_Dodge_3', 0.10, 1.25),          # 前滾翻（取代 Dodge_Forward）；Roll_Dodge 是空翻，不用
+ 'MH_STEP': ('H_Stand_Dodge', 0.10, 1.00),           # 原地側閃（取代 Dodge_Left/Right）
+ 'MH_BACK': ('H_Sword_Parry_Backward_2', 0.0, 0.5333), # 持劍後跳（取代 Dodge_Backward）
+ 'MH_BLOCK': ('H_Sword_Parry', 0.0, 1.8333),         # 舉劍格擋（取代 Sword_Block，上半身拿去做 U_Block）
+ 'MH_BLOCKHIT': ('H_Sword_Parry_Backward', 0.0, 1.3333), # 格擋受擊（取代 Sword_BlockHit）
+ 'MH_HITL': ('H_Hit_Reaction_1', 0.0, 1.2),          # 輕受擊（取代 Hit_Light）
+ 'MH_HITH': ('H_Hit_Reaction', 0.0, 1.6333),         # 重受擊（取代 Hit_Heavy）
+ 'MH_DEAD': ('H_Dead', 0.0, 2.9667),                 # 倒地（取代 Death_A）
 }
 def sample_vec(t, times, vals, n):
     if t <= times[0]: return vals[0:n]
@@ -64,7 +74,9 @@ for name, (src, t0, t1) in SEGS.items():
             for i in range(N+1):
                 u = i/N
                 vals[i*3] -= x0+(x1-x0)*u; vals[i*3+2] -= z0+(z1-z0)*u
-        tr.append({'name': t['name'], 'type': t['type'], 'times': [round(i/FPS, 4) for i in range(N+1)], 'values': [round(v, 5) for v in vals]})
+        times = [round(i/FPS, 4) for i in range(N+1)]
+        if max(abs(v-vals[i % n]) for i, v in enumerate(vals)) < 2e-4: times, vals = [0], vals[:n]   # 整段不動的骨頭只存一格
+        tr.append({'name': t['name'], 'type': t['type'], 'times': times, 'values': [round(v, 4) for v in vals]})
     out[name] = {'name': name, 'uuid': 'mh-'+name, 'duration': round(N/FPS, 4), 'tracks': tr, 'blendMode': 2500}
 json.dump(out, open(OUT, 'w'), separators=(',', ':'))
 print(len(out), 'segments')
