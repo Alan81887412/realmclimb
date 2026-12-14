@@ -1,3 +1,4 @@
+import { turns } from './turn.mjs'
 import { terrainCases } from './terrain.mjs'
 import { headCheck } from './head.mjs'
 import { make, T, fs } from './model.mjs'
@@ -43,6 +44,10 @@ for (const s of ['boar', 'lynx']) {
       low: Infinity,
       cross: 0,
       reverse: 0,
+      crossed: 0,
+      minSide: Infinity,
+      air: 0,
+      steps: [0, 0, 0, 0],
       min: 180,
       max: 0,
       jump: 0,
@@ -50,7 +55,7 @@ for (const s of ['boar', 'lynx']) {
     }
   }
   const results = {}
-  const cases = process.env.TERRAIN ? terrainCases() : list
+  const cases = process.env.TURN ? turns(list) : process.env.TERRAIN ? terrainCases() : list
   for (const take of cases) {
     const ground = take.ha || (() => 0)
     const row = (results[take.name] = metrics())
@@ -65,6 +70,7 @@ for (const s of ['boar', 'lynx']) {
         rows.push(results.H)
         if (i < 391) rows.push(results.FG)
       }
+      if (take.heading && !take.M && states.every((st) => !st.locked)) row.air++
       const forward = new V(Math.sin(h), 0, Math.cos(h))
       let low = Infinity
       for (const vert of vertices) {
@@ -104,6 +110,15 @@ for (const s of ['boar', 'lynx']) {
             data.min = Math.min(data.min, angle)
             data.max = Math.max(data.max, angle)
           }
+        }
+        if (take.heading && (!take.M || (i + 1) * take.dt <= take.M.wind)) {
+          const outward = new V(forward.z, 0, -forward.x).multiplyScalar(j % 2 ? -1 : 1)
+          const margin = Math.min(
+            ...[f.knee, f.link, f.toe].map((o) => pos(o).sub(player.root.position).dot(outward)),
+          )
+          row.minSide = Math.min(row.minSide, margin)
+          if (margin <= 0) row.crossed++
+          if (!locked && anchor[j]) row.steps[j]++
         }
         if (!locked) {
           anchor[j] = null
@@ -169,8 +184,10 @@ for (const s of ['boar', 'lynx']) {
       delete foot.speeds
     }
     const max = (k) => Math.max(...r.feet.map((f) => f[k]))
-    const speed = cases.find((t) => t.name === name)?.speed
+    const test = cases.find((t) => t.name === name)
+    const speed = test?.heading ? null : test?.speed
     const pass =
+      (!test?.heading || (!r.crossed && !r.air && (test.M || r.steps.every((n) => n > 0)))) &&
       r.low >= 0 &&
       r.cross === 0 &&
       r.reverse === 0 &&
@@ -185,6 +202,7 @@ for (const s of ['boar', 'lynx']) {
       s,
       name,
       pass ? '通過' : '失敗',
+      ...(test?.heading ? [r.crossed, r.minSide.toFixed(3), r.steps.join('/')] : []),
       r.frames,
       r.cross,
       r.reverse,

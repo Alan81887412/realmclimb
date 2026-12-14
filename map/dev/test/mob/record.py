@@ -12,6 +12,7 @@ def render(p):
         if os.getenv("SPECIES", s) != s:
             continue
         for mode, title, n in [
+            ("R", "原地轉身雙視角", 270),
             ("T", "坡地雙視角", 420),
             ("D", "完整移動", 600),
             ("E", "衝撞旋身與後蹬" if s == "boar" else "低撲飛撲與爪擊", 0),
@@ -69,9 +70,9 @@ if __name__ == "__main__":
         run(wolf_check)
         raise SystemExit(0)
     if os.getenv("SPECIES", "boar") not in ("boar", "lynx") or any(
-        k not in list("DEFGHT") for k in sys.argv[1:]
+        k not in list("DEFGHTR") for k in sys.argv[1:]
     ):
-        raise SystemExit("指定 SPECIES=boar 或 lynx，影片代號為 D E F G H T")
+        raise SystemExit("指定 SPECIES=boar 或 lynx，影片代號為 D E F G H T R")
     if os.getenv("MESA"):
         mesa()
     else:

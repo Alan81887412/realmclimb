@@ -55,13 +55,13 @@ export function takes(T, r, s) {
       total = 0
     }
     let v = take.speed,
-      h = take.h || 0,
+      h = take.heading ? take.heading(t) : take.h || 0,
       label = take.name
     if (M) {
       const next = dist * Math.max(0, Math.min(1, (t - M.wind) / M.strike))
       v = (next - total) / dt
       label = M.name + ' ' + (t < M.wind ? '蓄力' : t < M.wind + M.strike ? '出招' : '收勢')
-    } else if (!v) {
+    } else if (v === undefined) {
       const k = keys.findIndex((k) => t <= k[0]),
         [a, x] = keys[k - 1],
         [b, y] = keys[k]
