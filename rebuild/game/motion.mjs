@@ -82,15 +82,16 @@ export function step(p, ix, iy, walk, sprint, jump) {
     p.st = Math.max(0, p.st - SPRINT.cost * stats.stCost * dt)
     p.delay = 0.35
   }
-  if (!p.delay) p.st = Math.min(stats.maxSt, p.st + 27 * dt)
+  if (!p.delay && !p.guard) p.st = Math.min(stats.maxSt, p.st + 27 * dt)
   const depth = water - ground(p.x, p.y)
   const wade = clamp((depth - WATER.wade) / (WATER.neck - WATER.wade), 0, 1)
-  const speed = (walk ? 1.8 : 7.2) * stats.speedMul * (p.sprint ? SPRINT.mul : 1) * (1 - 0.4 * wade)
+  const speed =
+    (p.moveK ?? 1) * (walk ? 1.8 : 7.2) * stats.speedMul * (p.sprint ? SPRINT.mul : 1) * (1 - 0.4 * wade)
   p.vx = damp(p.vx, ix * speed, 16, dt)
   p.vy = damp(p.vy, iy * speed, 16, dt)
   const x = p.x,
     y = p.y
-  move(p, p.vx * dt, p.vy * dt)
+  move(p, (p.vx + (p.kx || 0)) * dt + (p.dx || 0), (p.vy + (p.ky || 0)) * dt + (p.dy || 0))
   p.speed = Math.hypot(p.x - x, p.y - y) / dt
   if (p.speed > 0.08) {
     const diff = Math.atan2(p.x - x, p.y - y) - p.facing

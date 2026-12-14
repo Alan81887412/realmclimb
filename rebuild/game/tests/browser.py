@@ -49,5 +49,25 @@ with sync_playwright() as pw:
     print(page.evaluate('test.renderer.info.render'))
     page.screenshot(path=folder / 'meadow.png')
     assert page.locator('#region').inner_text() == '梅朵原'
+    page.keyboard.press('j')
+    page.evaluate('tick(100)')
+    assert page.evaluate('test.p.atk.code===0')
+    for row in page.evaluate("async()=> (await import('./tests/feet.mjs')).measure()"):
+        print(row)
+        assert row['count']>600 and row['slip']<.001
+        assert row['penetration']<.001 and row['air']<.004
+    foot = page.evaluate("async()=> (await import('./tests/feet.mjs')).plant()")
+    print(foot)
+    assert foot['slip']<.001 and foot['step']>.45 and foot['separation']>.3
+    # 沿用正式頁的輸入與 120 Hz 更新，從出生點按住 W 六個 250 ms 畫面。
+    page.evaluate('''async () => {
+        const {spawn}=await import('./motion.mjs')
+        Object.assign(test.p,spawn(),{atk:null,kx:0,ky:0})
+        test.setView(0,.21,6.2)
+    }''')
+    page.keyboard.down('w')
+    page.evaluate('for(let i=0;i<6;i++)tick(250)')
+    page.keyboard.up('w')
+    assert abs(page.evaluate('test.p.y') - 229.3)<1e-6
     assert not errors, errors
     browser.close()

@@ -1,0 +1,162 @@
+<!doctype html> <meta charset="utf-8" /><title>戰鬥雙視角驗收</title><link rel="icon" href="data:," />
+<style>
+  body {
+    margin: 0;
+    background: #152637;
+  }
+  canvas {
+    width: 100%;
+  }
+</style>
+<body>
+  <script type="module">
+    import * as T from '../vendor/engine.mjs'
+    import { company, sound } from '../display.mjs'
+    import { battle, beast, dist } from '../combat.mjs'
+    import { spawn } from '../motion.mjs'
+    import { ground } from '../world.mjs'
+    const type = location.search.slice(1) || 'moves',
+      solo = type === 'moves'
+    const p = spawn(420, 210),
+      mobs = solo ? [] : [beast(type, 420, type === 'wolf' ? 217 : 213)]
+    const b = battle(p, mobs, () => 0.87),
+      w = mobs[0]
+    const hits = []
+    const scene = new T.Scene(),
+      view = await company(scene, b, (grade) => hits.push([i / 120, grade]))
+    window.track = async () => {
+      const context = new OfflineAudioContext(1, Math.round((i / 120) * 3 * 24000), 24000)
+      for (const [t, grade] of hits) {
+        sound(grade, context, t)
+        sound(grade, context, i / 120 + t * 2)
+      }
+      const samples = (await context.startRendering()).getChannelData(0)
+      const bytes = new Uint8Array(Int16Array.from(samples, (s) => Math.round(s * 30000)).buffer)
+      let text = ''
+      for (let n = 0; n < bytes.length; n += 4096) text += String.fromCharCode(...bytes.subarray(n, n + 4096))
+      return btoa(text)
+    }
+    const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+    renderer.setSize(864, 330)
+    renderer.setScissorTest(true)
+    const screen = document.createElement('canvas')
+    screen.width = 864
+    screen.height = 402
+    document.body.append(screen)
+    const ctx = screen.getContext('2d')
+    const camera = new T.OrthographicCamera(-3, 3, 2.3, -2.3, 0.05, 60)
+    scene.background = new T.Color(0xbfd3dc)
+    const sun = new T.DirectionalLight(0xffedcf, 2.2)
+    sun.position.set(3, 6, 4)
+    scene.add(sun, new T.HemisphereLight(0xfffaff, 0xc5c4a7, 1.63))
+    const geo = new T.PlaneGeometry(60, 60, 30, 30)
+    const pos = geo.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const x = 420 + pos.getX(i),
+        y = 210 + pos.getY(i)
+      pos.setXYZ(i, x, ground(x, y) - 0.012, -y)
+    }
+    geo.computeVertexNormals()
+    scene.add(new T.Mesh(geo, new T.MeshLambertMaterial({ color: 0x90ac72 })))
+    const grid = new T.Mesh(
+      geo,
+      new T.MeshBasicMaterial({ wireframe: true, color: 0x3a543c, transparent: true, opacity: 0.18 }),
+    )
+    grid.position.y = 0.005
+    scene.add(grid)
+    const shadow = [p, ...mobs].map(() => {
+      const disk = new T.Mesh(
+        new T.CircleGeometry(1, 24),
+        new T.MeshBasicMaterial({ color: 0x1b342e, transparent: true, opacity: 0.24 }),
+      )
+      disk.rotation.x = -Math.PI / 2
+      scene.add(disk)
+      return disk
+    })
+    let i = 0
+    function controls() {
+      if (solo)
+        return {
+          key: [30, 60, 110].includes(i)
+            ? 'light'
+            : i === 243
+              ? 'heavy'
+              : [472, 590].includes(i)
+                ? 'dodge'
+                : undefined,
+          heavy: i >= 243 && i < 377,
+          iy: i >= 472 && i < 490 ? 1 : 0,
+        }
+      const range = dist(p, w)
+      const first = type === 'wolf' && i < 200
+      return {
+        key: i === 0 ? 'lock' : !first && w.hp && range < 3.7 && i % 25 === 1 ? 'light' : undefined,
+        guard: first && w.state === 'strike',
+        ix: !first && w.hp && range > 2.35 ? (w.x - p.x) / range : 0,
+        iy: !first && w.hp && range > 2.35 ? (w.y - p.y) / range : 0,
+      }
+    }
+
+    window.frame = () => {
+      for (let n = 0; n < 6; n++) {
+        view.update(controls())
+        i++
+      }
+      ;[p, ...mobs].forEach((a, j) => {
+        const o = shadow[j],
+          r = j ? 0.72 : 0.34
+        o.scale.set(r, r, 1)
+        o.position.set(a.x, a.h + 0.014, -a.y)
+      })
+      const x = solo ? p.x : (p.x + w.x) / 2,
+        y = solo ? p.y : (p.y + w.y) / 2,
+        h = solo ? p.h : (p.h + w.h) / 2
+      const size = solo ? 2.04 : Math.max(2.48, (dist(p, w) + 3) * 0.43)
+      camera.zoom = 2.3 / size
+      camera.updateProjectionMatrix()
+      for (let j = 0; j < 2; j++) {
+        camera.position.set(x + (j ? 9 : -12), h + (solo ? 3 : 5), -y - (j ? 8 : 0))
+        camera.lookAt(x, h + 1, -y)
+        renderer.setViewport(j * 432, 0, 432, 330)
+        renderer.setScissor(j * 432, 0, 432, 330)
+        renderer.render(scene, camera)
+      }
+      ctx.fillStyle = '#17293a'
+      ctx.fillRect(0, 0, 864, 402)
+      ctx.drawImage(renderer.domElement, 0, 34)
+      ctx.fillStyle = '#f3e8c6'
+      ctx.font = 'bold 16px sans-serif'
+      ctx.fillText('左側面　／　' + (solo ? '單手劍' : w.D.name), 15, 23)
+      ctx.fillText('右斜前方', 452, 23)
+      ctx.fillText((i / 120).toFixed(2) + ' s', 780, 23)
+      ctx.fillRect(431, 34, 2, 330)
+      const name =
+        p.atk?.A.name ||
+        (p.charge ? '蓄力 ' + Math.round(100 * p.charge.k) + '%' : p.dodge?.G.name) ||
+        (p.guard ? '格擋' : '')
+      ctx.fillText(name || '待機', 16, 389)
+      ctx.fillText(view.message, 270, 389)
+      if (w)
+        ctx.fillText(
+          '主角 ' +
+            Math.ceil(p.hp) +
+            '　' +
+            w.D.name +
+            ' ' +
+            w.hp +
+            '　' +
+            (!w.hp
+              ? '倒下'
+              : w.state === 'wind'
+                ? '預備 · ' + w.M.name
+                : w.state === 'strike'
+                  ? w.M.name
+                  : ''),
+          465,
+          389,
+        )
+      return [p.hp, w?.hp, screen.toDataURL('image/jpeg', 0.92)]
+    }
+    if (!location.hash) setInterval(window.frame, 50)
+  </script>
+</body>

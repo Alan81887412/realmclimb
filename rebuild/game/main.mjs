@@ -1,7 +1,8 @@
 import * as T from './vendor/engine.mjs'
 import { environment } from './scene.mjs'
-import { hero } from './hero.mjs'
-import { step, spawn, dt, boom } from './motion.mjs'
+import { battle, nearest } from './combat.mjs'
+import { company, enableAudio } from './display.mjs'
+import { spawn, dt, boom } from './motion.mjs'
 import { landmarks, clamp } from './world.mjs'
 const el = (id) => document.getElementById(id)
 const { sin, cos, PI } = Math
@@ -22,13 +23,22 @@ async function start() {
   }
   resize()
   window.addEventListener('resize', resize)
-  const [actor, light] = await Promise.all([
-    hero(),
+  const p = spawn(),
+    b = battle(p)
+  const [view, light, npc, clips] = await Promise.all([
+    company(scene, b),
     environment(scene, (n) => (el('status').textContent = '載入艾柏原野　' + n)),
+    new T.GLTFLoader().setMeshoptDecoder(T.MeshoptDecoder).loadAsync('../../map/g/npc_gavin.json'),
+    fetch('../../map/c/npc_gavin.json').then((r) => r.json()),
   ])
-  scene.add(actor.root)
-  const keys = new Set(),
-    p = spawn()
+  const { actor } = view
+  npc.scene.position.set(494, 6, -246)
+  scene.add(npc.scene)
+  const idle = new T.AnimationMixer(npc.scene)
+  idle.clipAction(T.AnimationClip.parse(clips.Idle)).play()
+  const commands = []
+  const bind = { KeyJ: 'light', KeyK: 'heavy', KeyQ: 'dodge', KeyT: 'lock' }
+  const keys = new Set()
   let jump = false,
     yaw = 0,
     pitch = 0.21,
@@ -36,8 +46,11 @@ async function start() {
     distance = zoom,
     debug = false
   window.onkeydown = (e) => {
+    enableAudio()
+    if (!p.hp && e.code === 'KeyR') location.reload()
     keys.add(e.code)
     if (e.repeat) return
+    if (bind[e.code]) commands.push(bind[e.code])
     if (e.code === 'Space') {
       jump = true
       e.preventDefault()
@@ -47,9 +60,15 @@ async function start() {
   window.onkeyup = (e) => keys.delete(e.code)
   window.onblur = () => {
     keys.clear()
+    commands.length = 0
     jump = false
   }
-  canvas.onpointerdown = (e) => canvas.setPointerCapture(e.pointerId)
+  canvas.onpointerdown = (e) => {
+    enableAudio()
+    canvas.setPointerCapture(e.pointerId)
+    if (e.button === 2) keys.add('MouseRight')
+  }
+  canvas.onpointerup = () => keys.delete('MouseRight')
   canvas.onpointermove = (e) => {
     if (canvas.hasPointerCapture(e.pointerId)) {
       yaw += e.movementX * 0.005
@@ -73,13 +92,27 @@ async function start() {
       yaw += (key('ArrowRight') - key('ArrowLeft')) * dt * 2.3
       const f = key('KeyW') - key('KeyS'),
         r = key('KeyD') - key('KeyA')
-      step(p, r * cos(yaw) + f * sin(yaw), f * cos(yaw) - r * sin(yaw), walk, boost, jump)
+      view.update({
+        ix: r * cos(yaw) + f * sin(yaw),
+        iy: f * cos(yaw) - r * sin(yaw),
+        walk,
+        boost,
+        jump,
+        key: commands.shift(),
+        light: key('KeyJ'),
+        heavy: key('KeyK'),
+        guard: key('KeyL') || key('MouseRight'),
+      })
       jump = false
       acc -= dt
       time += dt
-      actor.pose(p, dt)
     }
+    idle.update(elapsed)
     light(p, time)
+    if (p.lock) {
+      const diff = Math.atan2(p.lock.x - p.x, p.lock.y - p.y) - yaw
+      yaw += Math.atan2(sin(diff), cos(diff)) * (1 - Math.exp(-elapsed * 8))
+    }
     const safe = boom(p, yaw, pitch, zoom)
     distance = Math.min(safe, distance + (zoom - distance) * (1 - Math.exp(-elapsed * 7)))
     camera.position.set(
@@ -94,6 +127,25 @@ async function start() {
     if (time - lastHUD > 0.09) {
       lastHUD = time
       const city = p.x >= 488 && p.y >= 173 && p.y <= 317
+      const w = p.lock || nearest(b, 18)
+      el('hp').textContent = '生命 ' + Math.ceil(p.hp) + ' / ' + p.max
+      el('enemy').textContent = w
+        ? (p.lock ? '◆ ' : '') +
+          w.D.name +
+          '　' +
+          w.hp +
+          ' / ' +
+          w.max +
+          (w.state === 'wind' ? '　⚠ ' + w.M.name : '')
+        : ''
+      el('message').textContent = !p.hp
+        ? '倒下了　按 R 重新開始'
+        : view.message ||
+          (p.cwin
+            ? '反擊　J'
+            : p.charge
+              ? '蓄力 ' + Math.round(p.charge.k * 100) + '%'
+              : p.atk?.A.name || (p.guard ? '格擋' : ''))
       el('region').textContent = city ? '艾柏城' : '梅朵原'
       let best = Infinity,
         label = ''
@@ -138,6 +190,8 @@ async function start() {
     window.test = {
       p,
       actor,
+      b,
+      view,
       camera,
       renderer,
       scene,

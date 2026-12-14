@@ -126,6 +126,36 @@
         font-size: 18px;
       }
     }
+    #message,
+    #enemy {
+      position: fixed;
+      pointer-events: none;
+      left: 50%;
+      transform: translateX(-50%);
+      text-shadow:
+        0 2px 4px #15191f,
+        0 1px 8px #141a21;
+      font-weight: bold;
+    }
+    #enemy {
+      top: 94px;
+      color: #fff2d8;
+      background: #462529cc;
+      border-bottom: 2px solid #ed886b;
+      padding: 6px 18px;
+      border-radius: 3px;
+    }
+    #enemy:empty {
+      display: none;
+    }
+    #message {
+      bottom: 23%;
+      font-size: 21px;
+      color: #ffde8a;
+    }
+    #hp {
+      color: #ffb5a4;
+    }
   </style>
   <body>
     <header>
@@ -136,14 +166,18 @@
       <div id="bearing"></div>
       <span id="poi"></span>
     </aside>
+    <div id="enemy"></div>
+    <div id="message"></div>
     <footer>
       <div>
+        <div id="hp"></div>
         <span id="state"></span>
         <div id="track"><div id="bar"></div></div>
       </div>
       <div>
-        <kbd>WASD</kbd>移動 <kbd>C</kbd>慢走 <kbd>Shift</kbd>衝刺 <kbd>空白</kbd>跳躍 <kbd>拖曳</kbd>轉向
-        <kbd>滾輪</kbd>遠近
+        <kbd>J</kbd>輕擊 <kbd>K</kbd>蓄力 <kbd>J → K</kbd>踢擊 <kbd>Q</kbd>閃避 <kbd>L</kbd>格擋
+        <kbd>T</kbd>鎖定<br /><kbd>WASD</kbd>移動 <kbd>C</kbd>慢走 <kbd>Shift</kbd>衝刺 <kbd>空白</kbd>跳躍
+        <kbd>拖曳</kbd>轉向 <kbd>滾輪</kbd>遠近
       </div>
     </footer>
     <div id="debug"></div>

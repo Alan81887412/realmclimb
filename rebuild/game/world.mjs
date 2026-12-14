@@ -203,3 +203,7 @@ for (let i = 0; i < 330; i++) {
   props.push({ id, x, y, w, d: w, h, angle: rand() * 6.28, sink: 0.32 })
   solids.push(shape(x, y, 0.84, 0.84, h, 0, 0.42))
 }
+
+// 西門巡守隊長。與玩家、野獸及相機共用同一碰撞體。
+export const gavin = shape(494, 246, 0.9, 0.9, 1.87, 0, 0.45)
+solids.push(gavin)
