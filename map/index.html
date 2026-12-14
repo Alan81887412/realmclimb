@@ -533,7 +533,8 @@ const MCOFF=[[.28,0],[-.28,0],[0,.28],[0,-.28]];   // 12-14 Codex #12：常數�
 function blocked(X,Y,y,noMob){for(const w of WALKERS)if(Math.hypot(X-w.X,Y-w.Y)<.45+PR&&y<w.y+1.5)return true;const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL));if(a)for(const c of a){if(c.mesh){if(mcolBlocks(c,X,Y,y))return true;for(const[ox,oy]of MCOFF)if(mcolBlocks(c,X+ox,Y+oy,y))return true;continue}if(c.tree){if(treeHit(c,X,Y,y))return true;continue}if(y>=c.top-.3||(c.bot!==undefined&&y+1.7<c.bot))continue;
   if(c.circle){if(Math.hypot(X-c.x,Y-c.y)<c.r+PR)return true}else{const dx=X-c.x,dy=Y-c.y,u=dx*c.c+dy*c.s,v=-dx*c.s+dy*c.c;if(Math.abs(u)<c.hl+PR&&Math.abs(v)<c.hw+PR)return true}}
  if(!noMob)for(const m of MOBS)if(m.o&&Math.hypot(X-m.X,Y-m.Y)<m.r+PR&&y<m.y+m.r)return true;return false}
-function walkTop(X,Y,cur){let g=gridH(X,Y);for(const q of PLAZA)if((X-q.x)**2+(Y-q.y)**2<q.r*q.r)g+=.06;const ca=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL));if(ca)for(const c of ca)if(c.mesh)g=mcolTop(c,X,Y,cur,g);for(const w of WALK){const dx=X-w.x,dy=Y-w.y;const u=dx*w.c+dy*w.s,v=-dx*w.s+dy*w.c;if(Math.abs(u)<=w.hl&&Math.abs(v)<=w.hw){const top=w.ta===undefined?w.top:L(w.ta,w.tb,(u+w.hl)/(2*w.hl));if(top>g&&cur>=top-1.0)g=top}}return g}
+function walkNear(X,Y,R){return{pl:PLAZA.filter(q=>(X-q.x)**2+(Y-q.y)**2<(q.r+R)**2),wk:WALK.filter(w=>{const dx=X-w.x,dy=Y-w.y,u=dx*w.c+dy*w.s,v=-dx*w.s+dy*w.c;return Math.abs(u)<=w.hl+R&&Math.abs(v)<=w.hw+R})}}   /* 12-14 灰狼近景每格查數百次地面高度：先挑出半徑 R 內的廣場與步道，結果與 walkTop 完全相同（Codex PR#10：不可量化快取） */
+function walkTop(X,Y,cur,nb){let g=gridH(X,Y);for(const q of nb?nb.pl:PLAZA)if((X-q.x)**2+(Y-q.y)**2<q.r*q.r)g+=.06;const ca=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL));if(ca)for(const c of ca)if(c.mesh)g=mcolTop(c,X,Y,cur,g);for(const w of nb?nb.wk:WALK){const dx=X-w.x,dy=Y-w.y;const u=dx*w.c+dy*w.s,v=-dx*w.s+dy*w.c;if(Math.abs(u)<=w.hl&&Math.abs(v)<=w.hw){const top=w.ta===undefined?w.top:L(w.ta,w.tb,(u+w.hl)/(2*w.hl));if(top>g&&cur>=top-1.0)g=top}}return g}
 
 // ===================== 物件 =====================
 // v6：石材（城牆、塔、水門、運河牆、散石）改用手繪貼圖、世界座標三向投影：長牆不再把一張圖拉長，石塊大小一致
@@ -944,8 +945,8 @@ const PNCLIP={wolf_bite:1,wolf_leap:1};
 function wolfDrive(m,dt,dP){const r=m.rig;if(!r)return;const model=m.g.children[0];
  if(!(dP<WOLF_NEAR&&m.g.visible)){if(r.on){r.on=false;model.position.y=r.off;if(r.mode==='pn')r.pn.restore();r.gait.reset();for(const k in r.actions)r.actions[k].stop();r.mode=null}return}
  if(!r.on){r.on=true;model.position.y=0;r.gait.reset();r.mode=null;r.px_=null}
- const c=m.cb,HC=r.hc||(r.hc=new Map()),ha=(x,z)=>{const k=Math.round(x*50)*100003+Math.round(z*50);let v=HC.get(k);if(v===undefined){v=walkTop(x+600,550-z,m.y+.6);HC.set(k,v)}return v},gy=m.y-(c&&c.sink||0);
- HC.clear();let dist=r.px_===null?0:Math.hypot(m.X-r.px_,m.Y-r.py_);r.px_=m.X;r.py_=m.Y;if(dist>3){dist=0;r.gait.reset()}   /* 傳送、重生：不當成一格跑了好幾公尺 */
+ const c=m.cb,NB=walkNear(m.X,m.Y,2.5),ha=(x,z)=>walkTop(x+600,550-z,m.y+.6,NB),gy=m.y-(c&&c.sink||0);
+ let dist=r.px_===null?0:Math.hypot(m.X-r.px_,m.Y-r.py_);r.px_=m.X;r.py_=m.Y;if(dist>3){dist=0;r.gait.reset()}   /* 傳送、重生：不當成一格跑了好幾公尺 */
  const M=c&&c.mv&&c.moves[c.mv],atk=c&&M&&PNCLIP[c.mv]&&(c.st==='wind'||c.st==='strike'||c.st==='recover');
  if(atk){if(r.mode!=='pn'||(c.st==='wind'&&r.pst!=='wind')){r.gait.reset();r.pn.play(Object.assign({},M,{wind:c.wind}),M.shape==='leap'?Math.hypot(c.lx-m.X,c.ly-m.Y):M.dash);r.mode='pn';r.hit=false;r.fin=false}
   r.pn.step(dt);if(!r.hit&&c.hitDone&&!c.miss&&!c.dodged){r.hit=true;r.pn.contact()}if(!r.fin&&c.st==='recover'){r.fin=true;r.pn.finish()}
@@ -1392,7 +1393,7 @@ function mobSnap(m){const c=m.cb;if(!c||c.lift>0||c.st==='dead')return 0;const S
 function mobPose(m,dt){const h=m.head,fx=Math.sin(h),fy=Math.cos(h),L=m.cb?Math.max(.5,mobHalf(m)+.2):Math.max(.4,m.r*1.2);
  const pit=Math.atan2(gridH(m.X+fx*L,m.Y+fy*L)-gridH(m.X-fx*L,m.Y-fy*L),2*L);const yr=ang(h-(m.ph===undefined?h:m.ph))/Math.max(dt,1e-3);m.ph=h;
  const tp=CL(pit,-.35,.35)+(m.cb&&m.cb.lp||0),tl=m.cb?CL(-yr*(m.va||0)*.035,-.22,.22):0,k=1-Math.exp(-dt*10);
- m.pp=(m.pp||0)+(tp-(m.pp||0))*k;m.pl=(m.pl||0)+(tl-(m.pl||0))*k;m.g.rotation.order='YXZ';m.g.rotation.x=m.pp;m.g.rotation.z=m.pl;m.g.position.y-=mobSnap(m)}
+ m.pp=(m.pp||0)+(tp-(m.pp||0))*k;m.pl=(m.pl||0)+(tl-(m.pl||0))*k;m.g.rotation.order='YXZ';m.g.rotation.x=-m.pp;m.g.rotation.z=-m.pl;   /* 12-14 Codex PR#10：局部 +Z 朝前時 rotation.x 正值＝低頭、rotation.z 正值＝向右傾；pp（坡度、起跳 lp）正值要抬頭，pl 依右轉為負要改成向內傾，兩者取負 */m.g.position.y-=mobSnap(m)}
 function chooseMove(m,d){const c=m.cb;if(c.force&&c.force.length)return c.force.shift();const L=[];const back=Math.abs(ang(Math.atan2(P.X-m.X,P.Y-m.Y)-m.head))>Math.PI/2;for(const k in c.moves){const M=c.moves[k];if(d>=M.min&&d<=M.max&&!(c.mcd[k]>0)&&(!M.behind||back)&&!(M.shape==='cone'&&!M.behind&&back&&c.moves.boar_kick))L.push(k)}return L.length?L[Math.floor(Math.random()*L.length)]:null}
 function placeTel(m,k){const c=m.cb,M=c.moves[k],T=c.tel[k];T.visible=true;if(M.shape==='leap'){T.position.copy(E(c.lx,c.ly,gridH(c.lx,c.ly)))}else{T.position.copy(E(m.X,m.Y,gridH(m.X,m.Y)));T.rotation.y=Math.PI-m.head-(M.dir||0)}}
 // 回傳 true＝這隻在戰鬥中（一般遊走邏輯跳過）
