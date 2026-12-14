@@ -127,7 +127,7 @@ function attacks() {
     const { M1H, HCLIP, atkClipT } = runInNewContext(code, {
       location: { search: '?hc=' + hc }, heroActs
     });
-    for (const a of [...M1H.light, M1H.heavy, M1H.a2, M1H.sprint, M1H.dodge, M1H.back]) {
+    for (const a of [...M1H.light, M1H.heavy, M1H.a2, M1H.b, M1H.sprint, M1H.dodge, M1H.back]) {
       // 滿蓄力放開時，從片段命中時間的一半接著播。
       const c0 = a === M1H.heavy ? HCLIP[a.clip] * .5 : 0;
       moves.set(a.clip, { ...a, clipTime: t => atkClipT(a, t, a.dur, a.hit, c0) });
