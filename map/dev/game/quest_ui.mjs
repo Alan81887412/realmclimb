@@ -16,11 +16,14 @@ export function mountQuestUI(
     return b
   }
   const host = make('section', 'rcq')
+  host.id = 'rcQuest'
   const tracker = button('', toggleJournal, 'rcq-track')
   const heading = make('strong', ''),
     task = make('span', ''),
     distance = make('small', '')
-  tracker.append(heading, task, distance)
+  const chapter = make('em', 'rcq-chapter')
+  const shortcut = make('kbd', 'rcq-shortcut')
+  tracker.append(chapter, heading, task, distance, shortcut)
   const toast = make('div', 'rcq-toast')
   toast.hidden = true
   toast.setAttribute('role', 'status')
@@ -48,6 +51,11 @@ export function mountQuestUI(
     x = X
     y = Y
     // 12-15：巡走的 NPC 會離開任務資料的座標，遊戲可傳入目前實際位置 TX、TY
+    const binding = code() || ''
+    if (shortcut.textContent !== binding) {
+      shortcut.textContent = binding
+      tracker.title = '任務日誌 ' + binding
+    }
     const mx = marker && Number.isFinite(TX) ? TX : marker?.x,
       my = marker && Number.isFinite(TY) ? TY : marker?.y
     const label =
@@ -121,31 +129,33 @@ export function mountQuestUI(
     box.replaceChildren(top)
     const actions = make('footer', '')
     if (journal) {
-      for (const [id, quest] of Object.entries(q.data.quests)) {
-        const done = v.completed.includes(id),
-          here = v.quest === id
-        const row = make('section', here ? 'rcq-current' : '')
-        row.append(
-          make('strong', '', id + '　' + quest.title),
-          make(
-            'small',
-            '',
-            done ? '已完成 · ' + quest.xp + ' XP' : here ? (v.step ? '進行中' : '待接取') : '尚未開放',
-          ),
-        )
+      const quests = Object.entries(q.data.quests)
+      const list = make('div', 'rcq-route')
+      const detail = make('div', 'rcq-brief')
+      const total = quests.length
+      const finished = quests.filter(([id]) => v.completed.includes(id)).length
+      list.append(make('h3', '', '第一幕　信落艾柏'), make('small', '', '已完成　' + finished + ' / ' + total))
+      for (const [id, quest] of quests) {
+        const done = v.completed.includes(id)
+        const here = v.quest === id
+        const status = done ? '已完成' : here ? (v.step ? '進行中' : '待接取') : '尚未開放'
+        const row = make('section', here ? 'rcq-current' : done ? 'rcq-done' : 'rcq-later')
+        if (here) row.setAttribute('aria-current', 'step')
+        row.append(make('em', '', id), make('strong', '', quest.title),
+          make('small', '', done ? status + ' · ' + quest.xp + ' XP' : status))
+        list.append(row)
         if (here) {
-          row.append(
-            make('p', '', task.textContent),
-            make(
-              'small',
-              '',
-              // 12-15 QA：座標只在 ?dev 顯示，試玩版只寫地點名
-              marker.name + (globalThis.RC_DEV ? '　(' + marker.x + ', ' + marker.y + ')' : '') + '　獎勵 ' + quest.xp + ' XP',
-            ),
-          )
+          const location = marker ? marker.name + (globalThis.RC_DEV ? '　(' + marker.x + ', ' + marker.y + ')' : '') : ''
+          detail.append(make('small', '', '主線 ' + id + '　·　' + status),
+            make('h2', '', quest.title), make('p', '', task.textContent))
+          if (location) detail.append(make('div', 'rcq-place', location))
+          const reward = make('div', 'rcq-reward', '任務獎勵')
+          reward.append(make('b', '', quest.xp + ' XP'))
+          detail.append(reward)
         }
-        box.append(row)
       }
+      if (!v.quest) detail.append(make('small', '', '第一幕'), make('h2', '', '信落艾柏'), make('p', '', '主線已完成'))
+      box.append(list, detail)
     } else {
       box.append(make('small', '', v.title + '　' + (line + 1) + ' / ' + active.lines.length))
       const full = active.lines[line]
@@ -196,7 +206,8 @@ export function mountQuestUI(
       line = 0
     }
     if (active) journal = false
-    heading.textContent = v.quest ? '主線 ' + v.quest + '　' + v.title : '第一幕　信落艾柏'
+    chapter.textContent = v.quest ? '主線 ' + v.quest : '第一幕'
+    heading.textContent = v.quest ? v.title : '信落艾柏'
     task.textContent = v.quest
       ? (v.hint || v.objective) + (v.total > 1 ? '　' + v.count + '/' + v.total : '')
       : '已完成 · 查看任務日誌'
