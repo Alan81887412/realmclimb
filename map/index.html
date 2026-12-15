@@ -153,7 +153,7 @@ select{width:100%}
   <div class="grp"><span>標示</span><div class="chk" id="cats"></div></div>
 </div>
 <div id="mm" class="pn"><div class="t"><span>小地圖（點一下傳送）</span><button id="bMm" style="min-height:24px;padding:0 6px">放大</button></div><canvas id="mmc" width="480" height="440"></canvas></div>
-<div id="help" class="pn"><b>W A S D</b> 走　<b>Shift</b> 衝刺　<b>空白</b> 跳　<b>E</b> 攀繩<br>戰鬥：<b>左鍵</b> 攻擊　<b>F</b> 重攻擊（按住蓄力）　<b>空白</b> 閃避　<b>右鍵</b> 格擋　<b>1–7</b> 技能　<b>`</b> 換技能組<br><b>拖曳</b> 轉鏡頭　<b>滾輪</b> 拉遠近　<b>T</b> 計時　<b>M</b> 小地圖　<b>O</b> 俯瞰　<b>1 2 3</b> 潮汐<br>超過 45° 的坡和崖壁走不上去，要走坡道或攀繩點。</div>
+<div id="help" class="pn"></div>
 <div id="toast"></div>
 <div id="prompt"></div>
 <div id="joy"><i></i></div>
@@ -186,7 +186,7 @@ function bgm(on){const a=document.getElementById('bgmA'),b=document.getElementBy
  b.classList.toggle('off',off);if(off){a.pause();return}a.volume=.45;a.play().catch(()=>{})}
 document.getElementById('bMus').onclick=()=>bgm('toggle');
 // 標題畫面：主視覺；按「進入」後換成隨機一張載入圖再開始建地圖（網址加 ?go 直接開始）
-const TIPS='ontouchstart' in window?['左下搖桿移動，拖曳畫面轉鏡頭','右上「傳送」可以直接跳到任務地點','右上「低潮／中潮／高潮」看水位變化','點小地圖可以傳送到那個位置']:['按 O 切換俯瞰，再按一次回到人物','數字 1、2、3 切換低潮、中潮、高潮','Shift 衝刺、空白鍵跳；崖邊攀繩點按 E','按 M 放大小地圖，點一下可以傳送','右上「傳送」可以直接跳到任務地點'];
+const TIPS='ontouchstart' in window?['左下搖桿移動，拖曳畫面轉鏡頭','右上「傳送」可以直接跳到任務地點','右上「低潮／中潮／高潮」看水位變化','點小地圖可以傳送到那個位置']:['選單可以調整按鍵與滑鼠配置','按住攻擊蓄力，放開劈斬','拖曳畫面轉鏡頭，滾輪拉近拉遠','陡坡和崖壁要找坡道或攀繩點'];
 function titleGate(){const L=document.getElementById('load'),T=document.getElementById('lbgT'),G=document.getElementById('lbgL');
  const n=1+Math.floor(Math.random()*4);G.src='ui/load'+n+'.jpg';if(matchMedia('(max-aspect-ratio:3/4)').matches)G.style.objectPosition=['84%','80%','88%','9%'][n-1]+' 50%';   /* 直式手機：每張圖的人物位置不同 */document.getElementById('ltip').textContent='提示：'+TIPS[Math.floor(Math.random()*TIPS.length)];
  const ready=()=>new Promise(r=>{if(G.complete)return r();G.onload=G.onerror=()=>r();setTimeout(r,3000)});
@@ -1068,8 +1068,7 @@ async function loadCreatures(){await wolfModInit();for(const sp of Object.keys(S
 //   DODGES（翻滾／後撤步）、GUARD（單手：減傷 80%、精準格擋 0.2 秒、破防 0.9 秒）、PERFECT、COUNTER、FEEL（命中停頓／震動等級）、
 //   MON.wolf 與 MOVES.wolf_*（撲咬／啃咬／飛撲）、AI（出招間隔、狼群輪流）。動作片段名也用遊戲的名字。
 //   製作紀錄：專案文件「戰鬥手感製作紀錄（12-13）」
-// 操作（照遊戲預設鍵）：左鍵 輕攻擊｜F 重攻擊（按住蓄力）｜右鍵 格擋｜空白 閃避（有方向＝翻滾、沒方向＝後撤步）｜Shift 衝刺
-//   戰鬥測試開著或附近有敵人時才是戰鬥鍵（平常空白仍是跳）
+// 鍵盤與滑鼠在 dev/game/input.mjs 綁定。跳躍與閃避各自獨立。
 const at=(name,clip,dur,hit,dmg,range,arc,step,cost,fx,o)=>Object.assign({name,clip,dur,hit,dmg,range,arc,step,cost,fx},o);
 const M1H={
  light:[at('斜斬','1H_Melee_Attack_Slice_Diagonal',.38,.15,12,3.0,1.15,2.4,7,'l'),at('橫斬','1H_Melee_Attack_Slice_Horizontal',.38,.15,12,3.0,1.15,2.4,7,'r'),at('直劈','1H_Melee_Attack_Chop',.52,.22,22,3.5,1.05,5.5,11,'h')],
@@ -1246,9 +1245,12 @@ const MOBCB={wolf:{name:'灰狼',lv:4,hp:95,dmg:14,speed:6.6,aggro:14,orbit:4.6,
 // ---------- 小工具 ----------
 const ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const headPos=(h=2.1)=>hero.position.clone().add(new THREE.Vector3(0,h,0));
-function moveDir(){let f=0,r=0;if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;if(keys.KeyD||keys.ArrowRight)r+=1;if(keys.KeyA||keys.ArrowLeft)r-=1;f-=jv.y;r+=jv.x;
+// 自動驗收保留獨立的虛擬按鍵，實際操控只讀動作狀態。
+let gameInput=null
+const actionDown=id=>gameInput?.isDown(id)||!!keys[id]
+function moveDir(){let f=0,r=0;if(actionDown('forward'))f+=1;if(actionDown('back'))f-=1;if(actionDown('right'))r+=1;if(actionDown('left'))r-=1;f-=jv.y;r+=jv.x;
  const l=Math.hypot(f,r);if(l<.2)return null;f/=l;r/=l;const fx=Math.sin(cam.yaw),fy=Math.cos(cam.yaw),rx=Math.cos(cam.yaw),ry=-Math.sin(cam.yaw);return Math.atan2(fx*f+rx*r,fy*f+ry*r)}
-const sprinting=()=>keys.ShiftLeft||keys.ShiftRight;
+const sprinting=()=>actionDown('sprint');
 // 12-14 Codex #2：主角一格位移很長時（突進、翻滾、擊退、技能衝刺），切成 0.2 m 小步逐步檢查，撞到就停在最後安全位置（原本只檢查終點，薄牆會被跳過）
 function tryMoveSwept(nx,ny){const dx=nx-P.X,dy=ny-P.Y,d=Math.hypot(dx,dy);if(d<=.2)return tryMove(nx,ny);const n=Math.ceil(d/.2);const sx=dx/n,sy=dy/n;for(let i=0;i<n;i++)if(!tryMove(P.X+sx,P.Y+sy))return false;return true}
 function cbEnemies(){return MOBS.filter(m=>m.cb&&m.cb.st!=='dead'&&m.g.visible)}
@@ -1329,15 +1331,32 @@ function afterAction(){if(CB.guardHeld&&canAct()){CB.guard=true;CB.guardT=0;spli
 function cbPress(k){if(CB.dead)return;acx();
  if(k==='atk')tryAttack();else if(k==='heavy')tryHeavy();else if(k==='heavyUp'){if(CB.charge)CB.charge.held=false}
  else if(k==='dodge')tryDodge();else if(k==='block')CB.guardHeld=true;else if(k==='unblock')CB.guardHeld=false}
-// 鍵盤：戰鬥中（測試開著／6 秒內打過／8 m 內有敵人）照遊戲鍵位；回傳 true＝這個鍵給戰鬥用了
 const inCombat=()=>CB.mode||CB.engagedT>0||!!nearest(8);
-function cbKey(e,down){if(e.code==='Tab'&&inCombat()){e.preventDefault();if(down&&!e.repeat)lockToggle();return true}
- if(e.code==='KeyR'&&inCombat()&&CB.lock){if(down&&!e.repeat)lockNext();return true}
- if(/^Digit[1-8]$/.test(e.code)&&inCombat()){const L=CB.skPage?SK_B:SK_KEYS,k=L[+e.code.slice(5)-1];if(down&&!e.repeat&&k)trySkill(k);return true}
- if(e.code==='Backquote'&&inCombat()){if(down&&!e.repeat)skPageSet(1-CB.skPage);return true}
- if(e.code==='KeyF'){if(down&&!e.repeat)cbPress('heavy');else if(!down)cbPress('heavyUp');return true}
- if(e.code==='Space'&&inCombat()){if(down&&!e.repeat){e.preventDefault();cbPress('dodge')}return true}
- return false}
+// 鍵盤與滑鼠共用輸入事件，觸控按鈕與既有測試仍可直接呼叫 cbPress。
+function bindCombatControls(input){
+ let pending=0,held=false
+ input.onPress('attack',()=>{
+  pending=setTimeout(()=>{pending=0;held=true;cbPress('heavy')},CHARGE.hold*1000)
+ })
+ input.onRelease('attack',(_,cancel)=>{
+  if(pending){clearTimeout(pending);pending=0;if(!cancel)cbPress('atk')}
+  if(held){held=false;if(!input.isDown('heavy'))cbPress('heavyUp')}
+ })
+ input.onPress('heavy',()=>cbPress('heavy'))
+ input.onRelease('heavy',()=>{if(!held)cbPress('heavyUp')})
+ input.onPress('guard',()=>cbPress('block'))
+ input.onRelease('guard',()=>cbPress('unblock'))
+ input.onPress('dodge',()=>cbPress('dodge'))
+ input.onPress('lock',()=>{if(inCombat())lockToggle()})
+ input.onPress('nextTarget',()=>{if(inCombat()&&CB.lock)lockNext()})
+ input.onPress('skillPage',()=>skPageSet(1-CB.skPage))
+ for(let i=0;i<8;i++)input.onPress('skill'+(i+1),()=>{
+  const k=(CB.skPage?SK_B:SK_KEYS)[i]
+  if(k)trySkill(k)
+ })
+ // 探索時若在蓄力開始前就拖曳鏡頭，取消待判定的點按。
+ return ()=>{if(pending&&!inCombat()){clearTimeout(pending);pending=0}}
+}
 // ---------- 每格（遊戲時間）：回傳 {lock 不能自由走, anim 動作由戰鬥決定, mul 移動速度倍率, face 不轉向移動方向} ----------
 function cbMove(dt){if(!heroMix)return null;
  for(const k of['iframe','dodgeI','comboT','dashWin','counter','stun','stDelay','cwin','blkT','gcd'])CB[k]=Math.max(0,(CB[k]||0)-dt);for(const k in CB.skCd)CB.skCd[k]=Math.max(0,CB.skCd[k]-dt);
@@ -1604,7 +1623,7 @@ function cbTime(dt){if(CB.hs>0){CB.hs-=dt;return dt*.06}return dt}
 const shakeV=new THREE.Vector3();function cbShake(dt){CB.kick.multiplyScalar(Math.exp(-dt*14));camera.position.add(CB.kick);if(CB.shake<.002){CB.shake=0;return}const a=CB.shake;shakeV.set((Math.random()-.5)*a,(Math.random()-.5)*a,(Math.random()-.5)*a);CB.shake*=Math.exp(-dt*12);camera.position.add(shakeV)}
 // 測試：在玩家附近叫出灰狼
 function cbSpawnWolves(n=3,sp='wolf'){const W=MOBS.filter(m=>m.sp===sp);if(!W.length){toast('灰狼模型還在載入');return}for(let i=0;i<n&&i<W.length;i++){const m=W[i];mobInit(m);if(m.ohx===undefined){m.ohx=m.hx;m.ohy=m.hy}const a0=i/n*6.28+1;let a=a0,R=12;/* 12-13 出生點避開房子、城牆、水：轉角度、縮距離找空地 */for(let k=0;k<24;k++){a=a0+(k%8)*.4*(k%2?1:-1);R=12-Math.floor(k/8)*3;const x=P.X+Math.sin(a)*R,y=P.Y+Math.cos(a)*R;if(mobFree(x,y,m)&&waterAt(x,y)-gridH(x,y)<.3&&slopeAt(x,y)<.75)break}m.X=P.X+Math.sin(a)*R;m.Y=P.Y+Math.cos(a)*R;m.hx=m.X;m.hy=m.Y;
-  const c=m.cb;c.hp=c.max;c.st='roam';c.agg=true;c.immune=0;m.g.visible=true}toast('戰鬥測試：叫出 '+Math.min(n,W.length)+' 隻'+(sp==='boar'?'野豬':'灰狼')+'（左鍵攻擊、F 重攻擊、空白閃避、右鍵格擋、1–6 技能）');CB.engagedT=6}
+  const c=m.cb;c.hp=c.max;c.st='roam';c.agg=true;c.immune=0;m.g.visible=true}toast('戰鬥測試：叫出 '+Math.min(n,W.length)+' 隻'+(sp==='boar'?'野豬':'灰狼')+'（'+combatKeyTip()+'）');CB.engagedT=6}
 // ---------- 技能（照遊戲 SKILLS 的近戰六招：範圍、時間、傷害、魔力、冷卻都用遊戲的數字） ----------
 // 技能三段（1 樸素／2 加技能顏色的能量／3 再加衝擊環、餘燼、畫面閃光），用相同天賦球升段，畫面和數值一起升（見 tiered）
 const SK={
@@ -1758,9 +1777,20 @@ function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter|
  if(res==='kill'){mobDie(m,Math.atan2(dx,dy));return}if(res==='brk'){mobStagger(m,o.kick?.5:.6);dmgNum(hp.clone().add(new THREE.Vector3(0,1,0)),'打斷','stag');return}if(res==='armor')return;
  if(c.immune<=0)mobStagger(m,o.strong||o.kick?.4:.18)}
 // 技能列（畫面下方）
-const skBar=document.createElement('div');skBar.id='skBar';skBar.innerHTML=SK_KEYS.map((k,i)=>`<div class="sk" data-k="${k}">${skIc(k)}<i></i><b>${i+1}</b><u></u><span>${SK[k].name}</span></div>`).join('')+'<div class="sk tier"><em>段數</em><strong>Ⅰ</strong></div>';document.body.appendChild(skBar);
-const skEls=[...skBar.querySelectorAll('.sk[data-k]')];skEls.forEach(e=>e.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();trySkill(e.dataset.k)}));
-skBar.querySelector('.tier').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();const n=tierOf('cleave')%3+1;for(const k in SK)CB.skTier[k]=n});
+const skBar=document.createElement('div'),skEls=[];skBar.id='skBar';document.body.appendChild(skBar)
+function combatKeyTip(){
+ if(!gameInput)return ''
+ const k=gameInput.label
+ return k('attack')+' 攻擊／按住蓄力　'+k('heavy')+' 重擊　'+k('dodge')+' 閃避　'+k('guard')+' 格擋　'+k('lock')+' 鎖定　'+k('skillPage')+' 換組'
+}
+function refreshSkillKeys(){
+ if(gameInput)hud.querySelector('.cbtip').textContent=combatKeyTip()
+ let i=0
+ for(const el of skBar.querySelectorAll('.sk b')){
+  i++;el.textContent=gameInput?gameInput.label('skill'+i):''
+  el.title=el.textContent
+ }
+}
 function stepSkBar(){skBar.classList.toggle('on',inCombat());{const t=skBar.querySelector('.tier strong'),v=TIER_TX[tierOf('cleave')];if(t&&t.textContent!==v)t.textContent=v}for(const e of skEls){const u=e.querySelector('u'),v=tierOf(e.dataset.k)>1?TIER_TX[tierOf(e.dataset.k)]:'';if(u&&u.textContent!==v)u.textContent=v}for(const e of skEls){const k=e.dataset.k,S=SK[k],cd=CB.skCd[k]||0;e.querySelector('i').style.background=cd>0?`conic-gradient(rgba(0,0,0,.65) ${cd/S.cd*360}deg,transparent 0)`:'';e.classList.toggle('nomp',CB.mp<S.mp)}}
 // ---------- 其餘技能（照遊戲 SKILLS；主角拿單手劍能用的七招：鐵壁、飛刃、火球術、治癒之光、戰吼、影步、魔法飛彈） ----------
 Object.assign(SK,{
@@ -1819,14 +1849,16 @@ function castB(c,dt){const S=c.S,id=c.id,t=c.t,T=c.T;const imp=HCLIP[S.clip]||S.
   if(tg){const a=tg.head,bx=tg.X-Math.sin(a)*(bodyR(tg)+.9),by=tg.Y-Math.cos(a)*(bodyR(tg)+.9);teleport(bx,by);P.head=Math.atan2(tg.X-P.X,tg.Y-P.Y);CB.target=tg}
   else{teleport(P.X+fx*6,P.Y+fy*6)}CB.counter=Math.max(CB.counter,S.dur);CB.kx=CB.ky=0;crack(ox,oy,Math.atan2(P.X-ox,P.Y-oy),Math.hypot(P.X-ox,P.Y-oy),.3,S.col,.35);
   dust(E(P.X,P.Y,gridH(P.X,P.Y)+.6),T>=2?6:3,.4,1.6,.6,0x4a3a6a,1.5,.7);burst(headPos(1),16,S.col,3,.35);sfx('perfect',.6)}}
-// 技能列換頁（A 近戰六招／B 其他七招）
-function skPageSet(p){CB.skPage=p;const list=p?SK_B:SK_KEYS;skBar.innerHTML=list.map((k,i)=>`<div class="sk" data-k="${k}">${skIc(k)}<i></i><b>${i+1}</b><u></u><span>${SK[k].name}</span></div>`).join('')+`<div class="sk tier"><em>段數</em><strong>${TIER_TX[tierOf('cleave')]}</strong></div><div class="sk pg"><em>技能組</em><strong>${p?'B':'A'}</strong></div>`;
+// 技能列兩頁共用八個鍵位，空格不綁定施放事件。
+function skPageSet(p){CB.skPage=p;const list=p?SK_B:SK_KEYS;skBar.innerHTML=list.map((k,i)=>`<div class="sk" data-k="${k}">${skIc(k)}<i></i><b></b><u></u><span>${SK[k].name}</span></div>`).join('')+`<div class="sk tier"><em>段數</em><strong>${TIER_TX[tierOf('cleave')]}</strong></div><div class="sk pg"><em>技能組</em><strong>${p?'B':'A'}</strong></div>`;
+ for(let i=list.length;i<8;i++)skBar.querySelector('.tier').insertAdjacentHTML('beforebegin','<div class="sk empty"><b></b><span>空</span></div>')
+ refreshSkillKeys()
  skEls.length=0;skBar.querySelectorAll('.sk[data-k]').forEach(e=>{skEls.push(e);e.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();trySkill(e.dataset.k)})});
  skBar.querySelector('.tier').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();const n=tierOf('cleave')%3+1;for(const k in SK)CB.skTier[k]=n});
  skBar.querySelector('.pg').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();skPageSet(1-CB.skPage)})}
 skPageSet(0);
 // ---------- 畫面上的條：生命／體力／魔力、目標生命 ----------
-const hud=document.createElement('div');hud.id='cbHud';hud.innerHTML='<div class="hpb hp"><i></i><b></b></div><div class="hpb st"><i></i></div><div class="hpb mp"><i></i></div><div class="cbtip">左鍵 攻擊　F 重攻擊（按住蓄力）　空白 閃避　右鍵 格擋（命中前一瞬間舉＝精準格擋）　Tab 鎖定　1–7 技能</div>';document.body.appendChild(hud);
+const hud=document.createElement('div');hud.id='cbHud';hud.innerHTML='<div class="hpb hp"><i></i><b></b></div><div class="hpb st"><i></i></div><div class="hpb mp"><i></i></div><div class="cbtip"></div>';document.body.appendChild(hud);
 // 目標血條另外放（放在 #cbHud 裡面會被它的 transform 綁住位置）
 const tgE=document.createElement('div');tgE.id='cbTgt';tgE.innerHTML='<span></span><div class="hpb t"><i></i></div>';document.body.appendChild(tgE);
 const hpI=hud.querySelector('.hp i'),hpB=hud.querySelector('.hp b'),stI=hud.querySelector('.st i'),mpI=hud.querySelector('.mp i'),tgN=tgE.querySelector('span'),tgI=tgE.querySelector('.t i');
@@ -2551,18 +2583,39 @@ function heroPlay(n,ts=1){if(!heroMix||!heroActs[n])return;const a=heroActs[n];a
  // 12-11 游泳：陸上→游泳 0.4 s、游泳→陸上 0.3 s、踩水⇄蛙式 0.35 s，其餘 0.18 s
  const fd=isSw(n)&&isSw(heroCur)?.35:isSw(n)&&heroCur?.4:isSw(heroCur)?.3:.18;if(prev)prev.fadeOut(fd);a.reset();if(heroContact&&CCH&&CCH.api.S&&CCH.api.S.sex==='f'&&prev)HCM.matchPhase(prev,a);a.fadeIn(fd).play();heroCur=n}   /* 12-15 Astra T22：女體走跑互切保留左右腳相位 */
 
-let speed=7.2;const keys={};
-addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||document.getElementById('load'))return;keys[e.code]=true;if(cbKey(e,true))return;
- if(e.code==='KeyT')toggleSw();if(e.code==='KeyM')toggleMm();if(e.code==='KeyO')toggleOver();if(e.code==='Digit1')setTide('low');if(e.code==='Digit2')setTide('mid');if(e.code==='Digit3')setTide('high');
- if(e.code==='Space'){e.preventDefault();jump()}if(e.code==='KeyE')useRope();});
-addEventListener('keyup',e=>{keys[e.code]=false;cbKey(e,false)});
-const cv=document.getElementById('c');let drag=null;
-cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};cv.setPointerCapture(e.pointerId);
- // 12-13 戰鬥：戰鬥測試開著、或 8 m 內有戰鬥中的敵人時，左鍵＝攻擊、右鍵按住＝格擋（拖曳照樣轉鏡頭）
- if(e.pointerType==='mouse'&&(CB.mode||CB.engagedT>0||pickTarget(8,3.2))){if(e.button===0)cbPress('atk');else if(e.button===2)cbPress('block');else if(e.button===1){e.preventDefault();lockToggle()}}});
-cv.addEventListener('contextmenu',e=>e.preventDefault());
+let speed=7.2;const keys=Object.create(null)
+const cv=document.getElementById('c');let drag=null
+async function setupControls(){
+ const {input,actions,attachInput}=await import('./dev/game/input.mjs')
+ const {settingsUI}=await import('./dev/game/settings_ui.mjs')
+ gameInput=input
+ // 舊的測試腳本以初始鍵碼寫入 __dbg.keys，和玩家的改鍵分開。
+ for(const [id,,a,b] of actions)for(const code of [a,b])if(code)Object.defineProperty(keys,code,{get:()=>actionDown(id),set:v=>{keys[id]=v}})
+ const dev=new URLSearchParams(location.search).has('dev')
+ function devKey(code){
+  if(!dev)return false
+  const action=input.action(code)
+  if(code==='KeyT'&&!action)toggleSw()
+  else if(code==='KeyO'&&!action)toggleOver()
+  else if(/^Digit[123]$/.test(code)&&!inCombat()&&action==='skill'+code[5])setTide(['low','mid','high'][code[5]-1])
+  else return false
+  return true
+ }
+ const clearDrag=()=>{drag=null;jv.x=jv.y=0;knob.style.transform=''}
+ const menu=settingsUI({quality:()=>QN,setQuality:setQual,clearDrag,refresh(){
+  refreshSkillKeys()
+  const k=input.label
+  document.getElementById('help').textContent=[k('forward'),k('left'),k('back'),k('right'),'移動　',k('sprint'),'衝刺　',k('jump'),'跳躍　',k('dodge'),'閃避　',k('interact'),'互動　',k('attack'),'攻擊／按住蓄力　',k('guard'),'格擋　',k('map'),'地圖　',k('menu'),'選單與說明'].join(' ')
+ }})
+ input.onPress('map',toggleMm)
+ input.onPress('jump',jump)
+ input.onPress('interact',useRope)
+ const dragAttack=bindCombatControls(input)
+ attachInput(cv,{menu,dragAttack,devKey,clearDrag,ready:()=>!document.getElementById('load')})
+}
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};cv.setPointerCapture(e.pointerId)})
 cv.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;cam.yaw+=(e.clientX-drag.x)*.006;cam.pitch=CL(cam.pitch+(e.clientY-drag.y)*.004,-.2,1.45);drag.x=e.clientX;drag.y=e.clientY});
-cv.addEventListener('pointerup',e=>{drag=null;if(e.button===2)cbPress('unblock')});
+cv.addEventListener('pointerup',()=>{drag=null});
 cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=CL(cam.dist*Math.exp(e.deltaY*.0012),2.5,700)},{passive:false});
 const joy=document.getElementById('joy'),knob=joy.firstElementChild;let jv={x:0,y:0};
 if('ontouchstart' in window){joy.style.display='block';document.getElementById('tbtn').style.display='flex';const jr=()=>joy.getBoundingClientRect();
@@ -2611,14 +2664,14 @@ function tryMove(nx,ny){if(nx<3||ny<3||nx>1197||ny>1097)return false;const g=wal
  if(!P.swim){if(P.onG&&g-P.y>(g>gridH(nx,ny)+.05?STEP:.35+d*MAXRISE))return false;if(!P.onG&&g>P.y+.25)return false}else if(g-P.y>1.3)return false;P.X=nx;P.Y=ny;return true}
 let lastZone=null,sw=null,stTxt='';
 function step(dt){
- let f=0,r=0;if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;if(keys.KeyD||keys.ArrowRight)r+=1;if(keys.KeyA||keys.ArrowLeft)r-=1;f-=jv.y;r+=jv.x;
+ let f=0,r=0;if(actionDown('forward'))f+=1;if(actionDown('back'))f-=1;if(actionDown('right'))r+=1;if(actionDown('left'))r-=1;f-=jv.y;r+=jv.x;
  const cbs=cbMove(dt);if(cbs&&cbs.lock){f=0;r=0}   // 12-13 戰鬥：出招、閃避、格擋、受擊時由戰鬥決定位置與動作
  const l=Math.hypot(f,r);let v=0,mul=1;
  if(P.climb){const c=P.climb;c.t+=dt;const u=CL(c.t/c.dur,0,1);P.X=L(c.sx,c.ex,SS(.7,1,u)*0+u);P.Y=L(c.sy,c.ey,u);P.y=L(c.sh,c.eh,u);heroPlay('Idle');stTxt='攀繩';if(u>=1){P.climb=null;P.vy=0;P.onG=true}}
  else{
  const g0=walkTop(P.X,P.Y,P.y),ws=waterAt(P.X,P.Y),dep=ws-g0;
  if(P.swim){mul=SWV/speed;stTxt=l>0?'游泳（蛙式）':'游泳（踩水）'}else if(dep>.3){mul=.7;stTxt='涉水（減速 30%）'}else stTxt=dep>0?'淺水':'陸地';
- if(l>0){f/=Math.max(1,l);r/=Math.max(1,l);const sprint=keys.ShiftLeft||keys.ShiftRight;v=speed*(sprint?1.38:1)*mul*(cbs&&cbs.mul||1);
+ if(l>0){f/=Math.max(1,l);r/=Math.max(1,l);const sprint=actionDown('sprint');v=speed*(sprint?1.38:1)*mul*(cbs&&cbs.mul||1);
   const fx=Math.sin(cam.yaw),fy=Math.cos(cam.yaw),rx=Math.cos(cam.yaw),ry=-Math.sin(cam.yaw);
   const dx=(fx*f+rx*r)*v*dt,dy=(fy*f+ry*r)*v*dt;const ox=P.X,oy=P.Y;
   if(!tryMove(P.X+dx,P.Y+dy)){if(!tryMove(P.X+dx,P.Y)&&!tryMove(P.X,P.Y+dy)){v=0;if(P.onG&&!P.swim)stTxt='太陡／有東西擋住'}}
@@ -2640,7 +2693,7 @@ function step(dt){
  if(heroContact){hero.updateMatrixWorld(true);heroContact.update(dt,(heroActs[heroCur]&&heroActs[heroCur].getClip().name)||'',P.onG&&!P.swim&&!P.climb&&!CB.hop)}   /* 本格主角位置、朝向更新後才算貼腳（Codex #61） */
  // 攀繩提示
  ropeNear=null;if(!P.climb)for(const rp of ROPES)for(const end of['a','b']){const q=rp[end];if(Math.hypot(P.X-q[0],P.Y-q[1])<3.5&&Math.abs(P.y-gridH(...q))<2.5)ropeNear={rp,end}}
- const pr=document.getElementById('prompt');if(ropeNear){pr.style.display='block';pr.innerHTML=`<b>E</b>　${ropeNear.end==='a'?'攀繩上崖':'沿繩下崖'}（${ropeNear.rp.n}）`}else pr.style.display='none';
+ const pr=document.getElementById('prompt');if(ropeNear){pr.style.display='block';pr.innerHTML=`<b>${gameInput.label('interact')}</b>　${ropeNear.end==='a'?'攀繩上崖':'沿繩下崖'}（${ropeNear.rp.n}）`}else pr.style.display='none';
  for(const w of windmills)w.rotation.z+=dt*.6;
  // 鏡頭（不穿地）
  const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);const tx=P.X,ty=P.Y,tz=P.y+1.45;let dist=cam.dist;
@@ -2721,7 +2774,7 @@ function checkRoute(Pts){const bad=[];const S=resample(Pts,1);let py=walkTop(S[0
 // ===================== 啟動 =====================
 const wait=()=>new Promise(r=>setTimeout(r,20));
 (async()=>{
- await titleGate();msg('準備地表…');await wait();buildTextures();
+ await titleGate();await setupControls();msg('準備地表…');await wait();buildTextures();
  glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,230,160,1)');g.addColorStop(.3,'rgba(255,190,80,.6)');g.addColorStop(1,'rgba(255,170,60,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
  msg('載入地表貼圖…');await loadGroundTex();msg('計算地形高度與地表…');await wait();buildTerrain();buildFarMountains();
  msg('鋪水面、蓋城鎮與橋…');await wait();buildWater();buildObjects();buildLilies();autoBridges(ROUTES.ring.P);autoBridges(ROUTES.fall.P);
@@ -2741,7 +2794,7 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
   for(const p of PINS)p.position.y=p.userData.bob+Math.sin(t/500)*.2,p.rotation.y=t/800;
   WU.uT.value=t/1000;
   {const k=scene.fog?Math.min(.9,.42+.48*SS(60,600,cam.dist)):0;for(const m of ringMats)m.uniforms.fogK.value=k}   // 霧開著時鏡頭拉越遠，遠山越淡（不能比前景清楚）
-  cbShake(dt);camera.updateMatrixWorld();fogCull(dt);OCC.value.copy(E(P.X,P.Y,P.y+1.0)).applyMatrix4(camera.matrixWorldInverse);updLabels();drawMinimap();renderer.render(scene,camera);fpsTick(t)}
+  cbShake(dt);camera.updateMatrixWorld();fogCull(dt);OCC.value.copy(E(P.X,P.Y,P.y+1.0)).applyMatrix4(camera.matrixWorldInverse);updLabels();drawMinimap();renderer.render(scene,camera);fpsTick(t);gameInput.endFrame()}
  (function loop(t){if(!MANUAL){const raw=t-last,dt=Math.min(.05,raw/1000);last=t;drsTick(raw);frame(dt,t)}requestAnimationFrame(loop)})(last);
  // 錄影／自我檢查用：停掉即時迴圈、用固定時間一格一格算（每格可插入按鍵）
  window.__dbg.manual=on=>{MANUAL=on};let fT=0;window.__dbg.frame=(n=1,dt=1/30)=>{for(let i=0;i<n;i++){fT+=dt*1000;frame(dt,fT)}};
