@@ -474,7 +474,9 @@ function hPlay(n,fd=.08,ts=1,loop=false){if(!heroMix||!heroActs[n])return null;s
  a.reset();a.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce);a.clampWhenFinished=!loop;a.timeScale=ts;a.fadeIn(fd).play();heroCur=n;return a}
 const heroPlayCB=(n,fd,ts,once)=>hPlay(n,fd,ts,!once);
 function hHold(n,time,fd=.06){const a=heroActs[n];if(!a)return;if(heroCur!==n||(SPL&&SPL.cur))hPlay(n,fd,0);a.timeScale=0;a.time=Math.max(0,Math.min(time,a.getClip().duration-1e-3))}
-function atkClipT(A,t,dur,hit,c0=0){const imp=HCLIP[A.clip]||hit,cd=heroActs[A.clip]?heroActs[A.clip].getClip().duration:dur;if(t<=hit)return c0+t/hit*(imp-c0);return imp+Math.min(1,(t-hit)/(dur-hit))*(cd-imp)*.8}
+// 以 SW1 劍尖掃過正前方的片段秒數對齊，僅重映射姿勢，不動判定、蓄力與接刀時鐘。
+const BLADE_AT={MH_A1:.188,MH_A2:.26,MH_A3:.336,MH_HV:.657};
+function atkClipT(A,t,dur,hit,c0=0){const imp=BLADE_AT[A.clip]||HCLIP[A.clip]||hit,cd=heroActs[A.clip]?heroActs[A.clip].getClip().duration:dur;if(t<=hit)return c0+t/hit*(imp-c0);return imp+Math.min(1,(t-hit)/(dur-hit))*(cd-imp)*.8}
 // 最近 300 筆保留原陣列順序，受擊計數獨立累加，長時間測試不受淘汰影響。
 function cbLog(entry){
  if(CB.log.length>=300)CB.log.shift();
@@ -591,7 +593,10 @@ function stepAtk(dt){const a=CB.atk,A=a.A;const tp=a.t;a.t+=dt*(D.atkSpeed||1); 
  const tg=CB.target;if(t<a.hit*.7&&tg&&tg.cb&&tg.cb.st!=='dead'){P.head+=CL(ang(Math.atan2(tg.X-P.X,tg.Y-P.Y)-P.head),-dt*8,dt*8)}
  CB.hop=A.hop?A.hop*Math.sin(Math.PI*Math.min(1,t/a.hit)):0;
  CB.visYaw=A.spin?A.spin*2*Math.PI*SS(0,a.hit+(a.dur-a.hit)*.35,t):0;
- hHold(A.clip,atkClipT(A,t,a.dur,a.hit,a.c0||0));
+ // 跨過命中點的第一格仍顯示接觸姿勢，將跨出的零頭攤回收招。
+ if(tp<a.hit&&t>=a.hit&&BLADE_AT[A.clip])a.poseOver=t-a.hit;
+ const poseT=a.poseOver&&t<a.dur?a.hit+(t-a.hit-a.poseOver)*(a.dur-a.hit)/(a.dur-a.hit-a.poseOver):t;
+ hHold(A.clip,atkClipT(A,poseT,a.dur,a.hit,a.c0||0));
  if(!a.fx&&!a.wave&&t>=a.hit-.035&&A.fx!=='p'&&A.fx!=='s'){a.wave=true;const fx=Math.sin(P.head),fy=Math.cos(P.head),roll={l:-.75,r:.12,h:Math.PI/2,t:0}[A.fx]||0,heavy=A.heavy||CB.counter>0;
   if(A.fx==='t')spear(P.X+fx*.6,P.Y+fy*.6,P.y+1.0,P.head,A.range,heavy?0xffd27a:0xe8f4ff,1);else cresc(P.X+fx*.35,P.Y+fy*.35,P.y+(A.fx==='h'?.9:1.0),P.head,roll,A.range*.62,heavy?0xffd27a:0xdff0ff,.16,heavy?.85:.6,true)}
  if(!CB.swingSnd&&t>a.hit-.06){CB.swingSnd=true;sfx(A.heavy||A.fx==='h'||A.fx==='s'?'swingH':A.fx==='p'?'dodge':'swing')}
