@@ -649,7 +649,7 @@ const MCOFF=[[.28,0],[-.28,0],[0,.28],[0,-.28]];   // 12-14 Codex #12：常數�
 // noMob：野獸自己查碰撞時不看其他野獸（野獸之間由 mobFree／mobSep 用體型半徑處理）
 function blocked(X,Y,y,noMob){for(const w of WALKERS)if(Math.hypot(X-w.X,Y-w.Y)<.45+PR&&y<w.y+1.5)return true;const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL));if(a)for(const c of a){if(c.mesh){if(mcolBlocks(c,X,Y,y))return true;for(const[ox,oy]of MCOFF)if(mcolBlocks(c,X+ox,Y+oy,y))return true;continue}if(c.tree){if(treeHit(c,X,Y,y))return true;continue}if(y>=c.top-.3||(c.bot!==undefined&&y+1.7<c.bot))continue;
   if(c.circle){if(Math.hypot(X-c.x,Y-c.y)<c.r+PR)return true}else{const dx=X-c.x,dy=Y-c.y,u=dx*c.c+dy*c.s,v=-dx*c.s+dy*c.c;if(Math.abs(u)<c.hl+PR&&Math.abs(v)<c.hw+PR)return true}}
- if(!noMob)for(const m of MOBS)if(m.o&&!m.hide&&Math.hypot(X-m.X,Y-m.Y)<m.r+PR&&y<m.y+m.r)return true;return false}
+ if(!noMob&&mobBlockHero(X,Y,y))return true;return false}   /* 12-15 body-col：生物身體改用膠囊（戰鬥區塊 mobBlockHero；沒量過骨架的照舊用圓 r+PR） */
 function walkNear(X,Y,R,o={pl:[],wk:[]}){o.pl.length=0;o.wk.length=0;for(const q of PLAZA)if((X-q.x)**2+(Y-q.y)**2<(q.r+R)**2)o.pl.push(q);for(const w of WALK){const dx=X-w.x,dy=Y-w.y,u=dx*w.c+dy*w.s,v=-dx*w.s+dy*w.c;if(Math.abs(u)<=w.hl+R&&Math.abs(v)<=w.hw+R)o.wk.push(w)}return o}   /* 傳入 o 重複使用陣列，每格不新建（AGENTS.md） */   /* 12-14 灰狼近景每格查數百次地面高度：先挑出半徑 R 內的廣場與步道，結果與 walkTop 完全相同（Codex PR#10：不可量化快取） */
 function walkTop(X,Y,cur,nb){let g=gridH(X,Y);for(const q of nb?nb.pl:PLAZA)if((X-q.x)**2+(Y-q.y)**2<q.r*q.r)g+=.06;const ca=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL));if(ca)for(const c of ca)if(c.mesh)g=mcolTop(c,X,Y,cur,g);for(const w of nb?nb.wk:WALK){const dx=X-w.x,dy=Y-w.y;const u=dx*w.c+dy*w.s,v=-dx*w.s+dy*w.c;if(Math.abs(u)<=w.hl&&Math.abs(v)<=w.hw){const top=w.ta===undefined?w.top:L(w.ta,w.tb,(u+w.hl)/(2*w.hl));if(top>g&&cur>=top-1.0)g=top}}return g}
 
@@ -1727,16 +1727,15 @@ function mobFlash(m,dt){const c=m.cb;c.flash=Math.max(0,c.flash-dt*7);const k=c.
 // ---------- 野獸碰撞（12-14 依 Codex 審查 #1 #4 #5 重做） ----------
 // 野獸的身體是沿頭尾方向的長條：用身體中線上 5 個點檢查（中心、前後各兩點），每點再由 blocked 自帶的 PR 0.35 m 膨脹，等於一條粗 0.7 m 的膠囊。
 //   原本只檢查中心一點（等於主角大小），放大後的狼頭尾會穿進牆、樹、NPC。
-// 野獸之間不走 blocked（那裡用的是主角對野獸的距離），改用同一個「兩隻半徑和」mobSepR，分開（mobSep）和移動檢查用同一個標準，才不會互相卡死。
+// 野獸之間不走 blocked（那裡用的是主角對野獸的距離），改用身體膠囊 bodyGap（12-15 body-col，原本是兩隻半徑和 mobSepR），分開（mobSep）和移動檢查用同一個標準，才不會互相卡死。
 // 站立高度：檢查和擺放都用 walkTop（從目前腳底高度算可以踏上的面），平台、台階和畫面一致。
 const MOBPTS=[0,.5,-.5,1,-1];
 function mobHalf(m){return Math.max(0,(m.spec.len||1)*.4-.35)}   // 頭尾檢查點到中心的距離（身長 40%，扣掉 PR 膨脹）
-function mobSepR(a,b){return (a.r+b.r)*.6}
 function mobSupport(x,y,m,cur){return walkTop(x,y,cur!==undefined?cur:(m&&m.y!==undefined?m.y:gridH(x,y))+.05)}
 function mobFree(x,y,m,h,cur){const hh=h===undefined?(m?m.head:0):h,fx=Math.sin(hh),fy=Math.cos(hh),half=m?mobHalf(m):0;
  const sy=mobSupport(x,y,m,cur),y0=m&&cur===undefined?mobSupport(m.X,m.Y,m):sy;if(sy-y0>STEP)return false;   // 一步最多踏上 0.6 m（同主角）
  for(const k of MOBPTS){const px=x+fx*half*k,py=y+fy*half*k;if(blocked(px,py,sy,true))return false}
- if(m)for(const o of MOBS){if(o===m||!o.g.visible||(o.cb&&o.cb.st==='dead'))continue;const dx=x-o.X,dy=y-o.Y;if(dx*dx+dy*dy<mobSepR(m,o)**2&&(m.X-o.X)**2+(m.Y-o.Y)**2>=dx*dx+dy*dy)return false}   // 不能更靠近另一隻（已經重疊時允許分開）
+ if(m&&mobBodyBlock(m,x,y,hh))return false   // 12-15 body-col：生物之間改用膠囊（不能更深地疊進另一隻；已經重疊時允許分開）
  return true}
 // 身體中線 5 點有幾點卡在障礙物裡（已經卡住時，用「卡住的點變少」判斷能不能往那裡走，才脫得出來）
 function mobClipN(x,y,m,h){const fx=Math.sin(h),fy=Math.cos(h),half=mobHalf(m),sy=mobSupport(x,y,m);let n=0;for(const k of MOBPTS)if(blocked(x+fx*half*k,y+fy*half*k,sy,true))n++;return n}
@@ -1857,11 +1856,54 @@ function cbHeroFx(dt){// 主角閃紅（被打）、蓄滿／反擊窗口發金�
  const red=CB.flash||0,gold=CB.cwin>0?.35+.25*Math.sin(performance.now()/60):CB.charge&&CB.charge.k>=1?.25+.2*Math.sin(performance.now()/45):0;
  CB.hmats.forEach((mt,i)=>{const o=CB.hem0[i];mt.emissive.setRGB(o.r+red*.6+gold*.9,o.g+gold*.65,o.b+gold*.2)});
  if(CB.sword){const bm=CB.sword.children[0].material;if(!CB.bem0)CB.bem0=bm.emissive.clone();const k=gold>0?gold*1.6:0;bm.emissive.setRGB(CB.bem0.r+k,CB.bem0.g+k*.75,CB.bem0.b+k*.25)}}
-// 12-14 Codex #4：分開的目標距離和 mobFree 用同一個 mobSepR；兩隻完全同位置時用固定方向；mobFree 已允許「拉開距離」的移動，不會互相卡死
-const SEPA=[];function mobSep(){SEPA.length=0;for(const m of MOBS)if(m.cb&&m.cb.agg&&m.cb.st!=='dead')SEPA.push(m);const A=SEPA;
- for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++){const a=A[i],b=A[j];let dx=b.X-a.X,dy=b.Y-a.Y,d=Math.hypot(dx,dy);const r=mobSepR(a,b);if(d>=r)continue;
-  if(d<1e-3){dx=Math.sin(i*2.4);dy=Math.cos(i*2.4);d=0}else{dx/=d;dy/=d}const k=(r-Math.min(d,r))*.5;
-  if(!(a.cb.lift>.3))mobSweep(a,a.X-dx*k,a.Y-dy*k);if(!(b.cb.lift>.3))mobSweep(b,b.X+dx*k,b.Y+dy*k)}}
+// ---------- 12-15 body-col：身體碰撞（主角↔生物、生物↔生物、轉身不甩進牆） ----------
+// 身體一律是膠囊：有量過骨架的（capW／capF／capB，見 capMeasure）用沿頭尾的線段＋半徑；還沒量的、沒有戰鬥資料的用圓（半徑 r×0.6，跟原本 mobSepR 一樣）。
+// segSeg：兩條 2D 線段最近距離，最近點寫進 SEGP（不配置新物件）。
+const SEGP={px:0,py:0,qx:0,qy:0};
+function segSeg(p1x,p1y,q1x,q1y,p2x,p2y,q2x,q2y){const d1x=q1x-p1x,d1y=q1y-p1y,d2x=q2x-p2x,d2y=q2y-p2y,rx=p1x-p2x,ry=p1y-p2y,a=d1x*d1x+d1y*d1y,e=d2x*d2x+d2y*d2y,f=d2x*rx+d2y*ry;let s=0,t=0;
+ if(a<1e-9){if(e>1e-9)t=CL(f/e,0,1)}else{const c=d1x*rx+d1y*ry;if(e<1e-9)s=CL(-c/a,0,1);else{const b=d1x*d2x+d1y*d2y,den=a*e-b*b;s=den>1e-9?CL((b*f-c*e)/den,0,1):0;t=(b*s+f)/e;if(t<0){t=0;s=CL(-c/a,0,1)}else if(t>1){t=1;s=CL((b-c)/a,0,1)}}}
+ SEGP.px=p1x+d1x*s;SEGP.py=p1y+d1y*s;SEGP.qx=p2x+d2x*t;SEGP.qy=p2y+d2y*t;return Math.hypot(SEGP.px-SEGP.qx,SEGP.py-SEGP.qy)}
+const bodyCap=m=>!!(m.cb&&m.cb.capW&&m.cb.st!=='dead');
+function bRad(m){return bodyCap(m)?m.cb.capW:m.r*.6}
+function bReach(m){return bodyCap(m)?Math.max(m.cb.capF,m.cb.capB)+m.cb.capW:m.r*.6}
+// a 放在 (x,y,h) 時，a、b 兩個身體表面的距離（負的＝疊進去）；最近點留在 SEGP（p 在 a 上、q 在 b 上）
+function bodyGap(a,x,y,h,b){const ca=bodyCap(a),cb=bodyCap(b),fx=Math.sin(h),fy=Math.cos(h),gx=Math.sin(b.head),gy=Math.cos(b.head);
+ const aB=ca?a.cb.capB:0,aF=ca?a.cb.capF:0,bB=cb?b.cb.capB:0,bF=cb?b.cb.capF:0;
+ return segSeg(x-fx*aB,y-fy*aB,x+fx*aF,y+fy*aF,b.X-gx*bB,b.Y-gy*bB,b.X+gx*bF,b.Y+gy*bF)-bRad(a)-bRad(b)}
+// mobFree 用：m 移到 (x,y,h) 會不會「更深地」疊進另一隻（已經重疊時，只要不更深就准，才分得開）
+function mobBodyBlock(m,x,y,h){const R=bReach(m);for(const o of MOBS){if(o===m||!o.g.visible||o.hide||(o.cb&&o.cb.st==='dead'))continue;const q=R+bReach(o)+.05,dx=x-o.X,dy=y-o.Y;if(dx*dx+dy*dy>q*q&&(m.X-o.X)**2+(m.Y-o.Y)**2>q*q)continue;
+  const g=bodyGap(m,x,y,h,o);if(g<0&&g<bodyGap(m,m.X,m.Y,m.head,o)-1e-4)return true}return false}
+// 主角身體（半徑 HERO_R）到 m 的膠囊表面距離
+function heroGapAt(m,X,Y){const c=m.cb,fx=Math.sin(m.head),fy=Math.cos(m.head),dx=X-m.X,dy=Y-m.Y,al=CL(dx*fx+dy*fy,-c.capB,c.capF);return Math.hypot(dx-fx*al,dy-fy*al)-c.capW-HERO_R}
+/* index.html 的 blocked() 用（主角移動、被擊退）：主角不能走進生物的膠囊身體。已經重疊時（生物轉身、落地壓到）只要不更深就准走，不會卡死；
+   騰空的撲擊（lift>0.3）不擋；倒下的、沒量過骨架的照舊用圓 r+PR。 */
+function mobBlockHero(X,Y,y){for(const m of MOBS){if(!m.o||m.hide||!(y<m.y+m.r))continue;
+  if(bodyCap(m)){if(m.cb.lift>.3)continue;const dx=X-m.X,dy=Y-m.Y,q=bReach(m)+HERO_R;if(dx*dx+dy*dy>q*q)continue;const g=heroGapAt(m,X,Y);if(g<0&&g<heroGapAt(m,P.X,P.Y)-1e-4)return true}
+  else if(Math.hypot(X-m.X,Y-m.Y)<m.r+PR)return true}return false}
+/* stepMobs 用：每隻生物這格的 AI 動完之後立刻檢查（畫面擺位置之前，所以不會有一格穿模）。
+   1 轉身、移動把頭尾甩進牆／樹／建築（AI 轉向本身不檢查碰撞）：先試回到上一格的朝向，不行就回到上一格的位置與朝向（上一格是乾淨的）。
+   2 跟主角重疊（轉身、落地、被推）：沿膠囊最近點的方向一次推開（最多 0.6 m，每一步都經過 mobFree 檢查牆與其他生物）。
+   騰空撲擊中不處理（落地再處理）；不改速度、傷害等數值。 */
+function bodyFix(m){const c=m.cb;if(!c||c.st==='dead'||!c.capW||m.hide||!m.g.visible){m.bfOk=false;return}
+ if(!(c.lift>.3)){
+  if(m.bfOk){const n=mobClipN(m.X,m.Y,m,m.head);if(n>0){if(mobClipN(m.X,m.Y,m,m.bfH)<n)m.head=m.bfH;else if(mobClipN(m.bfX,m.bfY,m,m.bfH)<n){m.X=m.bfX;m.Y=m.bfY;m.head=m.bfH;m.v1=0}}}
+  if(!CB.dead&&c.agg){let g=heroGapAt(m,P.X,P.Y);if(g<-.02&&m.bfOk&&m.bfH!==m.head){const h=m.head;m.head=m.bfH;const g2=heroGapAt(m,P.X,P.Y);if(g2>g&&mobClipN(m.X,m.Y,m,m.head)===0)g=g2;else m.head=h}
+   if(g<-.02){const fx=Math.sin(m.head),fy=Math.cos(m.head),dx=P.X-m.X,dy=P.Y-m.Y,al=CL(dx*fx+dy*fy,-c.capB,c.capF),qx=dx-fx*al,qy=dy-fy*al,qd=Math.hypot(qx,qy),ux=qd>1e-3?-qx/qd:-fx,uy=qd>1e-3?-qy/qd:-fy;
+    mobSweep(m,m.X+ux*Math.min(-g+.02,.6),m.Y+uy*Math.min(-g+.02,.6));m.v1=Math.min(m.v1||0,1.2)}}}
+ else if(c.st==='strike'&&!c.lstop&&!CB.dead&&!CB.dodge&&c.moves[c.mv]&&c.moves[c.mv].shape==='leap'&&heroGapAt(m,P.X,P.Y)<0)leapTouch(m,c);
+ m.bfX=m.X;m.bfY=m.Y;m.bfH=m.head;m.bfOk=mobClipN(m.X,m.Y,m,m.head)===0}
+/* 3 飛撲在空中撞上主角身體（主角在蓄力後才迎上去，落點是蓄力時算的）：原本騰空時不檢查，狼會從主角身體中間穿過去落在背後。
+   改成退回到「剛好碰到」的位置（上一格與這格之間二分 8 次），就地結束水平位移（跟撞到牆、NPC 一樣設 lstop），之後照原本的落地流程。
+   閃避中不擋（翻滾可以從撲擊底下鑽過去）。落地命中仍照原本的 M.r 判定，不改數值。 */
+function leapTouch(m,c){const x1=m.X,y1=m.Y,x0=m.bfX!==undefined?m.bfX:c.sx,y0=m.bfY!==undefined?m.bfY:c.sy;let a=0,b=1;   /* 上一格就已經碰到（主角迎面撞上）就停在上一格，不再更深 */
+ m.X=x0;m.Y=y0;if(heroGapAt(m,P.X,P.Y)>=0){for(let i=0;i<8;i++){const t=(a+b)*.5;m.X=x0+(x1-x0)*t;m.Y=y0+(y1-y0)*t;if(heroGapAt(m,P.X,P.Y)<0)b=t;else a=t}m.X=x0+(x1-x0)*a;m.Y=y0+(y1-y0)*a}
+ c.lstop=1;c.lx=m.X;c.ly=m.Y;const T=c.tel&&c.tel[c.mv];if(T&&T.userData&&T.userData.warn&&typeof fitWarning==='function')fitWarning(m,T,c.moves[c.mv])}   /* fitWarning 是 Astra #101 的新預警；還沒合併時跳過 */
+function cbMobBody(m,dt){const r=cbMob(m,dt);if(r)bodyFix(m);else m.bfOk=false;return r}
+// 12-14 Codex #4：分開（mobSep）和移動檢查（mobFree→mobBodyBlock）用同一個身體形狀；兩隻完全同位置時用固定方向；mobFree 允許「拉開距離」的移動，不會互相卡死（12-15 body-col 由 mobSepR 圓改成膠囊）
+const SEPA=[];function mobSep(){SEPA.length=0;for(const m of MOBS)if(m.cb&&m.cb.agg&&m.cb.st!=='dead'&&!m.hide)SEPA.push(m);const A=SEPA;
+ for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++){const a=A[i],b=A[j];if(a.cb.lift>.3||b.cb.lift>.3)continue;const g=bodyGap(a,a.X,a.Y,a.head,b);if(g>=0)continue;   /* 12-15 body-col：兩隻身體膠囊最近點的方向推開（原本圓心距離，狼頭會埋進另一隻身側） */
+  let nx=SEGP.px-SEGP.qx,ny=SEGP.py-SEGP.qy,l=Math.hypot(nx,ny);if(l<1e-3){nx=a.X-b.X;ny=a.Y-b.Y;l=Math.hypot(nx,ny);if(l<1e-3){nx=Math.sin(i*2.4);ny=Math.cos(i*2.4);l=1}}nx/=l;ny/=l;const k=Math.min(-g*.5+.01,.3);
+  mobSweep(a,a.X+nx*k,a.Y+ny*k);mobSweep(b,b.X-nx*k,b.Y-ny*k)}}
 function cbUpdate(dt,gdt){mobSep();PACK_T-=gdt;stepLockFx(dt);stepProj(gdt);stepBuffs(gdt);stepVig(dt);stepPunch(dt);stepSparks(dt);stepFlash(dt);stepNums(dt);stepRings(dt);stepFx2(gdt);stepSpears(dt);stepHud();stepSkBar();cbHeroFx(dt);
  stepSkillFX(gdt);
  const A=CB.atk?CB.atk.A:null,t=CB.atk?CB.atk.t:0;trailPush((!!A&&!CB.atk.fx&&A.fx!=='p'&&t>=(A.fx==='s'?.04:A.hit-.07)&&t<=A.hit+(A.fx==='s'?.14:.1))||(!CB.cast?.fx&&!!CB.trailOn),CB.cast?CB.cast.S.col:A&&(A.heavy||CB.counter>0?0xffd27a:0xdff6ff),gdt);
@@ -2179,7 +2221,7 @@ function stepHud(){hpI.style.width=(100*CB.hp/D.maxHp)+'%';hpB.textContent=Math.
 window.__demo=Object.assign(window.__demo||{},{lynx(on,X,Y){window.__lynxWant={on,X,Y};for(const m of MOBS){if(m.sp!=='lynx')continue;m.hide=!on;if(!on)continue;if(X!==undefined){m.X=X;m.Y=Y;m.hx=X;m.hy=Y}const c=m.cb;if(c){c.hp=c.max;c.st='roam';c.agg=true;c.immune=0;c.noRespawn=1}}}});
 function stepMobs(dt){for(const m of MOBS){if(m.hide){m.g.visible=false;continue}const dP=Math.hypot(m.X-P.X,m.Y-P.Y);m.g.visible=dP<170;if(dP<100&&!(m.rig&&m.rig.on))m.mix.update(dt);const h0=m.head;
  if(dP<100&&(m.uT=(m.uT||0)-dt)<=0){m.uT=1;mobUnstick(m)}   // 12-14 每秒檢查一次：卡在障礙物裡（出生、重生、被推進去）就挪到空地
- if(!(m.cb&&cbMob(m,dt))){m.t-=dt;   // 12-13：170 m 外不畫、100 m 外不算動作（原本 28 隻全圖都畫、都算）
+ if(!(m.cb&&cbMobBody(m,dt))){m.t-=dt;   /* 12-15 body-col：cbMob 之後立刻做身體碰撞修正（bodyFix），再擺模型位置 */   // 12-13：170 m 外不畫、100 m 外不算動作（原本 28 隻全圖都畫、都算）
  if(m.st==='idle'&&m.t<=0){for(let tr=0;tr<6;tr++){const a=Math.random()*6.28,d=5+Math.random()*m.rad;const tx=m.hx+Math.cos(a)*d*.8,ty=m.hy+Math.sin(a)*d*.8;const dep=waterAt(tx,ty)-gridH(tx,ty);if(dep>(m.sp==='heron'||m.sp==='croc'?.5:0)||slopeAt(tx,ty)>.6)continue;m.tx=tx;m.ty=ty;m.st='walk';m.t=30;fade(m,m.spec.clips[1]);break}if(m.st==='idle')m.t=2}
  if(m.st==='walk'){const dx=m.tx-m.X,dy=m.ty-m.Y,d=Math.hypot(dx,dy);const want=Math.atan2(dx,dy);let dh=want-m.head;dh=Math.atan2(Math.sin(dh),Math.cos(dh));m.head+=CL(dh,-dt*1.2,dt*1.2);
   m.v1=(m.v1||0)+CL((Math.abs(dh)<.6?m.v:0)-(m.v1||0),-dt*2.5,dt*1.5);{const wa=m.acts[m.spec.clips[1]];if(wa)wa.timeScale=CL(m.v1/m.v,.3,1)}   /* 12-14 遊走也有起步加速、停步減速，走路動作快慢跟著速度 */
