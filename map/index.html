@@ -2107,7 +2107,7 @@ const LOCO={acc:11,dec:15,tsMax:2.0,tsMin:.45};
 const STRIDE={wolf_gallop:[2.26,1.45],wolf_trot:[1.47,1.45],wolf_walk:[.52,1.45]};   // 片段 1 倍速時，貼地腳掌往後掃的速度（m/s，12-14 量測時灰狼身長 1.45 m；體型放大時步速等比放大）
 const MOVEDIR=[0,.45,-.45,.9,-.9,1.4,-1.4,2.1,-2.1];   // Codex #12：常數，不每格新建。12-14 加到 ±2.1 rad：正面被樹或牆擋住時能沿著邊緣滑過去（全生物測試：野豬卡在樹後）
 function mobMoveTo(m,dt,tx,ty,spd,turn=7){const dx=tx-m.X,dy=ty-m.Y,d=Math.hypot(dx,dy);const v=m.v1||0,dh=ang(Math.atan2(dx,dy)-m.head);
- const tr=turn*(1-.5*Math.min(1,v/7));m.head+=CL(dh,-dt*tr,dt*tr);
+ const tr=turn*(1-.5*Math.min(1,v/7));mobTurn(m,CL(dh,-dt*tr,dt*tr));
  let tgt=d<.05?0:spd*Math.max(.15,Math.cos(Math.min(Math.abs(dh),1.45)));tgt=Math.min(tgt,Math.sqrt(2*LOCO.dec*.7*Math.max(0,d-.05)));
  mobAccel(m,dt,tgt);return d}
 // 照目前速度往身體正前方走；前面擋住就稍微偏一點方向繞過去，完全擋住就停（Codex #8：不再保留速度原地踏步）
@@ -2175,14 +2175,14 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
   if(mine&&c.cd<=0){const k=chooseMove(m,d,A);if(k){const M=c.moves[k];takePack(m,focus);if(m.net)m.net.attack++;c.mv=k;c.st='wind';c.t=0;c.hitDone=false;mobAnim(m,M.clip,.1,true,enr?1/.72:1,M.off||0);
     c.wind=Math.max(.4,M.wind*(enr?.72:1));   /* 12-14 共同決議：敵人預備時間（含狂暴）下限 0.4 秒 */if(M.shape==='leap'){const L=mobReach(m.X,m.Y,face,leapLen(c,M,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L}placeTel(m,k);c.tel[k].material.uniforms.uF.value=0;c.tel[k].material.uniforms.uA.value=0;if(!m.net||Math.hypot(P.X-m.X,P.Y-m.Y)<28)sfx('growl',.45);return true}}
   if(mine||PACK===m||focus?.pack===m){c.orbitDir=c.orbitDir||(Math.random()<.5?1:-1);const mm=c.mmin!==undefined?c.mmin:(c.mmin=Math.min(...Object.values(c.moves).filter(M=>!M.behind).map(M=>M.min||0))+.3),want=Math.max(mm,c.capW?Math.min(2.2,c.capF+c.capW+HERO_R):2.2);   /* 12-15 小體型（夜鉤猞）追到身體快碰到才停，爪擊不會隔空 1.5 m 揮 */   /* 12-15 Codex PR#41：最近的招也要 2.8 m（夜鉤猞）時，太近就退開到出招距離，不會貼著主角永遠不出招 */
-   if(d>want+.3)mobMoveTo(m,dt,A.X,A.Y,c.speed*(d>AI.far?AI.rush:1)*(d<5?.6:1));else if(d<want-.4&&d>1e-3)mobMoveTo(m,dt,m.X-dx/d*2,m.Y-dy/d*2,c.speed*.5);else{mobAccel(m,dt,0);if(m.v1<1)m.head+=CL(ang(face-m.head),-dt*5,dt*5)}locoAnim(m)}
+   if(d>want+.3)mobMoveTo(m,dt,A.X,A.Y,c.speed*(d>AI.far?AI.rush:1)*(d<5?.6:1));else if(d<want-.4&&d>1e-3)mobMoveTo(m,dt,m.X-dx/d*2,m.Y-dy/d*2,c.speed*.5);else{mobAccel(m,dt,0);if(m.v1<1)mobTurn(m,CL(ang(face-m.head),-dt*5,dt*5))}locoAnim(m)}
   else{const R=c.orbit+.0,a=Math.atan2(m.X-A.X,m.Y-A.Y)+(c.orbitDir||1)*dt*.5,tx=A.X+Math.sin(a)*R,ty=A.Y+Math.cos(a)*R;const far=Math.hypot(tx-m.X,ty-m.Y)>2;
-   mobMoveTo(m,dt,tx,ty,far?c.speed*.8:2.4,far?7:4);if((m.v1||0)<.6)m.head+=CL(ang(face-m.head),-dt*3,dt*3);locoAnim(m)}   /* 繞圈：身體朝前進方向走弧線（不再盯著主角橫著滑），停下來才轉頭看主角 */
+   mobMoveTo(m,dt,tx,ty,far?c.speed*.8:2.4,far?7:4);if((m.v1||0)<.6)mobTurn(m,CL(ang(face-m.head),-dt*3,dt*3));locoAnim(m)}   /* 繞圈：身體朝前進方向走弧線（不再盯著主角橫著滑），停下來才轉頭看主角 */
   return true}
  const M=c.moves[c.mv],T=c.tel[c.mv],oldX=m.X,oldY=m.Y;
  if(c.st==='wind'){const u=c.t/c.wind;if(M.shape!=='leap')mobAccel(m,dt,0,28);else m.v1=0;   /* 起手前順著衝勢滑一小段才停（有重量），撲擊則是站定蓄力 */
-  if(M.shape==='leap'){if(u<.7){const L=mobReach(m.X,m.Y,face,leapLen(c,M,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L}const fa=Math.atan2(c.lx-m.X,c.ly-m.Y);m.head+=CL(ang(fa-m.head),-dt*7,dt*7)}
-  else if(M.track!==0&&!M.behind)m.head+=CL(ang(face-m.head),-dt*(u<.7?5:.6),dt*(u<.7?5:.6));   /* 12-15 Astra T18：起手不再瞬間轉向（夜鉤猞一格轉 180°）；後蹬保持朝向，飛撲沿最短弧轉向落點 */
+  if(M.shape==='leap'){if(u<.7){const L=mobReach(m.X,m.Y,face,leapLen(c,M,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L}const fa=Math.atan2(c.lx-m.X,c.ly-m.Y);mobTurn(m,CL(ang(fa-m.head),-dt*7,dt*7))}
+  else if(M.track!==0&&!M.behind)mobTurn(m,CL(ang(face-m.head),-dt*(u<.7?5:.6),dt*(u<.7?5:.6)));   /* 12-15 Astra T18：起手不再瞬間轉向（夜鉤猞一格轉 180°）；後蹬保持朝向，飛撲沿最短弧轉向落點 */
   placeTel(m,c.mv);T.material.uniforms.uF.value=Math.min(1,u);if(c.t>=c.wind){c.st='strike';c.lstop=0;c.dsum=0;if(enr&&m.acts[M.clip])m.acts[M.clip].timeScale=1;c.t=0;c.hitDone=false;c.miss=false;c.dodged=false;c.sx=m.X;c.sy=m.Y;T.material.uniforms.uA.value=1;if(!m.net||Math.hypot(P.X-m.X,P.Y-m.Y)<28)sfx(M.shape==='leap'?'swingH':'bite',.6)}return true}
  if(c.st==='strike'){const st=M.strike;
   if(M.shape==='line'){const s=Math.min(M.dash/st*dt,Math.max(0,M.dash-(c.dsum||0)));c.dsum=(c.dsum||0)+s;   /* 12-15 dash 是整段公尺（js/game.js 1184：M.dash / 出招秒數）；原本當秒速，野豬衝撞只衝 6.6 m（本體 11）、狼撲咬 2.5 m（本體 7.4） */
@@ -2247,13 +2247,41 @@ function segSeg(p1x,p1y,q1x,q1y,p2x,p2y,q2x,q2y){const d1x=q1x-p1x,d1y=q1y-p1y,d
 const bodyCap=m=>!!(m.cb&&m.cb.capW&&m.cb.st!=='dead');
 function bRad(m){return bodyCap(m)?m.cb.capW:m.r*.6}
 function bReach(m){return bodyCap(m)?Math.max(m.cb.capF,m.cb.capB)+m.cb.capW:m.r*.6}
+// T76：離主控 100 m 外骨架不更新，跟隨端接管才量到跑動姿勢，灰狼前段可從 .63 變 1.11 m。
+// 僅共享野獸彼此預留實測跑動身形（中線前段、後段、半徑）。對主角、命中和地形仍用原尺寸。
+const packSize={wolf:{f:1.12,b:.55},boar:{f:.70,b:.72}},packW=.6;
+function pairReach(m){
+ if(!m.net)return bReach(m);
+ const u=packSize[m.sp],c=m.cb;
+ return Math.max(u.f,u.b,c.capF||0,c.capB||0)+packW
+}
 // a 放在 (x,y,h) 時，a、b 兩個身體表面的距離（負的＝疊進去）；最近點留在 SEGP（p 在 a 上、q 在 b 上）
-function bodyGap(a,x,y,h,b){const ca=bodyCap(a),cb=bodyCap(b),fx=Math.sin(h),fy=Math.cos(h),gx=Math.sin(b.head),gy=Math.cos(b.head);
- const aB=ca?a.cb.capB:0,aF=ca?a.cb.capF:0,bB=cb?b.cb.capB:0,bF=cb?b.cb.capF:0;
- return segSeg(x-fx*aB,y-fy*aB,x+fx*aF,y+fy*aF,b.X-gx*bB,b.Y-gy*bB,b.X+gx*bF,b.Y+gy*bF)-bRad(a)-bRad(b)}
-// mobFree 用：m 移到 (x,y,h) 會不會「更深地」疊進另一隻（已經重疊時，只要不更深就准，才分得開）
-function mobBodyBlock(m,x,y,h){const R=bReach(m);for(const o of MOBS){if(o===m||!o.g.visible||o.hide||(o.cb&&o.cb.st==='dead'))continue;const q=R+bReach(o)+.05,dx=x-o.X,dy=y-o.Y;if(dx*dx+dy*dy>q*q&&(m.X-o.X)**2+(m.Y-o.Y)**2>q*q)continue;
-  const g=bodyGap(m,x,y,h,o);if(g<0&&g<bodyGap(m,m.X,m.Y,m.head,o)-1e-4)return true}return false}
+function bodyGap(a,x,y,h,b){
+ const ca=bodyCap(a),cb=bodyCap(b),fx=Math.sin(h),fy=Math.cos(h),gx=Math.sin(b.head),gy=Math.cos(b.head);
+ let aB=ca?a.cb.capB:0,aF=ca?a.cb.capF:0,bB=cb?b.cb.capB:0,bF=cb?b.cb.capF:0,r=bRad(a)+bRad(b);
+ if(a.net&&b.net){
+  const u=packSize[a.sp],v=packSize[b.sp];
+  aB=Math.max(aB,u.b);aF=Math.max(aF,u.f);bB=Math.max(bB,v.b);bF=Math.max(bF,v.f);r=2*packW
+ }
+ return segSeg(x-fx*aB,y-fy*aB,x+fx*aF,y+fy*aF,b.X-gx*bB,b.Y-gy*bB,b.X+gx*bF,b.Y+gy*bF)-r
+}
+// 主控看不到的同群野獸也會圍攻遠方隊友。已經重疊時允許分開。
+function mobBodyBlock(m,x,y,h){
+ const R=pairReach(m);
+ for(const o of MOBS){
+  if(o===m||o.hide||o.cb?.st==='dead'||(!o.g.visible&&!(m.net&&o.net&&!o.net.follow)))continue;
+  const q=R+pairReach(o)+.05,dx=x-o.X,dy=y-o.Y;
+  if(dx*dx+dy*dy>q*q)continue;
+  const g=bodyGap(m,x,y,h,o);
+  if(g<0&&g<bodyGap(m,m.X,m.Y,m.head,o)-1e-4)return true
+ }
+ return false
+}
+// 先測再轉。轉完才呼叫 mobFree 會拿新朝向和自己比，擋不住原地甩頭。
+function mobTurn(m,delta){
+ const h=m.head+delta;
+ if(!m.net||!mobBodyBlock(m,m.X,m.Y,h))m.head=h
+}
 // 主角身體（半徑 HERO_R）到 m 的膠囊表面距離
 function heroGapAt(m,X,Y){const c=m.cb,fx=Math.sin(m.head),fy=Math.cos(m.head),dx=X-m.X,dy=Y-m.Y,al=CL(dx*fx+dy*fy,-c.capB,c.capF);return Math.hypot(dx-fx*al,dy-fy*al)-c.capW-HERO_R}
 /* index.html 的 blocked() 用（主角移動、被擊退）：主角不能走進生物的膠囊身體。已經重疊時（生物轉身、落地壓到）只要不更深就准走，不會卡死；
@@ -2289,10 +2317,26 @@ function leapTouch(m,c){const x1=m.X,y1=m.Y,x0=m.lpX!==undefined?m.lpX:c.sx,y0=m
  c.lstop=1;c.lx=m.X;c.ly=m.Y;if(c.tel&&c.tel[c.mv])placeTel(m,c.mv)}   /* Codex #104：預警跟著搬到新落點（新預警 fitWarning、灰狼舊式 makeTel2 圓都由 placeTel 處理），命中用的 c.lx/c.ly 與地上的圈一致 */
 function cbMobBody(m,dt){const r=cbMob(m,dt);if(r)bodyFix(m);else m.bfOk=false;return r}
 // 12-14 Codex #4：分開（mobSep）和移動檢查（mobFree→mobBodyBlock）用同一個身體形狀；兩隻完全同位置時用固定方向；mobFree 允許「拉開距離」的移動，不會互相卡死（12-15 body-col 由 mobSepR 圓改成膠囊）
-const SEPA=[];function mobSep(){SEPA.length=0;for(const m of MOBS)if(!m.net?.follow&&m.cb&&m.cb.agg&&m.cb.st!=='dead'&&!m.hide)SEPA.push(m);const A=SEPA;
- for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++){const a=A[i],b=A[j];if(a.cb.lift>.3||b.cb.lift>.3)continue;const g=bodyGap(a,a.X,a.Y,a.head,b);if(g>=0)continue;   /* 12-15 body-col：兩隻身體膠囊最近點的方向推開（原本圓心距離，狼頭會埋進另一隻身側） */
+// 共享群也檢查尚未進入交戰的同伴。每格先算一次外接半徑，遠處的配對不用算線段。
+const SEPA=[],SEP_R=[];
+function mobSep(){
+ const A=SEPA;A.length=0;
+ for(const m of MOBS){
+  if(m.net?.follow||!m.cb||(!m.cb.agg&&!m.net)||m.cb.st==='dead'||m.hide||m.cb.lift>.3)continue;
+  SEP_R[A.length]=pairReach(m);A.push(m)
+ }
+ for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++){
+  const a=A[i],b=A[j];
+  if(!(a.net&&b.net)&&!(a.cb.agg&&b.cb.agg))continue;
+  const reach=SEP_R[i]+SEP_R[j];
+  if((a.X-b.X)**2+(a.Y-b.Y)**2>reach*reach)continue;
+  const g=bodyGap(a,a.X,a.Y,a.head,b);if(g>=0)continue;   /* 12-15 body-col：兩隻身體膠囊最近點的方向推開（原本圓心距離，狼頭會埋進另一隻身側） */
   let nx=SEGP.px-SEGP.qx,ny=SEGP.py-SEGP.qy,l=Math.hypot(nx,ny);if(l<1e-3){nx=a.X-b.X;ny=a.Y-b.Y;l=Math.hypot(nx,ny);if(l<1e-3){nx=Math.sin(i*2.4);ny=Math.cos(i*2.4);l=1}}nx/=l;ny/=l;const k=Math.min(-g*.5+.01,.3);
-  mobSweep(a,a.X+nx*k,a.Y+ny*k);mobSweep(b,b.X-nx*k,b.Y-ny*k)}}
+  mobSweep(a,a.X+nx*k,a.Y+ny*k);mobSweep(b,b.X-nx*k,b.Y-ny*k);
+  // 模型在 stepMobs 先擺好了，主控若分離成功，這一格就要跟上快照。
+  if(a.net){a.g.position.x=a.X-600;a.g.position.z=550-a.Y}
+  if(b.net){b.g.position.x=b.X-600;b.g.position.z=550-b.Y}
+ }}
 function cbUpdate(dt,gdt){mobSep();PACK_T-=gdt;stepLockFx(dt);stepProj(gdt);stepBuffs(gdt);stepVig(dt);stepPunch(dt);stepSparks(dt);stepFlash(dt);stepNums(dt);stepRings(dt);stepFx2(gdt);stepSpears(dt);stepHud();stepSkBar();cbHeroFx(dt);
  window.__mobSync?.shots(gdt);stepSkillFX(gdt);
  const A=CB.atk?CB.atk.A:null,t=CB.atk?CB.atk.t:0;trailPush((!!A&&!CB.atk.fx&&A.fx!=='p'&&t>=(A.fx==='s'?.04:A.hit-.07)&&t<=A.hit+(A.fx==='s'?.14:.1))||(!CB.cast?.fx&&!!CB.trailOn),CB.cast?CB.cast.S.col:A&&(A.heavy||CB.counter>0?0xffd27a:0xdff6ff),gdt);
@@ -2690,7 +2734,7 @@ function stepMobs(dt){for(const m of MOBS){if(m.hide){m.g.visible=false;continue
  if(dP<100&&(m.uT=(m.uT||0)-dt)<=0){m.uT=1;mobUnstick(m)}   // 12-14 每秒檢查一次：卡在障礙物裡（出生、重生、被推進去）就挪到空地
  if(!(m.cb&&cbMobBody(m,dt))){m.t-=dt;   /* 12-15 body-col：cbMob 之後立刻做身體碰撞修正（bodyFix），再擺模型位置 */   // 12-13：170 m 外不畫、100 m 外不算動作（原本 28 隻全圖都畫、都算）
  if(m.st==='idle'&&m.t<=0){for(let tr=0;tr<6;tr++){const a=Math.random()*6.28,d=5+Math.random()*m.rad;const tx=m.hx+Math.cos(a)*d*.8,ty=m.hy+Math.sin(a)*d*.8;const dep=waterAt(tx,ty)-gridH(tx,ty);if(dep>(m.sp==='heron'||m.sp==='croc'?.5:0)||slopeAt(tx,ty)>.6)continue;m.tx=tx;m.ty=ty;m.st='walk';m.t=30;fade(m,m.spec.clips[1]);break}if(m.st==='idle')m.t=2}
- if(m.st==='walk'){const dx=m.tx-m.X,dy=m.ty-m.Y,d=Math.hypot(dx,dy);const want=Math.atan2(dx,dy);let dh=want-m.head;dh=Math.atan2(Math.sin(dh),Math.cos(dh));m.head+=CL(dh,-dt*1.2,dt*1.2);
+ if(m.st==='walk'){const dx=m.tx-m.X,dy=m.ty-m.Y,d=Math.hypot(dx,dy);const want=Math.atan2(dx,dy);let dh=want-m.head;dh=Math.atan2(Math.sin(dh),Math.cos(dh));mobTurn(m,CL(dh,-dt*1.2,dt*1.2));
   m.v1=(m.v1||0)+CL((Math.abs(dh)<.6?m.v:0)-(m.v1||0),-dt*2.5,dt*1.5);{const wa=m.acts[m.spec.clips[1]];if(wa)wa.timeScale=CL(m.v1/m.v,.3,1)}   /* 12-14 遊走也有起步加速、停步減速，走路動作快慢跟著速度 */
   if(m.v1>.01){const s=m.v1*dt;const nx=m.X+Math.sin(m.head)*s,ny=m.Y+Math.cos(m.head)*s;if(slopeAt(nx,ny)<.65&&Math.hypot(nx-P.X,ny-P.Y)>m.r+.6&&mobFree(nx,ny,m)){m.X=nx;m.Y=ny}else{m.t=0;mobUnstick(m)}}   /* 12-14 遊走也檢查房子、城牆、樹、NPC（原本只看坡度）；卡在障礙物裡就就近挪到空地（Codex 審查 #4：不能讓卡住的野獸繼續往裡走） */
   if(d<1||m.t<=0){m.v1=0;m.st='idle';m.t=3+Math.random()*7;fade(m,m.spec.clips[0])}}}

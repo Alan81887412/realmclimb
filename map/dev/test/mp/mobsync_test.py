@@ -1,5 +1,6 @@
 """T44 兩個獨立遊戲頁面與 bot。依賴同 mp_test.py，MP_DELAY_MS 預設單向 200。
 加 --mixed 以 Git 內的 7836838 舊頁面與新版同房，需本機有該提交。
+加 --overlap 測 4 野豬、4 灰狼圍攻隊友和離線換手。MP_NEAR=1 讓主控也在場。
 """
 import json, os, subprocess, sys, threading, time
 from functools import partial
@@ -227,6 +228,95 @@ def run(b, port):
     print('換手、重送、未出傷不領獎通過')
     assert not errors,errors[:2]
 
+def overlap(b, port):
+    a = open_game(b, port, '主控')
+    z = open_game(b, port, '隊友')
+    z.wait_for_function('id=>__mobSync.host===id&&__dbg.MOBS.filter(m=>m.net?.seen).length===27',
+                        arg=a.evaluate('__mobSync.me'))
+    if os.getenv('MP_NEAR') == '1':
+        a.evaluate('__dbg.teleport(260,385)')
+    z.evaluate('__dbg.teleport(250,385);__dbg.CB.mode=true')
+    a.wait_for_function("""id=>__mpRoom.peers().some(p=>p.peer===id&&p.presence.b72?.[2]&&
+        !p.presence.b72[3]&&Math.abs(p.presence.s[0]-250)<1)""", arg=z.evaluate('__mobSync.me'))
+    a.wait_for_function("boar.net.near(250,385,2)")
+    # 沿用 bodycol 的獨立量法，量的是各端當下的骨架膠囊，不含主控預留的距離。
+    src = (HERE.parent / 'body/bodycol.js').read_text()
+    js = src[src.index(' const CLp='):src.index(' const PTS=')]
+    for page in (a, z):
+        page.evaluate("""()=>{const d=__dbg,HR=.36;
+        """ + js + """
+        const list=[0,1,2,8,103,104,105,109].map(id=>d.MOBS.find(m=>m.net?.id===id))
+        window.track=list;window.rows=[];
+        d.renderer.render=()=>{
+          d.CB.hp=9999
+          if(!list.every(m=>Math.hypot(m.X-250,m.Y-385)<40))return
+          const out=[performance.now(),+list[0].net.follow]
+          for(const mode of ['sim','display','goal']){
+            const ms=list.map(m=>mode==='sim'?m:{cb:m.cb,r:m.r,...(mode==='display'?
+              {X:m.g.position.x+600,Y:550-m.g.position.z,head:Math.PI-m.g.rotation.y}:
+              {X:m.net.goalX,Y:m.net.goalY,head:m.net.goalF})})
+            for(let i=0;i<ms.length;i++)for(let j=0;j<i;j++)out.push(-mmGap(ms[i],ms[j]))
+          }
+          rows.push(out)
+        }
+        }""")
+    a.evaluate("""()=>{
+       for(const [i,m] of track.entries()){
+         // 起手讓後排野豬 0 正對前排同伴 1 衝撞，接著自由圍攻。
+         const x=i<2?250:i<4?(i===2?247:253):250+(i%4-1.5)*1.42
+         const y=i===0?375:i===1?380:i<4?378:391+Math.abs(i%4-1.5)*2
+         Object.assign(m,{X:x,Y:y,head:i<4?0:Math.PI,y:__dbg.gridH(x,y),v1:0,bfOk:false})
+         Object.assign(m.cb,{st:'chase',agg:true,t:0,cd:1,orbitDir:i%2?1:-1})
+       }
+       Object.assign(track[0].cb,{cd:0,force:['boar_charge']})
+       Object.assign(track[1].cb,{st:'stag',stagD:1.5})
+    }""")
+    a.wait_for_function("track[0].cb.mv==='boar_charge'&&track[0].cb.st==='strike'", timeout=5000)
+    z.wait_for_function('rows.length>2')
+    time.sleep(8)
+    host = a.evaluate('rows')
+    sizes = [len(json.dumps(w, separators=(',', ':')).encode()) for w in packets if len(w)==27]
+    assert sizes and all(len(row)==26 for row in packets[-1])
+    print('27 隻共享快照平均位元組', round(sum(sizes)/len(sizes)))
+    assert a.evaluate('track.some(m=>m.net.attack>0)&&track.every(m=>m.cb.agg&&!m.net.follow)')
+    a.close()
+    z.wait_for_function('!track[0].net.follow', timeout=10000)
+    time.sleep(2)
+    rows = z.evaluate('rows')
+    t = next(row[0] for row in rows if not row[1])
+
+    def stats(label, samples):
+        # 每對各算連續超過 10 cm 的時間；單位 m、ms，含最後一格到下一格的間距。
+        assert len(samples) >= 10
+        print(label, len(samples), '格')
+        longest = 0
+        for k, name in enumerate(('模擬', '畫面', '快照')):
+            if k == 2 and label != '跟隨':
+                continue
+            n = 28
+            peak = duration = 0
+            start = [None] * n
+            for j, row in enumerate(samples):
+                end = samples[min(j+1, len(samples)-1)][0]
+                for i, depth in enumerate(row[2+k*n:2+(k+1)*n]):
+                    peak = max(peak, depth)
+                    if depth > .1:
+                        if start[i] is None:
+                            start[i] = row[0]
+                        duration = max(duration, end-start[i])
+                    else:
+                        start[i] = None
+            print(name, round(peak, 4), round(duration))
+            longest = max(longest, duration)
+        return longest
+
+    worst = max(stats('主控', host), stats('跟隨', [r for r in rows if r[1]]),
+                stats('換手', [r for r in rows if -500 <= r[0]-t <= 1000]))
+    print('接手第一格', round(max(0, *next(r[2:30] for r in rows if not r[1])), 4))
+    assert max(row[2] for row in host) < .10, '後排衝撞穿入前排野豬'
+    assert worst < 200, '同一對重疊超過 10 cm 持續 200 ms'
+    assert not errors, errors[:2]
+
 srv=subprocess.Popen(['node',str(HERE/'fake_server.mjs'),str(PORT)],env=dict(os.environ,MP_DELAY_MS=str(DELAY)))
 bot=None
 try:
@@ -236,7 +326,7 @@ try:
         b=pw.chromium.launch(executable_path=which('chromium'), env=dict(os.environ,EGL_PLATFORM='surfaceless',LIBGL_ALWAYS_SOFTWARE='1'),args=['--use-gl=angle','--use-angle=gl-egl','--ignore-gpu-blocklist','--enable-gpu','--disable-background-timer-throttling','--disable-renderer-backgrounding'])
         bot=subprocess.Popen(['node',str(HERE/'bot.mjs'),URL,'觀測員',''],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
         threading.Thread(target=watch,daemon=True).start()
-        (mixed if '--mixed' in sys.argv else run)(b,hs.server_port)
+        (overlap if '--overlap' in sys.argv else mixed if '--mixed' in sys.argv else run)(b,hs.server_port)
         b.close()
 finally:
     if bot: bot.terminate()
