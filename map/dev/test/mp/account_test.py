@@ -1,0 +1,205 @@
+"""本機假後端＋正式 SDK、地圖標題及選單。安裝方式同 smoke.py，完全攔截外部請求。"""
+import json, sys, threading, time
+from base64 import urlsafe_b64encode
+from functools import partial
+from hashlib import sha256
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from shutil import which
+from urllib.parse import urlparse, parse_qs
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'smoke'))
+import smoke
+
+files = smoke.scripts()
+srv = ThreadingHTTPServer(('127.0.0.1', 0), partial(smoke.Local, directory=str(smoke.ROOT)))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+url = f'http://127.0.0.1:{srv.server_port}/map/index.html?mp=1&q=low'
+guest, other = ['00000000-0000-4000-8000-00000000000'+i for i in '12']
+
+
+def enc(b):
+    return urlsafe_b64encode(b).decode().rstrip('=')
+
+
+class Backend:
+    def __init__(self):
+        self.mode = 'link'
+        self.tokens = {}
+        self.reads = []
+        self.fail = False
+        self.errors = []
+
+    def session(self, uid, linked):
+        profile = dict(full_name='艾柏', email='user@example.org')
+        user = dict(id=uid, is_anonymous=not linked, identities=[
+            dict(provider='google', identity_data=profile)] if linked else [])
+        payload = dict(sub=uid, exp=int(time.time())+3600, role='authenticated')
+        token = 'eyJhbGciOiJIUzI1NiJ9.'+enc(json.dumps(payload).encode())+'.dGVzdA'
+        self.tokens[token] = uid
+        return dict(user=user, access_token=token, refresh_token='fake', expires_in=3600, token_type='bearer')
+
+    def route(self, r):
+        req = r.request
+        u = urlparse(req.url)
+        if req.url in files:
+            return r.fulfill(path=files[req.url], content_type='application/javascript')
+        if u.hostname == '127.0.0.1':
+            if u.path == '/map/index.html':
+                # 讓測試直接掛載正式選單，省略地形與角色模型載入。
+                html = (smoke.ROOT/'map/index.html').read_text()
+                return r.fulfill(content_type='text/html; charset=utf-8', body=html.replace(
+                    'const accountReady=', 'const accountReady=window.accountReady='))
+            if u.path == '/map/mp/mp.js':
+                # 保留正式存檔器，記下啟動當下的角色與共用 client 身分。
+                mp = (smoke.ROOT/'map/mp/mp.js').read_text()
+                return r.fulfill(content_type='application/javascript', body=mp+"""
+                    import {sessionUserId as testUID} from '../../js/sb/client.js'
+                    const testCID=localStorage.rc_cid
+                    const probe=setInterval(()=>{
+                      if (!RCMP.dbg().sv.ready) return
+                      clearInterval(probe)
+                      Object.assign(RCMP,{id:SV.uid,uid:testUID(),cid:testCID})
+                    },20)
+                """)
+            return r.continue_()
+        if not u.hostname.endswith('.supabase.co'):
+            return r.abort()
+        headers = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*',
+                   'access-control-allow-methods': 'GET,POST,OPTIONS'}
+        def reply(obj, status=200):
+            return r.fulfill(status=status, headers=headers, json=obj)
+        if req.method == 'OPTIONS':
+            return reply({})
+        uid = self.tokens.get(req.headers.get('authorization', '')[7:])
+        if u.path == '/return':
+            return r.fulfill(content_type='text/html', body=f'<script>location.replace("{url}#error=access_denied&error_code=identity_already_exists")</script>')
+        if u.path.endswith('/signup'):
+            return reply(self.session(guest, False))
+        if u.path.endswith('/authorize'):
+            q = parse_qs(u.query)
+            assert q['provider'] == ['google'] and q['code_challenge_method'][0].lower() == 's256'
+            self.challenge = q['code_challenge'][0]
+            dest = q['redirect_to'][0]
+            assert dest == url
+            if '/identities/' in u.path:
+                assert uid == guest
+                if self.mode == 'conflict':
+                    return reply(dict(url='https://fake.supabase.co/return'))
+                return reply(dict(url=dest+'&code=bind'))
+            dest += '&error=access_denied' if self.mode == 'deny' else '&code=login'
+            return r.fulfill(status=302, headers={'location': dest})
+        if u.path.endswith('/token'):
+            body = req.post_data_json
+            assert u.query == 'grant_type=pkce'
+            assert enc(sha256(body['code_verifier'].encode()).digest()) == self.challenge
+            return reply(self.session(guest if body['auth_code'] == 'bind' else other, True))
+        if u.path.endswith(('/rpc/player_update','/rpc/player_set','/rpc/player_save_v')):
+            body = req.post_data_json
+            snap = (body.get('p_patch') or body.get('p_data') or {}).get('map1')
+            if uid == other and snap:
+                assert snap.get('cid') != 'local' and 'rc_inv_local' not in snap['ls']
+            return reply(dict(ok=True))
+        if u.path.endswith('/rpc/player_get'):
+            if uid == guest:
+                return reply({})
+            self.reads.append(uid)
+            if self.fail:
+                return reply(dict(message='暫停讀取'), 403)
+            if self.mode == 'empty':
+                return reply({})
+            return reply(dict(map1=dict(v=2, t=10, sv=5, cid='cloud', ls=dict(
+                rc_name='雲端', rc_cid='cloud', rc_look='e30=', rc_grow='{}')),
+                map1pos=dict(X=520, Y=221, t=12, sv=5, cid='cloud')))
+        self.errors.append(u.path)
+        return reply({}, 400)
+
+
+def play(b, mode):
+    api = Backend()
+    api.mode = mode
+    ctx = b.new_context()
+    ctx.route('**/*', api.route)
+    p = ctx.new_page()
+    p.set_default_timeout(12000)
+    p.on('pageerror', lambda e: api.errors.append(str(e)))
+    try:
+        p.goto(url, wait_until='domcontentloaded')
+        p.wait_for_function('window.RCMP?.id && !bStart.disabled')
+        assert p.inner_text('#bStart') == '開始試玩（訪客）'
+        assert p.evaluate('RCMP.uid') == guest
+        if mode == 'empty':
+            p.evaluate("Object.assign(localStorage,{rc_cid:'old',rc_name:'旅人',rc_look:'e30=',mp_sv:'90'})")
+            p.evaluate('id=>localStorage.mp_uid=id', guest)
+            p.click('#googleLogin')
+            p.click('#accountChoice [value=switch]')
+            p.wait_for_function("!window.RCMP?.cid && window.RCMP?.id===" + json.dumps(other))
+            assert p.evaluate("!localStorage.rc_name && localStorage.mp_sv!=='90' && !localStorage.rc_cid")
+            assert p.evaluate('id=>localStorage.mp_uid!==id', guest)
+            assert p.inner_text('#bStart') == '開始冒險'
+        elif mode in ('deny','login'):
+            p.click('#googleLogin')
+        else:
+            p.evaluate("""async()=>{
+                Object.assign(localStorage,{rc_name:'旅人',rc_cid:'local',rc_look:'e30=',rc_inv_local:'背包',mp_saveT:'999'})
+                const {settingsUI}=await import('./dev/game/settings_ui.mjs')
+                settingsUI({account:await accountReady,refresh:()=>{},quality:()=>'low'})
+                document.querySelector('#rcSettings').showModal()
+            }""")
+            if mode == 'link':
+                p.evaluate('window.realSave=RCMP.save;RCMP.save=async()=>false')
+                p.click('#linkGoogle')
+                p.wait_for_function("accountMenu.textContent.includes('尚未存好')")
+                p.evaluate('RCMP.save=window.realSave')
+            p.click('#linkGoogle')
+        if mode == 'link':
+            p.wait_for_function("accountStatus.textContent.includes('綁定完成') && window.RCMP?.id")
+            assert p.evaluate('[RCMP.uid,RCMP.cid]') == [guest,'local'] and not api.reads
+        if mode == 'deny':
+            p.wait_for_function("accountStatus.textContent.includes('未完成') && window.RCMP?.id")
+            assert p.evaluate('RCMP.uid') == guest and not api.reads
+        if mode == 'conflict':
+            p.click('#accountChoice [value=cancel]')
+            p.wait_for_function("accountStatus.textContent.includes('已取消') && window.RCMP?.id")
+            assert p.evaluate('[RCMP.uid,RCMP.cid]') == [guest,'local'] and not api.reads
+            p.evaluate("""async()=>{
+                const {settingsUI}=await import('./dev/game/settings_ui.mjs')
+                settingsUI({account:await accountReady,refresh:()=>{},quality:()=>'low'})
+                document.querySelector('#rcSettings').showModal()
+            }""")
+            api.fail = True
+            p.click('#linkGoogle')
+            p.click('#accountChoice [value=switch]')
+            p.wait_for_selector('#accountRetry')
+            assert p.evaluate('!window.RCMP && bStart.disabled && localStorage.rc_cid==="local"')
+            api.fail = False
+            p.click('#accountRetry')
+        if mode in ('login','conflict'):
+            p.wait_for_function('window.RCMP?.cid==="cloud"')
+            assert p.evaluate('[RCMP.uid,RCMP.id]') == [other,other]
+            assert api.reads and set(api.reads) == {other}
+            assert p.evaluate('!localStorage.rc_inv_local && JSON.parse(localStorage.mp_pos).X===520')
+            if mode == 'conflict':
+                assert p.evaluate("id=>JSON.parse(localStorage['realm.map.local.'+id]).rc_inv_local", guest) == '背包'
+        if mode in ('login','conflict'):
+            assert p.evaluate("RCMP.save()")
+        if mode != 'deny':
+            status = p.inner_text('#accountStatus')
+            assert p.locator('#googleLogin').is_hidden()
+            assert '艾柏' in status and 'u•••@example.org' in status and 'user@' not in status
+        assert p.url == url and not api.errors, (p.url, api.errors)
+        print('通過', mode, flush=True)
+    except Exception:
+        print(p.url, api.errors, p.locator('#accountStatus').text_content(timeout=1500))
+        raise
+    finally:
+        ctx.close()
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=which('chromium'), args=['--enable-unsafe-swiftshader'])
+    for case in ['link','deny','login','empty','conflict']:
+        play(browser, case)
+    browser.close()
+srv.shutdown()
