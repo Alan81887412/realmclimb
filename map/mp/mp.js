@@ -26,6 +26,9 @@ const LOG = (...a) => { try { console.log('[mp]', ...a); } catch (e) {} };
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 const withTimeout = (p, ms, what) => new Promise((ok, no) => { const t = setTimeout(() => no(Object.assign(new Error((what || 'op') + ' timeout'), { code: 'timeout' })), ms); Promise.resolve(p).then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); no(e); }); });
 
+/* 本頁一開始的角色 id：要在任務初始化之前記下（任務初始化發現沒有 rc_cid 會自動補一個新的，不能把它當成「玩家重新創角」） */
+const CID0 = ls.get('rc_cid') || '';
+
 /* ---------- 名字、外觀 ---------- */
 let evName = '', evLook = null;
 function myName() {
@@ -78,7 +81,7 @@ async function cloudInit() {
   const g = await SV.doc.get(); const d = g && g.exists ? g.data() : null; const m = d && d[SAVE_KEY];
   const localT = +ls.get(T_KEY) || 0;
   /* 讀回條件：雲端比本機新，而且是同一個角色（本機沒有角色 id＝本機資料不見了，也讀回）；本機已經重新創角（角色 id 不同）就不蓋掉 */
-  const localCid = ls.get('rc_cid') || '';
+  const localCid = CID0;
   if (m && m.v === 1 && +m.t > localT && m.ls && typeof m.ls === 'object' && (!localCid || !m.cid || m.cid === localCid)) restore(m);
   SV.ready = true; SV.lastJson = m ? sameSnap(m) : '';
   /* 還沒有存檔列：現在就建立（離開頁面的 keepalive 只能用 player_update，沒有列會失敗） */
