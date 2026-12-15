@@ -16,7 +16,7 @@
   return [x,y,b,c,a,h,worst,ground,...at].map(n=>+Number(n).toFixed(3))
  })
  // 凍結環境與行人，三區各以固定間距取樣八個方向。每 0.6 秒看淨位移。
- const starts=[],spots=[],scan={},round=n=>+n.toFixed(3)
+ const starts=[],rechecks=[],spots=[],scan={},round=n=>+n.toFixed(3)
  window.probe=true;keys.forward=true
  function place(X,Y){Object.assign(P,{X,Y,y:walkTop(X,Y,gridH(X,Y)),vy:0,onG:true,swim:false,head:0});reset()}
  function ray(region,X,Y){
@@ -26,14 +26,25 @@
   const t=scan[region]??={n:0,jam:0,clip:0}
   for(let i=0;i<8;i++){
    t.n++;place(X,Y);cam.yaw=i*Math.PI/4
-   let x=X,y=Y,j=false,c=false
+   let x=X,y=Y,j=false,c=false,peak=0,stationary=false
    for(let f=1;f<=36;f++){
     step(1/30)
     if(blocked(P.X,P.Y,P.y,true))c=true
+    peak=Math.max(peak,Math.hypot(P.X-x,P.Y-y))
     if(f%18===0){
      if(Math.hypot(P.X-x,P.Y-y)<.08)j=true
-     x=P.X;y=P.Y
+     if(peak<.08)stationary=true
+     peak=0;x=P.X;y=P.Y
     }
+   }
+   // 往牆角走再退出，可能剛好回到取樣起點。保留原始告警，再持續同方向走 0.6 秒複驗。
+   if(j&&!stationary){
+    rechecks.push([region,X,Y,i,round(x),round(y)])
+    for(let f=0;f<18;f++){
+     step(1/30)
+     if(blocked(P.X,P.Y,P.y,true))c=true
+    }
+    j=Math.hypot(P.X-x,P.Y-y)<.08
    }
    if(j)t.jam++
    if(c)t.clip++
@@ -130,5 +141,5 @@
   for(;j<300&&Math.hypot(P.X-m.X,P.Y-m.Y)>2.6;j++)cbMobBody(m,1/30)
   chase.push([i,j,round(m.X),round(m.Y)])
  }
- return {bridges,crossing,scan,starts,angles,chase,spots,directions,stair,tilt}
+ return {bridges,crossing,scan,starts,rechecks,angles,chase,spots,directions,stair,tilt}
 }

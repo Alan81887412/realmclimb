@@ -4327,10 +4327,16 @@ function escapeStep(dx,dy){
    if(Math.abs(fanX[j])>.1)jam.side=Math.sign(fanX[j])
    // 只要玩家還在推同一個方向，短暫沿可走路徑離開凹角，不讓下一格立刻走回原點。
    jam.u=u;jam.v=v;jam.dx=dx/d;jam.dy=dy/d;jam.glide=.38
-   P.X=x;P.Y=y;return
+   P.X=x;P.Y=y;return true
   }
   P.X=x;P.Y=y
  }
+}
+// 脫困時沿驗過的方向用相同的 2 公分小步走。大步取樣可能剛好又撞上凹角。
+function glideStep(distance){
+ const x=P.X,y=P.Y
+ for(let a=.02;a<distance;a+=.02)if(!tryMove(x+jam.u*a,y+jam.v*a))return
+ tryMove(x+jam.u*distance,y+jam.v*distance)
 }
 function walkSlide(dx,dy,dt){
  const distance=Math.hypot(dx,dy),n=Math.ceil(distance/.12)
@@ -4341,12 +4347,12 @@ function walkSlide(dx,dy,dt){
   else{
    jam.glide=Math.max(0,jam.glide-dt)
    const len=Math.min(distance,dt*2.6)
-   dx=jam.u*len;dy=jam.v*len
+   glideStep(len);return
   }
  }
  for(let i=0;i<n;i++)slideStep(dx/n,dy/n)
  if(!P.onG||P.swim||Math.hypot(P.X-jam.x,P.Y-jam.y)>.1)jam.t=0
- else if((jam.t+=dt)>=.4-1e-6){escapeStep(dx,dy);jam.t=0}
+ else if((jam.t+=dt)>=.4-1e-6){jam.t=0;if(escapeStep(dx,dy))glideStep(Math.min(distance,dt*2.6))}
 }
 let lastZone=null,sw=null,stTxt='',camTZ=1.45;   /* camTZ：鏡頭看的高度（腳底往上），12-15 創角時會變 */
 function step(dt){
@@ -4756,7 +4762,18 @@ function qPlay(e){const id=e.id;
  else if(id==='firstLightReply'){const g=walkTop(702,352,999);cine(702,352,g+9,4.2);setTimeout(()=>{flash(E(702,352,g+9),6,0xffe2a0,1.6);beam(702,352,g+9,Math.atan2(585-702,352-352),1.6)},900);toast('遠岸亮起了一盞燈。')}   /* 12-16 遠岸回光：鏡頭轉向遠岸 4 秒，等鏡頭到位才亮 */
  else if(id==='lynxImpact'){if(window.__act1)__act1.obsBroken(true);CB.shake=Math.max(CB.shake,.4);sfx('down',1);toast('有東西撞上了觀測台！')}
  else if(id==='gavinInjured')toast('蓋文被撞下觀測台，受了傷。')
- else if(id==='lynxFight'){QLYNX=true;window.__demo.lynx(true,592,343);toast('菁英「夜鉤猞」現身！');setTimeout(()=>toast('提示：地面出現預警時翻滾閃開；牠撲空後有破綻。魔力不夠時，技能組 B（`）有治療。'),2500)}   /* T36 建議：打菁英前提示閃避與治療 */
+ else if(id==='lynxFight'){QLYNX=true;window.__demo.lynx(true,592,343);
+  // 快速回應遠岸時，過場可能還剩三秒以上。沿原曲線淡出，讓玩家在對峙期間取回視角。
+  if(CINE.t<CINE.dur)CINE.t=CINE.dur-Math.min(.7,CINE.t,CINE.dur-CINE.t)
+  for(const m of MOBS)if(m.sp==='lynx'&&!m.hide){
+   const dx=m.X-P.X,dy=m.Y-P.Y,r=Math.hypot(dx,dy)
+   if(r>0&&r<30){
+    cam.yaw=P.head=Math.atan2(dx,dy)
+    cam.pitch=Math.atan2(P.y+camTZ-m.y-1.2,r)+(first?0:.14)
+   }
+   break
+  }
+  toast('菁英「夜鉤猞」現身！');setTimeout(()=>toast('提示：地面出現預警時翻滾閃開；牠撲空後有破綻。魔力不夠時，技能組 B（`）有治療。'),2500)}   /* T36 建議：打菁英前提示閃避與治療 */
  else if(id==='escortGavin')toast('扶蓋文回北門。')
  else if(id==='act1Complete'){QLYNX=false;setTimeout(()=>toast('第一幕〈信落艾柏〉完成，感謝試玩！'),1500)}}
 // 讀檔還原：觀測台撞壞、任務菁英
