@@ -28,9 +28,16 @@ export function createRoom(opts = {}) {
   const peerId = opts.peerId || (now().toString(36).padStart(9, '0') + '-' + Math.floor(rnd() * 1679616).toString(36).padStart(4, '0'));
   const getUidFn = opts.getUid || (async () => { try { const m = await import('./client.js'); const s = await m.ensureSession(); if (s && s.id) return s.id; } catch (e) {} return deviceId(); });
   const mkTransport = opts.transport || (async env => {
-    let relay = ''; try { const q = typeof location !== 'undefined' && location.search ? new URLSearchParams(location.search) : null; relay = (q && q.get('relay')) || ''; } catch (e) {}
-    if (!relay) { try { relay = (await import('./config.js')).SB.relayUrl || ''; } catch (e) {} }
-    if (relay) return (await import('./transport-ws.js')).wsTransport({ ...env, url: relay, getToken: opts.getToken || (async () => { try { const c = await (await import('./client.js')).getClient(); const g = await c.auth.getSession(); return (g && g.data && g.data.session && g.data.session.access_token) || null; } catch (e) { return null; } }) });
+    /* 安全（12-15）：正式版只連 config.js 的中繼。網址 ?relay= 只在本機頁面（localhost／127.0.0.1）且指向本機中繼時才接受（測試用），
+       而且那時不帶正式登入的 access token（只有假後端 ?sbfake 的假 token 可以帶）。access token 只送給完全相同的受信任中繼端點。 */
+    let trusted = ''; try { trusted = (await import('./config.js')).SB.relayUrl || ''; } catch (e) {}
+    let relay = trusted, test = false, fake = false;
+    try {
+      const q = typeof location !== 'undefined' && location.search ? new URLSearchParams(location.search) : null, r = (q && q.get('relay')) || '';
+      const local = h => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(h);
+      if (r && local(location.hostname)) { const u = new URL(r); if ((u.protocol === 'ws:' || u.protocol === 'wss:') && local(u.hostname)) { relay = r; test = true; fake = q.has('sbfake'); } }
+    } catch (e) {}
+    if (relay) return (await import('./transport-ws.js')).wsTransport({ ...env, url: relay, getToken: opts.getToken || (async () => { if (test ? !fake : relay !== trusted) return null; try { const c = await (await import('./client.js')).getClient(); const g = await c.auth.getSession(); return (g && g.data && g.data.session && g.data.session.access_token) || null; } catch (e) { return null; } }) });
     return (await import('./transport-supabase.js')).supabaseTransport({ ...env, getClient: opts.getClient, channel: opts.channel });
   });
 

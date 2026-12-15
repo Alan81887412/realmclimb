@@ -54,7 +54,7 @@ create trigger players_touch before insert or update on public.players
 
 -- ---------------------------------------------------------------------------
 -- 2. 權限（RLS）
---    players：登入者（含匿名登入）都能讀；只有本人能新增、修改；沒有人能刪。
+--    players：只有本人能讀、新增、修改；沒有人能刪（12-15 起不再讓所有登入者讀全表）。
 --    names、serials：前端完全不能直接讀寫，只能透過函式。
 -- ---------------------------------------------------------------------------
 revoke all on public.players from public, anon, authenticated;
@@ -67,9 +67,12 @@ alter table public.players enable row level security;
 alter table public.names   enable row level security;
 alter table public.serials enable row level security;
 
+-- 12-15：存檔只有本人能讀（原本 players_read 讓所有登入者讀全表；見 map/dev/docs/save_version.sql）
+drop view if exists public.players_public;
 drop policy if exists players_read on public.players;
-create policy players_read on public.players
-  for select to authenticated using (true);
+drop policy if exists players_read_self on public.players;
+create policy players_read_self on public.players
+  for select to authenticated using (user_id = auth.uid());
 
 drop policy if exists players_insert_self on public.players;
 create policy players_insert_self on public.players
@@ -93,25 +96,89 @@ language sql stable security invoker set search_path = public, pg_temp as $$
   select data from public.players where user_id = auth.uid();
 $$;
 
--- 整份覆蓋自己的存檔（沒有就新增）
+-- 12-15：舊的 player_set／player_update 帶進來的位置 map1pos 能不能寫（見 map/dev/docs/save_version.sql 的 B0）
+create or replace function public.map_pos_take(cur_row jsonb, eff_map1 jsonb, new_pos jsonb) returns boolean
+language plpgsql immutable set search_path = public, pg_temp as $$
+declare
+  np_sv bigint; np_t bigint; cp jsonb; cp_sv bigint; cp_t bigint; ef_sv bigint;
+begin
+  if new_pos is null or jsonb_typeof(new_pos) <> 'object' then return false; end if;
+  if not coalesce((cur_row -> 'map1' ->> 'sv') ~ '^[0-9]{1,15}$', false) then return true; end if;
+  if not coalesce((new_pos ->> 'sv') ~ '^[0-9]{1,15}$', false) or coalesce(new_pos ->> 'cid', '') = '' then return false; end if;
+  if (new_pos ->> 'cid') is distinct from (eff_map1 ->> 'cid') then return false; end if;
+  np_sv := (new_pos ->> 'sv')::bigint;
+  np_t := case when (new_pos ->> 't') ~ '^[0-9]{1,15}$' then (new_pos ->> 't')::bigint else 0 end;
+  ef_sv := case when (eff_map1 ->> 'sv') ~ '^[0-9]{1,15}$' then (eff_map1 ->> 'sv')::bigint else 0 end;
+  if np_sv < ef_sv then return false; end if;
+  cp := cur_row -> 'map1pos';
+  if cp is null or jsonb_typeof(cp) <> 'object' or (cp ->> 'cid') is distinct from (new_pos ->> 'cid') then return true; end if;
+  cp_sv := case when (cp ->> 'sv') ~ '^[0-9]{1,15}$' then (cp ->> 'sv')::bigint else 0 end;
+  cp_t := case when (cp ->> 't') ~ '^[0-9]{1,15}$' then (cp ->> 't')::bigint else 0 end;
+  return np_sv > cp_sv or (np_sv = cp_sv and np_t > cp_t);
+end $$;
+
+-- 整份覆蓋自己的存檔（沒有就新增）；12-15：新資料沒帶新地圖欄位（map1、map1pos）時保留原本的（舊版註冊、匯入不會清掉新地圖存檔）
 create or replace function public.player_set(p_data jsonb) returns void
 language plpgsql security invoker set search_path = public, pg_temp as $$
-declare v uuid := auth.uid();
+declare
+  v uuid := auth.uid();
+  cur jsonb;
+  nd jsonb;
+  map_only boolean;
+  stale boolean := false;
 begin
   if v is null then raise exception 'not_signed_in'; end if;
   if p_data is null or jsonb_typeof(p_data) <> 'object' then raise exception 'bad_data'; end if;
-  insert into public.players (user_id, data) values (v, p_data)
-  on conflict (user_id) do update set data = excluded.data;
+  insert into public.players (user_id, data) values (v, p_data) on conflict (user_id) do nothing;
+  if found then return; end if;   -- 原本沒有列：照原本的建立
+  select data into cur from public.players where user_id = v for update;
+  -- 只帶新地圖欄位（map1／map1pos）：是地圖在建列（部署交界的舊版地圖、或沒有 player_save_v 時的退路），
+  -- 這時列可能剛被舊版建好角色 → 只合併地圖欄位，不清掉 name、lv 等舊版資料
+  select coalesce(bool_and(k in ('map1', 'map1pos')), true) into map_only from jsonb_object_keys(p_data) as k;
+  if map_only then
+    nd := cur || p_data;
+  else
+    -- 舊版註冊、匯入角色的整列覆蓋：沒帶地圖欄位就沿用原本的
+    nd := p_data
+      || case when not (p_data ? 'map1') and cur ? 'map1' then jsonb_build_object('map1', cur -> 'map1') else '{}'::jsonb end
+      || case when not (p_data ? 'map1pos') and cur ? 'map1pos' then jsonb_build_object('map1pos', cur -> 'map1pos') else '{}'::jsonb end;
+  end if;
+  -- 已有版本號的地圖存檔，不被沒有版本號（舊版地圖）或版本較低的快照蓋掉
+  if (cur -> 'map1' ->> 'sv') ~ '^[0-9]{1,15}$' and p_data ? 'map1'
+     and not (coalesce(p_data -> 'map1' ->> 'sv', '') ~ '^[0-9]{1,15}$' and (p_data -> 'map1' ->> 'sv')::bigint >= (cur -> 'map1' ->> 'sv')::bigint) then
+    nd := jsonb_set(nd, '{map1}', cur -> 'map1');
+    stale := true;   -- 這份快照過期：連同一起送來的位置也不收
+  end if;
+  -- 傳進來的位置要通過 map_pos_take，否則保留原本的位置（原本沒有就拿掉傳入的）
+  if p_data ? 'map1pos' and (stale or not public.map_pos_take(cur, nd -> 'map1', p_data -> 'map1pos')) then
+    nd := case when cur ? 'map1pos' then jsonb_set(nd, '{map1pos}', cur -> 'map1pos') else nd - 'map1pos' end;
+  end if;
+  update public.players set data = nd where user_id = v;
 end $$;
 
 -- 淺合併進自己的存檔（頂層欄位覆蓋；值為 null 的欄位保留為 null）
 create or replace function public.player_update(p_patch jsonb) returns void
 language plpgsql security invoker set search_path = public, pg_temp as $$
-declare v uuid := auth.uid();
+declare
+  v uuid := auth.uid();
+  row_data jsonb;
+  patch jsonb := p_patch;
 begin
   if v is null then raise exception 'not_signed_in'; end if;
   if p_patch is null or jsonb_typeof(p_patch) <> 'object' then raise exception 'bad_data'; end if;
-  update public.players set data = data || p_patch where user_id = v;
+  if p_patch ? 'map1' or p_patch ? 'map1pos' then
+    select data into row_data from public.players where user_id = v for update;
+    -- 雲端已有版本號的 map1：沒有版本號或版本較低的 map1 不寫
+    if p_patch ? 'map1' and (row_data -> 'map1' ->> 'sv') ~ '^[0-9]{1,15}$'
+       and not (coalesce(p_patch -> 'map1' ->> 'sv', '') ~ '^[0-9]{1,15}$' and (p_patch -> 'map1' ->> 'sv')::bigint >= (row_data -> 'map1' ->> 'sv')::bigint) then
+      patch := (patch - 'map1') - 'map1pos';   -- 過期快照：連同一起送來的位置也不收
+    end if;
+    -- 位置要通過 map_pos_take（也適用只送位置的更新）
+    if patch ? 'map1pos' and not public.map_pos_take(row_data, coalesce(patch -> 'map1', row_data -> 'map1'), patch -> 'map1pos') then
+      patch := patch - 'map1pos';
+    end if;
+  end if;
+  update public.players set data = data || patch where user_id = v;
   if not found then raise exception 'not_found'; end if;
 end $$;
 
@@ -192,6 +259,7 @@ end $$;
 -- 函式預設誰都能呼叫，改成只有登入者（匿名登入也算登入）
 revoke all on function public.player_get()                    from public, anon;
 revoke all on function public.player_set(jsonb)               from public, anon;
+revoke all on function public.map_pos_take(jsonb, jsonb, jsonb) from public, anon;
 revoke all on function public.player_update(jsonb)            from public, anon;
 revoke all on function public.name_get(text)                  from public, anon;
 revoke all on function public.name_acquire(text, integer)     from public, anon;
@@ -200,6 +268,7 @@ revoke all on function public.next_serial()                   from public, anon;
 revoke all on function public.touch_updated_at()              from public, anon, authenticated;
 grant execute on function public.player_get()                 to authenticated;
 grant execute on function public.player_set(jsonb)            to authenticated;
+grant execute on function public.map_pos_take(jsonb, jsonb, jsonb) to authenticated;
 grant execute on function public.player_update(jsonb)         to authenticated;
 grant execute on function public.name_get(text)               to authenticated;
 grant execute on function public.name_acquire(text, integer)  to authenticated;
