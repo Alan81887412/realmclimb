@@ -90,6 +90,44 @@ for (const low of [true, false]) {
   for (let i = 0; i < 60; i++) fx.update(1 / 60, 0, 0, root, 0, null)
   assert(!fx.active && fx.group.children.every(m => !m.visible))
 }
+// B 組可和 A 組、其他飛行物以及兩種持續增益同時存在。
+const spell = fx.magic
+const shot = { kind:'blade', S:{speed:26}, x:630, y:538, h:root.y+1, vx:0, vy:1, t:0, fxDist:0 }
+for (const low of [false, true]) {
+  fx.reset()
+  fx.quality(low)
+  spell.buffs(1,1)
+  spell.cast('wall', root.x, root.y, root.z, 10)
+  spell.cast('warcry', root.x, root.y, root.z, 10)
+  spell.cast('heal', root.x, root.y, root.z, 8)
+  spell.cast('fire', root.x, root.y, root.z, 3.2)
+  spell.blink(root.x, root.y, root.z, root.x+4, root.y, root.z)
+  for (const kind of ['blade','fire','missile','missile','missile']) {
+    shot.kind=kind
+    shot.fxDist=0
+    spell.fly(shot,1/30)
+    spell.impact(kind,root,2,false)
+  }
+  fx.start('judge', 1, 0.45)
+  for (let i=1;i<=120;i++) {
+    if (i===31) spell.buffs(0,0)
+    fx.update(1/60,i/60,i/60,root,0,null)
+    if (i===1) assert(surface.visible && spark.visible)
+    if (!surface.visible) continue
+    const g=surface.geometry, n=g.drawRange.count
+    assert(n%3===0 && n<g.attributes.position.count)
+    assert(g.attributes.position.array.subarray(0,n*3).every(Number.isFinite))
+    peak=Math.max(peak,n)
+  }
+  assert(!fx.active && fx.group.children.every(m=>!m.visible))
+  spell.buffs(1,0)
+  fx.update(1/60,0,0,root,0,null)
+  assert(surface.visible)
+  spell.buffs(0,0)
+  assert(fx.active)
+  fx.update(1/60,0,0,root,0,null)
+  assert(!surface.visible && !fx.active)
+}
 fx.dispose()
 assert.equal(scene.children.length, 0)
 console.log('通過，three.js 版本', T.REVISION, '曲面頂點峰值', peak)
