@@ -673,6 +673,7 @@ function takePack(m,a){
  else PACK=m
 }
 function freePack(m){
+ if(m.cb){m.cb.via=0;m.cb.aimKey=null}
  const a=m.net?.packBy;
  if(a){if(a.pack===m){a.pack=null;a.next=performance.now()+AI.packGap*1000}m.net.packBy=null}
  if(PACK===m){PACK=null;PACK_T=AI.packGap}}
@@ -767,7 +768,73 @@ function mobPose(m,dt){const h=m.head,fx=Math.sin(h),fy=Math.cos(h),L=m.cb?Math.
  const pit=Math.atan2(gridH(m.X+fx*L,m.Y+fy*L)-gridH(m.X-fx*L,m.Y-fy*L),2*L);const yr=ang(h-(m.ph===undefined?h:m.ph))/Math.max(dt,1e-3);m.ph=h;
  const tp=CL(pit,-.35,.35)+(m.cb&&m.cb.lp||0),tl=m.cb?CL(-yr*(m.va||0)*.035,-.22,.22):0,k=1-Math.exp(-dt*10);
  m.pp=(m.pp||0)+(tp-(m.pp||0))*k;m.pl=(m.pl||0)+(tl-(m.pl||0))*k;m.g.rotation.order='YXZ';m.g.rotation.x=-m.pp;m.g.rotation.z=-m.pl;   /* 12-14 Codex PR#10：局部 +Z 朝前時 rotation.x 正值＝低頭、rotation.z 正值＝向右傾；pp（坡度、起跳 lp）正值要抬頭，pl 依右轉為負要改成向內傾，兩者取負 */m.g.position.y-=mobSnap(m)}
-function chooseMove(m,d,A=P){const c=m.cb;if(c.force&&c.force.length)return c.force.shift();const L=[];const back=Math.abs(ang(Math.atan2(A.X-m.X,A.Y-m.Y)-m.head))>Math.PI/2;for(const k in c.moves){const M=c.moves[k];if(d>=M.min&&d<=M.max&&!(c.mcd[k]>0)&&(!M.behind||back)&&!(M.shape==='cone'&&!M.behind&&back&&c.moves.boar_kick))L.push(k)}return L.length?L[Math.floor(Math.random()*L.length)]:null}
+// 只探前方一小段，接近障礙才選繞行點。樹和石頭要提早繞，等鼻尖貼上去才轉已經太遲。
+function chaseClear(x,y,tx,ty){
+ const d=Math.hypot(tx-x,ty-y),n=Math.ceil(d/.3)
+ for(let i=1;i<=n;i++){
+  const X=L(x,tx,i/n),Y=L(y,ty,i/n),g=gridH(X,Y)
+  if(blocked(X,Y,g,true)||slopeAt(X,Y)>.75||waterAt(X,Y)-g>.5)return false
+ }
+ return true
+}
+function detour(m,A,d,dt){
+ const c=m.cb,x=m.X,y=m.Y
+ if(c.via>0&&Math.hypot(A.X-c.goalX,A.Y-c.goalY)<2){
+  c.via-=dt
+  if(Math.hypot(x-c.vx1,y-c.vy1)>.55&&c.via>0)return true
+ }
+ if(d<.01)return false
+ const u=(A.X-x)/d,v=(A.Y-y)/d,len=Math.min(d,11)
+ if(chaseClear(x,y,x+u*len,y+v*len)){c.side=0;return false}
+ // 左右試走，優先能接回追擊線的短路。需沿牆繼續時保持同一邊，避免每幀反向。
+ let best=-Infinity
+ for(let i=1;i<=8;i++)for(let s=-1;s<=1;s+=2){
+  const a=i*Math.PI/12*s,co=Math.cos(a),si=Math.sin(a),dx=u*co+v*si,dy=v*co-u*si
+  const r=Math.min(5,Math.max(2,d*.65))
+  if(!chaseClear(x,y,x+dx*r,y+dy*r))continue
+  const tx=x+dx*(r-.55),ty=y+dy*(r-.55)
+  const score=co+(s===c.side ? .3 : 0)+(chaseClear(tx,ty,x+u*len,y+v*len)?3:0)
+  if(score>best){best=score;c.vx1=tx;c.vy1=ty}
+ }
+ if(best===-Infinity){
+  c.vx1=x+v*(c.side||1)-u*.6;c.vy1=y-u*(c.side||1)-v*.6
+ }
+ c.side=Math.sign((c.vx1-x)*v-(c.vy1-y)*u);c.via=.85;c.goalX=A.X;c.goalY=A.Y
+ return true
+}
+// 在預警亮起前完成轉身。後蹬對準的是後腿；預警亮起後仍照原本追蹤截止時間，玩家能閃躲。
+function aimMove(m,M,face,dt){
+ const delta=ang(face-(M.dir||0)-m.head),turn=CL(delta,-dt*7,dt*7),h=m.head+turn
+ if(mobFree(m.X,m.Y,m,h)){
+  const prev=m.head
+  m.head=h
+  if(!capOn(m)||capGap(m,m.X,m.Y)>=-.01){
+   if(Math.abs(delta)<=dt*7+1e-6)return true
+   m.v1=0;locoAnim(m);return false
+  }
+  m.head=prev
+ }
+ // 貼身、貼牆轉不開時先退一步，仍走膠囊掃掠。
+ const a=face+Math.PI
+ mobSweep(m,m.X+Math.sin(a)*dt*2,m.Y+Math.cos(a)*dt*2)
+ m.v1=0;locoAnim(m);return false
+}
+// 準備轉身時保留同一招，避免野豬在後蹬與旋身之間反覆換向。超出招式距離才重選。
+const moveOptions=[]
+function chooseMove(m,d,A=P){
+ const c=m.cb
+ if(c.force?.length)return c.force[0]
+ const back=Math.abs(ang(Math.atan2(A.X-m.X,A.Y-m.Y)-m.head))>Math.PI/2
+ let n=0
+ for(const k in c.moves){
+  const M=c.moves[k]
+  if(d<M.min||d>M.max||c.mcd[k]>0||M.behind&&!back||M.shape==='cone'&&!M.behind&&back&&c.moves.boar_kick)continue
+  if(k===c.aimKey)return k
+  moveOptions[n++]=k
+ }
+ c.aimKey=n?moveOptions[Math.floor(Math.random()*n)]:null
+ return c.aimKey
+}
 function placeTel(m,k){const c=m.cb,M=c.moves[k],T=c.tel[k];T.visible=true;if(T.userData.warn){fitWarning(m,T,M);return}if(M.shape==='leap'){T.position.copy(E(c.lx,c.ly,gridH(c.lx,c.ly)))}else{T.position.copy(E(m.X,m.Y,gridH(m.X,m.Y)));T.rotation.y=Math.PI-m.head-(M.dir||0)}}
 // 回傳 true＝這隻在戰鬥中（一般遊走邏輯跳過）
 function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&(!m.net||m.net.solo()))return true;   /* 對話期間交戰中的野獸停手 */
@@ -803,7 +870,13 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
  if(c.st==='stag'){m.v1=0;if(c.t>=c.stagD){c.st='chase';c.t=0;c.cd=Math.max(c.cd,.25)}return true}
  if(c.st==='chase'){if(m===PACK&&PACK.cb.st==='chase')PACK=null;
   const mine=focus?.remote?!focus.pack&&!(focus.next>performance.now()):!PACK&&PACK_T<=0;
-  if(mine&&c.cd<=0){const k=chooseMove(m,d,A);if(k){const M=c.moves[k];takePack(m,focus);if(m.net)m.net.attack++;c.mv=k;c.st='wind';c.t=0;c.hitDone=false;mobAnim(m,M.clip,.1,true,enr?1/.72:1,M.off||0);
+  if(!mine){c.aimKey=null;c.via=0}
+  if(mine&&detour(m,A,d,dt)){mobMoveTo(m,dt,c.vx1,c.vy1,c.speed*(d>AI.far?AI.rush:1));locoAnim(m);return true}
+  if(mine&&c.cd<=0){const k=chooseMove(m,d,A);if(k){const M=c.moves[k];
+    if(!aimMove(m,M,face,dt))return true
+    c.aimKey=null
+    if(c.force?.length)c.force.shift()
+    takePack(m,focus);if(m.net)m.net.attack++;c.mv=k;c.st='wind';c.t=0;c.hitDone=false;mobAnim(m,M.clip,.1,true,enr?1/.72:1,M.off||0);
     c.wind=Math.max(.4,M.wind*(enr?.72:1));   /* 12-14 共同決議：敵人預備時間（含狂暴）下限 0.4 秒 */if(M.shape==='leap'){const L=mobReach(m.X,m.Y,face,leapLen(c,M,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L}placeTel(m,k);c.tel[k].material.uniforms.uF.value=0;c.tel[k].material.uniforms.uA.value=0;if(!m.net||Math.hypot(P.X-m.X,P.Y-m.Y)<28)sfx('growl',.45);return true}}
   if(mine||PACK===m||focus?.pack===m){c.orbitDir=c.orbitDir||(Math.random()<.5?1:-1);const mm=c.mmin!==undefined?c.mmin:(c.mmin=Math.min(...Object.values(c.moves).filter(M=>!M.behind).map(M=>M.min||0))+.3),want=Math.max(mm,c.capW?Math.min(2.2,c.capF+c.capW+HERO_R):2.2);   /* 12-15 小體型（夜鉤猞）追到身體快碰到才停，爪擊不會隔空 1.5 m 揮 */   /* 12-15 Codex PR#41：最近的招也要 2.8 m（夜鉤猞）時，太近就退開到出招距離，不會貼著主角永遠不出招 */
    if(d>want+.3)mobMoveTo(m,dt,A.X,A.Y,c.speed*(d>AI.far?AI.rush:1)*(d<5?.6:1));else if(d<want-.4&&d>1e-3)mobMoveTo(m,dt,m.X-dx/d*2,m.Y-dy/d*2,c.speed*.5);else{mobAccel(m,dt,0);if(m.v1<1)mobTurn(m,CL(ang(face-m.head),-dt*5,dt*5))}locoAnim(m)}
