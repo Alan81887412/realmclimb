@@ -1,4 +1,4 @@
-import { surfaces } from './surfaces.mjs'
+import { surfaces, surfaceKind } from './surfaces.mjs'
 import { landscape } from './landscape.mjs'
 // three r128。A 完整沿用原版，其他方案直接在既有材質輸出，不另建畫面緩衝。
 const tone = '#include <tonemapping_fragment>'
@@ -86,7 +86,7 @@ function compile(T, m, sh, graded, inv) {
 }
 
 // 色彩在輸出 sRGB 後微調，光照、霧與反射仍在線性空間混合。
-function finish(sh, m, land, level, style, hero, world) {
+function finish(sh, m, land, level, style, hero, world, sun, kind) {
   let s = sh.fragmentShader
   if (!s.includes(encode)) return
   const u = sh.uniforms
@@ -158,7 +158,7 @@ function finish(sh, m, land, level, style, hero, world) {
       `mix(sRGBToLinear(vec4(fogColor,1.)).rgb,${ridge},${level === 2 ? '.89*smoothstep(7.,65.,' : '.8*smoothstep(22.,100.,'}${height})),`,
     )
   }
-  if (level === 2) s = surfaces(sh, s)
+  if (level === 2) s = surfaces(sh, s, sun, kind, land)
   const color =
     style === 'b'
       ? 'mix(vec3(y),c,.81)*vec3(.942,1.,1.05)+vec3(.017,.018,.022)*(1.-y)'
@@ -254,8 +254,26 @@ export function createLook(
       m.needsUpdate = true
     }
   }
+  // 日光固定，沿光源的右、上軸對齊陰影貼圖像素，走動時細枝和牆角不會跟著滑動。
+  const cameraUp = new T.Vector3(0, 1, 0),
+    right = new T.Vector3(),
+    up = new T.Vector3(),
+    light = new T.Vector3()
   function update() {
     if (!level) return
+    if (level === 2) {
+      const center = sun.target.position,
+        shadow = sun.shadow
+      const step = (shadow.camera.right - shadow.camera.left) / shadow.mapSize.x
+      light.subVectors(sun.position, center).normalize()
+      right.crossVectors(cameraUp, light).normalize()
+      up.crossVectors(light, right)
+      const x = center.dot(right),
+        y = center.dot(up)
+      right.multiplyScalar(Math.round(x / step) * step - x).addScaledVector(up, Math.round(y / step) * step - y)
+      center.add(right)
+      sun.position.add(right)
+    }
     land.update(level)
     const p = world.player,
       b = land.band
@@ -296,7 +314,13 @@ export function createLook(
     }
     const rec = { hook: m.onBeforeCompile, key: m.customProgramCacheKey, map: m.map, emit: m.emissiveMap }
     const id = rec.key.call(m)
-    rec.lookKey = () => id + (mode === 'D' ? '|lookD' : '|lookB') + level + (m.userData.farProp ? 'far' : '')
+    const kind = surfaceKind(m)
+    rec.lookKey = () =>
+      id +
+      (level === 2 ? kind : '') +
+      (mode === 'D' ? '|lookD' : '|lookB') +
+      level +
+      (m.userData.farProp ? 'far' : '')
     rec.apply = function (sh, r) {
       // 地圖會在編譯時重建草的風場時鐘和地形分區開關，切方案時沿用當格狀態。
       const previous = this.userData.sh?.uniforms
@@ -312,7 +336,7 @@ export function createLook(
           if (level === 2) filter(t)
         }
       compile(T, this, sh, mode === 'D', inv)
-      if (level) finish(sh, this, land, level, style, hero, world)
+      if (level) finish(sh, this, land, level, style, hero, world, sun, kind)
     }
     mats.set(m, rec)
     m.addEventListener('dispose', forgetMaterial)
@@ -329,6 +353,8 @@ export function createLook(
     renderer.renderBufferDirect = function (c, s, g, m, o, group) {
       if (s !== scene || m.isMeshDepthMaterial || m.isMeshDistanceMaterial || !m.toneMapped)
         return draw.call(this, c, s, g, m, o, group)
+      // 改畫質或還原 WebGL 時，three 可能已經換了一張陰影圖。
+      if (level === 2 && m.uniforms?.tW) land.bankDepth.value = sun.shadow.map?.texture
       let rec = mats.get(m)
       if (
         !rec ||

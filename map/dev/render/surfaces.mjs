@@ -15,8 +15,132 @@ float relief83(vec3 p,vec3 n,float height){
 }
 `
 
-function ground(s) {
+// 零星碎石使用世界座標。視距越遠越淡，防止移動時出現單像素亮點。
+const gravel = `
+float chip90(vec2 xy){
+ vec2 tile=floor(xy);
+ vec3 id=fract(tile.xyx*vec3(.1031,.1030,.0973));
+ id+=dot(id,id.yzx+33.33);
+ vec3 r=fract((id.xxy+id.yzz)*id.zyx);
+ vec2 d=fract(xy)-.5-(r.xy-.5)*.52;
+ d.y+=d.x*(r.z-.5);d.x*=1.38;
+ float stone=1.-smoothstep(.085,.18,length(d));
+ float base=1.-smoothstep(.11,.24,length(d+vec2(.028,-.032)));
+ return (stone*(.3+.32*r.y)-base*.31)*smoothstep(.37,.7,r.z);
+}
+`
+
+// r128 陰影圖是 RGBA 打包深度。水面沿用同一張日光深度，僅近岸做四點過濾。
+function waterShadow(sh, s, sun, land) {
+  const shadow = sun.shadow
+  if (!shadow.map) return s
+  sh.uniforms.bankDepth = land.bankDepth
+  sh.uniforms.bankVP = { value: shadow.matrix }
+  sh.uniforms.bankPixel = { value: 1 / shadow.mapSize.x }
   return (
+    `
+ #include <packing>
+ uniform sampler2D bankDepth;
+ uniform mat4 bankVP;
+ uniform float bankPixel;
+ float shaded90(vec3 uv, vec2 d){
+  return step(unpackRGBAToDepth(texture2D(bankDepth,uv.xy+d*bankPixel)),uv.z-.00023);
+ }
+ ` +
+    s.replace(
+      'float a=mix(.42',
+      `
+ vec3 lightUV=(bankVP*vec4(vW,1.)).xyz;
+ if(max(abs(lightUV.x-.5),abs(lightUV.y-.5))<.499){
+  float occlusion=.25*(shaded90(lightUV,vec2(-.6,-.6))+shaded90(lightUV,vec2(.6,-.6))
+                +shaded90(lightUV,vec2(-.6,.6))+shaded90(lightUV,vec2(.6,.6)));
+  col*=mix(vec3(1.),vec3(.29,.41,.53),occlusion*(1.-smoothstep(26.,48.,distance(cameraPosition,vW))));
+ }
+ float a=mix(.42`,
+    )
+  )
+}
+
+export function surfaceKind(m) {
+  if (m.skinning && (m.isMeshStandardMaterial || m.isMeshPhongMaterial)) return 'figure'
+  if (!m.isMeshPhongMaterial || !m.map) return ''
+  const name = m.map.name
+  if (/^(DK1|BR1|PL1)/.test(name)) return 'timber'
+  if (/^A24/.test(name)) return 'stall'
+  if (/^(A38L|P5[nf]?_)/.test(name)) return 'hearth'
+  return 'object'
+}
+
+function modelFinish(sh, s, kind, land) {
+  if (!kind || !s.includes('#include <normal_fragment_maps>')) return s
+  const at = 'gl_FragColor = vec4( outgoingLight, diffuseColor.a );'
+  if (kind === 'figure')
+    return s.replace(
+      at,
+      `
+   vec3 eye90=normalize(vViewPosition);
+   float edge90=pow(1.-clamp(dot(normal,eye90),0.,1.),3.);
+   float sky90=smoothstep(-.24,.78,(normal*mat3(viewMatrix)).y);
+   outgoingLight+=vec3(.038,.056,.076)*edge90*(.14+.86*sky90);
+   outgoingLight+=diffuseColor.rgb*vec3(.09,.105,.125)*sky90;
+   ` + at,
+    )
+  if (sh.uniforms.uPP || sh.uniforms.cvBand) {
+    // 樹冠朝天的嫩葉與背光低枝分開著色，保留原本的紫花及樹幹。
+    return s.replace(
+      at,
+      `
+   float leaf90=smoothstep(.005,.085,diffuseColor.g-diffuseColor.r*.83);
+   float light90=smoothstep(-.6,.88,(normal*mat3(viewMatrix)).y);
+   outgoingLight*=mix(vec3(1.),mix(vec3(.57,.71,.79),vec3(1.12,1.03,.94),light90),leaf90);
+   ` + at,
+    )
+  }
+  if (kind === 'object') return s
+  sh.uniforms.hearth90 = land.hearth
+  const timber =
+    kind === 'timber'
+      ? `
+   float wood90=smoothstep(.025,.13,diffuseColor.r-diffuseColor.b);
+   float exposure90=.5+.25*sin(p90.x*1.7+p90.z*.81)+.25*sin(p90.z*2.9-p90.x*.51);
+   float value90=dot(diffuseColor.rgb,vec3(.28,.56,.16));
+   float fresnel90=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+   diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb,vec3(value90),.15+.19*exposure90)*vec3(.73,.79,.75)*(.75+.32*exposure90),wood90);
+   totalEmissiveRadiance+=vec3(.026,.041,.05)*fresnel90*wood90;
+ `
+      : ''
+  const cloth =
+    kind === 'stall'
+      ? `
+   float fabric90=smoothstep(.32,.8,(normal*mat3(viewMatrix)).y)*smoothstep(.06,.3,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b));
+   float thread90=sin(p90.x*122.)*sin(p90.z*109.)*(1.-smoothstep(3.,8.,length(vViewPosition)));
+   diffuseColor.rgb*=1.+fabric90*(.105*thread90-.21+.18*cos(16.*p90.x+11.*p90.z));
+ `
+      : ''
+  return (
+    'uniform vec3 hearth90;\n' +
+    s.replace(
+      '#include <emissivemap_fragment>',
+      `
+   #include <emissivemap_fragment>
+   vec3 p90=cameraPosition-vViewPosition*mat3(viewMatrix);
+   ${timber}
+   ${cloth}
+   vec3 toFire90=hearth90-p90;
+   float falloff90=max(0.,1.-dot(toFire90,toFire90)*.052);
+   float facing90=max(0.,dot(normal*mat3(viewMatrix),toFire90)*inversesqrt(.12+dot(toFire90,toFire90)));
+   totalEmissiveRadiance+=vec3(1.,.28,.038)*diffuseColor.rgb*falloff90*falloff90*(.28+1.28*facing90);
+ `,
+    )
+  )
+}
+
+function ground(sh, s, land) {
+  sh.uniforms.contacts90 = land.contacts
+  sh.uniforms.hearth90 = land.hearth
+  return (
+    'uniform vec3 contacts90[4],hearth90;\n' +
+    gravel +
     relief +
     s
       .replace(
@@ -29,11 +153,30 @@ function ground(s) {
     vec2 wt83=smoothstep(vec2(.025),vec2(.975),vAw.xw+edge83*vAw.xw*(1.-vAw.xw)*3.);
     float veins83=texture2D(tGr,q*.72,-.35).g-.71;
     gr*=1.+veins83*.87;
+    float grit90=0.;
+    // 西門到舊郵筒的環道路段。車轍隨路肩彎曲並在兩端收淡。
+    vec2 road90=q-vec2(-180.,295.);
+    vec2 dir90=normalize(vec2(68.,10.));
+    float along90=dot(road90,dir90);
+    float cross90=dot(road90,vec2(-dir90.y,dir90.x))+.22*sin(along90*.42)+.1*sin(along90*.75)+.21*edge83;
+    float span90=smoothstep(.0,4.,along90)*(1.-smoothstep(63.,68.,along90));
+    float rut90=abs(abs(cross90)-.79);
+    float worn90=(.09*(1.-smoothstep(.12,.34,rut90))-.36*(1.-smoothstep(.04,.145,rut90)))*span90;
+    if(vAw.x>.01){
+     float near90=1.-smoothstep(7.,19.,distance(cameraPosition,vWp));
+     grit90=(chip90(q*4.8)+chip90(mat2(.8,-.6,.6,.8)*q*9.2)*.78)*near90 + worn90*(.46+.49*smoothstep(.48,.76,nLo));
+    }
     `,
       )
-      .replace('0.82*tone,vAw.x', '0.82*tone,wt83.x')
-      .replace('0.80*tone,vAw.w', '0.80*tone,wt83.y')
+      .replace('0.82*tone,vAw.x', '(.83*tone+grit90+grain83*.68+(nLo-.63)*.31),wt83.x')
+      .replace('texture2D(tTown,tu)', 'texture2D(tTown,tu+vec2(edge83,veins83)*1.76/uTB.zw)')
+      .replace('smoothstep(.32,.68,sp.g+nz*.34)', 'smoothstep(.18,.79,sp.g+nz*.34+veins83*.9)')
+      .replace('smoothstep(.3,.62,sp.r+nz*.32)', 'smoothstep(.17,.83,sp.r+nz*.32)')
       .replace('sp.r+nz*.32);', 'sp.r+nz*.32+edge83);path83=max(path83,rw);')
+      .replace('smoothstep(0.78,0.5,n.y)', '1.-smoothstep(.46,.83,n.y)')
+      .replace('c=mix(c,rk,vAw.y);', 'c=mix(c,rk,clamp(vAw.y+vAw.y*(1.-vAw.y)*(edge83+veins83)*1.75,0.,1.));')
+      .replace('0.80*tone,vAw.w', '0.80*tone,wt83.y')
+
       .replace(
         'vec3 dh=vWp-hero79;',
         `
@@ -44,9 +187,30 @@ function ground(s) {
     float lit83=relief83(vWp,normalize(vWn),height83);
     c*=1.+lit83*.65+grain83*.43;
     c*=mix(vec3(1.),vec3(.84,.97,.97)+vec3(.19,.11,-.05)*smoothstep(.55,.84,nLo),land83);
-    c*=1.+path83*(.03-cracks83*.35);
+    float moss90=smoothstep(.59,.79,texture2D(tG,q*.036).r)*cracks83*path83;
+    c*=1.+path83*(.03-cracks83*.31);
+    c=mix(c,c*vec3(.55,.84,.47),moss90*.86);
+    c*=1.+path83*(texture2D(tG,q*.018).r-.63)*.59;
+    // 灰燼及石面反光以原有營火中心為準，遮擋與物件仍由遊戲處理。
+    vec2 camp90=vWp.xz-hearth90.xz;
+    float ash90=dot(camp90,camp90);
+    c*=1.-.38*(1.-smoothstep(1.4,4.5,ash90+grain83));
+    c+=vec3(.27,.096,.012)*(1.-smoothstep(.75,7.,ash90));
+
     c=mix(c,vec3(.075,.116,.09),.21*vAw.y*smoothstep(.32,.61,nLo));
     vec3 dh=vWp-hero79;`,
+      )
+      .replace(
+        'float fine79=',
+        `
+      float occlusion90=0.;
+      for(int idx=0;idx<4;idx++){
+        vec3 delta90=(vWp-contacts90[idx])*vec3(1.9,2.4,1.9);
+        float shade90=max(0.,1.-dot(delta90,delta90));
+        occlusion90=max(occlusion90,shade90*shade90);
+      }
+      contact*=1.-.51*occlusion90;
+      float fine79=`,
       )
       .replace('fine79*.55', 'fine79*.74')
       .replace('vec3(.68,.44,.26)', 'vec3(1.06,.72,.43)')
@@ -69,7 +233,8 @@ function water(s) {
         bank83=max(bank83,smoothstep(-.65,.75,high83));
       }
     }
-    vec3 tint83=mix(vec3(.16,.62,.47),vec3(.006,.086,.154),smoothstep(.16,2.45,dep));
+    bank83*=1.-smoothstep(30.,98.,distance(cameraPosition,vW));
+    vec3 tint83=mix(vec3(.135,.56,.44),vec3(.006,.093,.152),smoothstep(.16,2.45,dep));
     vec3 bankColor=mix(vec3(.16,.115,.067),vec3(.033,.114,.071),smoothstep(.31,.74,l1));
     vec3 mirror83=mix(sky79,bankColor,bank83);
     col=mix(col*.71,tint83*(.61+.72*l1),.72);
@@ -79,6 +244,8 @@ function water(s) {
     .replace(
       'float crest=dist-',
       `
+    float shoal90=1.-smoothstep(.08,.75,dep);
+    col+=vec3(.21,.27,.15)*shoal90*smoothstep(.48,.82,texture2D(tF,r2*.24+vec2(0.,uT*.025)).r);
     float lace83=texture2D(tF,p*.39+fd*(fm*.17+uT*.032)).r;
     float crest=dist-`,
     )
@@ -92,10 +259,11 @@ function water(s) {
     )
 }
 
-export function surfaces(sh, s) {
+export function surfaces(sh, s, sun, kind, land) {
   const u = sh.uniforms
-  if (u.tGr) return ground(s)
-  if (u.tW) return water(s)
+  if (u.tGr) return ground(sh, s, land)
+  if (u.tW) return waterShadow(sh, water(s), sun, land)
+  if (kind) return modelFinish(sh, s, kind, land)
   if (u.uS && s.includes('varying vec3 vWP;'))
     return (
       relief +
@@ -130,9 +298,22 @@ export function surfaces(sh, s) {
       )
   if (u.grassBand) {
     sh.vertexShader = sh.vertexShader.replace(
+      '#include <color_vertex>',
+      `
+      #include <color_vertex>
+      vec2 patch90=instanceMatrix[3].xz;
+      float sway90=.5+.27*sin(patch90.x*.94+patch90.y*1.38)+.23*sin(patch90.y*.76-patch90.x*.47);
+      float tip90=smoothstep(.02,.37,position.y);
+      vColor.xyz*=mix(vec3(.80,.86,.80),vec3(1.04,1.,.97),tip90);
+      vColor.xyz*=mix(vec3(.79,.915,1.04),vec3(1.12,1.,.92),sway90);
+    `,
+    )
+
+    sh.vertexShader = sh.vertexShader.replace(
       'float hh=transformed.y;',
       `
      float gust83=sin(dot(ip.xz,vec2(.32,.17))-uT*1.94)+.47*cos(ip.x*.92-ip.z*.61-uT*3.1);
+     transformed.y*=.83+.29*sway90;
      float hh=transformed.y*transformed.y*2.7;
      vec2 breeze83=vec2(.16,.074)*gust83*hh;
      // 草簇有各自的旋轉，將同一世界風向轉回葉片空間。
