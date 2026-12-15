@@ -1,0 +1,334 @@
+/* 登界｜第二輪介面。沿用 hud2 的三套色票，圖示由本檔繪製，無外部字型依賴。 */
+body[data-ui] {
+  --rim: color-mix(in srgb, var(--ui-edge) 34%, transparent);
+  --wash: linear-gradient(105deg, #edb6601c, transparent 90%);
+  --round: 5px;
+  --inlay: #15110f;
+  --signal: #9de1d7;
+  --seal: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='none' stroke='black' stroke-width='1.6' d='M16 1 30 16 16 31 2 16Z M8 16 16 7 24 16 16 25Z'/><path d='m16 10 3 6-3 6-3-6Z'/></svg>");
+  --pin: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M12 23Q3 14 3 10a9 9 0 1 1 18 0q0 4-9 13M12 5l-4 5 4 4 4-4Z'/></svg>");
+  --lock: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M6 10V8a6 6 0 1 1 12 0v2h2v12H4V10Zm2 0h8V8a4 4 0 1 0-8 0Zm3 9h2v-5h-2Z' fill-rule='evenodd'/></svg>");
+}
+body[data-ui=b] {
+  --round: 12px 3px;
+  --wash: linear-gradient(115deg,#8bcd8033,transparent);
+  --inlay: #101d18;
+  --signal: #b8e59e;
+}
+body[data-ui=c] {
+  --round: 14px;
+  --wash: linear-gradient(115deg,#94caff30,transparent);
+  --inlay: #0b1728d9;
+  --signal: #9edbff;
+}
+
+/* 玻璃面板加深襯底，亮天空後方也要看得清楚。 */
+body[data-ui=c] :is(#chPanel, .rcq-book) {
+  background:linear-gradient(120deg,#102034d6,#121a26c7) !important;
+}
+body[data-ui] #rcQuest .rcq-book header button:focus-visible {
+  outline:2px solid var(--ui-accent); outline-offset:2px;
+}
+
+/* 追蹤卡的整張按鈕仍由遊戲管理；捷徑取自實際綁定。 */
+body[data-ui] #rcQuest .rcq-track {
+  width: min(314px,46vw);
+  padding: 14px 18px;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 3px 8px;
+  background: var(--wash),var(--ui-panel-solid) !important;
+  border-radius: var(--round) !important;
+  border-left: 3px solid var(--ui-accent) !important;
+  line-height: 1.45;
+}
+body[data-ui] #rcQuest .rcq-track::before,
+body[data-ui] #rcQuest .rcq-track::after { content:none }
+body[data-ui] #rcQuest .rcq-track:is(:hover,:focus-visible),
+body[data-ui] #mm:not(.big) #bMm:is(:hover,:focus-visible) {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
+}
+#rcQuest .rcq-track .rcq-chapter {
+  display:flex; align-items:center; gap:7px;
+  color:var(--ui-accent) !important; font: bold 14px var(--pm-serif); letter-spacing:2px;
+}
+.rcq-chapter::before,.rcq-place::before,.rcq-track small:not(:empty)::before,
+.rcq-book header strong::before,#chPanel .ct::before {
+  content:""; display:inline-block; width:21px; height:21px; vertical-align:middle;
+  background:currentColor; mask:var(--seal) center/contain no-repeat;
+}
+.rcq-track .rcq-shortcut {
+  grid-area:1/2/3/3; align-self:start;
+  font:600 13px/22px system-ui; padding:0 7px;
+  background:var(--ui-slot); border:1px solid var(--rim); border-bottom-width:3px;
+  border-radius:5px; color:var(--ui-dim); max-width:8em; overflow-wrap:anywhere;
+}
+.rcq-shortcut:empty { display:none }
+body[data-ui] #rcQuest .rcq-track strong { color:var(--ui-text) !important; font:700 21px var(--pm-serif) }
+.rcq-track > span { grid-column:1/-1; margin:5px 0 2px }
+body[data-ui] #rcQuest .rcq-track small:not(:empty),body[data-ui] #rcQuest .rcq-book .rcq-place {
+  grid-column:1/-1; color:var(--signal) !important; display:flex; align-items:center; gap:6px;
+}
+.rcq-place::before,.rcq-track small:not(:empty)::before { mask-image:var(--pin); width:16px; height:18px }
+
+/* 日誌採單頁章節路線與當前任務詳情，未開放章節沒有互動暗示。 */
+body[data-ui] #rcQuest .rcq-book {
+  width:min(860px,94vw); max-height:92vh;
+  border-radius:var(--round) !important; overflow:auto;
+}
+.rcq-book article {
+  display:grid; grid-template-columns: 41% minmax(0,1fr);
+  padding:0;
+}
+body[data-ui] #rcQuest .rcq-book header,body[data-ui] #chPanel .ct {
+  grid-column:1/-1; padding:14px 22px; margin:0;
+  background:var(--wash); border-bottom:1px solid var(--rim);
+  align-items:center; color:var(--ui-text);
+}
+.rcq-book header strong::before,#chPanel .ct::before { width:29px; height:29px; color:var(--ui-accent); margin-right:10px }
+.rcq-route { padding:20px; background:var(--ui-slot); border-right:1px solid var(--rim) }
+.rcq-route h3 { margin:0; font:700 19px var(--pm-serif) }
+.rcq-route > small { display:block; margin:4px 0 16px }
+body[data-ui] #rcQuest .rcq-route section {
+  display:grid; grid-template-columns:36px 1fr; gap:0 12px;
+  padding:12px; align-items:center; border:1px solid transparent;
+  border-radius:var(--round); line-height:1.5;
+}
+.rcq-route section em {
+  grid-row:span 2; text-align:center; font:700 15px/34px Cinzel,serif;
+  border:1px solid var(--rim); border-radius:50%;
+}
+body[data-ui] #rcQuest .rcq-route section strong { font-size:17px; color:var(--ui-text) !important }
+body[data-ui] #rcQuest .rcq-route .rcq-current { border-color:var(--ui-edge); background:var(--wash),var(--ui-panel-solid) }
+body[data-ui] #rcQuest .rcq-route .rcq-current em {
+  background:var(--ui-accent); color:#21190d !important;
+  box-shadow:0 0 12px var(--ui-glow);
+}
+body[data-ui] #rcQuest .rcq-route .rcq-done em { color:var(--signal) !important; border-color:currentColor }
+body[data-ui] #rcQuest .rcq-route .rcq-later strong { color:var(--ui-dim) !important }
+.rcq-later small::before { content:""; display:inline-block; width:13px; height:13px; margin-right:4px; background:currentColor; mask:var(--lock) center/contain no-repeat }
+.rcq-brief {
+  display:flex; flex-direction:column; padding:36px 32px 24px;
+  background:radial-gradient(ellipse at top right,var(--ui-glow),transparent 68%),var(--ui-slot);
+}
+body[data-ui] #rcQuest .rcq-book .rcq-brief small { color:var(--ui-accent) !important; letter-spacing:2px }
+body[data-ui] #rcQuest .rcq-book h2 { font:700 32px var(--pm-serif); margin:8px 0 22px; color:var(--ui-text) !important }
+body[data-ui] #rcQuest .rcq-book p { font-size:18px; border-top:1px solid var(--rim); padding:18px 0 12px; color:var(--ui-text) !important }
+.rcq-reward {
+  margin-top:auto; padding-top:16px; border-top:1px solid var(--rim);
+  display:flex; justify-content:space-between; align-items:center; color:var(--ui-dim);
+}
+.rcq-reward b { font:700 22px Cinzel,serif; color:var(--ui-accent) }
+/* 郵路山稜與城樓的線刻裝飾，避免遮住任務說明。 */
+.rcq-brief::after {
+  content:""; order:1; margin:0 -32px -24px; height:76px;
+  background:var(--ui-edge); opacity:.45;
+  mask:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 500 76' preserveAspectRatio='none'><g fill='none' stroke='black' stroke-width='1.5'><path d='m0 40 40 9 36-19 16 7 21-6 70 23 83-30 35 12 14-4 49 17 68-27 68 17M0 61l77-19 76 22 36-4 132-19 82 17 97-14M0 70l100-16 84 18 126-10 70-6 120 15'/><circle cx='210' cy='32' r='14'/></g><path d='M294 64V48l14-11 14 11v9h8V27h-5l16-21 15 21h-5v31h3V44h-3l10-15 10 15h-3v17l31 6-59-4-60 5ZM337 32v8h8v-8Z' fill-rule='evenodd'/></svg>") center bottom/100% 100% no-repeat;
+}
+
+/* 屬性與戰鬥數值並排，沿用原本配點預覽與放棄確認的節點。 */
+body[data-ui] #chPanel:not([hidden]) {
+  width:min(940px,96vw); display:grid; padding:0;
+  grid-template-columns:minmax(0,1fr) minmax(285px,34%);
+  grid-template-areas:"title title" "pts heading" "stats values" "actions actions";
+  border-radius:var(--round) !important;
+}
+body[data-ui] #chPanel .ct { grid-area:title; padding-block:12px; gap:10px }
+#chPanel .ct::before { margin:0 }
+body[data-ui] #chPanel .ct span { color:var(--ui-accent) !important; font:700 17px Cinzel,serif }
+#chPanel .ct b { overflow-wrap:anywhere; line-height:1.25 }
+body[data-ui] #chPanel .cp,body[data-ui] #chPanel h3 {
+  display:flex; padding:10px 20px; margin:0;
+  align-items:center; gap:12px; font:700 18px var(--pm-serif);
+  background:var(--ui-slot); border:0; border-bottom:1px solid var(--rim);
+  border-radius:0;
+}
+#chPanel .cp { grid-area:pts; justify-content:flex-start }
+body[data-ui] #chPanel .cp span { color:var(--ui-text) !important }
+#chPanel .cp b { color:var(--ui-accent); font:700 24px Cinzel,serif }
+#chPanel h3 { grid-area:heading }
+#chPanel .crs { grid-area:stats; padding:4px 18px 8px }
+body[data-ui] #chPanel .cr {
+  grid-template-columns:32px auto 88px minmax(0,1fr) auto;
+  gap:1px 10px; padding:9px 2px; align-items:center;
+  border-top:0; border-bottom:1px solid var(--rim);
+}
+#chPanel .cr:last-child { border-bottom:0 }
+#chPanel .cr:hover,#chPanel .cr:has(.val i) { background:var(--wash) }
+body[data-ui] #chPanel .cr .nm,body[data-ui] #chPanel .cr .val { color:var(--ui-text) !important }
+body[data-ui] #chPanel .cr .eff { color:var(--ui-dim) !important; line-height:1.3 }
+body[data-ui] #chPanel .cr .note { grid-column:2/-1; color:var(--ui-dim) !important; line-height:1.45 }
+body[data-ui] #chPanel .cr .note.bad,#chPanel .cd i.dn { color:#ff9889 !important }
+body[data-ui] #chPanel .cr .val i,#chPanel .cd i.up { color:var(--signal) !important }
+#chPanel .cr::before {
+  content:""; grid-row:1/3; align-self:start; margin-top:3px;
+  width:29px; height:29px; background:var(--stat-color,var(--ui-accent));
+  mask:var(--stat-art,var(--seal)) center/contain no-repeat;
+}
+#chPanel .cr:has([data-k=str]) {
+  --stat-color:#ff9978;
+  --stat-art:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6' d='M5 19 19 5M8 13l4 4M3 19l2 2M13 9l3-5 5-1-1 5-5 3'/></svg>");
+}
+#chPanel .cr:has([data-k=agi]) {
+  --stat-color:#91deb7;
+  --stat-art:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6' d='M3 16 12 4h8l-8 8h7L6 21l4-7H5M2 7h4M1 11h3'/></svg>");
+}
+#chPanel .cr:has([data-k=end]) {
+  --stat-color:#f9ce77;
+  --stat-art:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6' d='M12 2 21 6v5q-1 7-9 11Q4 18 3 11V6ZM12 6v11M7 10h10'/></svg>");
+}
+#chPanel .cr:has([data-k=int]) {
+  --stat-color:#92bffb;
+  --stat-art:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6' d='M12 2 4 10l8 12 8-12ZM4 10h16M12 2 9 10l3 12 3-12Z'/></svg>");
+}
+#chPanel .cr:has([data-k=acc]) {
+  --stat-color:#f4b58c;
+  --stat-art:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6' d='M12 4a8 8 0 1 0 .01 0M12 1v6M12 17v6M1 12h6M17 12h6M12 10l2 2-2 2-2-2Z'/></svg>");
+}
+#chPanel .cr:has([data-k=luk]) {
+  --stat-color:#d1acf8;
+  --stat-art:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6' d='M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3ZM19 2v4M17 4h4M3 18v3M1.5 19.5h3'/></svg>");
+}
+body[data-ui] #chPanel .cd {
+  grid-area:values; display:flex; flex-direction:column;
+  justify-content:space-between; padding:10px 20px;
+  background:var(--ui-slot); border-left:1px solid var(--rim);
+}
+#chPanel .cd div { align-items:center; font-variant-numeric:tabular-nums; min-height:24px }
+body[data-ui] #chPanel .cd dt { color:var(--ui-dim) !important }
+body[data-ui] #chPanel .cd dd { color:var(--ui-text) !important }
+#chPanel .cd div:has(i) { background:var(--wash) }
+#chPanel .cd div:is(:nth-child(5),:nth-child(9)) { border-top:1px solid var(--rim); padding-top:6px }
+body[data-ui] #chPanel .ca {
+  grid-area:actions; border-top:1px solid var(--rim);
+  padding:12px 20px; margin:0; background:var(--ui-slot);
+}
+body[data-ui] #chPanel .cr button,body[data-ui] #chPanel .ca button { border-radius:var(--round) !important }
+body[data-ui] #chPanel .cr button[data-d="1"]:enabled,
+body[data-ui] #chPanel button.go:enabled {
+  background:var(--ui-accent) !important; color:#211b11 !important;
+  text-shadow:none; font-weight:bold;
+}
+body[data-ui] #chPanel button:enabled:is(:hover,:focus-visible) {
+  outline:2px solid var(--ui-accent); outline-offset:2px; filter:brightness(1.15);
+}
+body[data-ui] #chPanel button:disabled { opacity:.52; cursor:default }
+body[data-ui] #chPanel .cask > div {
+  background:var(--inlay); border:1px solid var(--ui-edge); box-shadow:var(--ui-shadow);
+}
+body[data-ui] #chPanel .cask p { color:var(--ui-text) !important }
+
+/* 方位刻度置於地圖的圓周外，放大模式仍使用手繪地圖原框。 */
+body[data-ui] #mm:not(.big) {
+  right:28px; bottom:80px;
+  background:var(--inlay);
+  box-shadow:0 0 0 1px var(--ui-edge),0 0 0 8px var(--inlay),0 0 0 9px var(--ui-edge-dim),0 8px 28px #000a;
+}
+body[data-ui] #mm:not(.big)::before {
+  content:""; position:absolute; inset:-7px; border-radius:50%; pointer-events:none;
+  background:repeating-conic-gradient(var(--ui-accent) 0deg 1.2deg,transparent 1.2deg 30deg),
+    repeating-conic-gradient(var(--ui-edge) 0deg .6deg,transparent .6deg 6deg);
+  mask:radial-gradient(closest-side,transparent 94%,black 95%);
+}
+body[data-ui] #mm:not(.big) .t::before {
+  content:""; width:14px; height:14px;
+  background:var(--ui-accent); mask:var(--seal) center/contain no-repeat; margin-right:-6px;
+}
+body[data-ui] #mm:not(.big)::after {
+  top:-21px; width:30px; height:30px; font:700 16px/30px Cinzel,serif;
+  background:var(--inlay); color:var(--ui-accent); border-color:var(--ui-edge); box-shadow:0 2px 6px #0009;
+}
+body[data-ui] #mm:not(.big) canvas { box-sizing:border-box; box-shadow:none !important; border:1px solid var(--ui-edge) !important }
+body[data-ui] #mm:not(.big) .t {
+  bottom:-19px; gap:12px; padding:3px 4px 3px 14px; border:1px solid var(--ui-edge);
+  background:var(--ui-panel-solid); border-radius:var(--round); box-shadow:var(--ui-shadow);
+}
+body[data-ui] #mm:not(.big) #mmT { border:none !important; background:none !important; letter-spacing:2px }
+body[data-ui] #mm:not(.big) #bMm {
+  padding:1px 10px !important; border-radius:var(--round) !important;
+  background:var(--wash) !important; color:var(--ui-accent) !important;
+}
+body[data-ui] #tideNow { right:140px !important; transform:translateX(50%); bottom:334px !important; white-space:nowrap }
+
+/* 技能圖與標籤分層，冷卻扇形仍由戰鬥程式逐格設定。 */
+body[data-ui] #skBar {
+  --cell:clamp(44px,4.25vw,60px);
+  padding:7px 11px; gap:5px; border-radius:var(--round) !important;
+  background:var(--wash),var(--inlay) !important; align-items:center;
+}
+body[data-ui] #skBar .sk {
+  width:var(--cell); height:calc(var(--cell) + 11px);
+  border-radius:var(--round) !important; box-sizing:border-box;
+  transition:border-color .15s,box-shadow .15s;
+}
+body[data-ui] #skBar .sk .ic { inset:0 0 10px; background-size:1500% 100% }
+body[data-ui] #skBar .sk span {
+  font-size:clamp(10px, .93vw,13px); line-height:20px; bottom:0;
+  background:linear-gradient(transparent,#090b0df5 28%); padding-top:5px;
+}
+body[data-ui] #skBar .sk b:not(:empty),body[data-ui] #skBar .sk.pg small {
+  top:0; left:0; right:auto; padding:1px 4px; min-width:10px; text-align:center;
+  font:700 12px/15px system-ui; color:white; background:#08090be6;
+  border-radius:0 0 5px 0; border:solid var(--rim); border-width:0 1px 1px 0;
+}
+body[data-ui] #skBar .sk:not(.empty,.locked):hover {
+  border-color:var(--ui-accent) !important; box-shadow:0 0 10px var(--ui-glow) !important;
+}
+#skBar .sk:not(.empty,.locked):active { transform:translateY(1px); filter:brightness(1.3) }
+body[data-ui] #skBar .sk:is(.empty,.locked) { cursor:default; filter:none; background:var(--ui-slot) !important }
+#skBar .sk.locked .ic { filter:grayscale(1) brightness(.43) }
+#skBar .sk.locked::after { content:""; width:18px; height:18px; mask:var(--lock) center/contain no-repeat; background:white }
+#skBar .sk.empty span { opacity:.55 }
+body[data-ui] #skBar .sk:is(.tier,.pg) { background:var(--wash) !important; flex-direction:column-reverse; justify-content:flex-start; padding-bottom:4px }
+#skBar .sk.tier { margin-left:6px }
+#skBar .sk:is(.tier,.pg) em { font:normal 12px/16px var(--pm-serif); color:var(--ui-dim) }
+#skBar .sk:is(.tier,.pg) strong { font:700 20px/32px Cinzel,serif; color:var(--ui-accent) }
+#skBar .sk.pg strong { color:var(--signal) }
+
+/* 窄畫面讓各欄依閱讀順序排列，縮短的視窗保留捲動。 */
+@media (max-width:920px) {
+  body[data-ui] #chPanel:not([hidden]) {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"title" "pts" "stats" "actions" "heading" "values";
+  }
+  #chPanel .ct { flex-wrap:wrap }
+  #chPanel .ca { flex-wrap:wrap }
+  body[data-ui] #chPanel .cd { border-left:0 }
+  body[data-ui] #skBar { --cell:clamp(32px,8.9vw,46px); gap:3px; padding:4px }
+}
+@media (max-width:1000px), (max-height:610px) {
+  body[data-ui] #mm:not(.big) { transform:scale(.73); transform-origin:bottom right; bottom:92px; right:16px }
+  body[data-ui] #tideNow { right:98px !important; bottom:285px !important; font-size:11px !important }
+  body[data-ui] #rcQuest .rcq-track { top:65px; padding:7px 12px; gap:1px; font-size:14px }
+  body[data-ui] #rcQuest .rcq-track strong { font-size:17px }
+}
+@media (max-width:720px) {
+  .rcq-book article { grid-template-columns:minmax(0,1fr) }
+  .rcq-brief { grid-row:2; padding-top:18px }
+  .rcq-brief::after { height:36px }
+  .rcq-reward { margin-top:16px }
+  body[data-ui] #chPanel .cr { grid-template-columns:30px auto 1fr auto; gap:4px 6px }
+  #chPanel .cr .btns { grid-area:1/4 }
+  #chPanel .cr .eff { grid-column:2/-1 }
+  body[data-ui] #chPanel .crs { padding-inline:10px }
+  body[data-ui] #chPanel .ct { gap:5px; padding:10px }
+  #chPanel .ct .cx { order:1; width:100%; text-align:center }
+  body[data-ui] #skBar .sk span { font-size:10px; line-height:12px; padding-top:3px }
+  body[data-ui] #skBar .sk.pg strong { line-height:18px; font-size:15px }
+}
+
+/* 小視窗不讓技能列擋到地圖與選單。 */
+@media (max-width:720px) {
+  body[data-ui]:has(#cbHud.v2) #skBar { bottom:62px !important; max-width:96vw }
+  body[data-ui] #mm:not(.big) { bottom:148px; transform:scale(.58) }
+  body[data-ui] #tideNow { bottom:304px !important; right:81px !important }
+}
+@media (max-height:565px) {
+  body[data-ui] #mm:not(.big) { transform:scale(.52); bottom:76px }
+  body[data-ui] #tideNow { bottom:210px !important; right:74px !important }
+  body[data-ui] #rcQuest .rcq-track { top:12px; font-size:13px; width: min(265px,40vw) }
+}
+
+@media (max-width:620px) and (min-height:566px) {
+  body[data-ui] #rcQuest .rcq-track { top:178px; width:min(280px,72vw) }
+}
