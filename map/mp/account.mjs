@@ -191,7 +191,7 @@ export async function startAccount() {
   const label = accountLabel(user)
   login.hidden = !!label
   login.onclick = () => begin('login')
-  msg([notice,label].filter(Boolean).join('　') || 'Google 登入限測試名單內的帳號。')
+  msg([notice,label].filter(Boolean).join('　') || '用 Google 登入，換電腦或瀏覽器也能玩同一個角色。')
   let active = user?.id
   // 從瀏覽器的上一頁快取回來時，舊遊戲記憶體可能仍是訪客角色。
   window.addEventListener('pageshow', e => {
