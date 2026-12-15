@@ -16,16 +16,24 @@ export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, o
     const raw = storage?.getItem(key)
     if (raw) {
       const saved = JSON.parse(raw)
-      const step = data.quests[saved?.quest]?.steps?.[saved?.step]
+      // 已完成清單必須從第一個任務一路接到當前任務，避免殘缺存檔跳關。
+      let expected = data.start
+      for (const id of saved.completed) {
+        if (expected === null || id !== expected) throw Error('任務順序不符')
+        expected = data.quests[id].next
+      }
+      const step = data.quests[saved.quest]?.steps?.[saved.step]
       if (
         saved.version !== 1 ||
         !Array.isArray(saved.completed) ||
+        expected !== saved.quest ||
+        Array.isArray(saved.flags) ||
         !saved.flags ||
         typeof saved.flags !== 'object' ||
         !Number.isInteger(saved.step) ||
         !Number.isInteger(saved.count) ||
         saved.count < 0 ||
-        !(saved.quest === null ? saved.completed.includes(data.start) : step && saved.count < total(step))
+        !(saved.quest === null ? saved.step === 0 && saved.count === 0 : step && saved.count < total(step))
       )
         throw Error('任務紀錄格式不符')
       s = saved

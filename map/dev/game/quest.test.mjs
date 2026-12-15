@@ -112,3 +112,30 @@ test('自訂資料可以用物品推進，儲存空間不足仍能玩', () => {
   assert.ok(q.item('letter'))
   assert.ok(q.view().error)
 })
+
+test('損壞或缺章的進度不能跳過任務', () => {
+  for (const raw of [
+    '{',
+    JSON.stringify({ version: 1, quest: null, step: 0, count: 0, flags: {}, completed: ['01'] }),
+  ]) {
+    const q = createQuestEngine(data, { storage: { getItem: () => raw } })
+    assert.ok(q.view().error)
+    assert.equal(q.view().marker.id, 'elaine')
+  }
+})
+
+test('試玩版空巢無戰鬥或傷害評價，唯一戰鬥目標為夜鉤猞', () => {
+  const steps = Object.values(data.quests).flatMap((q) => q.steps)
+  assert.deepEqual(
+    steps.filter((s) => s.on === 'kill').map((s) => s.id),
+    ['lynx'],
+  )
+  const nest = data.quests['02'].steps.find((s) => s.target === 'nest')
+  assert.equal(nest.on, 'interact')
+  assert.deepEqual(nest.events, ['mailbagRecovered'])
+  assert.ok(!nest.choices && !nest.flag)
+  for (const step of steps) {
+    const point = data.targets[step.target]
+    assert.ok(Number.isFinite(point.x) && Number.isFinite(point.y))
+  }
+})
