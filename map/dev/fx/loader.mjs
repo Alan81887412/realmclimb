@@ -24,7 +24,7 @@ export async function load(frame, sex) {
       .slice(0, cut)
       .replace('<head>', '<head><base href="' + base.href + '">')
       .replace('localStorage.getItem(LOOKK)', JSON.stringify(btoa(JSON.stringify({ sex }))))
-      .replace("if(!new URLSearchParams(location.search).has('oldfx')){", 'if(false){')
+      .replace("const OLD_FX=new URLSearchParams(location.search).has('oldfx');", 'const OLD_FX=true;')
       .replace('function gridH(X,Y){', 'function gridH(X,Y){return 0;')
       .replace('function tryMoveSwept(nx,ny){', 'function tryMoveSwept(nx,ny){P.X=nx;P.Y=ny;return true;')
       .replace('setTimeout(()=>ringFx(E(P.X,P.Y,g+.1),3,0xfff4d0,true),70)', '{CB.previewGold=true;CB.previewRing=E(P.X,P.Y,g+.1)}')
