@@ -15,6 +15,7 @@ export const actions = [
   ['interact', '互動／攀繩', 'KeyE'],
   ['map', '地圖', 'KeyM'],
   ['journal', '任務日誌', 'KeyJ'],
+  ['char', '角色／能力點數', 'KeyC'],
   ['menu', '遊戲選單', 'Escape'],
   ['skillPage', '切換技能組', 'Backquote'],
   ...Array.from({ length: 8 }, (_, i) => ['skill' + (i + 1), '技能格 ' + (i + 1), 'Digit' + (i + 1)]),

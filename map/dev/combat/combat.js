@@ -43,7 +43,7 @@ const GROW={lv:1,exp:0,st:{str:5,agi:5,acc:5,int:5,luk:5,end:5},pts:0,core:null,
 const GMON={wolf:['wolf',0],boar:['boar',0],lynx:['tiger',1]};   // 地圖物種 → 遊戲 MON 種類、是否菁英
 function growSave(){try{localStorage.setItem('rc_grow',JSON.stringify({lv:GROW.lv,exp:GROW.exp,st:GROW.st,pts:GROW.pts}))}catch(e){}}
 function growApply(){const C=GROW.core;if(!C)return;const d=C.derive(GROW.st,GROW.lv);const k=CB.hp/(D.maxHp||1);
- D.maxHp=d.maxHp;D.maxSt=d.maxSt;D.maxMp=d.maxMp;D.crit=d.crit;D.dmgMul=d.dmgMul;D.defMul=d.defMul;CB.hp=Math.min(D.maxHp,Math.max(1,k*D.maxHp));CB.mp=Math.min(CB.mp,D.maxMp);growHud()}
+ D.maxHp=d.maxHp;D.maxSt=d.maxSt;D.maxMp=d.maxMp;D.crit=d.crit;D.dmgMul=d.dmgMul;D.defMul=d.defMul;D.spellMul=d.spellMul;D.throwMul=d.throwMul;D.speedMul=d.speedMul;D.atkSpeed=d.atkSpeed;CB.hp=Math.min(D.maxHp,Math.max(1,k*D.maxHp));CB.mp=Math.min(CB.mp,D.maxMp);growHud()}
 function growNeed(){return GROW.core?GROW.core.expNeed(GROW.lv):1}
 function growExp(n,why){const C=GROW.core;if(!C||!(n>0))return;if(GROW.lv>=C.LV_CAP)return;GROW.exp+=Math.round(n);let up=0;
  while(GROW.lv<C.LV_CAP&&GROW.exp>=C.expNeed(GROW.lv)){GROW.exp-=C.expNeed(GROW.lv);GROW.lv++;GROW.pts+=10;up++}
@@ -341,7 +341,7 @@ function cbMove(dt){if(!heroMix)return null;
  if(lockOk(CB.lock)&&!sprinting()&&canAct()){P.head+=ang(Math.atan2(CB.lock.X-P.X,CB.lock.Y-P.Y)-P.head)*Math.min(1,dt*12);lockMove();return{lock:false,anim:true,face:true}}
  if(LMV){LMV=null;afterAction()}
  return null}
-function stepAtk(dt){const a=CB.atk,A=a.A;a.t+=dt;const t=a.t;
+function stepAtk(dt){const a=CB.atk,A=a.A;a.t+=dt*(D.atkSpeed||1);   /* 敏捷的攻擊速度（遊戲 D.atkSpeed，同 game.js 以 atkSpeed 縮短出招） */const t=a.t;
  if(a.lunge>0&&t-dt<a.hit){const e=u=>1-(1-u)*(1-u),u0=Math.max(0,(t-dt)/a.hit),u1=Math.min(1,t/a.hit),s=(e(u1)-e(u0))*a.lunge;tryMoveSwept(P.X+a.lx*s,P.Y+a.ly*s)}
  const tg=CB.target;if(t<a.hit*.7&&tg&&tg.cb&&tg.cb.st!=='dead'){P.head+=CL(ang(Math.atan2(tg.X-P.X,tg.Y-P.Y)-P.head),-dt*8,dt*8)}
  CB.hop=A.hop?A.hop*Math.sin(Math.PI*Math.min(1,t/a.hit)):0;
@@ -751,7 +751,7 @@ function stepPillars(dt){for(let i=PILLARS.length-1;i>=0;i--){const q=PILLARS[i]
 function stepSpears(dt){stepPillars(dt);for(let i=SPEARS.length-1;i>=0;i--){const s=SPEARS[i];s.t+=dt;const u=s.t/s.L;if(u>=1){scene.remove(s.m);s.m.material.dispose();SPEARS.splice(i,1);continue}
  s.m.scale.set(1+u*.6,1+u*.6,s.len*Math.min(1,u*4));s.m.material.opacity=(1-u)*.75;s.m.rotation.z+=dt*(s.T>=2?18:0)}}
 // 技能命中（遊戲 hitMon 的 skill 版：strong＝能打斷預備）
-function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter||Math.random()<D.crit*(o.crit2?2:1);const d=Math.max(1,Math.round(dmg*(D.dmgMul||1)*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));
+function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter||Math.random()<D.crit*(o.crit2?2:1);const mk=o.mul!==undefined?o.mul:CB.cast&&CB.cast.id==='quake'?1+(GROW.st.end-5)*.03:(D.dmgMul||1);const d=Math.max(1,Math.round(dmg*mk*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));
  const acting=c.st==='wind'||c.st==='strike';c.hp-=d;c.agg=true;CB.target=m;let G=o.G||FEEL.light,res='hit';
  if(c.hp<=0)res='kill';else if(acting){if(c.st==='wind'&&(o.strong||o.kick)){res='brk';G=FEEL.brk}else{res='armor';G=FEEL.armor}}
  const dx=m.X-P.X,dy=m.Y-P.Y,l=Math.hypot(dx,dy)||1;feelHit(m,crit&&res!=='armor'?FEEL.crush:G,dx/l,dy/l,res==='armor');
@@ -801,14 +801,14 @@ function stepProj(dt){for(let i=PROJ.length-1;i>=0;i--){const q=PROJ[i],S=q.S;q.
  if(Math.random()<.9)burst(p,q.kind==='fire'?2:1,S.col,1,q.kind==='fire'?.35:.22,.3);if(q.kind==='fire'&&Math.random()<.5)dust(p.clone(),1,.25,.7,.5,0x553322,.4,.35);
  let done=q.d>=S.range;
  for(const m of cbEnemies()){if(done)break;if(q.hit.has(m))continue;const dd=Math.hypot(m.X-q.x,m.Y-q.y);if(dd<bodyR(m)+.35){q.hit.add(m);
-   if(q.kind==='blade'){skillHit(m,S.dmg,{G:FEEL.light,crit2:1})}
-   else if(q.kind==='missile'){skillHit(m,S.dmg,{G:FEEL.light});done=true}
+   if(q.kind==='blade'){skillHit(m,S.dmg,{G:FEEL.light,crit2:1,mul:D.throwMul||1})}
+   else if(q.kind==='missile'){skillHit(m,S.dmg,{G:FEEL.light,mul:D.spellMul||1});done=true}
    else if(q.kind==='fire'){done=true}}}
  if(done){if(q.kind==='fire')explode(q.x,q.y,q.h,S,q.T);else if(q.kind==='missile')burst(p,10,S.col,4,.3);
   scene.remove(q.sp);q.sp.material.dispose();if(q.mesh){scene.remove(q.mesh);q.mesh.material.dispose()}PROJ.splice(i,1)}}}
 function explode(x,y,h,S,T=1){p=E(x,y,h);flash(p,1.6+.3*T,0xffc070,.2);burst(p,T>=2?36:20,0xffa040,9,.45,2);ringFx(E(x,y,gridH(x,y)+.08),3,0xff9040,true);
  for(let k=0;k<(T>=2?6:3);k++)dust(p.clone(),1,.5,2.2,.9,0x3a2a20,2.5,.55);if(T>=3){rocks(x,y,10,4,4,.6);screenFlash(.3)}crack(x,y,Math.random()*6.28,.01,2.6,0xff8030,.6);
- for(const m of cbEnemies())if(Math.hypot(m.X-x,m.Y-y)<S.r+bodyR(m))skillHit(m,S.dmg,{strong:1,G:FEEL.heavy});CB.shake=Math.max(CB.shake,.35*.12);sfx('hitH',1.2);sfx('down',.5)}
+ for(const m of cbEnemies())if(Math.hypot(m.X-x,m.Y-y)<S.r+bodyR(m))skillHit(m,S.dmg,{strong:1,G:FEEL.heavy,mul:D.spellMul||1});CB.shake=Math.max(CB.shake,.35*.12);sfx('hitH',1.2);sfx('down',.5)}
 // 鐵壁的護盾、戰吼的氣焰
 const shieldM=new THREE.Mesh(new THREE.IcosahedronGeometry(1.15,2),new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uO:{value:0},uC:{value:new THREE.Color(0xe8c25c)},uT:{value:0}},
  vertexShader:'varying vec3 vn,vp;void main(){vn=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vp=-mv.xyz;gl_Position=projectionMatrix*mv;}',
@@ -855,8 +855,6 @@ chP.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return
 window.__ui=Object.assign(window.__ui||{},{char(){chP.hidden=!chP.hidden;if(!chP.hidden)chRender()}});
 hud.querySelector('.xp').addEventListener('pointerdown',e=>{e.stopPropagation();window.__ui.char()});
 addEventListener('rc:level',()=>{if(!chP.hidden)chRender()});
-// 暫時的 C 鍵（Astra T34 按鍵設定接上後改由設定檔決定，動作名稱 char）
-addEventListener('keydown',e=>{if(window.RC_INPUT||e.repeat||e.target.closest&&e.target.closest('input,textarea'))return;if(e.code==='KeyC')window.__ui.char()});
 // 目標血條另外放（放在 #cbHud 裡面會被它的 transform 綁住位置）
 const tgE=document.createElement('div');tgE.id='cbTgt';tgE.innerHTML='<span></span><div class="hpb t"><i></i></div>';document.body.appendChild(tgE);
 const hpI=hud.querySelector('.hp i'),hpB=hud.querySelector('.hp b'),stI=hud.querySelector('.st i'),mpI=hud.querySelector('.mp i'),tgN=tgE.querySelector('span'),tgI=tgE.querySelector('.t i');

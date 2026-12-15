@@ -165,7 +165,7 @@ body:not(.dev) #skBar .tier{display:none}
 <div id="toast"></div>
 <div id="prompt"></div>
 <div id="joy"><i></i></div>
-<div id="tbtn"><button id="tJump">跳</button><button id="tUse">攀繩</button><button id="tLck" class="cbb">鎖</button><button id="tBlk" class="cbb">擋</button><button id="tDge" class="cbb">閃</button><button id="tHvy" class="cbb">重</button><button id="tAtk" class="cbb">攻</button></div>
+<div id="tbtn"><button id="tJump">跳</button><button id="tUse">互動</button><button id="tLck" class="cbb">鎖</button><button id="tBlk" class="cbb">擋</button><button id="tDge" class="cbb">閃</button><button id="tHvy" class="cbb">重</button><button id="tAtk" class="cbb">攻</button></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -877,17 +877,26 @@ function placeCover(){let sd=4242;const rr=()=>{sd=(sd*16807)%2147483647;return 
    const pn=vn(x/27+31,y/27+17,4096)*.75+vn(x/9+5,y/9+3,4096)*.25;if(pn<.6-.1*w||q1>w*.9)continue;const n=q2<.25?1:2+Math.floor(r2()*4);
    for(let q=0;q<n;q++){const a=r2()*6.283,dr=q?.7+r2()*1.1:0,X=x+Math.cos(a)*dr,Y=y+Math.sin(a)*dr,s0=r2(),s1=r2(),u2=r2();if(nearSb(X,Y))continue;const h=ok(X,Y);if(h===null)continue;
     COVER.push({t:'ht',x:X,y:Y,h,s:.55+s0*.32,r:s1*6.283,u:u2})}}}
+ // 12-15 S2 蕨叢 FE（製作人 Meshy 建模）：迷斯林成片、法倫谷、波默園、薩洛坡、梅朵原樹緣少量（離樹 6 m 內才長，像林下）；自己的亂數，其他地被不動
+ {let s3=7373;const r3=()=>{s3=(s3*16807)%2147483647;return s3/2147483647};const FW={5:1,4:.6,10:.3,9:.25,11:.2};
+  const SG=new Map();for(const e of COVER){const k=Math.floor(e.x/4)*1000+Math.floor(e.y/4);let a=SG.get(k);if(!a)SG.set(k,a=[]);a.push(e)}
+  const nearC=(x,y)=>{const i0=Math.floor(x/4),j0=Math.floor(y/4);for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){const a=SG.get(i*1000+j);if(a)for(const e of a)if(Math.hypot(e.x-x,e.y-y)<1.2)return true}return false};
+  const st3=6;for(let gx=0;gx<1250/st3;gx++)for(let gy=0;gy<1150/st3;gy++){const x=gx*st3+r3()*st3,y=gy*st3+r3()*st3,q1=r3(),q2=r3();const w=FW[regionIdx(x,y)];if(!w)continue;
+   const nt=nearTree(x,y);if(nt>6||q1>w*.9)continue;const pn=vn(x/23+11,y/23+41,4096);if(pn<.45)continue;const n=q2<.3?1:2+Math.floor(r3()*3);
+   for(let q=0;q<n;q++){const a=r3()*6.283,dr=q?.6+r3()*.9:0,X=x+Math.cos(a)*dr,Y=y+Math.sin(a)*dr,s0=r3(),s1=r3(),u3=r3();if(nearC(X,Y))continue;const h=ok(X,Y);if(h===null)continue;
+    COVER.push({t:'fe',x:X,y:Y,h,s:.7+s0*.35,r:s1*6.283,u:u3})}}
+  for(const[X,Y,sz,ro,u]of FERN_T)COVER.push({t:'fe',x:X,y:Y,h:gridH(X,Y),s:sz*.85,r:ro,u:u%1})}
  // 12-15 T30 手擺地被：郵筒外、梅朵原兩處、薩洛坡、北返河灣（量測最空的方向；同位不疊）
  for(const[t,X,Y,sc,ro]of[['sb',401.2,248.1,1.2,.6],['sb',406.7,247.9,1.05,2.1],['ht',403.6,245.2,.78,.3],['ht',404.9,244.5,.66,1.7],['ht',402.8,244.0,.6,4.1],
   ['sb',396.2,219.4,1.25,1.1],['sb',398.2,220.9,1.0,3.3],['ht',363.6,183.4,.8,.9],['ht',365.1,182.3,.64,2.6],
   ['sb',571.4,363.5,1.2,.2],['sb',573.0,364.9,1.0,4.4],['ht',689.5,336.4,.76,1.4],['ht',690.9,335.5,.62,3.9]]){const h=ok(X,Y);if(h!==null)COVER.push({t,x:X,y:Y,h,s:sc,r:ro,u:(X*7.13+Y*3.71)%1})}
  for(const e of COVER){const k=Math.floor(e.x/CVS)*1000+Math.floor(e.y/CVS);let a=CVG.get(k);if(!a)CVG.set(k,a=[]);a.push(e)}
  console.log('cover',COVER.length,Math.round(performance.now()-t0)+'ms')}
-async function loadCover(){loadCoverKind('sb','SB',false);loadCoverKind('ht','HT',true)}
+async function loadCover(){loadCoverKind('sb','SB',false);loadCoverKind('ht','HT',true);loadCoverKind('fe','FE',false)}
 async function loadCoverKind(T,K,base){try{const[c,n,m,f]=await Promise.all([K+'c',K+'n',K,K+'f'].map(mdl));const N=s1Geo(n),C=s1Geo(c,N.X),M2=s1Geo(m,N.X),F=s1Geo(f,N.X);[C,N,M2,F].forEach(o=>cvMat(o.m,base));const NT=COVER.filter(e=>e.t===T).length;
  const cap={c:120,n:700,m:3000,f:7000},mk=(o,L,sh)=>{const k=Math.min(cap[L],NT)||1;const im=new THREE.InstancedMesh(o.g,o.m,k);im.userData.cap=k;im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(k*3),3);im.count=0;im.castShadow=sh;im.receiveShadow=true;im.frustumCulled=false;scene.add(im);return im};
  cvM[T]={c:mk(C,'c',true),n:mk(N,'n',!!Q.cvSh),m:mk(M2,'m',false),f:mk(F,'f',false)};lastCover=null;console.log('cover ok',T)}catch(e){console.log('cover fail',T,e&&e.message)}}
-const CVK=['sb','ht'],CVC={sb:{c:0,n:0,m:0,f:0},ht:{c:0,n:0,m:0,f:0}};   // 12-15 兩種地被（灌木叢、石楠）；計數物件重複使用
+const CVK=['sb','ht','fe'],CVC={sb:{c:0,n:0,m:0,f:0},ht:{c:0,n:0,m:0,f:0},fe:{c:0,n:0,m:0,f:0}};   // 12-15 兩種地被（灌木叢、石楠）；計數物件重複使用
 function updCover(){if(!cvM.sb&&!cvM.ht)return;const hw=E(P.X,P.Y,P.y);CVP.value.set(hw.x,hw.z,hw.y);
  const CX=camera.position.x+600,CY=550-camera.position.z,CZ=camera.position.y;if(lastCover&&Math.hypot(CX-lastCover[0],CY-lastCover[1],CZ-lastCover[2])<3)return;lastCover=[CX,CY,CZ];
  for(const T of CVK){const S=cvM[T];if(S){S.n.castShadow=!!Q.cvSh;const C=CVC[T];C.c=C.n=C.m=C.f=0}}const R=Q.cover,[d0,d1,d2]=Q.cv;const i0=Math.floor((CX-R)/CVS),i1=Math.floor((CX+R)/CVS),j0=Math.floor((CY-R)/CVS),j1=Math.floor((CY+R)/CVS);
@@ -1117,7 +1126,7 @@ const GROW={lv:1,exp:0,st:{str:5,agi:5,acc:5,int:5,luk:5,end:5},pts:0,core:null,
 const GMON={wolf:['wolf',0],boar:['boar',0],lynx:['tiger',1]};   // 地圖物種 → 遊戲 MON 種類、是否菁英
 function growSave(){try{localStorage.setItem('rc_grow',JSON.stringify({lv:GROW.lv,exp:GROW.exp,st:GROW.st,pts:GROW.pts}))}catch(e){}}
 function growApply(){const C=GROW.core;if(!C)return;const d=C.derive(GROW.st,GROW.lv);const k=CB.hp/(D.maxHp||1);
- D.maxHp=d.maxHp;D.maxSt=d.maxSt;D.maxMp=d.maxMp;D.crit=d.crit;D.dmgMul=d.dmgMul;D.defMul=d.defMul;CB.hp=Math.min(D.maxHp,Math.max(1,k*D.maxHp));CB.mp=Math.min(CB.mp,D.maxMp);growHud()}
+ D.maxHp=d.maxHp;D.maxSt=d.maxSt;D.maxMp=d.maxMp;D.crit=d.crit;D.dmgMul=d.dmgMul;D.defMul=d.defMul;D.spellMul=d.spellMul;D.throwMul=d.throwMul;D.speedMul=d.speedMul;D.atkSpeed=d.atkSpeed;CB.hp=Math.min(D.maxHp,Math.max(1,k*D.maxHp));CB.mp=Math.min(CB.mp,D.maxMp);growHud()}
 function growNeed(){return GROW.core?GROW.core.expNeed(GROW.lv):1}
 function growExp(n,why){const C=GROW.core;if(!C||!(n>0))return;if(GROW.lv>=C.LV_CAP)return;GROW.exp+=Math.round(n);let up=0;
  while(GROW.lv<C.LV_CAP&&GROW.exp>=C.expNeed(GROW.lv)){GROW.exp-=C.expNeed(GROW.lv);GROW.lv++;GROW.pts+=10;up++}
@@ -1415,7 +1424,7 @@ function cbMove(dt){if(!heroMix)return null;
  if(lockOk(CB.lock)&&!sprinting()&&canAct()){P.head+=ang(Math.atan2(CB.lock.X-P.X,CB.lock.Y-P.Y)-P.head)*Math.min(1,dt*12);lockMove();return{lock:false,anim:true,face:true}}
  if(LMV){LMV=null;afterAction()}
  return null}
-function stepAtk(dt){const a=CB.atk,A=a.A;a.t+=dt;const t=a.t;
+function stepAtk(dt){const a=CB.atk,A=a.A;a.t+=dt*(D.atkSpeed||1);   /* 敏捷的攻擊速度（遊戲 D.atkSpeed，同 game.js 以 atkSpeed 縮短出招） */const t=a.t;
  if(a.lunge>0&&t-dt<a.hit){const e=u=>1-(1-u)*(1-u),u0=Math.max(0,(t-dt)/a.hit),u1=Math.min(1,t/a.hit),s=(e(u1)-e(u0))*a.lunge;tryMoveSwept(P.X+a.lx*s,P.Y+a.ly*s)}
  const tg=CB.target;if(t<a.hit*.7&&tg&&tg.cb&&tg.cb.st!=='dead'){P.head+=CL(ang(Math.atan2(tg.X-P.X,tg.Y-P.Y)-P.head),-dt*8,dt*8)}
  CB.hop=A.hop?A.hop*Math.sin(Math.PI*Math.min(1,t/a.hit)):0;
@@ -1825,7 +1834,7 @@ function stepPillars(dt){for(let i=PILLARS.length-1;i>=0;i--){const q=PILLARS[i]
 function stepSpears(dt){stepPillars(dt);for(let i=SPEARS.length-1;i>=0;i--){const s=SPEARS[i];s.t+=dt;const u=s.t/s.L;if(u>=1){scene.remove(s.m);s.m.material.dispose();SPEARS.splice(i,1);continue}
  s.m.scale.set(1+u*.6,1+u*.6,s.len*Math.min(1,u*4));s.m.material.opacity=(1-u)*.75;s.m.rotation.z+=dt*(s.T>=2?18:0)}}
 // 技能命中（遊戲 hitMon 的 skill 版：strong＝能打斷預備）
-function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter||Math.random()<D.crit*(o.crit2?2:1);const d=Math.max(1,Math.round(dmg*(D.dmgMul||1)*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));
+function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter||Math.random()<D.crit*(o.crit2?2:1);const mk=o.mul!==undefined?o.mul:CB.cast&&CB.cast.id==='quake'?1+(GROW.st.end-5)*.03:(D.dmgMul||1);const d=Math.max(1,Math.round(dmg*mk*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));
  const acting=c.st==='wind'||c.st==='strike';c.hp-=d;c.agg=true;CB.target=m;let G=o.G||FEEL.light,res='hit';
  if(c.hp<=0)res='kill';else if(acting){if(c.st==='wind'&&(o.strong||o.kick)){res='brk';G=FEEL.brk}else{res='armor';G=FEEL.armor}}
  const dx=m.X-P.X,dy=m.Y-P.Y,l=Math.hypot(dx,dy)||1;feelHit(m,crit&&res!=='armor'?FEEL.crush:G,dx/l,dy/l,res==='armor');
@@ -1875,14 +1884,14 @@ function stepProj(dt){for(let i=PROJ.length-1;i>=0;i--){const q=PROJ[i],S=q.S;q.
  if(Math.random()<.9)burst(p,q.kind==='fire'?2:1,S.col,1,q.kind==='fire'?.35:.22,.3);if(q.kind==='fire'&&Math.random()<.5)dust(p.clone(),1,.25,.7,.5,0x553322,.4,.35);
  let done=q.d>=S.range;
  for(const m of cbEnemies()){if(done)break;if(q.hit.has(m))continue;const dd=Math.hypot(m.X-q.x,m.Y-q.y);if(dd<bodyR(m)+.35){q.hit.add(m);
-   if(q.kind==='blade'){skillHit(m,S.dmg,{G:FEEL.light,crit2:1})}
-   else if(q.kind==='missile'){skillHit(m,S.dmg,{G:FEEL.light});done=true}
+   if(q.kind==='blade'){skillHit(m,S.dmg,{G:FEEL.light,crit2:1,mul:D.throwMul||1})}
+   else if(q.kind==='missile'){skillHit(m,S.dmg,{G:FEEL.light,mul:D.spellMul||1});done=true}
    else if(q.kind==='fire'){done=true}}}
  if(done){if(q.kind==='fire')explode(q.x,q.y,q.h,S,q.T);else if(q.kind==='missile')burst(p,10,S.col,4,.3);
   scene.remove(q.sp);q.sp.material.dispose();if(q.mesh){scene.remove(q.mesh);q.mesh.material.dispose()}PROJ.splice(i,1)}}}
 function explode(x,y,h,S,T=1){p=E(x,y,h);flash(p,1.6+.3*T,0xffc070,.2);burst(p,T>=2?36:20,0xffa040,9,.45,2);ringFx(E(x,y,gridH(x,y)+.08),3,0xff9040,true);
  for(let k=0;k<(T>=2?6:3);k++)dust(p.clone(),1,.5,2.2,.9,0x3a2a20,2.5,.55);if(T>=3){rocks(x,y,10,4,4,.6);screenFlash(.3)}crack(x,y,Math.random()*6.28,.01,2.6,0xff8030,.6);
- for(const m of cbEnemies())if(Math.hypot(m.X-x,m.Y-y)<S.r+bodyR(m))skillHit(m,S.dmg,{strong:1,G:FEEL.heavy});CB.shake=Math.max(CB.shake,.35*.12);sfx('hitH',1.2);sfx('down',.5)}
+ for(const m of cbEnemies())if(Math.hypot(m.X-x,m.Y-y)<S.r+bodyR(m))skillHit(m,S.dmg,{strong:1,G:FEEL.heavy,mul:D.spellMul||1});CB.shake=Math.max(CB.shake,.35*.12);sfx('hitH',1.2);sfx('down',.5)}
 // 鐵壁的護盾、戰吼的氣焰
 const shieldM=new THREE.Mesh(new THREE.IcosahedronGeometry(1.15,2),new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uO:{value:0},uC:{value:new THREE.Color(0xe8c25c)},uT:{value:0}},
  vertexShader:'varying vec3 vn,vp;void main(){vn=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vp=-mv.xyz;gl_Position=projectionMatrix*mv;}',
@@ -1929,8 +1938,6 @@ chP.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return
 window.__ui=Object.assign(window.__ui||{},{char(){chP.hidden=!chP.hidden;if(!chP.hidden)chRender()}});
 hud.querySelector('.xp').addEventListener('pointerdown',e=>{e.stopPropagation();window.__ui.char()});
 addEventListener('rc:level',()=>{if(!chP.hidden)chRender()});
-// 暫時的 C 鍵（Astra T34 按鍵設定接上後改由設定檔決定，動作名稱 char）
-addEventListener('keydown',e=>{if(window.RC_INPUT||e.repeat||e.target.closest&&e.target.closest('input,textarea'))return;if(e.code==='KeyC')window.__ui.char()});
 // 目標血條另外放（放在 #cbHud 裡面會被它的 transform 綁住位置）
 const tgE=document.createElement('div');tgE.id='cbTgt';tgE.innerHTML='<span></span><div class="hpb t"><i></i></div>';document.body.appendChild(tgE);
 const hpI=hud.querySelector('.hp i'),hpB=hud.querySelector('.hp b'),stI=hud.querySelector('.st i'),mpI=hud.querySelector('.mp i'),tgN=tgE.querySelector('span'),tgI=tgE.querySelector('.t i');
@@ -2118,12 +2125,14 @@ function buildTown(){const t0=performance.now();
  const tex=new THREE.CanvasTexture(out);tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;UT.tTown.value=tex;UT.uTB.value.set(X0,Y0,S,S);
  TOWNS={X0,Y0,S,N,QN,q,free,dist,GN,PATHS,BEDS,ms:Math.round(performance.now()-t0)}}
 // ---- 植物：GPT 定稿的藥草、蕨叢、苔墩去背，兩片交叉（正面＋側面圖）；InstancedMesh 一種一次畫完 ----
+const FERN_T=[];
 function buildPlants(){if(!TOWNS)return;const T=TOWNS;let sd=77;const rr=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
  const SZ={mint:.6,lav:.62,mari:.58,fern:.95,moss:1.2};const L={mint:[],lav:[],mari:[],fern:[],moss:[]};
  const cell=(X,Y)=>{const i=Math.floor(X-T.X0),j=Math.floor(Y-T.Y0);return i<0||j<0||i>=T.GN||j>=T.GN?-1:j*T.GN+i};
  const okG=(X,Y)=>townQ(X,Y,1)>170&&townQ(X,Y,0)<25&&townCob(X,Y)<.05&&inPoly(REG[0].poly,X,Y);
  const hit=(X,Y,rad)=>{for(const[a,b]of[[0,0],[rad,0],[-rad,0],[0,rad],[0,-rad]])if(blocked(X+a,Y+b,gridH(X+a,Y+b)+.05))return true;return false};
  const add=(t,X,Y,sc=1)=>{const sz=SZ[t]*sc*(.86+rr()*.28);if(hit(X,Y,sz*.3)||NPCS.some(n=>Math.hypot(n[1]-X,n[2]-Y)<sz*.5+.7)||nearRouteNPC(X,Y,sz*.5+.75))return false;if(onWalkway(X,Y,.15)){rr();rr();return false}   /* 12-15 不長在碼頭、橋面上；照樣消耗亂數，其他植物位置不變 */
+  if(t==='fern'){FERN_T.push([X,Y,sz,rr()*6.283,.9+rr()*.18]);return true}   /* 12-15 蕨叢改 3D 模型（S2 蕨叢 FE），亂數用量不變 */
   L[t].push([X,Y,sz,rr()*6.283,.9+rr()*.18]);return true};
  // 花圃：每條種一種，兩排、間距 0.5 m
  for(const e of T.BEDS){const c=Math.cos(e.rot),s=Math.sin(e.rot);const nl=Math.max(1,Math.round(e.hl*2/.5)),nw=e.hw>.5?2:2;
@@ -2683,7 +2692,7 @@ async function setupControls(){
  }})
  input.onPress('map',toggleMm)
  input.onPress('jump',jump)
- input.onPress('interact',useRope)
+ input.onPress('char',()=>window.__ui&&window.__ui.char());input.onPress('interact',()=>useE())   /* 12-15 互動：NPC 對話 → 任務物件 → 攀繩（同一個回呼依序選一個） */
  const dragAttack=bindCombatControls(input)
  attachInput(cv,{menu,dragAttack,devKey,clearDrag,ready:()=>!document.getElementById('load')})
 }
@@ -2697,7 +2706,7 @@ if('ontouchstart' in window){joy.style.display='block';document.getElementById('
  joy.addEventListener('touchstart',mv,{passive:false});joy.addEventListener('touchmove',mv,{passive:false});joy.addEventListener('touchend',()=>{jv={x:0,y:0};knob.style.transform=''})}
 document.getElementById('tJump').onclick=()=>jump();
 {const tb=(id,dn,up)=>{const b=document.getElementById(id);b.addEventListener('touchstart',e=>{e.preventDefault();dn()},{passive:false});if(up)b.addEventListener('touchend',e=>{e.preventDefault();up()},{passive:false})};
- tb('tAtk',()=>cbPress('atk'));tb('tLck',()=>lockToggle());tb('tHvy',()=>cbPress('heavy'),()=>cbPress('heavyUp'));tb('tDge',()=>cbPress('dodge'));tb('tBlk',()=>cbPress('block'),()=>cbPress('unblock'))}document.getElementById('tUse').onclick=()=>useRope();
+ tb('tAtk',()=>cbPress('atk'));tb('tLck',()=>lockToggle());tb('tHvy',()=>cbPress('heavy'),()=>cbPress('heavyUp'));tb('tDge',()=>cbPress('dodge'));tb('tBlk',()=>cbPress('block'),()=>cbPress('unblock'))}document.getElementById('tUse').onclick=()=>useE();
 function jump(){if(CB.atk||CB.cast||CB.dodge||CB.charge||CB.guard||CB.hurt||CB.stun>0||CB.dead)return;if(P.onG&&!P.climb&&!P.swim){P.vy=JV0;P.onG=false;if(heroActs.MH_JUMP_START){JMP={st:'air',a:0,t:0};jumpPose(0)}else heroPlay('Jump_Full_Short',1.3)}}
 // 12-14 主角 Meshy 跳躍（Astra T10 map/dev/out/hero_jump_plan.json）：高度交給遊戲物理，片段時間由上升進度、預估剩餘滯空時間與落地計時決定（原片 30 fps 格號 F）
 const JV0=6.2,JG=24;let JMP=null;
@@ -2707,6 +2716,15 @@ function jumpPose(dt){const J=JMP;if(P.onG){if(J.st!=='land'){J.st='land';J.t=0}
  J.a+=dt;const h=Math.max(0,P.y-walkTop(P.X,P.Y,P.y)),w=P.vy-JG*dt/2,r=(w+Math.sqrt(w*w+2*JG*h))/JG,D=JV0/JG-dt;
  const F=r<=D?L(61,71,CL(1-r/D,0,1)):61+2*Math.sin(Math.PI*J.a/.24)**2*SS(0,.08,r-D);jumpHold('MH_JUMP_AIR',F,58);return true}
 let ropeNear=null;
+// 12-15 試玩版互動（E）：NPC 2.6 m 內 → 對話（發 rc:talk，任務系統接）；任務物件 → 調查（rc:interact）；攀繩點 → 攀繩。
+//   任務系統用 __demo.addInteract(id,X,Y,文字,半徑) 登記可調查的東西、removeInteract(id) 移除
+const INTER=[];let npcNear=null,intNear=null;const NPCNAME={};for(const n of NPCS)NPCNAME[n[0]]=n[4].replace(/^N\d+\s*/,'').replace(/（.*$/,'');
+window.__demo=Object.assign(window.__demo||{},{addInteract(id,X,Y,txt,r=2.6){const o=INTER.find(q=>q.id===id);if(o)Object.assign(o,{X,Y,txt,r});else INTER.push({id,X,Y,txt,r})},removeInteract(id){const i=INTER.findIndex(q=>q.id===id);if(i>=0)INTER.splice(i,1)},npcName:id=>NPCNAME[id]||id,npcNear:()=>npcNear});
+function findNear(){npcNear=null;intNear=null;if(P.climb||CB.dead)return;let bd=2.6;
+ for(const n of NPCS){let X=n[1],Y=n[2];for(const w of WALKERS)if(w.n===n[0]){X=w.X;Y=w.Y;break}const d=Math.hypot(X-P.X,Y-P.Y);if(d<bd){bd=d;npcNear=n[0]}}
+ if(npcNear)return;bd=99;for(const q of INTER){const d=Math.hypot(q.X-P.X,q.Y-P.Y);if(d<q.r&&d<bd){bd=d;intNear=q}}}
+function useE(){if(npcNear){window.dispatchEvent(new CustomEvent('rc:talk',{detail:{id:npcNear}}));return}if(intNear){window.dispatchEvent(new CustomEvent('rc:interact',{detail:{id:intNear.id}}));return}useRope()}
+window.__demo.useE=useE;
 function useRope(){if(!ropeNear||P.climb)return;const rp=ropeNear.rp,up=ropeNear.end==='a';const s=up?rp.a:rp.b,e=up?rp.b:rp.a;
  JMP=null;   /* 攀繩時 step() 走另一條分支，清不到跳躍狀態，在這裡清（Codex PR#34） */P.climb={sx:s[0],sy:s[1],sh:gridH(...s),ex:e[0],ey:e[1],eh:gridH(...e),t:0,up};P.climb.dur=Math.abs(P.climb.eh-P.climb.sh)/(up?4:6)+.6;toast(up?'攀繩上崖中…':'沿繩下崖中…')}
 const MAXRISE=1.0;// 坡度上限 45°
@@ -2745,7 +2763,7 @@ function step(dt){
  else{
  const g0=walkTop(P.X,P.Y,P.y),ws=waterAt(P.X,P.Y),dep=ws-g0;
  if(P.swim){mul=SWV/speed;stTxt=l>0?'游泳（蛙式）':'游泳（踩水）'}else if(dep>.3){mul=.7;stTxt='涉水（減速 30%）'}else stTxt=dep>0?'淺水':'陸地';
- if(l>0){f/=Math.max(1,l);r/=Math.max(1,l);const sprint=actionDown('sprint');v=speed*(sprint?1.38:1)*mul*(cbs&&cbs.mul||1);
+ if(l>0){f/=Math.max(1,l);r/=Math.max(1,l);const sprint=actionDown('sprint');v=speed*(sprint?1.38:1)*mul*(cbs&&cbs.mul||1)*(D.speedMul||1);   /* 12-15 敏捷／耐力的移動速度（遊戲 derive().speedMul） */
   const fx=Math.sin(cam.yaw),fy=Math.cos(cam.yaw),rx=Math.cos(cam.yaw),ry=-Math.sin(cam.yaw);
   const dx=(fx*f+rx*r)*v*dt,dy=(fy*f+ry*r)*v*dt;const ox=P.X,oy=P.Y;
   if(!tryMove(P.X+dx,P.Y+dy)){if(!tryMove(P.X+dx,P.Y)&&!tryMove(P.X,P.Y+dy)){v=0;if(P.onG&&!P.swim)stTxt='太陡／有東西擋住'}}
@@ -2767,7 +2785,7 @@ function step(dt){
  if(heroContact){hero.updateMatrixWorld(true);heroContact.update(dt,(heroActs[heroCur]&&heroActs[heroCur].getClip().name)||'',P.onG&&!P.swim&&!P.climb&&!CB.hop)}   /* 本格主角位置、朝向更新後才算貼腳（Codex #61） */
  // 攀繩提示
  ropeNear=null;if(!P.climb)for(const rp of ROPES)for(const end of['a','b']){const q=rp[end];if(Math.hypot(P.X-q[0],P.Y-q[1])<3.5&&Math.abs(P.y-gridH(...q))<2.5)ropeNear={rp,end}}
- const pr=document.getElementById('prompt');if(ropeNear){pr.style.display='block';pr.innerHTML=`<b>${gameInput.label('interact')}</b>　${ropeNear.end==='a'?'攀繩上崖':'沿繩下崖'}（${ropeNear.rp.n}）`}else pr.style.display='none';
+ findNear();const pr=document.getElementById('prompt');if(npcNear){pr.style.display='block';pr.innerHTML=`<b>${gameInput.label('interact')}</b>　對話（${NPCNAME[npcNear]}）`}else if(intNear){pr.style.display='block';pr.innerHTML=`<b>${gameInput.label('interact')}</b>　${intNear.txt}`}else if(ropeNear){pr.style.display='block';pr.innerHTML=`<b>${gameInput.label('interact')}</b>　${ropeNear.end==='a'?'攀繩上崖':'沿繩下崖'}（${ropeNear.rp.n}）`}else pr.style.display='none';
  for(const w of windmills)w.rotation.z+=dt*.6;
  // 鏡頭（不穿地）
  const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);const tx=P.X,ty=P.Y,tz=P.y+1.45;let dist=cam.dist;
