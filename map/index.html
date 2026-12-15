@@ -844,8 +844,11 @@ function fire(X,Y,y,s=1){const M=fireMaterials();const g=new THREE.BufferGeometr
  const em=new THREE.Points(eg,M.ember);em.position.copy(f.position);em.scale.setScalar(s);em.renderOrder=3;scene.add(em);
  const pl=new THREE.Mesh(new THREE.PlaneGeometry(1,1),M.pool);pl.rotation.x=-Math.PI/2;pl.position.copy(E(X,Y,gridH(X,Y)+.06));pl.scale.setScalar(4.2*s);pl.renderOrder=2;scene.add(pl);return[f,em,pl]}
 let glowTex;
-function glow(X,Y,y,size,color=0xffd27a){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color,fog:false,depthWrite:false,transparent:true,blending:THREE.AdditiveBlending}));s.scale.set(size,size,1);s.position.copy(E(X,Y,y));scene.add(s);
- const b=new THREE.Mesh(new THREE.SphereGeometry(.35,10,8),new THREE.MeshBasicMaterial({color,fog:false}));b.position.copy(s.position);scene.add(b);return[s,b]}
+/* 12-16 製作人：「那個光球很難看」→ 拿掉實心發光球（MeshBasic 球看起來像一顆塑膠球），改成：淡光暈（原尺寸 0.55 倍、半透明）＋小而亮的火芯，兩者隨機微閃 */
+const GLOWS=[];
+function glow(X,Y,y,size,color=0xffd27a){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color,fog:false,depthWrite:false,transparent:true,opacity:.5,blending:THREE.AdditiveBlending}));s.scale.set(size*.55,size*.55,1);s.position.copy(E(X,Y,y));scene.add(s);
+ const b=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xfff4d6,fog:false,depthWrite:false,transparent:true,opacity:.95,blending:THREE.AdditiveBlending}));b.scale.set(.55,.75,1);b.position.copy(s.position);scene.add(b);
+ GLOWS.push({s,b,k:size*.55,ph:Math.random()*9});return[s,b]}
 function gable(w,d,h,mat){const g=new THREE.BufferGeometry();const x=w/2+.4,z=d/2+.4;
  const v=[-x,0,-z, x,0,-z, x,h,0, -x,0,-z, x,h,0, -x,h,0,  x,0,z, -x,0,z, -x,h,0, x,0,z, -x,h,0, x,h,0,  -x,0,z,-x,0,-z,-x,h,0,  x,0,-z,x,0,z,x,h,0];
  const uv=[0,0,1,0,1,1, 0,0,1,1,0,1, 0,0,1,0,1,1, 0,0,1,1,0,1, 0,0,1,0,.5,1, 0,0,1,0,.5,1].map((t,i)=>i%2?t*h*.35:t*w*.35);
@@ -1575,7 +1578,8 @@ const flashTex=(()=>{const c=document.createElement('canvas');c.width=c.height=1
  g.globalCompositeOperation='lighter';g.fillStyle='rgba(255,255,255,.9)';for(let k=0;k<4;k++){g.save();g.translate(64,64);g.rotate(k*Math.PI/4);g.beginPath();g.moveTo(-64,0);g.lineTo(0,-5);g.lineTo(64,0);g.lineTo(0,5);g.fill();g.restore()}return new THREE.CanvasTexture(c)})();
 const FL=[];for(let i=0;i<6;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:flashTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,color:0xffffff}));s.visible=false;s.renderOrder=7;scene.add(s);FL.push({s,t:1,L:.12,sz:1})}
 function flash(pos,sz,col,L=.12){const f=FL.find(q=>q.t>=q.L)||FL[0];f.t=0;f.L=L;f.sz=sz;f.s.position.copy(pos);f.s.material.color.setHex(col);f.s.visible=true;f.s.material.rotation=Math.random()*3}
-function stepFlash(dt){for(const f of FL){if(f.t>=f.L){f.s.visible=false;continue}f.t+=dt;const u=Math.min(1,f.t/f.L);f.s.scale.setScalar(f.sz*(.7+.6*u));f.s.material.opacity=.85*(1-u*u)}}
+let glowT=0;function stepGlow(dt){glowT+=dt;for(const g of GLOWS){if(!g.s.visible)continue;const f=.92+.05*Math.sin(glowT*7.3+g.ph)+.03*Math.sin(glowT*17+g.ph*2);g.s.scale.set(g.k*f,g.k*f,1);g.b.scale.set(.55*f,.75*f,1)}}
+function stepFlash(dt){stepGlow(dt);for(const f of FL){if(f.t>=f.L){f.s.visible=false;continue}f.t+=dt;const u=Math.min(1,f.t/f.L);f.s.scale.setScalar(f.sz*(.7+.6*u));f.s.material.opacity=.85*(1-u*u)}}
 // 地面提示（敵人出招範圍）：扇形或長方形，預備期間由內往外填滿，出手瞬間變亮
 const telMat=()=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uF:{value:0},uA:{value:0}},polygonOffset:true,polygonOffsetFactor:-4,
  vertexShader:'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -3878,6 +3882,13 @@ window.__demo=Object.assign(window.__demo||{},{addInteract(id,X,Y,txt,r=2.6){con
 // 12-16 製作人：「跟 NPC 對話或互動，視角要拉到 NPC 身上，看著他（他也看著玩家）才有對話的感覺」「看潮位柱就應該把鏡頭帶過去看」。
 // 任務對話框開著（有「下一句／確認／選項」）時：開框那一刻記下最近的 NPC 或調查物件；主角轉身面向它，NPC 轉身看主角，
 // 鏡頭在 0.6 秒內移到主角肩後、看著 NPC 的臉（物件則看著物件），關框後 0.6 秒回到原本的跟隨鏡頭，NPC 轉回原本朝向。
+// 12-16 光束：細長的加法混色錐體，0.15 秒亮起、慢慢淡掉
+const BEAMS=[];function beam(X,Y,y,dir,L=1){const len=38,g=new THREE.ConeGeometry(2.6,len,20,1,true);g.translate(0,-len/2,0);g.rotateX(-Math.PI/2);
+ const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffe7b0,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
+ m.position.copy(E(X,Y,y));m.rotation.y=Math.PI-dir;scene.add(m);BEAMS.push({m,t:0,L})}
+function stepBeams(dt){for(let i=BEAMS.length-1;i>=0;i--){const b=BEAMS[i];b.t+=dt;const u=b.t/b.L;b.m.material.opacity=u<.12?u/.12*.35:.35*Math.max(0,1-(u-.12)/.88);if(u>=1){scene.remove(b.m);b.m.geometry.dispose();b.m.material.dispose();BEAMS.splice(i,1)}}}
+// 12-16 鏡頭轉場：任務事件呼叫 cine(X,Y,高度,秒數)，鏡頭移到主角肩後看著目標，時間到再回來（和對話鏡頭共用 talkCam）
+const CINE={X:0,Y:0,z:0,t:0,dur:0};function cine(X,Y,z,dur){Object.assign(CINE,{X,Y,z,t:0,dur})}
 const TALKC={t:null,k:0,P:new THREE.Vector3(),L:new THREE.Vector3(),L0:new THREE.Vector3(),D:new THREE.Vector3()};
 function talkTarget(){
  if(npcNear){const n=NPCS.find(q=>q[0]===npcNear);if(!n)return null;let X=n[1],Y=n[2],w=null;for(const q of WALKERS)if(q.n===npcNear){X=q.X;Y=q.Y;w=q;break}
@@ -3885,7 +3896,10 @@ function talkTarget(){
   return {kind:'npc',X,Y,y:gridH(X,Y),h:1.5,m,w,rot0:m?m.g.rotation.y:0}}
  if(intNear)return {kind:'obj',X:intNear.X,Y:intNear.Y,y:walkTop(intNear.X,intNear.Y,999),h:1.1};
  return null}
-function talkCam(dt){
+function talkCam(dt){stepBeams(dt);
+ if(CINE.t<CINE.dur){CINE.t+=dt;const k=Math.min(1,CINE.t/.7,(CINE.dur-CINE.t)/.7),e=k*k*(3-2*k),dx=CINE.X-P.X,dy=CINE.Y-P.Y,dl=Math.hypot(dx,dy)||1,ux=dx/dl,uy=dy/dl;
+  const cx=P.X-ux*3.4+uy*1.1,cy=P.Y-uy*3.4-ux*1.1,cz=Math.max(P.y+2.4,gridH(CL(cx,0,1200),CL(cy,0,1100))+.6);
+  camera.getWorldDirection(TALKC.D);TALKC.L0.copy(camera.position).addScaledVector(TALKC.D,20);camera.position.lerp(E(cx,cy,cz),e);TALKC.L0.lerp(E(CINE.X,CINE.Y,CINE.z),e);camera.lookAt(TALKC.L0);return}
  const open=!!document.querySelector('.rcq-modal[open] :is(.rcq-go,.rcq-choice)');
  if(open&&!TALKC.t)TALKC.t=talkTarget()||{kind:'none'};
  if(!open&&TALKC.t&&TALKC.k<=0){if(TALKC.t.m)TALKC.t.m.g.rotation.y=TALKC.t.rot0;TALKC.t=null}
@@ -4416,8 +4430,8 @@ function qEvent(e){try{
  else if(e.type==='playEvent')qPlay(e)}catch(err){console.log('quest event fail',err.message)}}
 function qPlay(e){const id=e.id;
  if(id==='mailKnocks'){for(let k=0;k<3;k++)setTimeout(()=>sfx('hitL',.5),k*450)}
- else if(id==='signalFlash'){const g=walkTop(585,352,999);flash(E(585,352,g+6.5),3+e.count,0xffe7a0,.5);sfx('perfect',.6)}
- else if(id==='firstLightReply'){const g=walkTop(702,352,999);flash(E(702,352,g+9),9,0xffe2a0,1.2);toast('遠岸亮起了一盞燈。')}
+ else if(id==='signalFlash'){const g=walkTop(585,352,999);flash(E(585,352,g+6.5),2+e.count*.6,0xffe7a0,.45);beam(585,352,g+6.5,0,.9);sfx('perfect',.6);cine(585,352+40,g+8,1.6)}   /* 12-16 每次點亮：朝北打出一道光束，鏡頭跟著往北看 */
+ else if(id==='firstLightReply'){const g=walkTop(702,352,999);cine(702,352,g+9,4.2);setTimeout(()=>{flash(E(702,352,g+9),6,0xffe2a0,1.6);beam(702,352,g+9,Math.atan2(585-702,352-352),1.6)},900);toast('遠岸亮起了一盞燈。')}   /* 12-16 遠岸回光：鏡頭轉向遠岸 4 秒，等鏡頭到位才亮 */
  else if(id==='lynxImpact'){if(window.__act1)__act1.obsBroken(true);CB.shake=Math.max(CB.shake,.4);sfx('down',1);toast('有東西撞上了觀測台！')}
  else if(id==='gavinInjured')toast('蓋文被撞下觀測台，受了傷。')
  else if(id==='lynxFight'){QLYNX=true;window.__demo.lynx(true,592,343);toast('菁英「夜鉤猞」現身！');setTimeout(()=>toast('提示：地面出現預警時翻滾閃開；牠撲空後有破綻。魔力不夠時，技能組 B（`）有治療。'),2500)}   /* T36 建議：打菁英前提示閃避與治療 */
