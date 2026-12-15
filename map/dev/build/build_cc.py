@@ -1,0 +1,52 @@
+# 把創角頁的程式包成地圖能用的 cc/cc.js（window.CCEMBED(CCX, document)）
+# 12-15 移進儲存庫（原本在 /home/claude/work/cc/build_cc.py）：用法 python3 map/dev/build/build_cc.py [創角頁 index.html]
+#   地圖內創角：CCX 給真的面板元素時，創角頁的分頁、選項、縮圖、滑桿照原本的程式運作；沒給（繼續冒險、?go）就是假的 div，只建角色
+# 每一處修改都要求原文剛好出現一次，創角頁改版後對不上就停下來
+import subprocess,sys,pathlib
+SRC=sys.argv[1] if len(sys.argv)>1 else '/home/claude/map/ccpub_f2/index.html'
+OUT=pathlib.Path(__file__).resolve().parents[2]/'cc'/'cc.js'
+s=open(SRC,encoding='utf-8').read()
+a=s.index('<script>\n{')+9;b=s.rindex('</script>');sc=s[a:b]
+P=[
+ # 用地圖的繪圖器；角色放進一個不在場景裡的群組，再由地圖搬去當主角
+ ("const R3=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});R3.setPixelRatio(Math.min(devicePixelRatio,2));R3.outputEncoding=THREE.sRGBEncoding;R3.shadowMap.enabled=true;","const R3=CCX.R3;"),
+ ("const scene=new THREE.Scene();scene.background=new THREE.Color('#1d2c39');","const scene=new THREE.Group();"),
+ # 創角頁的燈、地板不放進地圖（燈會照到整張地圖）
+ ("scene.add(hemi)",""),("scene.add(key)",""),("scene.add(rim)",""),("scene.add(floor)",""),("scene.add(ring)",""),
+ # 外觀從地圖給的設定來，不讀／不寫創角頁的存檔
+ ("let S=Object.assign({},DEF);","let S=Object.assign({},DEF,CCX.look||{});"),
+ ("const save=()=>{try{localStorage.setItem('rc_cc3'","const save=()=>{if(CCX)return;try{localStorage.setItem('rc_cc3'"),
+ # 高級髮型 F1（30 MB）地圖放不下：先用精靈長直髮代替
+ ("[201,'冠編長髮',2]","[14,'冠編長髮',2]"),
+ # 素材路徑：五官圖合成一包、底模與髮型在 cc/
+ ("im.src=`f/${F.pre}${i+1}.png`","im.src=CCX.face[F.pre+(i+1)]||'data:,'"),
+ ("const loadGLB=f=>fetch(f).then(r=>{if(!r.ok)throw new Error(f);return r.json()}).then(j=>","const loadGLB=f=>CCX.json(f).then(j=>"),
+ ("loadGLB(`g/baseA_${sex}.json`)","loadGLB(`cc/base_${sex}.json`)"),
+ ("loadGLB(`h/h${id}.json`)","loadGLB(`cc/h/h${id}.json`)"),
+ ("F1.isF1(id)?'f1/h201_d.jpg':`h/h${id}_d.jpg`","CCX.det[id]||'data:,'"),
+ # 創角頁自己的動作檔不用（地圖用自己的動作）
+ ("if(!CLIPS[sex])CLIPS[sex]=await fetch(`c/baseA_${sex}.json`).then(r=>r.json());","CLIPS[sex]=CLIPS[sex]||{};"),
+ ("apply(true);acts[curAct].play();","apply(true);acts[curAct]&&acts[curAct].play();"),
+ # 不跟著視窗改大小、不跑自己的畫面迴圈
+ ("new ResizeObserver(resize).observe(document.getElementById('view'));",""),
+ ("(async()=>{try{await loadFace()",
+  "CCX.key=key;CCX.tick=dt=>{const C=M.cur;if(!C)return;C.head.scale.setScalar(C.headK||1);for(const h of C.hands)h.scale.setScalar(HAND);swayUpdate(C,dt)};"
+  "CCX.root=()=>M.cur&&M.cur.root;"
+  "CCX.code=()=>btoa(unescape(encodeURIComponent(JSON.stringify(clean()))));CCX.render=()=>render();"
+  "CCX.setCode=async code=>{const j=code?JSON.parse(decodeURIComponent(escape(atob(code.trim())))):{};const sex=S.sex;S=Object.assign({},DEF,j);fixFace();if(S.sex!==sex)await setSex(S.sex);else apply(true);return M.cur.root};"
+  "CCX.boot=(async()=>{try{await loadFace()"),
+ ("loop();window.done=1;window.__cc=","CCX.api="),
+ # 12-15 地圖內創角：切「全身／看臉」時通知地圖的鏡頭；髮型縮圖在 cc/hair/
+ ("function setView(v){view=v;","function setView(v){view=v;CCX.onView&&CCX.onView(v);"),
+ ('<img src="f/hair${id}.png"','<img src="cc/hair/hair${id}.png"'),
+ ("const loader=new THREE.GLTFLoader();","const loader=new THREE.GLTFLoader();if(window.MeshoptDecoder)loader.setMeshoptDecoder(MeshoptDecoder);"),
+ ("catch(e){document.getElementById('load').textContent='載入失敗：'+e.message;console.log(e.stack)}})();","catch(e){console.log('cc fail',e.stack);throw e}})();"),
+]
+for o,n in P:
+    c=sc.count(o)
+    if c!=1:sys.exit(f'anchor count {c}: {o[:70]}')
+    sc=sc.replace(o,n)
+# F1 外掛不載入：給一個「都不是 F1」的替身
+js="/* 創角頁程式（ccpub_f2）自動改寫給地圖用；原檔不動。build_cc.py 產生 */\nwindow.CCEMBED=function(CCX,document){const F1={isF1:()=>false};\n"+sc+"\n};\n"
+open(OUT,'w',encoding='utf-8').write(js)
+r=subprocess.run(['node','--check',str(OUT)],capture_output=True,text=True);print('check',r.returncode,r.stderr[:500]);print(len(js))
