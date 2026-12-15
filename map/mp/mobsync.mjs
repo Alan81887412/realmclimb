@@ -137,14 +137,18 @@ export function createMobSync(room, world) {
     this.focus = best
     return best
   }
+  // 最新事件對應最低位，另送 16 筆暴擊旗標，不改舊端依賴的 k 事件長度與判定。
+  let critMask = 0
   function event(kind, ...args) {
+    critMask = (critMask << 1) & 65535
     events.push([++eventNo, kind, ...args])
     if (events.length > 16) events.shift()
   }
-  function hit(d, grade, stag, push, dx, dy) {
+  function hit(d, grade, stag, push, dx, dy, crit) {
     this.mine += d
     if (!this.follow) this.book.set(me, this.mine)
     event('k', this.id, this.gen, d, grade, stag, round(push * dx), round(push * dy))
+    if (crit) critMask |= 1
     return this.follow
   }
   function parry() {
@@ -156,8 +160,10 @@ export function createMobSync(room, world) {
   function readEvents(a, list) {
     if (!Array.isArray(list)) return
     const first = a.last === null
+    const mask = valid(a.pr.crit68, 65535) ? a.pr.crit68 : 0
     if (first) a.last = 0
-    for (const e of list.slice(-16)) {
+    for (let i = Math.max(0, list.length - 16); i < list.length; i++) {
+      const e = list[i]
       if (!Array.isArray(e) || !valid(e[0], 1e12) || e[0] <= a.last) continue
       a.last = e[0]
       if (first) continue // 新加入時不要把整段歷史再播一遍
@@ -186,7 +192,7 @@ export function createMobSync(room, world) {
       )
         continue
       if (Math.hypot(P.X - m.X, P.Y - m.Y) < 100) {
-        fx.hit(m, e[4], e[5], a)
+        fx.hit(m, e[4], e[5], a, (mask >>> (list.length - 1 - i)) & 1)
         hits++
       }
       if (host === me && m.cb.st !== 'dead') {
@@ -467,6 +473,7 @@ export function createMobSync(room, world) {
       w44: host === me ? rows : null,
       d44: dmg,
       e44: events,
+      crit68: critMask,
     })
   }
   return {
