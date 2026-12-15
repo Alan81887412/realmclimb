@@ -3103,7 +3103,7 @@ function mmSize(big){mmBig=big;const w=big?480:424,h=big?440:424;if(mmc.width!==
 function drawMinimap(){
  if(mmBig){mx.setTransform(1,0,0,1,0,0);mx.drawImage(mmBase,0,0,480,440);const[px,py]=toMM(P.X,P.Y);
   mx.fillStyle='#8e2a1a';for(const m of MOBS){const[a,b]=toMM(m.X,m.Y);mx.fillRect(a-1,b-1,2,2)}
-  mmArrow(px,py,1);return}
+  if(qMX===qMX){const[a,b]=toMM(qMX,qMY);mmQuest(a,b,1)}mmArrow(px,py,1);return}
  const[px,py]=toMM(P.X,P.Y),k=212/(MMR*MS);   /* 480 座標 → 畫布（424 寬、顯示 212 px） */
  mx.setTransform(1,0,0,1,0,0);mx.fillStyle='#d9c393';mx.fillRect(0,0,424,424);
  mx.setTransform(k,0,0,k,212-px*k,212-py*k);mx.drawImage(mmBaseNL||mmBase,0,0,480,440);
@@ -3112,7 +3112,12 @@ function drawMinimap(){
  /* 地名：固定字級，只畫圓內的 */
  mx.font='700 24px "Noto Serif TC","Songti TC","PMingLiU",serif';mx.textAlign='center';mx.lineWidth=5;mx.strokeStyle='rgba(240,226,190,.92)';mx.fillStyle='#3b2614';
  for(const r of REG){const[a,b]=toMM(r.cx,r.cy),sx=212+(a-px)*k,sy=212+(b-py)*k,dx=sx-212,dy=sy-212;if(dx*dx+dy*dy>180*180)continue;const t=r.n.split('・')[0];mx.strokeText(t,sx,sy);mx.fillText(t,sx,sy)}
+ /* 任務目標：圓內畫在原位，圓外貼在圓邊、指向目標方向 */
+ if(qMX===qMX){const[a,b]=toMM(qMX,qMY);let sx=(a-px)*k,sy=(b-py)*k;const d=Math.hypot(sx,sy),R0=186;if(d>R0){sx*=R0/d;sy*=R0/d}mmQuest(212+sx,212+sy,2)}
  mmArrow(212,212,2.2)}
+/* 任務目標標記：黃銅圓牌＋「!」（s＝放大倍數） */
+function mmQuest(x0,y0,s){mx.save();mx.translate(x0,y0);mx.scale(s,s);mx.fillStyle='#c9a35a';mx.strokeStyle='#4a2d12';mx.lineWidth=1.4;mx.beginPath();mx.arc(0,0,6.5,0,7);mx.fill();mx.stroke();
+ mx.fillStyle='#7a2e12';mx.font='700 10px "Noto Serif TC",serif';mx.textAlign='center';mx.textBaseline='middle';mx.fillText('!',0,.5);mx.restore()}
 /* 主角箭頭與視野扇形（s＝放大倍數） */
 function mmArrow(x0,y0,s){mx.save();mx.translate(x0,y0);mx.rotate(cam.yaw);mx.fillStyle='rgba(255,246,214,.35)';mx.beginPath();mx.moveTo(0,0);mx.arc(0,0,40*s,-Math.PI/2-.5,-Math.PI/2+.5);mx.fill();mx.restore();
  mx.save();mx.translate(x0,y0);mx.rotate(P.head);mx.scale(s,s);mx.fillStyle='#b3401c';mx.strokeStyle='#3b2614';mx.lineWidth=1.3;mx.beginPath();mx.moveTo(0,-8);mx.lineTo(5,6);mx.lineTo(0,3.5);mx.lineTo(-5,6);mx.closePath();mx.fill();mx.stroke();mx.restore()}
