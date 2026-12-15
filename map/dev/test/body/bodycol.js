@@ -19,7 +19,7 @@
   const put=()=>{m.X=249;m.Y=385;m.head=0;m.hx=249;m.hy=385;P.X=250;P.Y=385};put();const alive=probe();
   m.cb.st='dead';m.cb.hp=0;m.cb.t=0;m.cb.vx=m.cb.vy=0;m.cb.noRespawn=1;put();const dead=probe();d.frame(60,1/30);put();const dead2=probe();
   let w=0;for(let i=0;i<40;i++){const x=P.X;d.tryMove(P.X+.15,P.Y);w+=P.X-x}
-  d.renderer.render=render;return {scn:'corpse',alive,dead,dead2,walk:+w.toFixed(2),ok:dead>0&&dead2>0&&w>5}}
+  d.renderer.render=render;return {scn:'corpse',alive,dead,dead2,walk:+w.toFixed(2),ok:dead>0&&dead2>0&&w>1}   /* 走出狼的圓（r+PR≈1.2 m）就算；再往外是地形與樹 */}
  // ---- 情境 ----
  for(const m of d.MOBS){if(m.sp==='lynx')m.hide=true}
  const sc=arg.scn;let H,mobs=[];
