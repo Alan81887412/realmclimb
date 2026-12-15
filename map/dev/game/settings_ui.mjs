@@ -1,6 +1,6 @@
 import { actions, input, keyName, valid } from './input.mjs'
 
-export function settingsUI({ quality, setQuality, refresh, clearDrag }) {
+export function settingsUI({ account, quality, setQuality, refresh, clearDrag }) {
   const sheet = document.createElement('link')
   sheet.rel = 'stylesheet'
   sheet.href = new URL('./settings.css', import.meta.url).href
@@ -12,6 +12,8 @@ export function settingsUI({ quality, setQuality, refresh, clearDrag }) {
  <header><div><small>登界　／　REALMCLIMB</small><h2 id="rcHeading">遊戲選單</h2></div><button id="rcBack">關閉</button></header>
  <section id="rcHome">
  <button id="rcResume" class="primary">繼續遊戲</button>
+ <button id="linkGoogle" hidden>綁定 Google（保留目前角色）</button>
+ <small id="accountMenu" role="status"></small>
  <button id="rcKeys">按鍵設定 <span>›</span></button>
  <div class="rcRow">畫質<div><button data-quality="low">低</button><button data-quality="mid">中</button><button data-quality="high">高</button></div></div>
  <label class="rcRow">音樂音量<input type="range" id="rcVolume" min="0" max="100"><output></output></label>
@@ -27,6 +29,7 @@ export function settingsUI({ quality, setQuality, refresh, clearDrag }) {
  <div id="rcCapture" hidden><article><strong></strong><p></p><div class="rcRow"><button id="rcCancel">取消</button><button id="rcClear">清除鍵位</button><button id="rcSwap" class="primary">交換</button></div></article></div>
  <div id="rcNotice" role="status"></div>`
   document.body.append(dialog)
+  account?.mount(dialog)
   const $ = (id) => dialog.querySelector('#rc' + id)
   const launcher = document.createElement('button')
   launcher.id = 'rcLauncher'

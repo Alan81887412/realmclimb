@@ -16,14 +16,20 @@ P=[
  # 外觀從地圖給的設定來，不讀／不寫創角頁的存檔
  ("let S=Object.assign({},DEF);","let S=Object.assign({},DEF,CCX.look||{});"),
  ("const save=()=>{try{localStorage.setItem('rc_cc3'","const save=()=>{if(CCX)return;try{localStorage.setItem('rc_cc3'"),
- # 高級髮型 F1（30 MB）地圖放不下：先用精靈長直髮代替
- ("[201,'冠編長髮',2]","[14,'冠編長髮',2]"),
+ # 12-15 高級髮型 F1（冠編長髮 h201）遊戲版：原本創角頁近看用 105 萬面 l0（模型＋貼圖約 30 MB），地圖改用同一套骨頭擺動的 l2（6.9 萬面，meshopt 壓縮）＋2048² 明暗圖，全部約 3 MB；不再用精靈長直髮代替
+ ("F1.load(loader,'f1/h201_l0.json')","F1.load(loader,'cc/f1/h201_l2.json')"),
+ ("F1.load(loader,'f1/h201_l2.json')","F1.load(loader,'cc/f1/h201_l2.json')"),
+ # 頭皮遮罩 h201_scalp.json 原本就沒有（創角頁也是 404 後當 null）：地圖直接當沒有，不發請求
+ ("fetch('f1/h201_scalp.json')","Promise.resolve({ok:false})"),
+ # 髮型載入失敗：清掉快取的失敗結果，再點一次可以重試（Astra 審查 #106）
+ ("const src=await hairCache[id];","let src;try{src=await hairCache[id]}catch(e){delete hairCache[id];if(C.hairId===id)C.hairId=null;toast('髮型載入失敗，請再點一次');throw e}"),
+ ("fetch('f1/f1_eartuck.json')","fetch('cc/f1/f1_eartuck.json')"),
  # 素材路徑：五官圖合成一包、底模與髮型在 cc/
  ("im.src=`f/${F.pre}${i+1}.png`","im.src=CCX.face[F.pre+(i+1)]||'data:,'"),
  ("const loadGLB=f=>fetch(f).then(r=>{if(!r.ok)throw new Error(f);return r.json()}).then(j=>","const loadGLB=f=>CCX.json(f).then(j=>"),
  ("loadGLB(`g/baseA_${sex}.json`)","loadGLB(`cc/base_${sex}.json`)"),
  ("loadGLB(`h/h${id}.json`)","loadGLB(`cc/h/h${id}.json`)"),
- ("F1.isF1(id)?'f1/h201_d.jpg':`h/h${id}_d.jpg`","CCX.det[id]||'data:,'"),
+ ("F1.isF1(id)?'f1/h201_d.jpg':`h/h${id}_d.jpg`","F1.isF1(id)?'cc/f1/h201_d.jpg':(CCX.det[id]||'data:,')"),
  # 創角頁自己的動作檔不用（地圖用自己的動作）
  ("if(!CLIPS[sex])CLIPS[sex]=await fetch(`c/baseA_${sex}.json`).then(r=>r.json());","CLIPS[sex]=CLIPS[sex]||{};"),
  ("apply(true);acts[curAct].play();","apply(true);acts[curAct]&&acts[curAct].play();"),
@@ -51,7 +57,7 @@ for o,n in P:
     c=sc.count(o)
     if c!=1:sys.exit(f'anchor count {c}: {o[:70]}')
     sc=sc.replace(o,n)
-# F1 外掛不載入：給一個「都不是 F1」的替身
-js="/* 創角頁程式（ccpub_f2）自動改寫給地圖用；原檔不動。build_cc.py 產生 */\nwindow.CCEMBED=function(CCX,document){const F1={isF1:()=>false};\n"+sc+"\n};\n"
+# F1 外掛（cc/f1/f1sway.js，地圖在 cc.js 之前載入）有就用；沒載到才給「都不是 F1」的替身
+js="/* 創角頁程式（ccpub_f2）自動改寫給地圖用；原檔不動。build_cc.py 產生 */\nwindow.CCEMBED=function(CCX,document){const F1=window.F1||{isF1:()=>false};\n"+sc+"\n};\n"
 open(OUT,'w',encoding='utf-8').write(js)
 r=subprocess.run(['node','--check',str(OUT)],capture_output=True,text=True);print('check',r.returncode,r.stderr[:500]);print(len(js))

@@ -16,12 +16,19 @@ export const configured = () => isFake() || !!(SB.url && sbKey());
 export function sbError(code, message, extra) { const e = new Error(message || code); e.code = code; if (extra) Object.assign(e, extra); return e; }
 export const withTimeout = (p, ms, what) => new Promise((res, rej) => { const t = setTimeout(() => rej(sbError('timeout', (what || 'request') + ' timeout')), Math.max(1, ms)); Promise.resolve(p).then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); });
 
+/* 地圖在建立單例前選用 PKCE。舊版不呼叫，維持 SDK 原本的登入流程。 */
+let mapPKCE = false;
+export function enableMapPKCE() {
+  if (!mapPKCE && clientP) throw sbError('already_started', '請重新載入地圖');
+  mapPKCE = true;
+}
+
 async function make() {
   const f = fakeUrl();
   if (f !== null) { const m = await import('../../test/fake-supabase/client.js'); return await m.createFakeClient(f); }
   if (!SB.url || !sbKey()) throw sbError('not_configured', 'Supabase 沒有設定');
   const { createClient } = await import('./vendor/supabase.js');
-  return createClient(SB.url, sbKey(), { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: SESSION_KEY } });
+  return createClient(SB.url, sbKey(), { auth: { ...(mapPKCE ? { flowType: 'pkce' } : {}), persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: SESSION_KEY } });
 }
 export function getClient() {
   if (client) return Promise.resolve(client);
@@ -64,4 +71,4 @@ export async function refreshSession() {
 
 /* 測試用 */
 export function __setClient(c) { client = c; clientP = Promise.resolve(c); sessP = null; curUid = null; wired = true; }
-export function __reset() { client = null; clientP = null; sessP = null; curUid = null; wired = false; }
+export function __reset() { mapPKCE = false; client = null; clientP = null; sessP = null; curUid = null; wired = false; }

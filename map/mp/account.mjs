@@ -1,0 +1,222 @@
+// 地圖限定。登入完成並選好角色之後，才讓地圖讀 rc_grow、讓多人模組啟動。
+import { enableMapPKCE, getClient, ensureSession, withTimeout } from '../../js/sb/client.js'
+
+const FLOW = 'realm.map.oauth'
+const OWNER = 'realm.map.owner'
+const SWITCH = 'realm.map.switch'
+const BACKUP = 'realm.map.local.'
+const syncKeys = ['mp_uid','mp_pos','mp_post','mp_saveT','mp_sv','mp_svc','mp_svh','mp_svt','mp_yield']
+const ownKey = k => k.startsWith('rc_') || syncKeys.includes(k)
+const conflict = e => /identity_already_exists|identity_already_linked|email_exists|already (?:exists|linked|registered)/i.test([e?.code,e?.message].join(' '))
+const data = r => { if (r?.error) throw r.error; return r.data }
+const wait = p => withTimeout(p, 15000, '登入')
+const google = u => u?.identities?.find(i => i.provider === 'google')
+const linked = u => !!google(u) || u?.app_metadata?.providers?.includes('google')
+
+export function accountLabel(user) {
+  if (!linked(user)) return ''
+  const profile = google(user)?.identity_data || user.user_metadata || {}
+  const name = String(profile.full_name || profile.name || '').slice(0, 40)
+  const email = String(profile.email || user.email || '')
+  const [local, domain] = email.split('@')
+  return ['已綁定 Google', name, domain && local ? local.slice(0,1)+'•••@'+domain : ''].filter(Boolean).join(' · ')
+}
+
+// 授權碼只交給發起此流程的分頁。保留畫質等地圖參數，錯誤說明不直接顯示。
+export function callback(url) {
+  const u = new URL(url), q = u.searchParams, h = new URLSearchParams(u.hash.slice(1))
+  const field = k => q.get(k) || h.get(k)
+  const code = field('code')
+  const error = {code:field('error_code') || field('error'), message:field('error_description')}
+  const keys = ['code','error','error_code','error_description','error_uri','state','access_token','refresh_token','provider_token','provider_refresh_token','expires_in','expires_at','token_type','flow_id']
+  const returned = !!(code || error.code || error.message || field('access_token'))
+  if (returned) {
+    if (keys.some(k => h.has(k))) u.hash = ''
+    for (const k of keys) q.delete(k)
+  }
+  return {code,error,returned,url:u.href}
+}
+
+function localCopy(store) {
+  const copy = {}
+  for (let i=0;i<store.length;i++) {
+    const k = store.key(i)
+    if (ownKey(k)) copy[k] = store.getItem(k)
+  }
+  return copy
+}
+
+// 只在換 UID 時替換本機資料。備份在 rc_ 和 mp_ 之外，沒有登入憑證，也不會進入雲端快照。
+// 先保存備份與待切換標記，再清換資料；配額不足或中途關頁時，重開仍會先完成讀取。
+export function activate(store, uid, row) {
+  if (row != null && (typeof row !== 'object' || Array.isArray(row))) throw new Error('存檔格式錯誤')
+  const m = row?.map1
+  if (m != null && (![1,2].includes(m.v) || !m.ls || typeof m.ls !== 'object' || Array.isArray(m.ls)))
+    throw new Error('無法辨識的地圖存檔')
+  const old = store.getItem(OWNER) || store.getItem('mp_uid')
+  const prev = localCopy(store)
+  if (!store.getItem(SWITCH)) {
+    if (Object.keys(prev).length) store.setItem(BACKUP+(old || 'guest'), JSON.stringify(prev))
+    store.setItem(SWITCH, uid)
+  }
+  for (const k of Object.keys(prev)) store.removeItem(k)
+  if (m) {
+    for (const [k,v] of Object.entries(m.ls)) {
+      if (k.startsWith('rc_') && typeof v === 'string') store.setItem(k,v)
+    }
+    const pos = row.map1pos
+    const p = pos && (!pos.cid || pos.cid === m.cid) && +pos.t >= +m.t && (!m.sv || +pos.sv >= +m.sv) ? pos : m.pos
+    if (Number.isFinite(p?.X) && Number.isFinite(p?.Y)) {
+      store.setItem('mp_pos',JSON.stringify(p))
+      store.setItem('mp_post',String(p.t || m.t || 0))
+    }
+    store.setItem('mp_saveT',String(m.t || 0))
+    if (m.sv) store.setItem('mp_svt',String(m.t || 0))
+    if (m.sv) for (const k of ['mp_sv','mp_svc']) store.setItem(k,String(m.sv))
+  }
+  store.setItem(OWNER,uid)
+  store.removeItem(SWITCH)
+}
+
+// 新版儲存器先暫停，舊版地圖也停止離頁寫回。此時可能有另一個分頁剛切換帳號。
+function stopSync() {
+  window.RCMP?.saver?.pause('uid')
+  if (window.RCMP?.save_) window.RCMP.save_.ready = false
+}
+
+function choose(text) {
+  const dialog = document.getElementById('accountChoice')
+  dialog.querySelector('p').textContent = text
+  dialog.returnValue = ''
+  return new Promise(resolve => {
+    dialog.onclose = () => resolve(dialog.returnValue === 'switch')
+    dialog.showModal()
+  })
+}
+
+export async function startAccount() {
+  const $ = id => document.getElementById(id)
+  const title = $('accountStatus'), login = $('googleLogin')
+  const cb = callback(location.href)
+  if (cb.returned) history.replaceState(history.state,'',cb.url)
+  enableMapPKCE()
+  const client = await wait(getClient())
+  const auth = client.auth
+  const session = async () => data(await wait(auth.getSession())).session?.user
+  const flow = JSON.parse(sessionStorage.getItem(FLOW) || 'null')
+  sessionStorage.removeItem(FLOW)
+  let notice = '', busy = false, menu
+  const msg = t => { title.textContent = t; if (menu) menu.textContent = t }
+  const lock = yes => {
+    busy = yes
+    for (const id of ['googleLogin','bStart','bNew','linkGoogle']) if ($(id)) $(id).disabled = yes
+  }
+  async function collision() {
+    if (await choose('這個 Google 帳號已有另一個角色。改用該角色後，目前訪客角色會留在這台裝置，不再同步。')) {
+      await begin('login',true)
+    }
+  }
+  async function begin(kind, confirmed=false) {
+    if (busy) return
+    lock(true)
+    try {
+      const link = kind === 'link'
+      const user = await session()
+      if (link && (!user || (await ensureSession()).id !== user.id || localStorage.getItem(OWNER) !== user.id)) {
+        msg('訪客尚未連線，請稍後再試。')
+        lock(false)
+        return
+      }
+      if (!link && !confirmed && localStorage.getItem('rc_name') && !await choose('登入會切換到 Google 帳號的進度。若要保留目前角色並同步，請先繼續冒險，再從遊戲選單綁定。')) {
+        lock(false)
+        return
+      }
+      msg('正在前往 Google…')
+      if (link && !await wait(window.RCMP?.save?.())) {
+        msg('尚未存好訪客進度。請等連線與存檔完成後再綁定。')
+        lock(false)
+        return
+      }
+      if (link && (await session())?.id !== user.id) throw new Error('登入身分已變更')
+      const request = {provider:'google',options:{redirectTo:cb.url,skipBrowserRedirect:true}}
+      sessionStorage.setItem(FLOW,JSON.stringify({kind,uid:user?.id || '',at:Date.now()}))
+      const result = data(await wait(link ? auth.linkIdentity(request) : auth.signInWithOAuth(request)))
+      if (!result?.url) throw new Error('無法開始登入')
+      location.assign(result.url)
+    } catch (err) {
+      sessionStorage.removeItem(FLOW)
+      lock(false)
+      msg('未完成登入。請確認連線及 Google 測試資格後重試。')
+      if (kind === 'link' && conflict(err)) await collision()
+    }
+  }
+
+  // 回跳時尚未呼叫 ensureSession，避免另建匿名帳號或沿用舊 uid 快取。
+  if (cb.returned) {
+    if (!flow || Date.now()-flow.at > 30*60*1000) notice = '登入連結已過期，請重新登入。'
+    else {
+      try {
+        if (cb.error.code || cb.error.message || !cb.code) throw cb.error
+        const result = data(await wait(auth.exchangeCodeForSession(cb.code)))
+        if (!result?.session?.user?.id) throw new Error('登入未完成')
+        notice = flow.kind === 'link' ? '綁定完成，已保留目前角色。' : 'Google 登入成功。'
+      } catch (e) {
+        notice = '未完成 Google 登入，請確認所用帳號已加入測試名單。'
+        if (flow.kind === 'link' && conflict(e)) {
+          await collision()
+          if (busy) return new Promise(()=>{})
+          notice = '已取消切換，保留訪客角色。'
+        }
+      }
+    }
+  }
+  const user = await session()
+  const owner = localStorage.getItem(OWNER) || localStorage.getItem('mp_uid')
+  // 換碼後才建立共用模組的身分快取，存檔器與對戰連線都從同一個 client 取 UID。
+  if (user && (await wait(ensureSession())).id !== user.id) throw new Error('登入身分已變更')
+  if (cb.returned && flow?.kind === 'link' && user?.id !== flow.uid) throw new Error('綁定身分不符')
+  if (user && (localStorage.getItem(SWITCH) || (owner && owner !== user.id) || (!owner && linked(user)))) {
+    msg('正在讀取帳號進度…')
+    const row = data(await wait(client.rpc('player_get',{})))
+    if ((await session())?.id !== user.id) throw new Error('登入身分已變更')
+    activate(localStorage,user.id,row)
+    sessionStorage.removeItem('mp_reload')
+  } else if (user) localStorage.setItem(OWNER,user.id)
+  if (!user && (owner || localStorage.getItem(SWITCH))) {
+    login.hidden = false
+    login.onclick = () => begin('login',true)
+    msg('登入已失效，請重新登入。尚未同步本機資料。')
+    return new Promise(()=>{})
+  }
+  const label = accountLabel(user)
+  login.hidden = !!label
+  login.onclick = () => begin('login')
+  msg([notice,label].filter(Boolean).join('　') || 'Google 登入限測試名單內的帳號。')
+  let active = user?.id
+  // 從瀏覽器的上一頁快取回來時，舊遊戲記憶體可能仍是訪客角色。
+  window.addEventListener('pageshow', e => {
+    if (e.persisted) {
+      stopSync()
+      location.reload()
+    }
+  })
+  auth.onAuthStateChange((event,s) => {
+    if (event === 'SIGNED_OUT' || (s?.user && s.user.id !== active && (active || linked(s.user)))) {
+      stopSync()
+      location.reload()
+    } else if (!active && s?.user) {
+      active = s.user.id
+      localStorage.setItem(OWNER,active)
+    }
+  })
+  return {
+    linked: !!label,
+    mount(dialog) {
+      const button = dialog.querySelector('#linkGoogle')
+      menu = dialog.querySelector('#accountMenu')
+      menu.textContent = label || '訪客進度跟隨此瀏覽器。'
+      button.hidden = !!label
+      button.onclick = () => begin('link')
+    }
+  }
+}

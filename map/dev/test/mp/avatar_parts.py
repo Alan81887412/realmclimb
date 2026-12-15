@@ -22,9 +22,12 @@ for n, token in {
     211: "const al=",
     222: "scalpWeights",
     307: "function hairDepth",
+    323: "function hairDet",
     358: "async function setHair",
+    424: "function earAux",
     433: "function defNormals",
     440: "function deform",
+    442: "D.tuckSrc",
     470: "computeBoundingSphere",
 }.items():
     if token not in take(n):
@@ -78,16 +81,24 @@ function paint(C){const F=C.face,H=C.H,r=H.r;
 s += take(220, 290).replace(
     "window.__scT=TT.map((t,i)=>i?Math.round(t-TT[i-1]):NC);", ""
 ) + take(307, 357).replace("(isPrem()||VIVALL)?1:0", "h.userData.vivid?1:0")
-# 胸臀滑桿在創角包已停用。只需臉部形變和重算法線。
-s += (
-    take(433, 438)
-    + take(440)
-    + "const TW=null;\n"
-    + take(443)
-    + take(447, 454)
-    + take(466, 470)
+# 失敗的圖不能留在快取裡，否則遠端重試仍會一直得到空貼圖。
+s = s.replace(
+    "()=>ok(null)));return detCache[id]",
+    "()=>{delete detCache[id];ok(null)}));return detCache[id]",
 )
-s += """return {DEF,prepare,loadFace,loadGLB,paint,deform,hairDet,scalpWeights,hairStrand,hairDepth,
+# 保留收耳和臉部形變，捨去本機編輯器的貼圖操作和已停用的胸臀滑桿。
+s += (
+    take(424, 429)
+    .replace(";window.__earHide=ax.hide.length", "")
+    .replace(";window.__earHide=0", "")
+    + "}\n"
+    + take(433, 438)
+    + take(440)
+    + take(442, 443)
+    + take(447, 454)
+    + take(465, 470)
+)
+s += """return {DEF,SS,loader,earAux,prepare,loadFace,loadGLB,paint,deform,hairDet,scalpWeights,hairStrand,hairDepth,
  gradCoord,hairTint,hairShade,HRF,HNS,HEADK,RF,
  select(look){S=look;fixFace();return hairE(S.hair)[0]},
  vivid:()=>isPrem()||VIVALL,skin:()=>hexRGB(SKIN[S.skin])}

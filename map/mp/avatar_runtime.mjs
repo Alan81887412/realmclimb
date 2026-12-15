@@ -128,10 +128,63 @@ export async function createAvatarRuntime(H, withTimeout) {
   input.face = null
   const bodies = new Map(),
     styles = new Map()
+  // 收耳索引與法線遮罩只屬於 201，不能寫回其他髮型共用的女底模。
+  async function crownFor(b) {
+    const f = window.F1
+    const [gl, tk, det] = await Promise.all([
+      f.load(p.loader, 'cc/f1/h201_l2.json'),
+      json('cc/f1/f1_eartuck.json'),
+      p.hairDet(f.ID),
+    ])
+    if (!det) throw Error('冠編長髮明暗圖載入失敗')
+    const src = f.mesh(gl),
+      g = src.geometry
+    f.prepGeo(g)
+    const earTuck = new Map()
+    earTuck.aux = { hide: tk.hide, n: new Map() }
+    tk.idx.forEach((v, i) => {
+      earTuck.set(v, tk.d.slice(3 * i, 3 * i + 3))
+      if (tk.n) earTuck.aux.n.set(v, [...tk.n.slice(3 * i, 3 * i + 3), tk.w?.[i] ?? 1])
+    })
+    const defData = { ...b.defData },
+      geometry = new T.BufferGeometry().setIndex(b.sk.geometry.index)
+    p.earAux({ sk: { geometry }, defData, earTuck })
+    const material = new T.MeshStandardMaterial({
+      roughness: p.HRF,
+      normalMap: src.material.normalMap,
+      normalScale: src.material.normalScale.clone().multiplyScalar(p.HNS),
+      side: T.DoubleSide,
+    })
+    return {
+      g,
+      material,
+      det,
+      sway: src.userData.sway,
+      earTuck,
+      defData,
+      index: geometry.index,
+      positions: [g.attributes.position],
+      dep: g.userData.dep,
+      gt: p.gradCoord(b, g),
+      weights: p.scalpWeights(b, g),
+    }
+  }
+
   async function styleFor(b, id) {
     if (!id) return null
     const key = b.root.uuid + ':' + id
     if (styles.has(key)) return styles.get(key)
+    if (window.F1.isF1(id)) {
+      // 多人同時換髮只解碼一次，失敗時允許下一次重試。
+      const pending = withTimeout(crownFor(b), 30000, '冠編長髮')
+      styles.set(key, pending)
+      try {
+        return await pending
+      } catch (e) {
+        styles.delete(key)
+        throw e
+      }
+    }
     const gl = await withTimeout(p.loadGLB('cc/h/h' + id + '.json'), 30000, '髮型 ' + id)
     let src
     gl.scene.traverse((o) => {
@@ -152,17 +205,34 @@ export async function createAvatarRuntime(H, withTimeout) {
     styles.set(key, style)
     return style
   }
-  function hairFor(b, a) {
+  function hairFor(b, a, c) {
     if (!a) return null
     const h = new T.Mesh(
       instanceGeometry(T, a.g, false),
-      new T.MeshStandardMaterial({
-        roughness: p.HRF,
-        normalMap: a.normal,
-        normalScale: a.scale,
-        side: T.DoubleSide,
-      }),
+      // r128 以材質實例決定是否上傳 uniform。共用材質原型、貼圖與程式，每人單獨綁髮束矩陣。
+      a.material
+        ? a.material.clone()
+        : new T.MeshStandardMaterial({
+            roughness: p.HRF,
+            normalMap: a.normal,
+            normalScale: a.scale,
+            side: T.DoubleSide,
+          }),
     )
+    if (a.sway) {
+      // 只快取四種臉型的位置，第二個相同臉型不再複製頂點。
+      const face = c.look.face,
+        g = h.geometry
+      if (Number.isInteger(face) && face >= 1 && face <= 3) {
+        if (!a.positions[face]) {
+          g.userData = { ...a.g.userData }
+          g.setAttribute('position', a.positions[0].clone())
+          window.F1.faceFollow(b, g, face, p.SS)
+          a.positions[face] = g.attributes.position
+        }
+        g.setAttribute('position', a.positions[face])
+      }
+    }
     Object.assign(h.userData, { dep: a.dep, gt: a.gt, det: a.det, vivid: p.vivid() })
     p.hairTint(h)
     h.material.onBeforeCompile = (sh) => p.hairShade(sh, h)
@@ -179,6 +249,12 @@ export async function createAvatarRuntime(H, withTimeout) {
     }
     h.matrixAutoUpdate = false
     h.matrix.multiplyMatrices(b.headBind, b.bindMW)
+    if (a.sway) {
+      h.geometry.userData.base = a.g.userData.base
+      h.updateMatrixWorld(true)
+      window.F1.init(c, h, a.sway, p.hairShade)
+      h.material.customProgramCacheKey = () => 'mpCrown201'
+    }
     return h
   }
   function resize(c, size) {
@@ -218,11 +294,14 @@ export async function createAvatarRuntime(H, withTimeout) {
     const face = { value: null },
       gain = new T.Vector3().fromArray(p.skin().map((v, i) => v / b.face.ref[i]))
     sk.material.onBeforeCompile = (sh) => bodyShader(sh, gain, face)
-    p.deform({ ...b, sk })
-    const hairObj = hairFor(b, style)
+    if (style?.index) sk.geometry.setIndex(style.index)
+    p.deform({ ...b, sk, defData: style?.defData ?? b.defData, earTuck: style?.earTuck })
+    const c = { base: b, look, style, sk, root, face }
+    const hairObj = hairFor(b, style, c)
+    c.hairObj = hairObj
     if (hairObj) head.add(hairObj)
     H.ccSRGB(root)
-    const c = { base: b, look, style, sk, root, hairObj, face, api: { C: { hairObj } } }
+    c.api = { C: { hairObj } }
     resize(c, size)
     return c
   }
