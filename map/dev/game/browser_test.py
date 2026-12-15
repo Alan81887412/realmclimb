@@ -12,7 +12,7 @@ from smoke import scripts, ROOT, Local
 
 
 def check(p, url, dev=False):
-    p.goto(url + ("&dev" if dev else ""), wait_until="domcontentloaded")
+    p.goto(url + "&mp=0" + ("&dev" if dev else ""), wait_until="domcontentloaded")
     p.wait_for_function(
         """()=>{const d=window.__dbg;if(!d?.manual)return false;d.manual(true);return !document.getElementById('load')&&!!d.heroActs?.Idle}""",
         timeout=120000,
@@ -25,9 +25,9 @@ def check(p, url, dev=False):
     click = p.click
     print("地圖就緒", dev, flush=True)
     key("t")
-    assert get("document.querySelector('#bSw').classList.contains('on')") == dev
+    assert not get("document.querySelector('#bSw').classList.contains('on')")
     if dev:
-        assert get("pad.label('skill1')==='Q'")
+        assert get("pad.label('skill1')==='J'")
         key("3")
         assert get("document.querySelector('#tide .on').dataset.t==='high'&&!d.CB.cast")
         key("Escape")
@@ -35,13 +35,42 @@ def check(p, url, dev=False):
         click("#rcDefaults")
         assert get("pad.label('skill1')==='1'")
         return
+    p.wait_for_function('!!window.__quest && !!window.__inv')
     p.mouse.move(420, 290)
     p.mouse.down()
     p.mouse.move(460, 290)
     p.mouse.up()
     assert get("!d.CB.atk&&!d.CB.charge")
-    key("j")
-    key("e")
+    p.wait_for_function('!!document.pointerLockElement',timeout=6000)
+    yaw = get('d.cam.yaw')
+    p.mouse.move(510, 315)
+    assert get('d.cam.yaw') != yaw
+    def panel(k, condition):
+        key(k)
+        p.wait_for_function('!document.pointerLockElement && (' + condition + ')', timeout=4000)
+        p.wait_for_timeout(180)  # 面板會忽略 150 毫秒內的重複切換
+        key(k)
+        p.wait_for_function('!!document.pointerLockElement && !(' + condition + ')', timeout=4000)
+
+    panel('Alt+s', '!chPanel.hidden')
+    assert get("d.P.onG && d.P.vy === 0 && !events.includes('jump') && !pad.isDown('back')")
+    p.keyboard.down('s')
+    assert get("pad.isDown('back')")
+    p.keyboard.up('s')
+    # 兩個面板共用容器，須驗證內容，並在互切期間保持游標可見。
+    for k, mode in [('e','equip'), ('i','bag'), ('e','equip'), ('e',''), ('i','bag'), ('i','')]:
+        p.wait_for_timeout(180)
+        key(k)
+        p.wait_for_function('m => __inv.SHOP.mode() === m && !!document.pointerLockElement === !m', arg=mode, timeout=4000)
+    panel('m', 'mmc.width > 424')
+    print('E、I 開關互切與 M 通過')
+    panel('k', 'rcSettings.open')
+    panel('q', 'window.__questUI.busy')
+    key('v')
+    assert get('__mpHost.camera.near < .1 && d.CB.sword.visible')
+    key('v')
+    assert get('__mpHost.camera.near === .2')
+    key("f")
     key("8")
     assert get("d.CB.cast?.id==='reap'")
     get("d.CB.cast=null;d.CB.gcd=0")
@@ -49,9 +78,7 @@ def check(p, url, dev=False):
     assert get("d.CB.cast?.id==='judge'")
     get("d.CB.cast=null;d.CB.gcd=0")
     assert get("events.join()==='journal,interact,skill8'")
-    key("m")
-    assert get("document.querySelector('#mm').classList.contains('big')")
-    key("m")
+    panel('m', "document.querySelector('#mm').classList.contains('big')")
     p.keyboard.down("w")
     p.keyboard.down("Control")
     p.keyboard.up("w")
@@ -66,26 +93,29 @@ def check(p, url, dev=False):
     click("[data-quality=low]")
     p.locator("#rcVolume").fill("28")
     assert get("document.querySelector('#bgmA').volume===.28")
+    p.locator('#rcSensitivity').fill('150')
+    p.locator('#rcInvert').check()
+    assert get("localStorage.rc_mouse_sensitivity==='1.5'&&localStorage.rc_mouse_invert==='1'")
     click("#rcKeys")
 
     def assign(id, slot):
         click(f'[data-action="{id}"][data-slot="{slot}"]')
 
     assign("skill1", 0)
-    key("q")
+    key("j")
     assert get(
-        "pad.label('skill1')==='Q'&&document.querySelector('#skBar .sk b').textContent==='Q'"
+        "pad.label('skill1')==='J'&&document.querySelector('#skBar .sk b').textContent==='J'"
     )
     assign("skill8", 1)
-    key("q")
+    key("j")
     p.wait_for_selector("#rcSwap:visible")
     click("#rcCancel")
     assign("skill2", 0)
-    key("q")
+    key("j")
     click("#rcSwap")
-    assert get("pad.label('skill2')==='Q'&&pad.label('skill1')==='2'")
+    assert get("pad.label('skill2')==='J'&&pad.label('skill1')==='2'")
     assign("skill1", 0)
-    key("q")
+    key("j")
     click("#rcSwap")
     assign("journal", 1)
     p.locator("#rcCapture strong").click(button="middle")
@@ -93,21 +123,24 @@ def check(p, url, dev=False):
     assert get("pad.action('Mouse1')==='journal'")
     click("#rcDone")
     click("#rcResume")
+    p.wait_for_function('!!document.pointerLockElement',timeout=6000)
     p.mouse.move(430, 290)
     p.mouse.click(430, 290, button="middle")
     assert get("events.at(-1)==='journal'")
+    key('Escape')
+    p.wait_for_function('!!document.pointerLockElement',timeout=6000)
     key("Backquote")
     assert get(
-        "d.CB.skPage===1&&document.querySelector('#skBar .sk b').textContent==='Q'"
+        "d.CB.skPage===1&&document.querySelector('#skBar .sk b').textContent==='J'"
     )
     key("Backquote")
     get(
         "document.body.insertAdjacentHTML('beforeend','<input id=writing>');writing.focus()"
     )
-    key("q")
+    key("j")
     key("Space")
     key("j")
-    assert get("writing.value==='q j'&&!d.CB.cast&&!d.CB.dodge&&events.length===4")
+    assert get("writing.value==='j j'&&!d.CB.cast&&!d.CB.dodge&&events.length===4")
     get("writing.remove()")
     p.mouse.down(button="right")
     assert get("d.CB.guardHeld")
@@ -132,8 +165,53 @@ def check(p, url, dev=False):
     p.mouse.up()
     assert get("d.CB.charge.held===false")
     get("d.CB.charge=null")
-    key("q")
+    key("j")
     assert get("d.CB.cast?.id==='cleave'")
+    # 用本機測試角色取得配點與藥水，實際以鍵鼠操作。
+    get("d.CB.cast=null;d.CB.gcd=0;__grow.exp(__grow.get().need,'test')")
+    key("Alt+s")
+    p.wait_for_function('!chPanel.hidden && !document.pointerLockElement')
+    click('#chPanel [data-k="str"][data-d="1"]')
+    p.wait_for_timeout(180)
+    key("Escape")
+    assert get("!!chPanel.querySelector('[data-giveup]') && !document.pointerLockElement && RC_MODAL")
+    key("Escape")
+    assert get("!chPanel.querySelector('[data-giveup]') && !chPanel.hidden && !document.pointerLockElement")
+    p.wait_for_timeout(180)
+    key("Alt+s")
+    assert get("!!chPanel.querySelector('[data-giveup]') && !document.pointerLockElement")
+    click("#chPanel [data-giveup]")
+    p.wait_for_function('chPanel.hidden && !!document.pointerLockElement && !window.RC_MODAL')
+    # 沿用舊習慣的玩家可以將 C 設為能力值副鍵。裝備標籤也須跟著改鍵。
+    get("pad.bind('char',1,'KeyC');pad.bind('equip',0,'KeyH')")
+    p.wait_for_timeout(180)
+    panel('c', '!chPanel.hidden')
+    key('h')
+    p.wait_for_function("__inv.SHOP.mode()==='equip' && !document.pointerLockElement")
+    assert get("rcPanel.innerText.includes('按 H')")
+    p.wait_for_timeout(180)
+    key('h')
+    p.wait_for_function('!!document.pointerLockElement && rcPanel.hidden')
+    print("Alt+S 配點、放棄確認、返回、游標、副鍵 C 與裝備改鍵通過")
+    get("d.renderer.render=()=>{};d.teleport(584,226);d.frame(3)")
+    key("f")
+    p.wait_for_function("window.RC_MODAL && !document.pointerLockElement",timeout=5000)
+    key("Escape")
+    p.wait_for_function("!window.RC_MODAL && !!document.pointerLockElement",timeout=5000)
+    get("__inv.INV.gain(0,[['potion',1]]);d.CB.hp=25")
+    count=get("__inv.INV.count('potion')")
+    key("r")
+    get("d.frame(100)")
+    assert get("__inv.INV.count('potion')") == count-1 and get("d.CB.hp>25")
+    p.keyboard.down("g")
+    assert get("d.CB.charge?.held")
+    p.keyboard.up("g")
+    get("d.CB.charge=null;d.teleport(250,385);d.cbSpawnWolves(3);d.frame(3)")
+    key("Tab")
+    assert get("!!(window.oldTarget=d.CB.lock)")
+    key("t")
+    assert get("!!d.CB.lock && d.CB.lock!==oldTarget")
+    print("F 對話、R 喝藥、G 重擊、Tab 鎖定與 T 換目標通過")
     print("改鍵、交換、滑鼠、跳躍、閃避、蓄力、技能與輸入框通過", flush=True)
 
 
@@ -144,7 +222,7 @@ with ThreadingHTTPServer(
     b = pw.chromium.launch(
         executable_path=which("chromium"), args=["--enable-unsafe-swiftshader"]
     )
-    p = b.new_page()
+    p = b.new_page(viewport={"width": 1366, "height": 768})
     errors = []
     p.on("pageerror", lambda e: errors.append(e.stack))
     for src, path in scripts().items():

@@ -204,7 +204,7 @@ body #mm:not(.big) #mmT {
 #mm.big canvas {
   border-radius: 3px;
   /* 12-15 晚：手繪大地圖 1200×1100，依視窗縮放、保持比例 */
-  width: min(1000px, 92vw, calc(86vh * 1200 / 1100)) !important;
+  width: min(1100px, 94vw, calc(90vh * 1200 / 1100)) !important;
   height: auto !important;
 }
 /* 左下按鍵說明：試玩版不常駐（Esc 選單有操作說明），測試版 ?dev 照舊 */
@@ -425,3 +425,219 @@ body #rcPanel .cell u {
 body, body *:not(canvas) {
   font-family: var(--pm-font) !important;
 }
+
+/* ===== 12-15 晚 製作人回饋：下方三條、能力值面板太小 ===== */
+/* 下方生命／體力／魔力／經驗條：加粗加寬，每條左邊名稱、中間數字。高度隨視窗高變（768 高約 19／16／12 px，1080 高 26／22／16 px）。
+   技能列、傳送施放條跟著往上移，用同一組變數算，不會疊到。 */
+:root {
+  --hb-hp: clamp(18px, 2.5vh, 26px);
+  --hb-bar: clamp(15px, 2.1vh, 22px);
+  --hb-xp: clamp(13px, 1.7vh, 17px);
+  --hb-gap: 4px;
+  --hb-pad: 7px;
+  --hb-bottom: 16px;
+  --hb-top: calc(var(--hb-bottom) + var(--hb-hp) + 2 * var(--hb-bar) + var(--hb-xp) + 3 * var(--hb-gap) + 2 * var(--hb-pad));
+}
+body #cbHud {
+  bottom: var(--hb-bottom);
+  width: clamp(440px, 40vw, 680px);
+  padding: var(--hb-pad) 10px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--hb-gap);
+  box-sizing: border-box;
+}
+body #cbHud .hpb,
+body #cbHud .hpb.st,
+body #cbHud .hpb.mp,
+body #cbHud .hpb.xp {
+  margin: 0;
+  border-radius: 4px;
+  border-width: 1px;
+  box-shadow: inset 0 1px 3px #0009;
+}
+body #cbHud .hpb.hp { height: var(--hb-hp); }
+body #cbHud .hpb.st,
+body #cbHud .hpb.mp { height: var(--hb-bar); }
+body #cbHud .hpb.xp { height: var(--hb-xp); }
+body #cbHud .hpb b,
+body #cbHud .hpb em {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  font-style: normal;
+  font-weight: 700;
+  color: #fffaf0;
+  text-shadow: 0 0 2px #000, 0 1px 2px #000, 0 0 4px #000;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+body #cbHud .hpb b { left: 0; right: 0; justify-content: center; font-size: calc(var(--hb-bar) * 0.85); line-height: 1; }
+body #cbHud .hpb.hp b { font-size: calc(var(--hb-hp) * 0.8); }
+body #cbHud .hpb.xp b { font-size: calc(var(--hb-xp) * 0.9); }
+body #cbHud .hpb em { left: 8px; font-size: calc(var(--hb-bar) * 0.72); color: #f6e7c2; }
+body #cbHud .hpb.hp em { font-size: calc(var(--hb-hp) * 0.66); }
+body #cbHud .cbtip { margin-top: 2px; }
+body #skBar { bottom: calc(var(--hb-top) + 16px); }
+body #rcCast { bottom: calc(var(--hb-top) + 76px); }
+@media (max-width: 700px) {
+  body #cbHud { width: 92vw; }
+}
+
+/* 能力值面板（#chPanel）：版面照本體萬獸原野角色視窗，外框沿用上面的羊皮紙共用面板。 */
+body #chPanel {
+  width: min(640px, 94vw);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 12px 24px 12px;
+  font-size: 16px;
+  line-height: 1.5;
+  overscroll-behavior: contain;
+}
+#chPanel .ct { font-size: 22px; gap: 12px; margin-bottom: 6px; align-items: baseline; }
+#chPanel .ct button { min-width: 38px; min-height: 34px; font-size: 18px; align-self: center; }
+#chPanel .ct .cx { font-size: 15px; font-weight: 400; margin: 0 0 0 6px; color: #54391d; }
+#chPanel .cp {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 4px;
+  padding: 3px 12px;
+  border: 1px solid var(--pm-rule);
+  border-radius: 5px;
+  background: #fff3cd75;
+  font-size: 16px;
+}
+#chPanel .cp b { font-size: 24px; font-variant-numeric: tabular-nums; }
+#chPanel .cr {
+  grid-template-columns: 58px 96px 1fr auto;
+  gap: 0 12px;
+  padding: 4px 0 3px;
+  border-top: 1px solid var(--pm-rule);
+}
+#chPanel .cr .nm { font-size: 18px; font-weight: 700; color: var(--pm-ink); }
+#chPanel .cr .val { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: left; }
+#chPanel .cr .val i,
+#chPanel .cd i.up { font-style: normal; color: #1f6b1f; }
+#chPanel .cd i.dn { font-style: normal; color: #9a2410; }
+#chPanel .cr .eff { font-size: 15px; color: #54391d; }
+#chPanel .cr .btns { display: flex; gap: 6px; }
+#chPanel .cr .btns button { width: 36px; height: 32px; min-height: 0; padding: 0; font-size: 20px; line-height: 1; }
+#chPanel .cr .note { grid-column: 1 / -1; font-size: 13.5px; color: #6a5130; }
+#chPanel .cr .note.bad { color: #9a2410; }
+#chPanel .ca { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 8px 0 2px; }
+#chPanel .ca small { margin-right: auto; color: #7a2e12; font-size: 14.5px; }
+#chPanel .ca button { min-height: 38px; padding: 0 18px; font-size: 16px; }
+#chPanel h3 {
+  margin: 6px 0 4px;
+  font-size: 17px;
+  color: var(--pm-russet);
+  border-bottom: 1px solid var(--pm-rule);
+  padding-bottom: 3px;
+}
+#chPanel .cd {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px 26px;
+  margin: 0;
+  font-size: 15.5px;
+  color: #54391d;
+}
+#chPanel .cd div { display: flex; justify-content: space-between; gap: 8px; }
+#chPanel .cd dt { color: #54391d; }
+#chPanel .cd dd { margin: 0; font-weight: 700; color: var(--pm-ink); font-variant-numeric: tabular-nums; }
+/* 未確認加點的詢問：蓋住面板（面板有 transform，fixed 會對齊面板本身） */
+#chPanel .cask {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #2a170bb3;
+  border-radius: 6px;
+  z-index: 2;
+}
+#chPanel .cask > div {
+  padding: 18px 24px;
+  text-align: center;
+  background: var(--pm-sheet);
+  border: 2px solid var(--pm-wood);
+  border-radius: 6px;
+  box-shadow: var(--pm-rail);
+}
+#chPanel .cask p { margin: 0 0 14px; font-size: 18px; color: var(--pm-ink); }
+#chPanel .cask button { min-height: 38px; padding: 0 22px; margin: 0 6px; font-size: 16px; }
+body #chPanel button.go {
+  color: #fff4d4;
+  background: var(--pm-dark);
+  border-color: #462109;
+  box-shadow: inset 0 0 0 1px var(--pm-brass), 0 1px 2px #43250e66;
+}
+body #chPanel button.go:disabled {
+  color: #655039;
+  background: #decca9;
+  border-color: #aa9068;
+  box-shadow: none;
+}
+/* 當前裝備面板的欄位、加成總計（shop_ui.mjs 的 .eqv／.eqs） */
+body #rcPanel .eqs {
+  border-color: var(--pm-rule);
+  background: #fff3cd75;
+  color: #54391d;
+}
+body #rcPanel .eqs b { color: var(--pm-ink); }
+body #rcPanel .eqv .slot .gl.none {
+  background: #fff3cd40;
+  border: 2px dashed #8a6a3a;
+  box-shadow: none;
+  color: #8a6a3a;
+}
+
+/* ===== 12-15 晚 製作人：各面板的字太小看不清楚 → 全面放大（1366×768 內文至少 16 px、標題 20 px 以上；只改字級與版面，不改字體） ===== */
+/* 任務對話框、任務日誌、任務追蹤欄、任務通知（quest_ui.css） */
+body .rcq { font-size: 16px; }
+body .rcq small { font-size: 15px; }
+body .rcq button { min-height: 40px; padding: 7px 16px; }
+body .rcq-modal { width: min(760px, 94vw); }
+body .rcq-modal header { font-size: 23px; }
+body .rcq-modal header button { font-size: 15px; }
+body .rcq-modal p { font-size: 19px; }
+body .rcq-book { width: min(620px, 94vw); }
+body .rcq-book section { padding: 14px 16px; }
+body .rcq-book p { font-size: 17px; }
+body .rcq .rcq-track { width: min(310px, 48vw); font-size: 16px; padding: 12px 16px; gap: 4px; }
+body .rcq-track strong { font-size: 17px; }
+body .rcq-toast { font-size: 19px; padding: 11px 24px; }
+/* 新手引導（tutorial.css） */
+body .rc-tut { font-size: 16.5px; width: min(470px, calc(100vw - 36px)); padding: 14px 18px; }
+body .rc-tut button { font-size: 15px; }
+@media (min-width: 951px) and (max-width: 1300px) { body .rc-tut { width: min(460px, calc(100vw - 620px)); } }
+/* Esc 選單、按鍵設定、操作說明（settings.css） */
+body #rcSettings { width: min(580px, 96vw); font-size: 17px; padding: 22px 24px; }
+body #rcSettings h2 { font-size: 25px; }
+body #rcSettings small { font-size: 13px; }
+body #rcSettings p,
+body #rcSettings .rcGrid b { font-size: 16px; }
+body #rcSettings button { padding: 9px 14px; }
+body #rcSettings .rcGrid button { font-size: 15.5px; padding: 6px 2px; }
+body #rcSettings article p { font-size: 17px; }
+/* 上方提示 toast、互動提示、目標名稱、拾取訊息、金幣、潮汐、小地圖按鈕、世界上的名牌 */
+body #toast { font-size: 17px; padding: 9px 18px; }
+body #prompt { font-size: 18px; padding: 9px 18px; }
+body #cbTgt { font-size: 16px; }
+body #cbTgt .hpb { height: 11px; }
+body #rcFeed { max-width: min(420px, 40vw); }
+body #rcFeed div { font-size: 15.5px; padding: 5px 12px; }
+body #rcGold { font-size: 16px; }
+body #rcGold small { font-size: 14px; }
+body #rcCast span { font-size: 16px; }
+#tideNow { font-size: 14.5px !important; }
+#mm #bMm { font-size: 14px !important; min-height: 26px !important; }
+#mm.big .t { font-size: 15px; }
+#labels .lb { font-size: 14px; }
+/* 技能列下方的招式名稱（原 9 px）放大 */
+body #skBar .sk span { font-size: 11px; }

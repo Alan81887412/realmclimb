@@ -1,7 +1,7 @@
 // UI 只讀任務狀態，遊戲自行提供位置、按鍵設定與暫停策略。
 export function mountQuestUI(
   q,
-  { root = document.body, journalCode = () => 'KeyJ', listen = true, onModal = () => {} } = {},
+  { root = document.body, journalCode = () => 'KeyQ', journalKey = null, listen = true, onModal = () => {} } = {},
 ) {
   const make = (tag, cls, text) => {
     const node = document.createElement(tag)
@@ -167,11 +167,12 @@ export function mountQuestUI(
     renderModal()
   }
   function handleKey(e) {
-    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return false
+    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return false
     if (!modal.open && (e.target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)))
       return false
     const key = e.code
-    if (key === code()) {
+    // 由共用輸入開日誌，模態期間則在此處收下關閉鍵。
+    if (journalKey ? modal.open && journalKey(key) : key === code()) {
       if (!e.repeat) toggleJournal()
       return true
     }

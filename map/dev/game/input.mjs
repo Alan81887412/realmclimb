@@ -8,16 +8,19 @@ export const actions = [
   ['jump', '跳躍', 'AltLeft', 'AltRight'],
   ['dodge', '翻滾／閃避', 'Space'],
   ['attack', '普通攻擊／按住蓄力', 'Mouse0'],
-  ['heavy', '直接重擊／按住蓄力', 'KeyF'],
+  ['heavy', '直接重擊／按住蓄力', 'KeyG'],
   ['guard', '格擋', 'Mouse2'],
   ['lock', '鎖定／解除目標', 'Tab', 'Mouse1'],
-  ['nextTarget', '下一個目標', 'KeyR'],
-  ['interact', '互動／攀繩', 'KeyE'],
+  ['nextTarget', '下一個目標', 'KeyT'],
+  ['interact', '互動／攀繩', 'KeyF'],
   ['map', '地圖', 'KeyM'],
-  ['journal', '任務日誌', 'KeyJ'],
-  ['char', '角色／能力點數', 'KeyC'],
+  ['journal', '任務日誌', 'KeyQ'],
+  ['char', '角色／能力點數', 'Alt+KeyS'],
   ['bag', '背包', 'KeyI'],
-  ['heal', '使用回復道具', 'KeyQ'],
+  ['heal', '使用回復道具', 'KeyR'],
+  ['skills', '技能面板', 'KeyK'],
+  ['equip', '當前裝備', 'KeyE'],
+  ['view', '第一／第三人稱', 'KeyV'],
   ['menu', '遊戲選單', 'Escape'],
   ['skillPage', '切換技能組', 'Backquote'],
   ...Array.from({ length: 8 }, (_, i) => ['skill' + (i + 1), '技能格 ' + (i + 1), 'Digit' + (i + 1)]),
@@ -57,6 +60,7 @@ const names = {
   CapsLock: 'Caps',
 }
 export function keyName(code) {
+  if (code?.startsWith('Alt+')) return 'Alt+' + keyName(code.slice(4))
   return !code
     ? '—'
     : Object.hasOwn(names, code)
@@ -67,9 +71,70 @@ export const valid = (c) =>
   typeof c === 'string' &&
   c !== 'Unidentified' &&
   !c.startsWith('Meta') &&
-  (c.startsWith('Mouse') ? /^Mouse[012]$/.test(c) : /^[A-Z][A-Za-z0-9]{0,30}$/.test(c))
+  (/^Alt\+Key[A-Z]$/.test(c) ||
+    (c.startsWith('Mouse') ? /^Mouse[012]$/.test(c) : /^[A-Z][A-Za-z0-9]{0,30}$/.test(c)))
 const storageKey = 'rc_input_v1'
 const ids = actions.map((a) => a[0])
+// 舊版儲存整張表。只遷移仍等於舊預設的格子，保留自訂副鍵和刻意清空的格子。
+function migrate(data) {
+  if (!data || Object.hasOwn(data, 'view')) return data
+  const old = {
+    heavy: 'KeyF',
+    nextTarget: 'KeyR',
+    interact: 'KeyE',
+    journal: 'KeyJ',
+    char: 'KeyC',
+    heal: 'KeyQ',
+  }
+  const result = Object.create(null),
+    used = new Set(),
+    defaults = []
+  for (const [id, , a, b] of actions) {
+    const pair = data[id]
+    if (pair && (!Array.isArray(pair) || pair.length !== 2)) throw Error('鍵位格式錯誤')
+    result[id] = [null, null]
+    for (let i = 0; i < 2; i++) {
+      const key = i ? b || null : a
+      const prev = i ? key : old[id] || key
+      if (!pair || pair[i] === prev) {
+        if (key) defaults.push([id, i, key, prev])
+      } else {
+        result[id][i] = pair[i]
+        used.add(pair[i])
+      }
+    }
+  }
+  const conflicts = []
+  for (const [id, i, key, prev] of defaults) {
+    if (used.has(key)) conflicts.push([id, i, prev])
+    else {
+      result[id][i] = key
+      used.add(key)
+    }
+  }
+  for (const [id, i, prev] of conflicts) {
+    const free = [
+      prev,
+      'KeyJ',
+      'KeyC',
+      'KeyH',
+      'KeyB',
+      'KeyN',
+      'KeyL',
+      'KeyP',
+      'KeyU',
+      'KeyY',
+      'KeyZ',
+      'KeyX',
+      'KeyO',
+    ].find((k) => !used.has(k))
+    if (free) {
+      result[id][i] = free
+      used.add(free)
+    }
+  }
+  return result
+}
 export function createInput(storage) {
   const bindings = Object.create(null),
     labels = Object.create(null),
@@ -106,7 +171,7 @@ export function createInput(storage) {
     }
   }
   try {
-    install(JSON.parse(storage?.getItem(storageKey) || 'null'))
+    install(migrate(JSON.parse(storage?.getItem(storageKey) || 'null')))
   } catch {
     install(null)
   }
@@ -192,19 +257,30 @@ export const input = createInput(store)
 export const { isDown, justPressed, onPress, onRelease, label } = input
 
 const editing = (el) => el?.isContentEditable || el?.matches?.('input,textarea,select,[role=textbox]')
-export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack }) {
+export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack, pointer }) {
   const controller = new AbortController(),
     opts = { capture: true, signal: controller.signal }
   let attackButton = null,
     x = 0,
     y = 0
+  // Alt 是組合鍵前綴。短按放開才送跳躍，組合成功後吞掉對應鍵的放開事件。
+  const alts = new Set(),
+    chords = new Map()
+  let altUsed = false
   function reset() {
+    alts.clear()
+    chords.clear()
+    altUsed = false
     attackButton = null
     input.reset()
     clearDrag()
   }
   function move(e) {
-    if (attackButton && (Math.abs(e.clientX - x) > 5 || Math.abs(e.clientY - y) > 5)) {
+    if (
+      !document.pointerLockElement &&
+      attackButton &&
+      (Math.abs(e.clientX - x) > 5 || Math.abs(e.clientY - y) > 5)
+    ) {
       attackButton = null
       dragAttack()
     }
@@ -212,8 +288,27 @@ export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack
   function keyboard(e) {
     const down = e.type === 'keydown',
       code = e.code
+    if (!down) {
+      if (chords.has(code)) {
+        input.release(chords.get(code))
+        chords.delete(code)
+        return
+      }
+      if (alts.delete(code)) {
+        e.preventDefault()
+        if (!alts.size && !altUsed && !menu.open && ready() && !editing(e.target) && !globalThis.RC_MODAL) {
+          input.press(code)
+          input.release(code)
+        }
+        return
+      }
+      input.release(code)
+    }
     if (menu.open) {
-      if (down && menu.capture(code, e.repeat)) e.preventDefault()
+      if (menu.capture(code, e.repeat, down, e.altKey)) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+      }
       return
     }
     if (!ready() || editing(e.target) || e.isComposing) return
@@ -228,13 +323,30 @@ export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack
           !input.action('ControlRight')))
     )
       return
-    if (down && !e.repeat && devKey(code)) {
+    if (!down) return
+    if (code.startsWith('Alt') && (!input.action(code) || input.action(code) === 'jump')) {
+      e.preventDefault()
+      if (!alts.size) altUsed = false
+      alts.add(code)
+      return
+    }
+    const chord = 'Alt+' + code
+    if (chords.has(code) || ((alts.size || e.altKey) && input.action(chord))) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (!e.repeat) {
+        altUsed = true
+        chords.set(code, chord)
+        input.press(chord)
+      }
+      return
+    }
+    if (!e.repeat && devKey(code)) {
       e.preventDefault()
       return
     }
     if (input.action(code) || code === 'Space' || code.startsWith('Alt')) e.preventDefault()
-    if (!down) input.release(code)
-    else if (!e.repeat) input.press(code)
+    if (!e.repeat) input.press(code)
   }
   // 多鍵並按時 pointerdown 只送第一鍵，改用 mousedown/up 追蹤每一顆滑鼠鍵。
   function mouse(e) {
@@ -252,6 +364,7 @@ export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack
     }
     if (!ready() || e.target !== canvas || editing(document.activeElement)) return
     e.preventDefault()
+    if (pointer?.click(e)) return
     if (input.action(code) === 'attack' && !input.isDown('attack')) {
       attackButton = code
       x = e.clientX
@@ -259,6 +372,7 @@ export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack
     }
     input.press(code)
   }
+  pointer?.connect(reset)
   window.addEventListener('mousemove', move, opts)
   for (const type of ['keydown', 'keyup']) window.addEventListener(type, keyboard, opts)
   for (const type of ['mousedown', 'mouseup']) window.addEventListener(type, mouse, opts)
