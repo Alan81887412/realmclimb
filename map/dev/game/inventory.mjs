@@ -11,8 +11,11 @@ export const WP = 0 // 主角的武器：本體 WEAPONS[0]（單手劍；新地�
 export const WP_NAME = '單手劍'
 // 本體 NPC 名字 → 新地圖 NPC（本體的鐵匠布蘿娜＝布洛克、獵人哈根做披肩）
 export const npcText = (t) => String(t || '').replace(/布蘿娜/g, '布洛克')
-// 商店：本體 data06.js SHOP.merchant 賣的東西裡，第一幕用得到的只有治療藥水（礦鎬、食譜沒有對應的採集與料理系統）
-export const SHOPS = { selene: ['potion'] }
+// 12-15 試玩版新道具：傳送卷軸（製作人 12-15 決定；本體沒有這個道具，只加在地圖試玩版，不改 js/core.js）。
+// 瑟琳的藥草屋賣，30 金、可堆疊；在背包裡使用 → 選一個走到過的傳送點（dev/game/waypoints.mjs）→ 施放 1.5 秒後傳送、扣一張。商會不收（沒有 sell）。
+if (!ITEMS.tpscroll) ITEMS.tpscroll = { name: '傳送卷軸', glyph: '傳', color: '#8fb3d9', desc: '撕開後專心唸 1.5 秒，就能回到曾經走到過的地方（傳送點）。唸的時候移動、翻滾或被打中會中斷，卷軸不會用掉；交戰中不能用。', buy: 30, tp: 1 }
+// 商店：本體 data06.js SHOP.merchant 賣的東西裡，第一幕用得到的只有治療藥水（礦鎬、食譜沒有對應的採集與料理系統）；另加試玩版的傳送卷軸
+export const SHOPS = { selene: ['potion', 'tpscroll'] }
 // 本體 game.js room：有 max 的道具有攜帶上限
 export const room = (P, id) => Math.max(0, ((ITEMS[id] && ITEMS[id].max) || 9999) - (P.inv[id] || 0))
 // 本體 ui.js renderShop：可賣＝有 sell、背包裡有、不是商店賣的東西
@@ -164,6 +167,10 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       const it = ITEMS[id]
       if (!it || !(P.inv[id] > 0)) return false
       if (it.kind === 'cloak') return done(Ars.wearCloak(id))
+      if (it.tp) {
+        say('toast', '傳送卷軸請在背包裡選地點使用')
+        return false
+      }
       if (!it.heal && !it.regen) {
         say('toast', it.kind === 'charm' ? '獸飾要請布洛克裝到武器上' : '這個道具現在還用不到')
         return false
@@ -193,6 +200,16 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       }
       if (!heal) return finish()
       return heal(K.heal, K.dur, id !== 'potion', POTION.use, finish) !== false
+    },
+    // 傳送卷軸：施放完成才扣一張（中斷不扣）；扣不到（例如施放中賣掉、存檔被換掉）回 false，就不傳送
+    useScroll() {
+      if (!(P.inv.tpscroll > 0)) {
+        say('toast', '背包裡沒有傳送卷軸')
+        return false
+      }
+      take('tpscroll', 1)
+      changed()
+      return true
     },
     // 快速回復（本體 quickHeal）：戰鬥中喝藥水（沒有才吃肉）；沒在戰鬥先吃肉
     quick(hp01 = 0) {
