@@ -83,7 +83,14 @@ async function cloudInit() {
   const localT = +ls.get(T_KEY) || 0;
   /* 讀回條件：雲端比本機新，而且是同一個角色（本機沒有角色 id＝本機資料不見了，也讀回）；本機已經重新創角（角色 id 不同）就不蓋掉 */
   const localCid = CID0;
-  if (m && m.v === 1 && +m.t > localT && m.ls && typeof m.ls === 'object' && (!localCid || !m.cid || m.cid === localCid)) restore(m);
+  /* 12-15 Astra #110 二審 P1：雲端回應可能在創角途中或確認新角色之後才到。創角中先等（SV.ready 還沒設，不會存檔）；
+     創角結束時已確認新角色（ccNew），或角色編號已經不是開頁時那個，這份舊角色的存檔就不套用（不寫 rc_*、不寫位置、不 reload）。
+     與 #109 的關係：#109 改的是讀檔版本／衝突選擇，這裡只在套用前多一道「目前角色是不是同一個」的檢查，合併時保留這段放在 #109 的套用條件之前 */
+  const ccBusy = () => document.body.classList.contains('ccm') || !!(H && H.ccMode);
+  while (ccBusy()) await new Promise(r => setTimeout(r, 500));
+  const charChanged = !!(H && H.ccNew) || (!!CID0 && (ls.get('rc_cid') || '') !== CID0);
+  if (charChanged && m) LOG('雲端存檔是重新創角前的角色，不套用');
+  if (!charChanged && m && m.v === 1 && +m.t > localT && m.ls && typeof m.ls === 'object' && (!localCid || !m.cid || m.cid === localCid)) restore(m);
   SV.ready = true; SV.lastJson = m ? sameSnap(m) : '';
   /* 還沒有存檔列：現在就建立（離開頁面的 keepalive 只能用 player_update，沒有列會失敗） */
   if (!g || !g.exists) { SV.needRow = true; await save('force'); }
