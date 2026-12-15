@@ -67,8 +67,31 @@ export function mountQuestUI(
     if (journal) return toggleJournal()
     return false
   }
+  // 12-16 製作人：對話不能回上一句、點太快會跳過中間句 → 逐字顯示（打字中點一下先顯示完整句）、
+  // 新句出現 0.35 秒內不接受「下一句」（防連點），並加「上一句」（按鈕、← 或 Backspace）。
+  let typed = null // { key, shown, full, timer, at }
+  function typing() {
+    return typed && typed.shown < typed.full.length
+  }
+  function finishTyping() {
+    if (!typing()) return false
+    clearInterval(typed.timer)
+    typed.shown = typed.full.length
+    if (typed.el) typed.el.textContent = typed.full
+    return true
+  }
+  function prev() {
+    if (!active || line === 0) return false
+    finishTyping()
+    line--
+    typed = null
+    renderModal()
+    return true
+  }
   function next() {
     if (!active) return false
+    if (finishTyping()) return true
+    if (typed && performance.now() - typed.at < 350) return true
     if (line + 1 < active.lines.length) {
       line++
       renderModal()
@@ -125,9 +148,24 @@ export function mountQuestUI(
       }
     } else {
       box.append(make('small', '', v.title + '　' + (line + 1) + ' / ' + active.lines.length))
-      const body = make('p', '', active.lines[line])
+      const full = active.lines[line]
+      const key = v.title + '|' + line + '|' + full
+      const body = make('p', '', '')
       body.onclick = next
       box.append(body)
+      if (!typed || typed.key !== key) {
+        if (typed) clearInterval(typed.timer)
+        typed = { key, shown: 0, full, at: performance.now(), el: body }
+        typed.timer = setInterval(() => {
+          if (!typed || typed.key !== key) return
+          typed.shown = Math.min(full.length, typed.shown + 2)
+          if (typed.el) typed.el.textContent = full.slice(0, typed.shown)
+          if (typed.shown >= full.length) clearInterval(typed.timer)
+        }, 45)
+      }
+      typed.el = body
+      body.textContent = full.slice(0, typed.shown)
+      if (line > 0) actions.append(button('‹　上一句', prev, 'rcq-back'))
       const last = line === active.lines.length - 1
       if (last && active.choices.length) {
         active.choices.forEach((label, i) =>
@@ -148,7 +186,7 @@ export function mountQuestUI(
       onModal(true)
       modal.showModal()
     }
-    ;(actions.firstElementChild ?? top.lastElementChild).focus({ preventScroll: true })
+    ;(actions.querySelector('.rcq-go,.rcq-choice') ?? actions.firstElementChild ?? top.lastElementChild).focus({ preventScroll: true })
   }
   function render() {
     const v = q.view()
@@ -180,6 +218,8 @@ export function mountQuestUI(
     if (key === 'Tab') return false
     if (e.repeat) return true
     if (key === 'Escape') close()
+    else if (active && (key === 'ArrowLeft' || key === 'Backspace')) prev()
+    else if (active && key === 'ArrowRight') next()
     else if (key === 'Enter' || key === 'Space' || key === 'NumpadEnter') {
       if (modal.contains(document.activeElement) && document.activeElement.tagName === 'BUTTON')
         document.activeElement.click()

@@ -171,3 +171,9 @@
     padding: 12px 16px;
   }
 }
+
+/* 12-16 上一句按鈕：放在左邊、比「下一句」低調 */
+.rcq .rcq-back {
+  margin-right: auto;
+  opacity: 0.85;
+}

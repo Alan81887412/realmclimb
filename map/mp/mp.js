@@ -311,6 +311,22 @@ function sendTick(dt) {
 /* ============================== 其他玩家 ============================== */
 const NS = 8;   /* 每人保留最近 8 筆位置（環狀） */
 const AQ = 8;   /* 每人最多排 8 個待套用的動作變化 */
+// 12-16 聊天（製作人：沒有和其他玩家對話的功能，萬獸原野那版有）：照萬獸原野的做法，把「說的話」放進 presence 的 say:{n,t}，
+// 對方看到 n 變了就顯示一行聊天＋頭上泡泡；第一次看到某人時只記下 n，不重播舊話。最多 80 字。
+let sayN = 0
+function chatLine(name, text, me) { window.dispatchEvent(new CustomEvent('rc:chat', { detail: { name, text, me } })) }
+function sayBubble(lab, text) {
+  if (!lab || !lab.d || !lab.d.parentElement) return
+  let b = lab.say; if (!b) { b = document.createElement('div'); b.className = 'rcSay'; lab.d.parentElement.appendChild(b); lab.say = b }
+  b.textContent = text; b.classList.add('on'); clearTimeout(b.tm); b.tm = setTimeout(() => b.classList.remove('on'), 6000)
+}
+window.RC_CHAT = {
+  say(text) {
+    text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 80); if (!text) return false
+    sayN++; if (room) room.presence({ say: { n: sayN, t: text } }); chatLine(myName(), text, true); return true
+  },
+  online() { return nOnline },
+}
 function onPeers(list) {
   if (!H) return;
   const seen = new Set(); let n = 0;
@@ -318,11 +334,12 @@ function onPeers(list) {
     if (p.isMe && p.sameTab) continue;
     const pr = p.presence || {}; if (pr.g !== GAME || !Array.isArray(pr.s) || pr.s.length < 9) continue;
     n++; seen.add(p.peer);
-    let r = remotes.get(p.peer); if (!r) { r = addRemote(p.peer); remotes.set(p.peer, r); RL.push(r); }
+    let r = remotes.get(p.peer); if (!r) { r = addRemote(p.peer); r.sayN = pr.say?.n ?? 0; remotes.set(p.peer, r); RL.push(r); }
     r.seenAt = performance.now();
     if (pr.n !== r.name) { r.name = String(pr.n || '旅人').slice(0, 16); if (r.lab) r.lab.d.textContent = r.name; }
     if ((pr.k || '') !== r.look) { r.look = pr.k || ''; r.err = ''; r.gen++; r.retry = 0; }
     if (pr.s !== r.lastS) { r.lastS = pr.s; ingest(r, pr.s); }
+    { const sy = pr.say; if (sy && typeof sy.t === 'string' && sy.n !== r.sayN) { r.sayN = sy.n; const t = sy.t.slice(0, 80); chatLine(r.name, t, false); sayBubble(r.lab, t) } }
   }
   for (const [id, r] of remotes) if (!seen.has(id)) { removeRemote(r); remotes.delete(id); const i = RL.indexOf(r); if (i >= 0) RL.splice(i, 1); }
   nOnline = n; hudUpd();
