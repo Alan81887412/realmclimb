@@ -5,7 +5,7 @@
   hmF 主角↔生物膠囊重疊 >10 cm 的格數（騰空不算）、airHM 騰空撲擊穿過主角的格數、mmF 生物↔生物重疊的「對×格」、
   clipF 生物身體中線 5 點卡進牆／樹／建築的格數、kbClip 生物被擊退時卡牆、heroKbWall 主角被擊退時卡牆、
   under 掉到地形下、landHero／landClip 撲擊與衝撞落點壓在主角身上／卡進障礙、passThru 衝撞從主角身體穿過去。
-情境：corpse 回歸（貼著狼側身擊殺後 16 個方向要走得出去）、field 空地、wallM 生物貼著城牆被主角打、wallH 主角背靠城牆被圍、dock 碼頭甲板、lynx 夜鉤猞＋灰狼。
+情境：corpse 回歸（傳送落點不可在活狼身體裡；貼著狼側身擊殺後 16 個方向要走得出去）、field 空地、wallM 生物貼著城牆被主角打、wallH 主角背靠城牆被圍、dock 碼頭甲板、lynx 夜鉤猞＋灰狼。
 """
 import argparse, base64, json, os, sys, threading
 from functools import partial

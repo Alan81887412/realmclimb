@@ -1877,9 +1877,10 @@ function mobBodyBlock(m,x,y,h){const R=bReach(m);for(const o of MOBS){if(o===m||
 function heroGapAt(m,X,Y){const c=m.cb,fx=Math.sin(m.head),fy=Math.cos(m.head),dx=X-m.X,dy=Y-m.Y,al=CL(dx*fx+dy*fy,-c.capB,c.capF);return Math.hypot(dx-fx*al,dy-fy*al)-c.capW-HERO_R}
 /* index.html 的 blocked() 用（主角移動、被擊退）：主角不能走進生物的膠囊身體。已經重疊時（生物轉身、落地壓到）只要不更深就准走，不會卡死；
    騰空的撲擊（lift>0.3）不擋；倒下的、沒量過骨架的照舊用圓 r+PR。 */
-function mobBlockHero(X,Y,y){for(const m of MOBS){if(!m.o||m.hide||!(y<m.y+m.r)||(m.cb&&m.cb.st==='dead'))continue;   /* T48 審查 P1：屍體不擋（原本死後改用圓 r+PR，貼著狼側身擊殺後主角 16 個方向都走不出去） */
-  if(bodyCap(m)){if(m.cb.lift>.3)continue;const dx=X-m.X,dy=Y-m.Y,q=bReach(m)+HERO_R;if(dx*dx+dy*dy>q*q)continue;const g=heroGapAt(m,X,Y);if(g<0&&g<heroGapAt(m,P.X,P.Y)-1e-4)return true}
-  else{const r=m.r+PR,d2=(X-m.X)**2+(Y-m.Y)**2;if(d2<r*r&&((X-P.X)**2+(Y-P.Y)**2>1||d2<(P.X-m.X)**2+(P.Y-m.Y)**2-1e-6))return true}}return false}   /* 圓形（沒量過骨架）：主角一步之內（tryMove）已經在圓裡時只擋「更靠近圓心」的步伐；其他呼叫（地圖生成擺物件）照原本整個圓都擋 */
+function mobBlockHero(X,Y,y){const same=X===P.X&&Y===P.Y;for(const m of MOBS){   /* Codex #104：查的就是主角目前位置（teleport／閃現落點先改 P 再查）＝純重疊檢查；「不更深就放行」只給 tryMove 的移動步伐 */
+ if(!m.o||m.hide||!(y<m.y+m.r)||(m.cb&&m.cb.st==='dead'))continue;   /* T48 審查 P1：屍體不擋（原本死後改用圓 r+PR，貼著狼側身擊殺後主角 16 個方向都走不出去） */
+  if(bodyCap(m)){if(m.cb.lift>.3)continue;const dx=X-m.X,dy=Y-m.Y,q=bReach(m)+HERO_R;if(dx*dx+dy*dy>q*q)continue;const g=heroGapAt(m,X,Y);if(g<0&&(same||g<heroGapAt(m,P.X,P.Y)-1e-4))return true}
+  else{const r=m.r+PR,d2=(X-m.X)**2+(Y-m.Y)**2;if(d2<r*r&&(same||(X-P.X)**2+(Y-P.Y)**2>1||d2<(P.X-m.X)**2+(P.Y-m.Y)**2-1e-6))return true}}return false}   /* 圓形（沒量過骨架）：主角一步之內（tryMove）已經在圓裡時只擋「更靠近圓心」的步伐；其他呼叫（地圖生成擺物件）照原本整個圓都擋 */
 /* stepMobs 用：每隻生物這格的 AI 動完之後立刻檢查（畫面擺位置之前，所以不會有一格穿模）。
    1 轉身、移動把頭尾甩進牆／樹／建築（AI 轉向本身不檢查碰撞）：先試回到上一格的朝向，不行就回到上一格的位置與朝向（上一格是乾淨的）。
    2 跟主角重疊（轉身、落地、被推）：沿膠囊最近點的方向一次推開（最多 0.6 m，每一步都經過 mobFree 檢查牆與其他生物）。
