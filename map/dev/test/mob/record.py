@@ -29,6 +29,11 @@ def review(p, mode, title):
 
 
 def render(p):
+    if sys.argv[1:] == ["face"]:
+        for label, speed in [("慢步", 0.9), ("一般走", 1.5)]:
+            p.evaluate("a=>window.plan=a", dict(label=label, speed=speed))
+            film(p, ["../mob/face_film", "faceFilm"], 180, "野豬T26_" + label + "近臉對照")
+        return
     for mode, title in [("J","快速換階"), ("K","撲空滑行")]:
         if mode in sys.argv[1:]:
             review(p, mode, title)
@@ -102,10 +107,10 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["wolf"]:
         run(wolf_check)
         raise SystemExit(0)
-    if os.getenv("SPECIES", "boar") not in ("boar", "lynx") or any(
+    if sys.argv[1:] != ["face"] and (os.getenv("SPECIES", "boar") not in ("boar", "lynx") or any(
         k not in list("DEFGHTRSJK") for k in sys.argv[1:]
-    ):
-        raise SystemExit("指定 SPECIES=boar 或 lynx，影片代號為 D E F G H T R S J K")
+    )):
+        raise SystemExit("近臉對照用 face，或指定 SPECIES=boar 或 lynx，影片代號為 D E F G H T R S J K")
     if os.getenv("MESA"):
         mesa()
     else:
