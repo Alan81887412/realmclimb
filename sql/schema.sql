@@ -54,7 +54,7 @@ create trigger players_touch before insert or update on public.players
 
 -- ---------------------------------------------------------------------------
 -- 2. 權限（RLS）
---    players：登入者（含匿名登入）都能讀；只有本人能新增、修改；沒有人能刪。
+--    players：只有本人能讀、新增、修改；沒有人能刪（12-15 起不再讓所有登入者讀全表）。
 --    names、serials：前端完全不能直接讀寫，只能透過函式。
 -- ---------------------------------------------------------------------------
 revoke all on public.players from public, anon, authenticated;
@@ -67,9 +67,12 @@ alter table public.players enable row level security;
 alter table public.names   enable row level security;
 alter table public.serials enable row level security;
 
+-- 12-15：存檔只有本人能讀（原本 players_read 讓所有登入者讀全表；見 map/dev/docs/save_version.sql）
+drop view if exists public.players_public;
 drop policy if exists players_read on public.players;
-create policy players_read on public.players
-  for select to authenticated using (true);
+drop policy if exists players_read_self on public.players;
+create policy players_read_self on public.players
+  for select to authenticated using (user_id = auth.uid());
 
 drop policy if exists players_insert_self on public.players;
 create policy players_insert_self on public.players
@@ -93,15 +96,17 @@ language sql stable security invoker set search_path = public, pg_temp as $$
   select data from public.players where user_id = auth.uid();
 $$;
 
--- 整份覆蓋自己的存檔（沒有就新增）
+-- 整份覆蓋自己的存檔（沒有就新增）；12-15：新資料沒帶新地圖欄位（map1、map1pos）時保留原本的（舊版註冊、匯入不會清掉新地圖存檔）
 create or replace function public.player_set(p_data jsonb) returns void
 language plpgsql security invoker set search_path = public, pg_temp as $$
 declare v uuid := auth.uid();
 begin
   if v is null then raise exception 'not_signed_in'; end if;
   if p_data is null or jsonb_typeof(p_data) <> 'object' then raise exception 'bad_data'; end if;
-  insert into public.players (user_id, data) values (v, p_data)
-  on conflict (user_id) do update set data = excluded.data;
+  insert into public.players as p (user_id, data) values (v, p_data)
+  on conflict (user_id) do update set data = excluded.data
+    || case when not (excluded.data ? 'map1') and p.data ? 'map1' then jsonb_build_object('map1', p.data -> 'map1') else '{}'::jsonb end
+    || case when not (excluded.data ? 'map1pos') and p.data ? 'map1pos' then jsonb_build_object('map1pos', p.data -> 'map1pos') else '{}'::jsonb end;
 end $$;
 
 -- 淺合併進自己的存檔（頂層欄位覆蓋；值為 null 的欄位保留為 null）

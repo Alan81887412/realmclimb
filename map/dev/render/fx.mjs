@@ -1,3 +1,4 @@
+import { createMagic } from './fx_magic.mjs'
 import { atlas } from './fx_atlas.mjs'
 
 // 座標均為場景世界公尺，+Z 為零度。每個施法者一個播放器，釋放時連同圖集移除。
@@ -105,9 +106,10 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
   // 光效加色、煙石一般透明。刀光與地表圖形共用第三個批次。
   const light = batch(false),
     solid = batch(true)
+  const capacity = 8192
   const geo = new T.BufferGeometry(),
-    xyz = attr(geo, 'position', 3, 4096, false),
-    rgba = attr(geo, 'tint', 4, 4096, false),
+    xyz = attr(geo, 'position', 3, capacity, false),
+    rgba = attr(geo, 'tint', 4, capacity, false),
     surface = mesh(geo, false, false)
   const color = new T.Color(),
     accent = new T.Color(),
@@ -156,7 +158,15 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
+  function magicVertex(x,y,z,c,a) {
+    if (n >= capacity) return
+    xyz.setXYZ(n,x,y,z)
+    rgba.setXYZW(n++,c.r,c.g,c.b,clamp(a))
+  }
+  const magic = createMagic(T,emit,rand,magicVertex,height)
+  magic.quality(low)
   function reset() {
+    magic.reset()
     for (let i = 0; i < CAP; i++) particles[i].l = 0
     next = 0
     live = false
@@ -551,12 +561,16 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
   // elapsed 判斷出招窗，clipTime 只識別新姿勢。收招以後仍按 dt 推進殘影。
   function update(dt, elapsed, clipTime, root, yaw, sword, hits = 0) {
     if (paused || dt <= 0) return
-    if (!def) {
-      if (live) updateParticles(dt)
-      return
-    }
-    time += dt
     n = 0
+    if (def) updateBlade(dt, elapsed, clipTime, root, yaw, sword, hits)
+    const bladeDone = !n && (cancelled || elapsed >= cast)
+    magic.update(dt,root)
+    flushSurface()
+    updateParticles(dt)
+    if (bladeDone) def = null
+  }
+  function updateBlade(dt, elapsed, clipTime, root, yaw, sword, hits) {
+    time += dt
     if (!cancelled && impact < 0 && elapsed >= at) {
       impact = time
       origin.copy(root)
@@ -631,6 +645,8 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
         else if (def.arc) crescent(time - impact)
       }
     }
+  }
+  function flushSurface() {
     surface.visible = n > 0
     if (n) {
       geo.setDrawRange(0, n)
@@ -638,8 +654,7 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
       rgba.updateRange.count = n * 4
       xyz.needsUpdate = rgba.needsUpdate = true
     }
-    updateParticles(dt)
-    if ((cancelled || elapsed >= cast) && !n && !light.n && !solid.n) def = null
+
   }
   function dispose() {
     scene.remove(group)
@@ -651,7 +666,8 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
   }
   return {
     group,
-    get active() { return !!def || live },
+    magic,
+    get active() { return !!def || live || magic.active || surface.visible },
     supports(id) { return Object.hasOwn(definitions, id) },
     feedback,
     start,
@@ -673,6 +689,7 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
     },
     quality(v) {
       low = v
+      magic.quality(v)
     },
   }
 }

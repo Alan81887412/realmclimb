@@ -47,7 +47,7 @@ const css = document.createElement('style');
 css.textContent = '#mpHud{position:fixed;top:10px;right:270px;z-index:11;pointer-events:none;font:600 12px system-ui,sans-serif;color:#e6eef5;background:rgba(15,27,38,.72);border-radius:10px;padding:3px 9px;white-space:nowrap}#mpHud i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:#888;vertical-align:1px}#mpHud.on i{background:#5fd07a}#mpHud.wait i{background:#e0b040}'
   + '#mpHud .sv{margin-left:8px;padding-left:8px;border-left:1px solid rgba(230,238,245,.28);font-weight:500;color:#b8c6d3}#mpHud .sv.ok{color:#9fdcb0}#mpHud .sv.busy{color:#ecd59a}#mpHud .sv.off,#mpHud .sv.stop{color:#f0b48a}'
   + 'body:not(.dev) #mpHud{right:14px}@media(max-width:700px){#mpHud{top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:6px;font-size:11px}}'
-  + '#mpAsk{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(6,12,18,.55)}#mpAsk>div{max-width:min(420px,88vw);background:rgba(15,27,38,.94);color:#e6eef5;border-radius:12px;padding:18px 20px;font:500 14px/1.6 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.4)}#mpAsk b{display:block;font-size:15px;margin-bottom:6px}#mpAsk button{margin-top:12px;font:600 13px system-ui,sans-serif;color:#0f1b26;background:#e6c46a;border:0;border-radius:8px;padding:7px 16px;cursor:pointer}';
+  + '#mpAsk{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(6,12,18,.55)}#mpAsk>div{max-width:min(420px,88vw);background:rgba(15,27,38,.94);color:#e6eef5;border-radius:12px;padding:18px 20px;font:500 14px/1.6 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.4)}#mpAsk b{display:block;font-size:15px;margin-bottom:6px}#mpAsk button.alt{background:#4a5b6a;color:#e6eef5}#mpAsk button{margin-top:12px;font:600 13px system-ui,sans-serif;color:#0f1b26;background:#e6c46a;border:0;border-radius:8px;padding:7px 16px;cursor:pointer}';
 function hudSet(cls, txt) { if (hud.className !== cls) hud.className = cls; if (hudN.textContent !== txt) hudN.textContent = txt; }
 const SVTXT = { synced: ['ok', '已同步'], saving: ['busy', '儲存中…'], offline: ['off', '離線（進度保存在本機）'], conflict: ['stop', '已暫停（有較新進度）'], tab: ['stop', '已暫停（另一個分頁）'] };
 function svHud(s) { const v = SVTXT[s]; if (!v) { hudSv.hidden = true; return; } hudSv.hidden = false; if (hudSv.className !== 'sv ' + v[0]) hudSv.className = 'sv ' + v[0]; if (hudSv.textContent !== v[1]) hudSv.textContent = v[1]; }
@@ -87,16 +87,27 @@ function curPos() {
   return null;
 }
 /* 本機位置：每 5 秒＋離開頁面（另一個分頁接手後就不寫，免得蓋掉它的位置） */
-function keepPosLocal() { if (SV.passive) return; const p = curPos(); if (p && H) { const j = JSON.stringify(p); if (j !== ls.get(POS_KEY)) { ls.set(POS_KEY, j); ls.set('mp_post', String(Date.now())); } } }   /* mp_post：本機位置最後變動時間（跟雲端 map1pos 比新舊） */
+function keepPosLocal() { if (SV.passive) return; const p = curPos(); if (p && H) { const j = JSON.stringify(p); if (j !== ls.get(POS_KEY)) { ls.set(POS_KEY, j); ls.set('mp_post', String(saver.moveT() > (+ls.get('mp_post') || 0) ? saver.moveT() : Date.now())); } } }   /* mp_post：本機位置最後變動時間（跟雲端 map1pos 比新舊） */
 const rpcErr = async (r, j) => { let D = null; try { D = await import('../../js/sb/db.js'); } catch (e) {} return D ? D.mapError((j && j.error) || j || { message: 'error' }, r && r.status) : Object.assign(new Error('error'), { code: 'error' }); };
 const remote = {
   async get() { const g = await SV.doc.get(); return g && g.exists ? g.data() : null; },
-  async update(patch) { try { await SV.doc.update(patch); } catch (e) { if (e && e.code === 'not_found') await SV.doc.set(patch); else throw e; } },
+  /* 沒有存檔列（not_found）才建立：建立前再讀一次確認還是沒有（舊版可能剛好建好角色），盡量不整列覆蓋（伺服器裝了 player_save_v 後由它原子建列，不走這裡） */
+  async update(patch) { try { await SV.doc.update(patch); } catch (e) { if (!(e && e.code === 'not_found')) throw e; const d = await remote.get(); if (d) await SV.doc.update(patch); else await SV.doc.set(patch); } },
   /* 伺服器裝了 save_version.sql 的 player_save_v 才會成功；沒有 → schema_missing，save.js 之後改用讀取比對 */
   async saveV(patch, sv, base, dev) {
-    const res = await withTimeout(SV.client.rpc('player_save_v', { p_patch: patch, p_key: SAVE_KEY, p_sv: sv, p_base: base, p_dev: dev }), 7500, 'player_save_v');
-    if (res && res.error) { const e = await rpcErr(res, res); if (e.code === 'not_found') { await SV.doc.set(patch); return { ok: true }; } throw e; }
+    const res = await withTimeout(SV.client.rpc('player_save_v', { p_patch: patch, p_key: SAVE_KEY, p_sv: sv || null, p_base: base, p_dev: dev }), 7500, 'player_save_v');
+    if (res && res.error) throw await rpcErr(res, res);
     const d = res && res.data; if (d && d.ok === false) return { conflict: { sv: +d.sv, dev: d.dev, t: +d.t || 0 } };
+    if (d && d.stale && sv) return { stale: +d.sv };
+    return { ok: true };
+  },
+  /* 離頁 keepalive：還不確定伺服器有沒有 player_save_v 時也先用它（useV）；HTTP 成功但伺服器判定過期（stale）或拒絕，都不算寫入成功 */
+  keepalive(patch, sv, base, useV) {
+    if (!SV.tok || !SV.base) return null;
+    const body = JSON.stringify(useV ? { p_patch: patch, p_key: SAVE_KEY, p_sv: sv || null, p_base: base, p_dev: DEV } : { p_patch: patch }); if (body.length > 60000) return null;
+    try { return fetch(SV.base + '/rest/v1/rpc/' + (useV ? 'player_save_v' : 'player_update'), { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', apikey: SV.key || '', Authorization: 'Bearer ' + SV.tok }, body }).then(async r => { if (!r.ok) return false; if (useV) { const j = await r.json().catch(() => null); return !!(j && j.ok === true && !j.stale); } return true; }, () => false); } catch (e) { return null; }
+  },
+};
     return { ok: true };
   },
   keepalive(patch, sv, base, useV) {
@@ -114,6 +125,19 @@ function ask(title, text, btn) {
   w.querySelector('b').textContent = title; w.querySelector('span').textContent = text; const b = w.querySelector('button'); b.textContent = btn; b.onclick = () => location.reload();
   mountHud(); document.body.appendChild(w); window.RC_MODAL = window.RC_SAFE = true;
 }
+/* 二選一（進度分歧、換帳號）：選完才開始雲端存檔 */
+function choose(title, text, a, b) {
+  return new Promise(ok => {
+    const w = document.createElement('div'); w.id = 'mpAsk'; w.innerHTML = '<div><b></b><span></span><br><button type="button"></button> <button type="button" class="alt"></button></div>';
+    w.querySelector('b').textContent = title; w.querySelector('span').textContent = text;
+    const [b1, b2] = w.querySelectorAll('button'); b1.textContent = a; b2.textContent = b;
+    const done = v => { w.remove(); window.RC_MODAL = window.RC_SAFE = false; ok(v); };
+    b1.onclick = () => done(1); b2.onclick = () => done(2);
+    mountHud(); document.body.appendChild(w); window.RC_MODAL = window.RC_SAFE = true;
+  });
+}
+const lvOf = o => { try { return (JSON.parse((o && o.rc_grow) || 'null') || {}).lv || 1; } catch (e) { return 1; } };
+const when = t => { try { return new Date(+t).toLocaleString(); } catch (e) { return ''; } };
 /* 同一個瀏覽器開兩個分頁：本機資料共用，最後開的分頁接手，其他分頁暫停存檔並提示 */
 const TAB = Math.random().toString(36).slice(2, 10);
 try {
@@ -136,19 +160,33 @@ async function cloudInit() {
   const d = await remote.get(); const m = d && d[SAVE_KEY], mp = d && d[PKEY];
   const num = k => { const v = +ls.get(k); return Number.isFinite(v) ? v : 0; };
   const pk = saver.peek();
-  const L = { sv: pk.sv, base: num(K.base), t: pk.t, dev: DEV, cid: CID0, legacyT: num(K.legacyT) };
+  /* 換了帳號（uid 跟上次同步的不同）：這台的本機進度屬於別的帳號，不能直接推上去 */
+  const lastUid = ls.get('mp_uid') || '', otherUid = !!(lastUid && lastUid !== SV.uid);
+  const L = { sv: pk.sv, base: otherUid ? 0 : num(K.base), t: pk.t, dev: DEV, cid: CID0, legacyT: num(K.legacyT) };
   let dec = decide(L, m);
   /* 上次在這台發現雲端較新、玩家按了重新載入：採用雲端 */
-  const y = num('mp_yield'); if (y) { if (m && +m.sv >= y && !(CID0 && m.cid && m.cid !== CID0)) dec = 'restore'; ls.set('mp_yield', ''); }
+  const y = num('mp_yield'); if (y) { if (m && +m.sv >= y) dec = 'restore'; ls.set('mp_yield', ''); }
   const csv = m && Number.isFinite(+m.sv) ? +m.sv : 0;
+  if (otherUid) dec = m && m.ls ? 'restore' : 'uid';
   LOG('雲端存檔：雲端版本', csv, '本機版本', L.sv, '→', dec);
+  if (dec === 'diverge') {
+    const lsNow = collectLS();
+    const v = await choose('兩邊的進度不一樣', '雲端（' + when(m.t) + '，Lv.' + lvOf(m.ls) + '）和這台（' + when(L.t) + '，Lv.' + lvOf(lsNow) + '）各有對方沒有的進度。請選擇要保留哪一份，另一份會被取代。', '用雲端的進度', '用這台的進度');
+    dec = v === 1 ? 'restore' : 'push';
+  } else if (dec === 'uid') {
+    const v = await choose('換了登入帳號', '這台電腦的進度是另一個帳號的，目前登入的帳號在雲端還沒有存檔。要把這台的進度存到目前的帳號嗎？', '存到目前帳號', '先不要（只存在這台）');
+    if (v !== 1) { saver.pause('uid'); svHud('offline'); return; }
+    dec = 'push';
+  }
   if (dec === 'restore' && restore(m, mp, csv)) return;   /* 重新載入中 */
-  /* 進度相同或本機較新時，位置另外比：另一台裝置只移動（只更新 map1pos）也要接續 */
+  /* 進度相同或本機較新時，位置另外比：另一台裝置只移動（只更新 map1pos）也要接續（t＝實際移動時間；要是同一個角色） */
   if (dec !== 'restore' && mp && Number.isFinite(mp.X) && Number.isFinite(mp.Y) && mp.dev !== DEV && +mp.t > num('mp_post') && (!CID0 || !mp.cid || mp.cid === CID0) && !(Number.isFinite(+mp.sv) && +mp.sv < csv)) {
     ls.set(POS_KEY, JSON.stringify({ X: mp.X, Y: mp.Y, y: mp.y, f: mp.f })); ls.set('mp_post', String(+mp.t));
     if (H && posDone && !Q.has('nopos')) try { placeAt(mp); } catch (e) {}
+    saver.notePos(mp, +mp.t);
     LOG('雲端位置比本機新（另一台裝置），已讀回', mp.X, mp.Y);
   }
+  ls.set('mp_uid', SV.uid);
   saver.start({ base: csv, minVer: dec === 'push' ? csv + 1 : 0 });
   LOG('雲端存檔就緒', m ? '（雲端 ' + new Date(+m.t).toLocaleString() + '）' : '（雲端還沒有存檔）');
 }
@@ -158,10 +196,11 @@ function restore(m, mp, csv) {
   let changed = false;
   for (const k in m.ls) { if (k.slice(0, 3) !== 'rc_' || typeof m.ls[k] !== 'string') continue; if (ls.get(k) !== m.ls[k]) { ls.set(k, m.ls[k]); changed = true; } }
   /* 位置：map1pos 若比進度存檔新（而且是同一版或之後的進度）就用它 */
-  const pp = mp && Number.isFinite(mp.X) && (!m.pos || +mp.t >= +m.t) && !(Number.isFinite(+mp.sv) && +mp.sv < csv) ? mp : m.pos;
+  const pp = mp && Number.isFinite(mp.X) && (!m.cid || !mp.cid || mp.cid === m.cid) && (!m.pos || +mp.t >= +m.t) && !(Number.isFinite(+mp.sv) && +mp.sv < csv) ? mp : m.pos;
   if (pp && Number.isFinite(pp.X)) {
     ls.set(POS_KEY, JSON.stringify({ X: pp.X, Y: pp.Y, y: pp.y, f: pp.f })); ls.set('mp_post', String(+pp.t || +m.t || 0));
     if (H && posDone && !Q.has('nopos')) try { placeAt(pp); } catch (e) {}
+    saver.notePos(pp, +pp.t || +m.t || 0);
   }
   saver.adopt(csv, +m.t); ls.set(K.legacyT, String(+m.t || 0));
   LOG('雲端存檔比本機新，已讀回', Object.keys(m.ls).length, '個欄位');
@@ -180,6 +219,8 @@ addEventListener('rc:death', () => saver.request('death'));
 addEventListener('rc:grow', e => saver.request((e && e.detail && e.detail.why) || 'exp'));   /* combat.js growSave：level｜exp｜kill｜death｜alloc */
 for (const n of ['loot', 'pickup', 'item', 'equip', 'forge', 'shop', 'gold']) addEventListener('rc:' + n, () => saver.request(n));   /* 背包／商店／鍛造模組可直接發這些事件，或呼叫 window.__save.now(原因) */
 window.__save = { now: r => saver.request(r || 'force'), get state() { return saver.state; } };
+/* 背包、金幣、商店、鍛造、裝備、拾取（dev/game/inventory.mjs：每次變動先寫 rc_inv_<cid> 再通知 'change'）→ 立即排入雲端 */
+(function invHook() { const v = window.__inv && window.__inv.INV; if (v && v.on && v !== invHook.v) { invHook.v = v; v.on(k => { if (k === 'change') saver.request('item'); }); } setTimeout(invHook, 1000); })();
 /* 任務引擎：每次推進先寫 localStorage 再發事件 */
 (function qHook() { const q = window.__quest; if (q && q.subscribe) { if (q !== qHook.q) { qHook.q = q; q.subscribe(() => saver.request('quest')); } } setTimeout(qHook, 1000); })();
 

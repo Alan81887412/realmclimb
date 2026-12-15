@@ -32,14 +32,16 @@ export function fnv(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) 
 /* 讀回時的決定（純函式）：
    L：{ sv 本機版本, base 最後看到的雲端版本, t 本機最後變更時間, dev 本裝置, cid 本機角色, legacyT 舊版已同步時間 }
    C：雲端 map1（可能是 null、或舊版 v1 沒有 sv）
-   回傳 'restore'（雲端較新：讀回）｜'push'（本機較新：上傳）｜'same' */
+   回傳 'restore'（雲端較新：讀回）｜'push'（本機較新：上傳）｜'same'｜'diverge'（兩邊各有對方沒有的進度：讓玩家選，不自動覆蓋） */
 export function decide(L, C) {
   if (!C || typeof C !== 'object' || !C.ls || typeof C.ls !== 'object') return 'push';
-  if (L.cid && C.cid && L.cid !== C.cid) return 'push';   /* 本機已經重新創角（不同角色）：不蓋掉 */
-  if (!Number.isFinite(+C.sv)) return (+C.t > (L.legacyT || 0) && !(L.sv > L.base)) ? 'restore' : 'push';   /* 舊版存檔（沒有版本號）：照舊用時間比 */
+  const pend = L.sv > L.base;   /* 本機有還沒上傳的進度 */
+  /* 不同角色：本機沒有未上傳的進度＝這台只是舊角色，讀回雲端（另一台新創的角色）；本機也有（例如這台剛重新創角）→ 讓玩家選 */
+  if (L.cid && C.cid && L.cid !== C.cid) return pend ? 'diverge' : 'restore';
+  if (!Number.isFinite(+C.sv)) return (+C.t > (L.legacyT || 0) && !pend) ? 'restore' : 'push';   /* 舊版存檔（沒有版本號）：照舊用時間比 */
   const csv = +C.sv;
-  /* 分歧：雲端在「最後看到的版本」之後被別的裝置寫過，本機也有沒上傳的進度 → 取最後變更時間較新的那份 */
-  if (csv > L.base && C.dev !== L.dev && L.sv > L.base) return +C.t > (L.t || 0) ? 'restore' : 'push';
+  /* 分歧：雲端在「最後看到的版本」之後被別的裝置寫過，本機也有沒上傳的進度 → 讓玩家選（不自動墊高版本號覆蓋） */
+  if (csv > L.base && C.dev !== L.dev && pend) return 'diverge';
   if (csv > L.sv) return 'restore';
   if (L.sv > csv) return 'push';
   return 'same';
@@ -58,7 +60,7 @@ export function createSaver(E) {
     due: Infinity, cap: Infinity, posDue: Infinity, timer: 0, armedAt: Infinity,
     fail: 0, retryAt: 0, err: '', state: '', vrpc: null,
     hash: E.ls.get(K.hash) || '', lastX: NaN, lastY: NaN, lastPosAt: 0, mq: false, mqCls: null,
-    sent: 0, conflicts: 0,
+    sent: 0, conflicts: 0, seenX: NaN, seenY: NaN, moveT: +(E.ls.get('mp_post') || 0) || 0,
   };
   const ver = () => num(K.ver), base = () => num(K.base);
   const pending = () => ver() > base();
@@ -79,7 +81,8 @@ export function createSaver(E) {
   }
   function bump(h) { const v = Math.max(ver(), base()) + 1; E.ls.set(K.ver, String(v)); E.ls.set(K.hash, h); E.ls.set(K.t, String(now())); }
   function snap() { const o = cache || commit(); cache = null; return { v: 2, sv: ver(), t: num(K.t) || now(), dev: E.dev, cid: E.cid(), ls: o, pos: E.pos() }; }
-  function posRec(p) { return { X: p.X, Y: p.Y, y: p.y, f: p.f, t: now(), sv: ver(), dev: E.dev, cid: E.cid() }; }
+  /* 位置的 t＝實際最後移動的時間（不是送出或落盤時間），跨裝置比新舊才準 */
+  function posRec(p) { return { X: p.X, Y: p.Y, y: p.y, f: p.f, t: S.moveT || now(), sv: ver(), dev: E.dev, cid: E.cid() }; }
   function ack(v) { if (v > base()) E.ls.set(K.base, String(v)); }
 
   function stateNow() {
@@ -121,8 +124,8 @@ export function createSaver(E) {
   }
 
   async function write(patch, sn) {
-    if (sn && E.remote.saveV && S.vrpc !== false) {
-      try { const r = await E.remote.saveV(patch, sn.sv, base(), E.dev); S.vrpc = true; return r; }
+    if (E.remote.saveV && S.vrpc !== false) {
+      try { const r = await E.remote.saveV(patch, sn ? sn.sv : 0, base(), E.dev); S.vrpc = true; return r; }
       catch (e) { if (e && e.code === 'schema_missing') { S.vrpc = false; log('伺服器沒有 player_save_v，改用讀取後比對'); } else throw e; }
     }
     if (sn) {
@@ -159,6 +162,11 @@ export function createSaver(E) {
     S.inflight = true; upd();
     try {
       const r = await write(patch, sn);
+      if (r && r.stale && sn) {
+        /* 伺服器已有同一台裝置更新的版本（本機版本號落後，例如版本記錄被清過）：版本跳過它，接著送最新內容 */
+        ack(r.stale); if (ver() <= r.stale) E.ls.set(K.ver, String(r.stale + 1)); S.force = true; S.due = Math.min(S.due, now());
+        return;
+      }
       if (r && r.conflict) {
         S.conflict = r.conflict; S.conflicts++;
         log('雲端有別的裝置或分頁較新的進度，暫停雲端存檔', r.conflict);
@@ -185,9 +193,12 @@ export function createSaver(E) {
 
   /* 位置（約每秒呼叫一次，不是每幀）：移動中每 10 秒；一次移動超過 50 m（傳送、騎乘）最短 3 秒就送 */
   function posTick() {
-    if (!S.ready || S.paused || S.conflict || S.posDue !== Infinity) return;
     const p = E.pos(); if (!p) return;
-    const t = now(), d = Number.isFinite(S.lastX) ? Math.hypot(p.X - S.lastX, p.Y - S.lastY) : Infinity;
+    const t = now();
+    if (!Number.isFinite(S.seenX)) { S.seenX = p.X; S.seenY = p.Y; }
+    else if (Math.abs(p.X - S.seenX) + Math.abs(p.Y - S.seenY) > 0.05) { S.seenX = p.X; S.seenY = p.Y; S.moveT = t; }
+    if (!S.ready || S.paused || S.conflict || S.posDue !== Infinity) return;
+    const d = Number.isFinite(S.lastX) ? Math.hypot(p.X - S.lastX, p.Y - S.lastY) : Infinity;
     if ((d > POS.far && t - S.lastPosAt >= POS.minMs) || (d > POS.moved && t - S.lastPosAt >= POS.everyMs)) { S.posDue = t; arm(); }
   }
 
@@ -201,7 +212,7 @@ export function createSaver(E) {
     const p = E.pos();
     if (p && (sv || !Number.isFinite(S.lastX) || Math.hypot(p.X - S.lastX, p.Y - S.lastY) > POS.moved)) patch[PKEY] = posRec(p);
     if (!patch[KEY] && !patch[PKEY]) return false;
-    const pr = E.remote.keepalive(patch, sv, base(), S.vrpc === true);
+    const pr = E.remote.keepalive(patch, sv, base(), S.vrpc !== false);   /* 還不知道伺服器有沒有版本 RPC 時也先用它（沒有就失敗，資料留在本機下次補送；不會繞過版本檢查） */
     if (!pr) return false;
     if (S.inflight) S.again = true;   /* 送出中那份較舊、可能比這份晚到：完成後（頁面還在的話）再送一次最新版 */
     const pp = patch[PKEY];
@@ -223,11 +234,15 @@ export function createSaver(E) {
       S.ready = true;
       if (S.pre) { S.pre = false; bump(S.hash); }
       commit(); cache = null;
+      if (E.ls.get(K.hash) !== S.hash && !pending()) E.ls.set(K.hash, S.hash);   /* 第一次比較完成：記下目前內容的雜湊，下次開頁才分得出真正的進度變更（Codex #109） */
       if (pending()) schedule(CLS.now); else arm();
     },
     /* 只在 mp.js 讀回雲端後呼叫：把本機版本、雜湊對齊雲端（讀回不算本機變更） */
     /* 讀回比較用的本機狀態（開頁後、雲端比較前若有進度，視為版本 +1、時間＝現在） */
     peek() { commit(); cache = null; return S.pre ? { sv: ver() + 1, t: now() } : { sv: ver(), t: num(K.t) }; },
+    /* 讀回雲端位置後：當成已看過、已送過（不會被當成新的移動再上傳） */
+    notePos(p, t) { S.seenX = S.lastX = p.X; S.seenY = S.lastY = p.Y; S.moveT = t || S.moveT; S.lastPosAt = now(); },
+    moveT: () => S.moveT,
     adopt(v, t) { S.pre = false; E.ls.set(K.ver, String(v)); E.ls.set(K.base, String(v)); E.ls.set(K.t, String(t || now())); let o; try { o = E.collect(); } catch (e) { o = {}; } S.hash = fnv(JSON.stringify(o)); E.ls.set(K.hash, S.hash); },
     pause(why) { S.paused = why || true; if (S.timer) { cT(S.timer); S.timer = 0; S.armedAt = Infinity; } upd(); },
     resume() { S.paused = false; arm(); },

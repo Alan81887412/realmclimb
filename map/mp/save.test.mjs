@@ -148,10 +148,10 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('通過', m)
   ok(decide(L, { sv: 6, dev: 'b', t: 50, cid: 'c1', ls: {} }) === 'restore', '雲端版本較新 → 讀回');
   ok(decide({ ...L, sv: 7 }, { sv: 5, dev: 'a', t: 50, cid: 'c1', ls: {} }) === 'push', '本機版本較新 → 上傳');
   ok(decide(L, { sv: 5, dev: 'a', t: 100, cid: 'c1', ls: {} }) === 'same', '一樣 → 不動');
-  ok(decide({ ...L, sv: 8, t: 300 }, { sv: 6, dev: 'b', t: 200, cid: 'c1', ls: {} }) === 'push', '分歧：本機最後變更較新 → 上傳');
-  ok(decide({ ...L, sv: 8, t: 100 }, { sv: 6, dev: 'b', t: 200, cid: 'c1', ls: {} }) === 'restore', '分歧：雲端最後變更較新 → 讀回');
+  ok(decide({ ...L, sv: 8, t: 300 }, { sv: 6, dev: 'b', t: 200, cid: 'c1', ls: {} }) === 'diverge', '分歧（兩邊各有新進度）→ 讓玩家選，不自動覆蓋');
   ok(decide({ sv: 0, base: 0, t: 0, dev: 'a', cid: '' }, { sv: 3, dev: 'a', t: 1, cid: 'c1', ls: {} }) === 'restore', '本機資料不見 → 讀回');
-  ok(decide(L, { sv: 9, dev: 'b', t: 900, cid: 'c2', ls: {} }) === 'push', '本機重新創角（不同角色）→ 不讀回');
+  ok(decide({ ...L, sv: 5, base: 5 }, { sv: 9, dev: 'b', t: 900, cid: 'c2', ls: {} }) === 'restore', '另一台新創角色、這台舊角色沒有未上傳進度 → 讀回（Astra #109：不能墊高舊角色版本覆蓋）');
+  ok(decide({ ...L, sv: 6, base: 5 }, { sv: 9, dev: 'b', t: 900, cid: 'c2', ls: {} }) === 'diverge', '不同角色而且這台也有未上傳進度 → 讓玩家選');
   ok(decide({ ...L, sv: 0, base: 0, legacyT: 10 }, { v: 1, t: 20, ls: {} }) === 'restore', '舊版存檔（沒有版本號）照時間比');
 }
 console.log(`全部通過（${n} 項）`);
