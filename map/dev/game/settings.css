@@ -1,0 +1,164 @@
+#rcLauncher {
+  position: fixed;
+  right: 60px;
+  bottom: 12px;
+  z-index: 12;
+  background: var(--p);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 18px;
+}
+#rcSettings {
+  color: var(--ink);
+  background: #101e29f7;
+  border: 1px solid #476074;
+  border-radius: 15px;
+  width: min(490px, 96vw);
+  max-height: 94dvh;
+  box-shadow: 0 20px 80px #0007;
+  padding: 20px;
+  overflow: auto;
+}
+#rcSettings::backdrop {
+  background: #07121c96;
+}
+#rcSettings [hidden] {
+  display: none !important;
+}
+#rcSettings header,
+#rcSettings .rcRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#rcSettings small {
+  color: var(--amb);
+  letter-spacing: 2px;
+  font-size: 10px;
+}
+#rcSettings h2 {
+  margin: 2px 0;
+  font-size: 21px;
+}
+#rcSettings section {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+#rcSettings button {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #ffffff26;
+  border-radius: 7px;
+  padding: 8px 12px;
+  background: #253948;
+  cursor: pointer;
+}
+#rcSettings button:hover,
+#rcSettings button:focus-visible,
+#rcLauncher:hover {
+  border-color: var(--tide);
+  background: #284e63;
+}
+#rcSettings button.primary,
+#rcSettings button[aria-pressed='true'] {
+  background: #efb454;
+  color: #172535;
+  font-weight: 700;
+}
+#rcSettings button span {
+  float: right;
+}
+#rcSettings p,
+#rcSettings .rcGrid b {
+  color: var(--mut);
+  font-size: 13px;
+  margin: 0;
+}
+#rcSettings input {
+  accent-color: var(--amb);
+  flex: 1;
+}
+#rcSettings output {
+  width: 44px;
+  text-align: right;
+}
+#rcSettings .rcRow div {
+  display: flex;
+  gap: 6px;
+}
+#rcList {
+  max-height: 48dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#rcSettings .rcGrid {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.6fr 1fr 1fr;
+  gap: 6px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+#rcSettings .rcGrid button {
+  padding: 5px 1px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#rcSettings .rcGrid b:not(:first-child) {
+  text-align: center;
+}
+#rcCapture {
+  position: absolute;
+  inset: 0;
+  background: #071522e8;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+#rcSettings article {
+  width: 100%;
+  border: 1px solid #51687b;
+  border-radius: 12px;
+  padding: 22px;
+  background: #152938;
+}
+#rcSettings article p {
+  margin: 20px 0;
+  line-height: 1.8;
+  color: var(--ink);
+}
+#rcGuide {
+  white-space: pre-line;
+  line-height: 2;
+}
+#rcNotice:not(:empty) {
+  margin-top: 8px;
+  color: var(--amb);
+}
+#skBar .sk b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#skBar .sk.empty {
+  opacity: 0.6;
+  cursor: default;
+}
+@media (max-height: 550px) {
+  #rcSettings {
+    padding: 10px;
+  }
+  #rcList {
+    max-height: 34dvh;
+  }
+  #rcSettings section {
+    gap: 5px;
+    margin-top: 5px;
+  }
+}

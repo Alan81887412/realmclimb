@@ -1,0 +1,274 @@
+// 每個動作最多兩個實體鍵。名稱供戰鬥與任務模組共用，顯示文字不作索引。
+export const actions = [
+  ['forward', '前進', 'KeyW', 'ArrowUp'],
+  ['back', '後退', 'KeyS', 'ArrowDown'],
+  ['left', '向左', 'KeyA', 'ArrowLeft'],
+  ['right', '向右', 'KeyD', 'ArrowRight'],
+  ['sprint', '衝刺', 'ShiftLeft', 'ShiftRight'],
+  ['jump', '跳躍', 'AltLeft', 'AltRight'],
+  ['dodge', '翻滾／閃避', 'Space'],
+  ['attack', '普通攻擊／按住蓄力', 'Mouse0'],
+  ['heavy', '直接重擊／按住蓄力', 'KeyF'],
+  ['guard', '格擋', 'Mouse2'],
+  ['lock', '鎖定／解除目標', 'Tab', 'Mouse1'],
+  ['nextTarget', '下一個目標', 'KeyR'],
+  ['interact', '互動／攀繩', 'KeyE'],
+  ['map', '地圖', 'KeyM'],
+  ['journal', '任務日誌', 'KeyJ'],
+  ['menu', '遊戲選單', 'Escape'],
+  ['skillPage', '切換技能組', 'Backquote'],
+  ...Array.from({ length: 8 }, (_, i) => ['skill' + (i + 1), '技能格 ' + (i + 1), 'Digit' + (i + 1)]),
+]
+const names = {
+  Mouse0: '左鍵',
+  Mouse1: '中鍵',
+  Mouse2: '右鍵',
+  Space: '空白',
+  Escape: 'Esc',
+  ShiftLeft: 'Shift',
+  ShiftRight: '右Shift',
+  AltLeft: 'Alt',
+  AltRight: '右Alt',
+  ControlLeft: 'Ctrl',
+  ControlRight: '右Ctrl',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  Backquote: '`',
+  Minus: '-',
+  Equal: '=',
+  BracketLeft: '[',
+  BracketRight: ']',
+  Slash: '/',
+  Backslash: '\\',
+  Quote: "'",
+  Semicolon: ';',
+  Comma: ',',
+  Period: '.',
+  Backspace: '⌫',
+  Delete: 'Del',
+  Enter: 'Enter',
+  PageUp: 'PgUp',
+  PageDown: 'PgDn',
+  CapsLock: 'Caps',
+}
+export function keyName(code) {
+  return !code
+    ? '—'
+    : Object.hasOwn(names, code)
+      ? names[code]
+      : code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num')
+}
+export const valid = (c) =>
+  typeof c === 'string' &&
+  c !== 'Unidentified' &&
+  !c.startsWith('Meta') &&
+  (c.startsWith('Mouse') ? /^Mouse[012]$/.test(c) : /^[A-Z][A-Za-z0-9]{0,30}$/.test(c))
+const storageKey = 'rc_input_v1'
+const ids = actions.map((a) => a[0])
+export function createInput(storage) {
+  const bindings = Object.create(null),
+    labels = Object.create(null),
+    owners = new Map(),
+    held = new Set(),
+    down = new Set(),
+    pressed = new Set()
+  const hooks = { press: new Map(), release: new Map() },
+    changes = new Set()
+  function listen(map, id, fn) {
+    if (!ids.includes(id)) throw Error('未知動作 ' + id)
+    if (!map.has(id)) map.set(id, new Set())
+    const list = map.get(id)
+    list.add(fn)
+    return () => list.delete(fn)
+  }
+  function emit(map, id, cancel = false) {
+    const list = map.get(id)
+    if (list) for (const fn of list) fn(id, cancel)
+  }
+  function install(data) {
+    owners.clear()
+    for (const [id, name, primary, secondary] of actions) {
+      const pair = data ? data[id] : [primary, secondary || null]
+      if (!Array.isArray(pair) || pair.length !== 2) throw Error('鍵位格式錯誤')
+      for (let slot = 0; slot < 2; slot++) {
+        const code = pair[slot]
+        if (code === null) continue
+        if (!valid(code) || owners.has(code)) throw Error('無效或重複的按鍵')
+        owners.set(code, { id, slot })
+      }
+      bindings[id] = pair
+      labels[id] = keyName(pair[0] || pair[1])
+    }
+  }
+  try {
+    install(JSON.parse(storage?.getItem(storageKey) || 'null'))
+  } catch {
+    install(null)
+  }
+  function reset() {
+    held.clear()
+    pressed.clear()
+    for (const id of down) {
+      down.delete(id)
+      emit(hooks.release, id, true)
+    }
+  }
+  function save() {
+    install(bindings)
+    let saved = true
+    try {
+      if (!storage) saved = false
+      else storage.setItem(storageKey, JSON.stringify(bindings))
+    } catch {
+      saved = false
+    }
+    for (const fn of changes) fn()
+    return { saved }
+  }
+  function bind(id, slot, code, swap = false) {
+    const pair = bindings[id]
+    if (!pair || (slot !== 0 && slot !== 1) || (code !== null && !valid(code))) throw Error('無效鍵位')
+    const owner = owners.get(code)
+    if (owner && (owner.id !== id || owner.slot !== slot) && !swap) return { conflict: { ...owner } }
+    reset()
+    if (owner) bindings[owner.id][owner.slot] = pair[slot]
+    pair[slot] = code
+    return save()
+  }
+  function press(code) {
+    const id = owners.get(code)?.id
+    if (!id || held.has(code)) return
+    held.add(code)
+    if (down.has(id)) return
+    down.add(id)
+    pressed.add(id)
+    emit(hooks.press, id)
+  }
+  function release(code) {
+    if (!held.delete(code)) return
+    const id = owners.get(code).id,
+      p = bindings[id]
+    if (!held.has(p[0]) && !held.has(p[1])) {
+      down.delete(id)
+      emit(hooks.release, id)
+    }
+  }
+  return {
+    bind,
+    press,
+    release,
+    reset,
+    restore() {
+      reset()
+      install(null)
+      return save()
+    },
+    code: (id, slot) => bindings[id][slot],
+    action: (code) => owners.get(code)?.id,
+    label: (id) => labels[id],
+    isDown: (id) => down.has(id),
+    justPressed: (id) => pressed.has(id),
+    endFrame() {
+      if (pressed.size) pressed.clear()
+    },
+    onPress: (id, fn) => listen(hooks.press, id, fn),
+    onRelease: (id, fn) => listen(hooks.release, id, fn),
+    onChange(fn) {
+      changes.add(fn)
+      return () => changes.delete(fn)
+    },
+  }
+}
+let store
+try {
+  store = globalThis.localStorage
+} catch {}
+export const input = createInput(store)
+export const { isDown, justPressed, onPress, onRelease, label } = input
+
+const editing = (el) => el?.isContentEditable || el?.matches?.('input,textarea,select,[role=textbox]')
+export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack }) {
+  const controller = new AbortController(),
+    opts = { capture: true, signal: controller.signal }
+  let attackButton = null,
+    x = 0,
+    y = 0
+  function reset() {
+    attackButton = null
+    input.reset()
+    clearDrag()
+  }
+  function move(e) {
+    if (attackButton && (Math.abs(e.clientX - x) > 5 || Math.abs(e.clientY - y) > 5)) {
+      attackButton = null
+      dragAttack()
+    }
+  }
+  function keyboard(e) {
+    const down = e.type === 'keydown',
+      code = e.code
+    if (menu.open) {
+      if (down && menu.capture(code, e.repeat)) e.preventDefault()
+      return
+    }
+    if (!ready() || editing(e.target) || e.isComposing) return
+    if (
+      down &&
+      (e.metaKey ||
+        (e.ctrlKey &&
+          !code.startsWith('Control') &&
+          !input.action('ControlLeft') &&
+          !input.action('ControlRight')))
+    )
+      return
+    if (down && !e.repeat && devKey(code)) {
+      e.preventDefault()
+      return
+    }
+    if (input.action(code) || code === 'Space' || code.startsWith('Alt')) e.preventDefault()
+    if (!down) input.release(code)
+    else if (!e.repeat) input.press(code)
+  }
+  // 多鍵並按時 pointerdown 只送第一鍵，改用 mousedown/up 追蹤每一顆滑鼠鍵。
+  function mouse(e) {
+    if (e.button > 2 || e.sourceCapabilities?.firesTouchEvents) return
+    const code = 'Mouse' + e.button
+    if (e.type === 'mouseup') {
+      if (code === attackButton) attackButton = null
+      input.release(code)
+      return
+    }
+    if (menu.open) {
+      if (menu.captureMouse(code, e.target)) e.preventDefault()
+      return
+    }
+    if (!ready() || e.target !== canvas || editing(document.activeElement)) return
+    e.preventDefault()
+    if (input.action(code) === 'attack' && !input.isDown('attack')) {
+      attackButton = code
+      x = e.clientX
+      y = e.clientY
+    }
+    input.press(code)
+  }
+  window.addEventListener('mousemove', move, opts)
+  for (const type of ['keydown', 'keyup']) window.addEventListener(type, keyboard, opts)
+  for (const type of ['mousedown', 'mouseup']) window.addEventListener(type, mouse, opts)
+  window.addEventListener('blur', reset, { signal: controller.signal })
+  document.addEventListener('visibilitychange', reset, opts)
+  document.addEventListener(
+    'focusin',
+    (e) => {
+      if (editing(e.target)) reset()
+    },
+    opts,
+  )
+  canvas.addEventListener('pointercancel', reset, opts)
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault(), opts)
+  return () => {
+    controller.abort()
+    reset()
+  }
+}
