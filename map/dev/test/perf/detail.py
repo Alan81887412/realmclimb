@@ -18,6 +18,12 @@ SITES = [('plaza', 560, 236, 210), ('bridge', 470, 243, -67.62),
 POLISH = [('gate',470,243,99), ('road',533,237,103), ('post',578,224,69), ('plaza',560,236,210),
           ('market',582,211,83), ('dock',635,224,70), ('shore',646,218,125), ('bridge',470,243,-67.62),
           ('field',425,249,-78), ('cape',590,345,-34)]
+# T91 外圍與角色，最後兩欄為鏡頭距離及俯角。
+OUTER = [('plain',342,268,-94,9,.12), ('hill',440,545,22,11,.21),
+         ('edge',267,525,-21,7,.12), ('pine',238,573,-24,7,.11),
+         ('cape',589,347,-39,4,.08), ('sky',342,268,-118,5,-.28),
+         ('hero',417,249,-96,2.1,.09), ('npc',514.15,217.3,180,1.6,.10),
+         ('arena',578,361,78,4,.13)]
 # 固定步長清掉鏡頭平滑，前 16 格不計時也不繪製。正式取樣保留陰影、readPixels 同步。
 SETUP = INIT.replace('for (let i = 0; i < 14; i++) frame()',
                      'const draw=r.render;r.render=()=>{};try{d.frame(16)}finally{r.render=draw}')
@@ -64,6 +70,26 @@ window.requests=()=>performance.getEntriesByType('resource').filter(x=>x.name.in
 """
 
 
+def daylight(page, folder):
+    # 只給共用的水面時鐘指定秒數，避免遊戲邏輯一次前進數分鐘。
+    readings=[]
+    for sec in (0,120,240,480):
+        readings.append(page.evaluate("""sec=>{
+            const d=__dbg, clock=d.scene.children.find(o=>o.material?.uniforms?.tW).material.uniforms.uT
+            const saved=clock.value
+            Object.defineProperty(clock,'value',{get:()=>sec,set:()=>{},configurable:true})
+            try {
+                d.frame(1,0)
+                return __mpHost.sun.color.b
+            } finally {
+                Object.defineProperty(clock,'value',{value:saved,writable:true,configurable:true})
+            }
+        }""",sec))
+        page.screenshot(path=str(folder/f'day-{sec}.jpg'),quality=95)
+    print('日照藍色分量',readings,flush=True)
+    assert readings[0]<readings[1]<readings[2] and abs(readings[0]-readings[3])<1e-6
+
+
 def measure(args):
     args.folder.mkdir(exist_ok=True, parents=True)
     handler = partial(Local, directory=str(ROOT))
@@ -86,9 +112,9 @@ def measure(args):
         if args.corrupt:
             page.route('**/map/m/ktx/*.ktx2*',lambda r:r.fulfill(body=b'invalid'),times=1)
         if args.before:
-            ref='5d9f812' if args.polish else '0824810'
+            ref='b7bc3da' if args.outer else '5d9f812' if args.polish else '0824810'
             names=['index.html','dev/render/look.mjs','dev/render/landscape.mjs','dev/render/detail.mjs']
-            if args.polish:
+            if args.polish or args.outer:
                 names.extend(['dev/render/surfaces.mjs','dev/render/model_cache.mjs',
                               'dev/render/model_versions.json','m/ktx/index.json'])
             for name in names:
@@ -98,7 +124,7 @@ def measure(args):
                     mime='application/json'
                 page.route('**/map/'+name+'*',lambda r,req,b=data,m=mime:r.fulfill(body=b,content_type=m))
         page.add_init_script(PROBE)
-        if args.polish:
+        if args.polish or args.outer:
             page.add_init_script('''let seed90=137;
               Math.random=()=>((seed90=Math.imul(seed90,1664525)+1013904223>>>0)/4294967296);
               const base90=Math.floor(Date.now()/480000)*480000+180000; Date.now=()=>base90;''')
@@ -120,11 +146,17 @@ def measure(args):
             assert start[1]['fallback']==1 and start[1]['packed']>0
         print('進場及背景佇列完成',start,flush=True)
         page.wait_for_timeout(3500)
-        page.evaluate(SETUP.replace('i < 4; i++','i < 1; i++') if args.polish else SETUP)
-        for site in (POLISH if args.polish else SITES):
+        page.evaluate(SETUP.replace('i < 4; i++','i < 1; i++') if args.polish or args.outer else SETUP)
+        for site in (OUTER if args.outer else POLISH if args.polish else SITES):
             name=site[0]
             page.evaluate('wide=>{__dbg.cam.pitch=wide?.41:.19;__dbg.cam.dist=wide?125:6.5}',name=='vista')
+            if args.outer:
+                page.evaluate('s=>{__dbg.cam.dist=s[4];__dbg.cam.pitch=s[5]}',site)
+                if name=='arena':
+                    page.evaluate('()=>__demo.lynx(true,583,360)')
             xy=page.evaluate('s=>audit.place(s)',site)
+            if args.outer and name=='hero':
+                page.evaluate('()=>{window.RC_MODAL=true;__dbg.P.head+=2.84}')
             page.wait_for_function('()=>Object.values(__v6.LAZY).every(x=>x.st!==1)', timeout=180000)
             page.wait_for_timeout(700)
             page.evaluate('audit.start(false)')
@@ -137,9 +169,13 @@ def measure(args):
             ms=median(sum(r[6:9]) for r in rows)
             print(name,data['device'],median(r[0] for r in rows),median(r[1] for r in rows),
                   round(ms,1),'ms',data['textures'],'MiB',data['packed'],'MiB packed',errors[:1],flush=True)
-            if args.polish:
+            if args.polish or args.outer:
                 assert page.locator('#tide .on').get_attribute('data-t')=='mid'
             page.screenshot(path=str(args.folder/f'{name}.jpg'), quality=95)
+            if args.outer and name=='hero':
+                page.evaluate('()=>{window.RC_MODAL=false}')
+            if args.outer and args.q=='high' and not args.before and name=='sky':
+                daylight(page,args.folder)
             if args.fps:
                 # 獨立跑螢幕更新率。每幀不讀回像素，最後一格才等待 GPU 完成。
                 data['fps']=page.evaluate('''n=>new Promise(resolve=>{
@@ -155,6 +191,15 @@ def measure(args):
                 })''',args.fps)
                 print(name,round(data['fps'],1),'FPS',flush=True)
             (args.folder/f'{name}.json').write_text(json.dumps(data))
+        if args.outer and args.q=='high' and not args.before:
+            for quality in ['mid','low','high']:
+                state=page.evaluate('''q=>{
+                    document.querySelector('#qSel [data-q='+q+']').click()
+                    __dbg.frame()
+                    return [__dbg.quality,__mpHost.sun.color.getHex()]
+                }''',quality)
+                assert state[0]==quality and (state[1]==0xfff0d6)==(quality!='high'),state
+                print('切換畫質',state,flush=True)
         browser.close()
         server.shutdown()
         if errors:
@@ -166,6 +211,7 @@ if __name__=='__main__':
     parser.add_argument('folder',type=Path)
     parser.add_argument('--corrupt',action='store_true',help='刻意破壞第一張 KTX2，驗證 JPEG 回退')
     parser.add_argument('--before',action='store_true',help='使用基準版，預設 0824810，--polish 時為 5d9f812')
+    parser.add_argument('--outer',action='store_true',help='T91 外圍與角色，搭配 --before 回到 b7bc3da')
     parser.add_argument('--polish',action='store_true',help='T90 十個鏡位，搭配 --frames 1')
     parser.add_argument('--q',choices=['high','mid','low'],default='high')
     parser.add_argument('--frames',type=int,default=60)

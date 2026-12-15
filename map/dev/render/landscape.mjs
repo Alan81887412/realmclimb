@@ -262,6 +262,11 @@ export function landscape(T, w) {
   }
   const hearth = w.lights.find((e) => e[3] > 3)
   return {
+    // 水面已在進場時建立。共用遊戲秒數，暫停與逐格重播時雲層也跟著走。
+    seconds: w.scene.children.find((o) => o.material?.uniforms?.tW)?.material.uniforms.uT ?? { value: 0 },
+    warmth: { value: 0 },
+    // r128 不會給沒有環境貼圖的 Lambert 地面傳 cameraPosition。
+    eye: { value: w.camera.position },
     bankDepth: { value: null },
     contacts: { value: contacts },
     hearth: { value: hearth ? new T.Vector3(hearth[0], hearth[1], hearth[2]) : new T.Vector3(0, -1000, 0) },

@@ -148,14 +148,10 @@ function finish(sh, m, land, level, style, hero, world, sun, kind) {
   if (u.tGr || s.includes('varying vec2 vXZ;')) {
     const height = u.tGr ? 'vWp.y' : 'max(0.,length(vXZ)-620.)*.14'
     const ridge =
-      level !== 2
-        ? 'vec3(.235,.36,.47)'
-        : u.tGr
-          ? `vec3(.145,.255,.366)*(1.+.38*dot(normalize(vWn),normalize(vec3(-.45,.06,.35)))+.36*smoothstep(400.,850.,length(cameraPosition-vWp))+.16*(nLo-.62))`
-          : 'vec3(.23,.36,.47)'
+      level !== 2 ? 'vec3(.235,.36,.47)' : u.tGr ? 'ridge91(vWp,normalize(vWn),nLo,value83)' : 'vec3(.23,.36,.47)'
     s = s.replace(
       'sRGBToLinear(vec4(fogColor,1.)).rgb,',
-      `mix(sRGBToLinear(vec4(fogColor,1.)).rgb,${ridge},${level === 2 ? '.89*smoothstep(7.,65.,' : '.8*smoothstep(22.,100.,'}${height})),`,
+      `mix(sRGBToLinear(vec4(fogColor,1.)).rgb,${ridge},${level === 2 ? '.86*smoothstep(4.,82.,' : '.8*smoothstep(22.,100.,'}${height})),`,
     )
   }
   if (level === 2) s = surfaces(sh, s, sun, kind, land)
@@ -189,6 +185,7 @@ export function createLook(
     ground: hemi.groundColor.clone(),
     power: hemi.intensity,
     direct: sun.intensity,
+    daylight: sun.color.clone(),
     encoding: renderer.outputEncoding,
     tone: renderer.toneMapping,
     exposure: renderer.toneMappingExposure,
@@ -230,6 +227,7 @@ export function createLook(
     const next = mode !== 'C' || !world ? 0 : q === 'high' ? 2 : q === 'mid' ? 1 : 0
     if (next === level) return
     if (next && !land) land = landscape(T, world)
+    if (level === 2) sun.color.copy(orig.daylight)
     level = next
     if (!level) {
       world.cvBand.value.set(1e5, 1e5 + 1)
@@ -262,6 +260,13 @@ export function createLook(
   function update() {
     if (!level) return
     if (level === 2) {
+      // 八分鐘內從柔暖過渡到晴朗再回來，方向維持原值，保留陰影穩定性。
+      const warm = 0.5 + 0.5 * Math.cos(land.seconds.value * (Math.PI / 240))
+      land.warmth.value = warm
+      sun.color.copy(orig.daylight)
+      sun.color.g *= 1 - 0.085 * warm
+      sun.color.b *= 1 - 0.18 * warm
+      hemi.intensity = (style === 'b' ? 0.83 : 0.68) * (1 - 0.08 * warm)
       const center = sun.target.position,
         shadow = sun.shadow
       const step = (shadow.camera.right - shadow.camera.left) / shadow.mapSize.x
@@ -316,11 +321,7 @@ export function createLook(
     const id = rec.key.call(m)
     const kind = surfaceKind(m)
     rec.lookKey = () =>
-      id +
-      (level === 2 ? kind : '') +
-      (mode === 'D' ? '|lookD' : '|lookB') +
-      level +
-      (m.userData.farProp ? 'far' : '')
+      id + (level === 2 ? kind : '') + (mode === 'D' ? '|lookD' : '|lookB') + level + (m.userData.farProp ? 'far' : '')
     rec.apply = function (sh, r) {
       // 地圖會在編譯時重建草的風場時鐘和地形分區開關，切方案時沿用當格狀態。
       const previous = this.userData.sh?.uniforms
@@ -398,6 +399,7 @@ export function createLook(
       hemi.color.copy(orig.sky)
       hemi.groundColor.copy(orig.ground)
       hemi.intensity = orig.power
+      sun.color.copy(orig.daylight)
       sun.intensity = orig.direct
       return
     }
