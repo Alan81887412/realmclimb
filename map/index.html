@@ -9,7 +9,7 @@
 <title>登界 REALMCLIMB　第一幕試玩版</title>
 <meta name="claude:search" content="網頁版 3D MMORPG 試玩地圖，第三人稱操控 Q 版角色在艾柏原野與艾柏城走動。城裡是手繪風格的 3D 建築、民居、營火廣場、碼頭吊貨臂與 14 位原地待機的 NPC，可以跑跳、爬樓梯、攀繩、傳送、看小地圖與標記。畫面明亮卡通，類似日式奇幻 RPG 的城鎮。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Macondo&family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: 工作用的地圖試走台，畫面讓給 3D 場景，HUD 安靜
    IDEA: 測量員的野外圖板：地形在中間，量尺、潮汐表、分區表貼在四角
@@ -3342,7 +3342,9 @@ function buildMinimap(){const W=480*MMK,H=440*MMK,c=document.createElement('canv
 /* 12-15 晚 製作人：大地圖太陽春，要像手繪羊皮紙奇幻地圖（參考《High Rock》那張）。
    放大地圖另畫一張 1 m＝1 px 的底圖（第一次打開才畫）：褐墨單色紙面＋地形明暗、山形符號、樹叢符號、
    墨線河湖與漣漪、城牆、虛線道路、地名、標題框與羅盤。圓形小地圖維持原本的底圖。 */
-const MAPF='"Cinzel","LXGW WenKai TC","Noto Serif TC",serif';   /* 12-15 製作人選 A：中文霞鶩文楷、英數 Cinzel */
+/* 12-15 晚 製作人：地圖字體用手繪風（介面維持 A）。選 G：中文辰宇落雁體（子集改名 RC Map Hand，fonts/，OFL）、英數 Macondo */
+const MAPF='"Macondo","RC Map Hand","LXGW WenKai TC",serif';
+try{const ff=new FontFace('RC Map Hand',"url(fonts/rc_maphand.woff2?v=59f7478c80)");document.fonts.add(ff);ff.load().catch(()=>{});document.fonts.load('20px Macondo').catch(()=>{})}catch(e){}
 let mmBig2=null;
 function buildBigMap(){
  /* 12-15 晚 第二版（製作人 20:50：還是太陽春，要有地形感，參考 High Rock 手繪地圖）：
@@ -3437,7 +3439,7 @@ function buildBigMap(){
  // 8. 地名
  x.textAlign='center';x.textBaseline='middle';
  const spaced=(t,sx,sy,px,sp)=>{x.font='700 '+px+'px '+MAPF;const chars=[...t];const w=chars.reduce((a,ch)=>a+x.measureText(ch).width,0)+sp*(chars.length-1);let cx=sx-w/2;
-  for(const ch of chars){const cw=x.measureText(ch).width;x.lineWidth=4.5;x.strokeStyle='rgba(232,214,174,.95)';x.strokeText(ch,cx+cw/2,sy);x.fillStyle='#2e1c0d';x.fillText(ch,cx+cw/2,sy);cx+=cw+sp}};
+  for(const ch of chars){const cw=x.measureText(ch).width;x.lineWidth=4.5;x.strokeStyle='rgba(232,214,174,.95)';x.strokeText(ch,cx+cw/2,sy);x.fillStyle='#2e1c0d';x.fillText(ch,cx+cw/2,sy);x.lineWidth=.9;x.strokeStyle='#2e1c0d';x.strokeText(ch,cx+cw/2,sy);cx+=cw+sp}};   /* 落雁體筆畫細，描一圈加粗 */
  REG.forEach(r=>{let cx=r.cx,cy=r.cy;if(cx===undefined&&r.poly){cx=r.poly.reduce((a,p)=>a+p[0],0)/r.poly.length;cy=r.poly.reduce((a,p)=>a+p[1],0)/r.poly.length}if(cx===undefined)return;const[sx,sy]=P2(cx,cy);
   const t=r.n.split('・')[0];spaced(t,sx,sy,t==='艾柏城'?26:20,t==='艾柏城'?7:6);
   if(r.lv&&/\d/.test(r.lv)){x.font='700 14px '+MAPF;x.lineWidth=3.5;x.strokeStyle='rgba(232,214,174,.95)';x.strokeText('Lv '+r.lv,sx,sy+20);x.fillStyle='#4a2e16';x.fillText('Lv '+r.lv,sx,sy+20)}});
