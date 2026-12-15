@@ -1218,21 +1218,81 @@ function skPageSet(p){CB.skPage=p;const list=p?SK_B:SK_KEYS;skBar.innerHTML=list
  skBar.querySelector('.pg').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();skPageSet(1-CB.skPage)})}
 skPageSet(0);
 // ---------- 畫面上的條：生命／體力／魔力、目標生命 ----------
-const hud=document.createElement('div');hud.id='cbHud';hud.innerHTML='<div class="hpb hp"><i></i><b></b></div><div class="hpb st"><i></i></div><div class="hpb mp"><i></i></div><div class="hpb xp" title="經驗"><i id="xpI"></i><b id="xpT"></b></div><div class="cbtip"></div>';document.body.appendChild(hud);
-// 12-15 角色面板（C 或點經驗條）：等級、經驗、能力值與點數分配（照遊戲 STATS／derive；每次 +1、Shift +5）
-const chP=document.createElement('div');chP.id='chPanel';chP.hidden=true;document.body.appendChild(chP);
-function chRender(){const g=window.__grow.get(),S=window.__grow.stats();if(!S){chP.innerHTML='<b>角色</b><p>能力資料載入中…</p>';return}const d=g.derived||{};
- chP.innerHTML=`<div class="ct"><b>${(localStorage.getItem('rc_name')||'旅人').replace(/[<>&]/g,'')}</b><span>Lv.${g.lv}</span><button data-x>✕</button></div><div class="cx">經驗 ${g.exp} / ${g.need}</div>`+
-  `<div class="cp">能力點數 <b>${g.pts}</b></div>`+Object.keys(S).map(k=>`<div class="cr"><span title="${S[k].eff}">${S[k].name}</span><b>${g.st[k]}</b><button data-k="${k}" ${g.pts?'':'disabled'}>＋</button><small>${S[k].eff}</small></div>`).join('')+
-  `<div class="cd">生命 ${d.maxHp||'—'}　體力 ${d.maxSt||'—'}　魔力 ${d.maxMp||'—'}<br>近戰傷害 ×${(d.dmgMul||1).toFixed(2)}　暴擊 ${Math.round((d.crit||0)*100)}%　受傷 ×${(d.defMul||1).toFixed(2)}</div>`}
-chP.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-x')){chP.hidden=true;return}const k=b.dataset.k;if(k&&window.__grow.alloc(k,e.shiftKey?Math.min(5,window.__grow.get().pts):1))chRender()});
-window.__ui=Object.assign(window.__ui||{},{char(){chP.hidden=!chP.hidden;if(!chP.hidden)chRender()}});
-hud.querySelector('.xp').addEventListener('pointerdown',e=>{e.stopPropagation();window.__ui.char()});
+// 12-15 晚 製作人：下方三條太細太小看不清楚 → 每條都標名稱與數字（粗細、寬度在 theme_parchment.css）
+const hud=document.createElement('div');hud.id='cbHud';hud.innerHTML='<div class="hpb hp"><i></i><em>生命</em><b></b></div><div class="hpb st"><i></i><em>體力</em><b></b></div><div class="hpb mp"><i></i><em>魔力</em><b></b></div><div class="hpb xp" title="經驗（點一下開能力值）"><i id="xpI"></i><b id="xpT"></b></div><div class="cbtip"></div>';document.body.appendChild(hud);
+// 12-15 能力值面板（C、rc:open-char 事件或點經驗條）：版面照本體萬獸原野的角色視窗（可分配點數、六項能力列、重設／確認配點、戰鬥數值兩欄），外框用羊皮紙主題。
+// 製作人 22:04：先分配、再確認。＋／－只改暫存 chPend（－只能退回這次暫存的點數），能力與戰鬥數值即時預覽「原值 → 新值」；按「確認配點」才寫進 GROW 並存檔（growSave('alloc') → rc:grow）。
+// 有暫存沒確認就關閉：先問「要放棄嗎？」。面板開著時同背包一樣暫停遊戲按鍵（RC_MODAL）。
+const chP=document.createElement('div');chP.id='chPanel';chP.hidden=true;chP.setAttribute('role','dialog');document.body.appendChild(chP);
+const chPend={str:0,agi:0,acc:0,int:0,luk:0,end:0};let chAsk=false,chT=-1e9;
+function chSum(){let n=0;for(const k in chPend)n+=chPend[k];return n}
+function chClear(){for(const k in chPend)chPend[k]=0;chAsk=false}
+const chEsc=s=>String(s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'})[c]);
+const chPct=v=>Math.round(v*100)+'%';
+// 戰鬥數值（照本體 ui.js DERIVED）：[名稱, 取值, 顯示, 1＝越大越好／-1＝越小越好]
+const CH_D=[['生命上限',d=>d.maxHp,v=>v,1],['體力上限',d=>d.maxSt,v=>v,1],['魔力上限',d=>d.maxMp,v=>v,1],['魔力回復',d=>d.mpRegen,v=>v.toFixed(1)+' /秒',1],
+ ['法術威力',d=>d.spellMul,chPct,1],['近戰傷害',d=>d.dmgMul,chPct,1],['弓箭與投擲',d=>d.throwMul,chPct,1],['攻擊速度',d=>d.atkSpeed,chPct,1],
+ ['移動速度',d=>d.speedMul,chPct,1],['暴擊率',d=>d.crit,chPct,1],['失手率',d=>d.miss,chPct,-1],['體力消耗',d=>d.stCost,chPct,-1],['受到的傷害',d=>d.defMul,chPct,-1],['掉寶與金幣',d=>d.luck,chPct,1]];
+// 支撐不足的副作用：試玩版沒有接上的（命中不足→射箭與投擲出手變慢，地圖沒有 aimMul）就只寫支撐關係、不標紅
+const CH_NOSIDE={acc:1};
+function chRender(){const g=window.__grow.get(),C=GROW.core,S=C&&C.STATS;
+ if(!S){chP.innerHTML='<div class="ct"><b>能力值</b><button data-x title="關閉（Esc）">✕</button></div><p>能力資料載入中…</p>';return}
+ if(chSum()>g.pts)chClear();   // 點數被讀檔改少時，暫存作廢（不會扣超過）
+ const keys=C.STAT_KEYS||Object.keys(S),st2={};for(const k of keys)st2[k]=GROW.st[k]+chPend[k];
+ const D1=C.derive(GROW.st,GROW.lv),D2=C.derive(st2,GROW.lv),used=chSum(),left=g.pts-used,top=chP.scrollTop;
+ let h=`<div class="ct"><b>${chEsc(localStorage.getItem('rc_name')||'旅人')}</b><span>Lv.${g.lv}</span><small class="cx">${g.lv>=C.LV_CAP?'已達第一層的上限':`經驗 ${g.exp} / ${g.need}`}</small><button data-x title="關閉（Esc）">✕</button></div>`+
+  `<div class="cp"><span>可分配點數</span><b>${left}</b></div><div class="crs">`;
+ for(const k of keys){const s=S[k],sup=S[s.sup].name,v=st2[k],bad=!CH_NOSIDE[k]&&D2.deficit[k]>0,need=Math.ceil(v/2),have=st2[s.sup];
+  const note=CH_NOSIDE[k]?`由「${sup}」支撐。`:k==='luk'?(bad?`${sup}不足（需要 ${need}，目前 ${have}）：超出的幸運不生效，實際只算 ${D2.lukEff}`:`由「${sup}」支撐。${sup}低於${s.name}的一半時，超出的部分不生效。`)
+   :(bad?`${sup}不足（需要 ${need}，目前 ${have}）：${s.side}`:`由「${sup}」支撐。${sup}低於${s.name}的一半時：${s.side}`);
+  h+=`<div class="cr"><span class="nm">${s.name}</span><span class="val">${chPend[k]?`${GROW.st[k]} → <i>${v}</i>`:v}</span><span class="eff">${s.eff}</span>`+
+   `<span class="btns"><button data-k="${k}" data-d="-1" ${chPend[k]?'':'disabled'} aria-label="減少${s.name}" title="退回暫存的${s.name}（Shift＋點：5 點）">－</button><button data-k="${k}" data-d="1" ${left>0?'':'disabled'} aria-label="增加${s.name}" title="增加${s.name}（Shift＋點：5 點）">＋</button></span>`+
+   `<small class="note${bad?' bad':''}">${note}</small></div>`}
+ h+=`</div><div class="ca">${used?`<small>暫存 ${used} 點，按「確認配點」才生效</small>`:''}<button data-r ${used?'':'disabled'}>重設</button><button class="go" data-ok ${used?'':'disabled'}>確認配點</button></div><h3>戰鬥數值</h3><dl class="cd">`;
+ for(const [n,f,fmt,dir] of CH_D){const a=f(D1),b=f(D2),ta=fmt(a),tb=fmt(b);h+=`<div><dt>${n}</dt><dd>${ta===tb?ta:`${ta} → <i class="${(b-a)*dir<0?'dn':'up'}">${tb}</i>`}</dd></div>`}
+ h+='</dl>';
+ if(chAsk)h+='<div class="cask"><div><p>有未確認的加點，要放棄嗎？</p><button data-giveup>放棄</button><button class="go" data-back>返回</button></div></div>';
+ chP.innerHTML=h;chP.scrollTop=top;if(chAsk)chP.querySelector('[data-back]').focus()}
+function chOpen(){if(!chP.hidden)return true;
+ if(window.RC_MODAL){const sh=window.__inv&&window.__inv.SHOP;if(sh&&sh.isOpen())sh.close();if(window.RC_MODAL)return false}   // 背包／裝備開著就換成能力值；任務對話、創角中不開
+ chClear();chP.hidden=false;window.RC_MODAL=window.RC_SAFE=true;if(gameInput)gameInput.reset();chRender();return true}
+// force＝不問直接放棄暫存；later＝用按鍵關的，等這個按鍵事件跑完才放開遊戲輸入。回傳 false＝有暫存，已跳出詢問
+function chClose(force,later){if(chP.hidden)return true;if(!force&&chSum()>0){chAsk=true;chRender();return false}
+ chClear();chP.hidden=true;const off=()=>{
+  if(!chP.hidden)return;
+  window.RC_MODAL=window.RC_SAFE=false;
+  // 鍵盤關窗時 hidden 的觀察器先於計時器執行，解除輸入封鎖後再同步 T66 游標。
+  if(typeof pointer!=='undefined')pointer?.sync()
+ };if(later)setTimeout(off,0);else off();return true}
+// 開／關切換：C、點經驗條、rc:open-char 都走這裡；同一下按鍵可能同時觸發按鍵與事件，150 毫秒內只算一次
+function chToggle(){const t=performance.now();if(t-chT<150)return;chT=t;if(chP.hidden)chOpen();else chClose()}
+// 確認配點：一次檢查總數不超過可用點數，全部寫入後只存一次檔
+function chCommit(){const n=chSum();if(!n||!GROW.core||n>GROW.pts){chClear();chRender();return}
+ for(const k in chPend)if(chPend[k]>0&&k in GROW.st)GROW.st[k]+=chPend[k];GROW.pts-=n;chClear();growApply();growSave('alloc');toast('配點完成');sfx('ding',.6);chRender()}
+chP.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+ if(b.hasAttribute('data-x'))return void chClose();
+ if(b.hasAttribute('data-giveup'))return void chClose(true);
+ if(b.hasAttribute('data-back')){chAsk=false;return chRender()}
+ if(b.hasAttribute('data-r')){chClear();return chRender()}
+ if(b.hasAttribute('data-ok'))return chCommit();
+ const k=b.dataset.k,d=+b.dataset.d;if(!k||!(k in chPend))return;const n=e.shiftKey?5:1;
+ if(d>0)chPend[k]+=Math.max(0,Math.min(n,GROW.pts-chSum()));else chPend[k]-=Math.min(n,chPend[k]);chRender()});
+// Esc、C（角色鍵）、Alt+S 關面板（有暫存先問）；詢問框開著時 Esc＝返回。攔在遊戲選單之前，不讓同一下 Esc 又打開選單
+addEventListener('keydown',e=>{if(chP.hidden||e.repeat)return;const c=e.code;
+ if(!(c==='Escape'||(gameInput?gameInput.action(c)==='char':c==='KeyC')||(e.altKey&&c==='KeyS')))return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(c==='Escape'&&chAsk){chAsk=false;chRender();return}
+ const t=performance.now();if(t-chT<150)return;chT=t;chClose(false,true)},true);
+window.__ui=Object.assign(window.__ui||{},{char:chToggle,charOpen:chOpen,charClose:f=>chClose(!!f),charOn:()=>!chP.hidden});
+addEventListener('rc:open-char',e=>{e.preventDefault();chToggle()});
+hud.querySelector('.xp').addEventListener('pointerdown',e=>{e.stopPropagation();chToggle()});
 addEventListener('rc:level',()=>{if(!chP.hidden)chRender()});
 // 目標血條另外放（放在 #cbHud 裡面會被它的 transform 綁住位置）
 const tgE=document.createElement('div');tgE.id='cbTgt';tgE.innerHTML='<span></span><div class="hpb t"><i></i></div>';document.body.appendChild(tgE);
-const hpI=hud.querySelector('.hp i'),hpB=hud.querySelector('.hp b'),stI=hud.querySelector('.st i'),mpI=hud.querySelector('.mp i'),tgN=tgE.querySelector('span'),tgI=tgE.querySelector('.t i');
-function stepHud(){hpI.style.width=(100*CB.hp/D.maxHp)+'%';hpB.textContent=Math.ceil(CB.hp)+' / '+D.maxHp;stI.style.width=(100*Math.max(0,CB.st)/D.maxSt)+'%';mpI.style.width=(100*CB.mp/D.maxMp)+'%';
+const hpI=hud.querySelector('.hp i'),hpB=hud.querySelector('.hp b'),stI=hud.querySelector('.st i'),mpI=hud.querySelector('.mp i'),stB=hud.querySelector('.st b'),mpB=hud.querySelector('.mp b'),tgN=tgE.querySelector('span'),tgI=tgE.querySelector('.t i');
+// 數字有變才改文字（不每格新建字串寫 DOM）
+const HUDV=[-1,-1,-1,-1,-1,-1];function hudNum(el,i,v,m){if(HUDV[i]===v&&HUDV[i+1]===m)return;HUDV[i]=v;HUDV[i+1]=m;el.textContent=v+' / '+m}
+function stepHud(){hpI.style.width=(100*CB.hp/D.maxHp)+'%';hudNum(hpB,0,Math.ceil(CB.hp),D.maxHp);stI.style.width=(100*Math.max(0,CB.st)/D.maxSt)+'%';hudNum(stB,2,Math.ceil(Math.max(0,CB.st)),D.maxSt);mpI.style.width=(100*CB.mp/D.maxMp)+'%';hudNum(mpB,4,Math.floor(Math.max(0,CB.mp)),D.maxMp);
  const t=CB.target;if(t&&t.cb&&t.cb.st!=='dead'&&Math.hypot(t.X-P.X,t.Y-P.Y)<25){tgE.style.display='block';tgN.textContent=t.cb.name+' Lv.'+t.cb.lv;tgI.style.width=(100*Math.max(0,t.cb.hp)/t.cb.max)+'%'}else tgE.style.display='none';
  hud.classList.toggle('on',!window.RC_DEV||inCombat()||CB.hp<D.maxHp||CB.st<D.maxSt)}
 // ===== COMBAT END =====
