@@ -249,7 +249,8 @@ body.dev #tideNow{display:none}.lb.qmk{border-left-color:#ffd24a!important;color
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script src="cc/meshopt_decoder.js"></script><!-- 12-13 模型無損壓縮的解碼器（meshoptimizer，MIT） -->
-<script src="cc/cc.js?v=cdd1e877da"></script><!-- 12-15 cc.js 改過就換版本（md5 前 10 碼），避免瀏覽器快取舊檔配新頁面 -->
+<script src="cc/f1/f1sway.js?v=a53fcc8744"></script><!-- 12-15 高級髮型冠編長髮（h201）的骨頭擺動、碰撞、臉型跟隨；要在 cc.js 之前載入 -->
+<script src="cc/cc.js?v=d7844ddf9a"></script><!-- 12-15 cc.js 改過就換版本（md5 前 10 碼），避免瀏覽器快取舊檔配新頁面 -->
 <script>
 {
 // ===================== 工具 =====================
@@ -2860,7 +2861,8 @@ async function loadHero(){try{const[cj,cs,cx,mh]=await Promise.all([loadJSON('c/
 //   只在主角的材質最後補一次 sRGB 轉換，讓顏色跟創角頁看到的一樣（地圖其他東西不動）。頭髮是後載的，所以每隔一段時間檢查一次新材質。
 function ccSRGB(root){root.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;/* 頭髮在著色器裡才移到頭上，外框球不準，會被誤裁掉 */for(const m of[].concat(o.material)){if(!m||m.userData.srgb)continue;m.userData.srgb=1;const pb=m.onBeforeCompile,k0=m.customProgramCacheKey();/* 快取鍵要用包之前的（身體、頭髮的著色器不同，鍵一樣會共用錯程式） */
  m.onBeforeCompile=function(sh,r){pb&&pb.call(this,sh,r);sh.fragmentShader=sh.fragmentShader.replace('#include <encodings_fragment>','gl_FragColor = LinearTosRGB( gl_FragColor );')};m.customProgramCacheKey=()=>k0+'|srgb';m.needsUpdate=true}})}
-let ccT=0;function ccTick(dt){if(!CCH||heroRoot!==CCH.root())return;CCH.key.position.copy(sun.position).sub(sun.target.position);CCH.tick(dt);if((ccT-=dt)<=0){ccT=.5;ccSRGB(heroRoot)}}
+let ccT=0;function ccTick(dt){if(!CCH||heroRoot!==CCH.root())return;CCH.key.position.copy(sun.position).sub(sun.target.position);if(CCH.api&&CCH.api.C)CCH.api.C.groundY=walkTop(P.X,P.Y,P.y+.3);   /* 12-15 長髮擺動貼地：頭髮粒子不低於腳下地面（f1sway 用 C.groundY，原本固定 0；Astra 審查 #106 翻滾穿地） */
+ CCH.tick(dt);if((ccT-=dt)<=0){ccT=.5;ccSRGB(heroRoot)}}
 // NPC（v6 起 14 位全放，見下方 NPCS）
 const NPCMIX=[];
 // v6：14 位 NPC 全放（身高在綁骨後已用倍率乘好：布洛克 2.24 m 最高、莫德 1.5 m 最矮），原地播 Idle；90 m 外不算動作、160 m 外不畫
