@@ -674,7 +674,8 @@ function buildObjects(){
   ROUTES.sc4.P=sc;const e=sc[sc.length-1],e0=sc[sc.length-2];const l=Math.hypot(e[0]-e0[0],e[1]-e0[1]);const nx=(e[1]-e0[1])/l,ny=-(e[0]-e0[0])/l;rampUp(e[0]+nx*13,e[1]+ny*13,e[0]+nx*1.4,e[1]+ny*1.4,walkTop(e[0],e[1],999),2.6);
   const s0=sc[0];rampUp(s0[0]+8,s0[1]-6,s0[0]+.8,s0[1]-.6,walkTop(s0[0],s0[1],999),2.6)}
  // 棧道（SC2、SC3、哈頓），兩端有坡道
- const piles=(P,top0,w)=>{const S=resample(P,8);const T=S.map(p=>Math.max(top0,gridH(p[0],p[1])+.5));const top=top0;for(let k=0;k<S.length-1;k++){deck(S[k][0],S[k][1],S[k+1][0],S[k+1][1],w,T[k],T[k+1]);PILES.push([S[k][0],S[k][1],-2,T[k]]);
+ const piles=(P,top0,w)=>{const S=resample(P,8);const T=S.map(p=>Math.max(top0,gridH(p[0],p[1])+.5));const top=top0;for(let k=0;k<S.length-1;k++){deck(S[k][0],S[k][1],S[k+1][0],S[k+1][1],w,T[k]+(k&1)*.02,T[k+1]+(k&1)*.02);   /* 12-15 T28：轉角兩段木板同高重疊會閃爍（哈頓棧道 (830,560)），相鄰段錯開 2 cm */
+  PILES.push([S[k][0],S[k][1],-2,T[k]]);
    const ang=Math.atan2(S[k+1][1]-S[k][1],S[k+1][0]-S[k][0]),l=Math.hypot(S[k+1][1]-S[k][1],S[k+1][0]-S[k][0]),nx=-Math.sin(ang),ny=Math.cos(ang);
    for(const sg of[-1,1])colBox((S[k][0]+S[k+1][0])/2+nx*sg*(w/2+.1),(S[k][1]+S[k+1][1])/2+ny*sg*(w/2+.1),ang,Math.max(.5,l/2-1.6),.1,-99)}
   for(const[i,j]of[[0,1],[P.length-1,P.length-2]]){const a=P[i],b=P[j];const l=Math.hypot(a[0]-b[0],a[1]-b[1]);const ux=(a[0]-b[0])/l,uy=(a[1]-b[1])/l;if(gridH(a[0],a[1])<top-.3)rampUp(a[0]+ux*10,a[1]+uy*10,a[0],a[1],top,w)}};
