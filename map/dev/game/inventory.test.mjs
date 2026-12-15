@@ -1,0 +1,61 @@
+// 背包、金幣、整備、買賣、掉落（照本體 js/arsenal.js、js/game.js 的數值）
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createInventory, sellable } from './inventory.mjs'
+import { rollKill } from './loot.mjs'
+
+const mem = () => ({ d: {}, getItem(k) { return this.d[k] ?? null }, setItem(k, v) { this.d[k] = v } })
+
+test('擊殺掉落照本體公式：金幣範圍、菁英 6 倍、等級加成、幸運', () => {
+  const lo = rollKill('wolf', 1, false, 1, () => 0), hi = rollKill('wolf', 1, false, 1, () => 0.999999)
+  assert.equal(lo.gold, 3)
+  assert.equal(hi.gold, 7)
+  assert.deepEqual(lo.items.map((q) => q[0]), ['pelt_wolf', 'meat'])
+  assert.equal(hi.items.length, 0)
+  assert.equal(rollKill('boar', 3, false, 1, () => 0).gold, Math.round(2 * 1.3))
+  assert.equal(rollKill('lynx', 1, true, 1, () => 0).gold, 60) // 夜鉤猞＝本體 tiger 菁英：10×6
+  assert.equal(rollKill('digger', 1, false), null) // 掘獸沒驗收，不掉
+})
+
+test('整備一階、獸飾、買賣與存讀檔', () => {
+  const store = mem()
+  const inv = createInventory({ store, heal: (f, d, b, u, done) => (done && done(), true) })
+  assert.equal(inv.weapon().t, 0)
+  inv.gain(500, [['pelt_wolf', 3], ['tusk', 3], ['meat', 2]])
+  const I = inv.upgradeInfo()
+  assert.equal(I.fee, 60)
+  assert.equal(I.why, '')
+  assert.ok(inv.upgrade())
+  assert.equal(inv.P.gold, 440)
+  assert.equal(inv.gear.dmg, 1.06)
+  assert.ok(inv.makeCharm('charm_tusk'))
+  assert.equal(inv.P.gold, 410)
+  assert.equal(createInventory({ store }).count('charm_tusk'), 1) // 做完獸飾立刻存檔（Codex #100）
+  assert.equal(inv.setCharmCheck('charm_tusk'), '要整備到二階「鑲牙」才有獸飾格')
+  assert.ok(inv.buy('potion'))
+  assert.equal(inv.P.gold, 370)
+  assert.deepEqual(sellable(inv.P), ['meat'])
+  assert.ok(inv.sell('meat', true))
+  assert.equal(inv.P.gold, 376)
+  const again = createInventory({ store })
+  assert.equal(again.weapon().t, 1)
+  assert.equal(again.P.gold, 376)
+  assert.equal(again.gear.dmg, 1.06)
+})
+
+test('回復道具冷卻與倒下掉金幣（5 分鐘內不重複）', () => {
+  let t = 1e6
+  const inv = createInventory({ store: mem(), now: () => t, heal: (f, d, b, u, done) => (done && done(), true) })
+  inv.gain(1000, [['potion', 2]])
+  assert.equal(inv.use('potion', 1), false) // 生命已滿
+  assert.ok(inv.use('potion', 0.5))
+  assert.equal(inv.use('potion', 0.5), false)
+  t += 12000
+  assert.ok(inv.use('potion', 0.5))
+  assert.equal(inv.died(10, 20), 30)
+  assert.equal(inv.P.gold, 970)
+  assert.equal(inv.died(10, 20), 0)
+  assert.equal(inv.bagCheck(15, 20), 0)
+  assert.equal(inv.bagCheck(10.5, 20), 30)
+  assert.equal(inv.P.gold, 1000)
+})
