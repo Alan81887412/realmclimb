@@ -11,8 +11,6 @@
 --            而且「沒有」players_read。
 --        select proname from pg_proc where pronamespace = 'public'::regnamespace and proname in ('player_save_v', 'player_set') order by 1;
 --          → 應該看到 player_save_v、player_set 兩列。
---        select * from public.players_public limit 5;
---          → 只會看到 serial、name、updated_at 三欄（沒有存檔內容、沒有位置）。
 --   4. 不用改前端、不用重新部署：新地圖每次開頁第一次存檔會自動偵測到 player_save_v 並改用它。
 --   出問題要還原：只要再執行 sql/schema.sql（原本那份），就會回到原本的 player_set 與讀取權限；player_save_v 留著不影響。
 --
@@ -21,8 +19,8 @@
 --   B. player_set 保留新地圖欄位：舊版（萬獸原野）註冊角色、匯入角色是「整列覆蓋」，原本會把新地圖的 map1／map1pos 一起蓋掉。
 --      改成：寫入的資料沒有帶這兩欄時，保留資料庫裡原本的。（舊版前端不用改。）
 --   C. 讀取權限：原本 players_read 讓所有登入者（含匿名）都能讀「全部玩家」的整列存檔（含 map1 的本機快照與位置）。
---      改成只能讀自己的；需要公開顯示的資訊（角色名、UID 流水號）另開 players_public（只有這幾欄）。
---      目前前端都只透過 player_get 讀自己的列，不受影響。
+--      改成只能讀自己的。目前前端（新地圖、舊版 js/sb/db.js）都只透過 player_get 讀自己的列，不受影響。
+--      之後若要公開顯示（排行榜等），再另外設計只含必要欄位、受權限控管的讀取方式。
 -- ============================================================================
 
 
@@ -95,21 +93,12 @@ grant execute on function public.player_set(jsonb) to authenticated;
 
 
 -- ---------------------------------------------------------------------------
--- C. 讀取權限：自己的存檔只有自己能讀；公開資訊另開 players_public
+-- C. 讀取權限：自己的存檔只有自己能讀
 -- ---------------------------------------------------------------------------
 drop policy if exists players_read on public.players;
 drop policy if exists players_read_self on public.players;
 create policy players_read_self on public.players
   for select to authenticated using (user_id = auth.uid());
-
--- 公開顯示用（排行榜、名牌等之後要用到時）：只有角色名與 UID 流水號，沒有存檔內容與位置。
--- 這個 view 以建立者權限讀表（不受上面 RLS 限制），所以「只能」放可以公開的欄位。
-create or replace view public.players_public as
-  select (data ->> 'uid')::text as serial, left(data ->> 'name', 24) as name, updated_at
-  from public.players
-  where data ? 'name';
-revoke all on public.players_public from public, anon;
-grant select on public.players_public to authenticated;
 
 -- 讓 API 立刻認得新函式與權限
 notify pgrst, 'reload schema';

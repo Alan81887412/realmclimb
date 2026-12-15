@@ -29,6 +29,14 @@ def cloud():
     return json.loads(subprocess.run(['curl', '-s', f'http://127.0.0.1:{PORT}/debug/players'], capture_output=True, text=True).stdout)
 def cloud_of(uid):
     return (cloud().get(uid) or {}).get('data') or {}
+def until(fn, t=8):
+    end = time.time() + t
+    while time.time() < end:
+        try:
+            if fn(): return True
+        except Exception: pass
+        time.sleep(0.2)
+    return False
 def wait(p, js, t=15):
     p.wait_for_function(js, polling=100, timeout=t * 1000)
 
@@ -137,6 +145,16 @@ try:
         c = cloud_of(uid)
         px = p2.evaluate('()=>window.__mpHost.P.X')
         check(abs((c.get('map1pos') or {}).get('X', 0) - px) < .1 and c['map1']['sv'] == before, '位移 80 m：數秒內只更新位置 map1pos，進度 map1 沒重送')
+        # 7. 新舊版共用存檔列（萬獸原野舊版）
+        row = cloud_of(uid)
+        check('name' not in row, '只玩新地圖：存檔列沒有舊版角色欄位（舊版 js/game.js 改看 name，首開舊版會走新角色流程，不會誤認已有角色）')
+        tok = json.loads(sess)['access_token']
+        old_row = {'uid': 7, 'name': '舊版角色', 'created': '2026-12-01T00:00:00Z', 'lv': 12}
+        subprocess.run(['curl', '-s', '-X', 'POST', f'http://127.0.0.1:{PORT}/rest/v1/rpc/player_set', '-H', 'Content-Type: application/json', '-H', 'Authorization: Bearer ' + tok, '--data-binary', json.dumps({'p_data': old_row})], capture_output=True)
+        check('map1' not in cloud_of(uid), '模擬舊版匯入角色（整列 set，目前伺服器會蓋掉 map1）')
+        p2.reload(wait_until='domcontentloaded'); wait(p2, "()=>window.RCMP&&RCMP.saver.S.ready&&RCMP.saver.state==='synced'", 20); time.sleep(0.3)
+        row = cloud_of(uid)
+        check(cloud_lv(uid) == 9 and json.loads(st(p2)['grow'])['lv'] == 9 and row.get('name') == '舊版角色' and row.get('lv') == 12, f'舊版匯入後回新地圖：本機 Lv.9 沒被清掉、自動補回雲端 map1，舊版欄位保留（雲端 Lv.{cloud_lv(uid)}，name={row.get("name")}）')
         log = (OUT / 'server.log').read_text()
         check(log.count('UPDATE') + log.count('SAVEV') > 0, f'伺服器寫入次數 {log.count("UPDATE") + log.count("SAVEV")}')
         py.close(); p2.close(); X.close(); Y.close()
@@ -150,6 +168,7 @@ try:
                 pg = G.new_page(); hook(pg, tag); route(pg, files)
                 pg.goto(f'http://127.0.0.1:{port}/map/index.html?go&q=low&mp=1&relay=ws://127.0.0.1:{PORT}/room/realmclimb-08&sbfake=http://127.0.0.1:{PORT}' + qs, wait_until='domcontentloaded')
                 pg.wait_for_function("()=>window.__dbg&&window.__dbg.heroActs&&window.__dbg.heroActs.Idle&&window.__mpHost&&window.__grow&&window.__grow.stats()&&window.RCMP&&RCMP.saver.S.ready&&window.__quest", polling=300, timeout=240000)
+                pg.evaluate("()=>{const R=window.__dbg.renderer;if(!R.__r0){R.__r0=R.render;R.render=()=>{}}}")   # 不截圖時不畫（軟體繪圖很慢，會拖慢網路請求）
                 print(time.strftime('%X'), tag, '完整地圖就緒', flush=True)
                 return pg
             A = full('G1', '&nopos')
@@ -157,14 +176,15 @@ try:
             lv0 = A.evaluate("()=>__grow.get().lv")
             A.evaluate("()=>__grow.exp(__grow.get().need-__grow.get().exp+1)")
             lv1 = A.evaluate("()=>__grow.get().lv")
-            time.sleep(0.5); A.close(run_before_unload=True); time.sleep(1.2)
+            time.sleep(0.5); A.close(run_before_unload=True); until(lambda: cloud_lv(guid) == lv1, 6)
             check(lv1 == lv0 + 1 and cloud_lv(guid) == lv1, f'完整地圖：升級（Lv.{lv0}→{lv1}）後 0.5 秒關頁，雲端 Lv.{cloud_lv(guid)}')
             A = full('G2')
             check(A.evaluate("()=>__grow.get().lv") == lv1, '重開後等級沒有回溯')
             # 配點：連點 5 下，1 秒內合併
             n0 = (OUT / 'server.log').read_text().count('UPDATE') + (OUT / 'server.log').read_text().count('SAVEV')
             for i in range(5): A.evaluate("()=>__grow.alloc('str',1)"); time.sleep(0.12)
-            time.sleep(1.5)
+            sl = A.evaluate("()=>__grow.get().st.str")
+            until(lambda: json.loads(cloud_of(guid)['map1']['ls']['rc_grow'])['st']['str'] == sl, 8)
             n1 = (OUT / 'server.log').read_text().count('UPDATE') + (OUT / 'server.log').read_text().count('SAVEV')
             g = json.loads(cloud_of(guid)['map1']['ls']['rc_grow'])
             check(g['st']['str'] == A.evaluate("()=>__grow.get().st.str") and n1 - n0 <= 2, f'連續配點 5 次 → 雲端寫入 {n1 - n0} 次，力量 {g["st"]["str"]}')
@@ -180,6 +200,7 @@ try:
             print('任務：推進前', v0, '推進後', v1, '重整後', v2, '雲端', {k: cv.get(k) for k in ('quest', 'step', 'count')})
             check(v1 != {'q': v0['q'], 's': v0['s'], 'c': v0['c']} and v2 == v1 and (cv.get('quest'), cv.get('step'), cv.get('count')) == (v1['q'], v1['s'], v1['c']), '任務推進後立刻重整：本機與雲端都是推進後的進度')
             A.wait_for_function("()=>RCMP.saver.state==='synced'", polling=200, timeout=20000)
+            A.evaluate("()=>{const R=window.__dbg.renderer;R.render=R.__r0}")
             A.evaluate("()=>{const d=window.__dbg;d.cam.dist=6;for(const id of ['info','tools','help'])document.getElementById(id)&&(document.getElementById(id).style.visibility='hidden')}"); time.sleep(1.5)
             A.screenshot(path=str(OUT / 'game_hud.png'))
             A.screenshot(path=str(OUT / 'game_hud_corner.png'), clip={'x': 560, 'y': 0, 'width': 400, 'height': 60})
