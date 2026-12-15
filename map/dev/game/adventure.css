@@ -332,3 +332,79 @@ body[data-ui] #skBar .sk:is(.tier,.pg) { background:var(--wash) !important; flex
 @media (max-width:620px) and (min-height:566px) {
   body[data-ui] #rcQuest .rcq-track { top:178px; width:min(280px,72vw) }
 }
+
+/* T94　亮天、草地和石牆前保留文字底色。金額及目標名稱原本仍用羊皮紙的深色字。 */
+body[data-ui] #rcGold b { color:var(--ui-accent) !important; font-size:17px }
+body[data-ui] #heroTag {
+  padding:2px 7px; border-radius:6px; background:#101318b8;
+  font-size:15px; text-shadow:0 1px 2px #000;
+}
+body[data-ui] #labels .lb:not(.mpName) {
+  background:#101318df !important; font-size:15px; text-shadow:0 1px 2px #000;
+}
+body[data-ui] #labels .lb.qmk { color:var(--ui-accent) !important }
+body[data-ui] #cbTgt {
+  top:72px; width:clamp(220px,100vw - 688px,320px);
+  padding:4px 8px 7px; box-sizing:border-box;
+  background:var(--inlay); border:1px solid var(--ui-edge); border-radius:var(--round);
+  box-shadow:0 3px 10px #0007; font-size:17px; line-height:23px;
+}
+body[data-ui] #cbTgt span { color:var(--ui-text) }
+body[data-ui] #cbTgt .hpb { border-color:var(--ui-edge-dim); background:#100c0c }
+/* 夜鉤猞的翻滾和治療提示比螢幕中央留白長，完整換行，避免蓋住生命值。 */
+@media (min-width:921px) {
+  body[data-ui] #toast {
+    top:8px; width:max-content; max-width:calc(100vw - 676px); box-sizing:border-box;
+    white-space:normal; overflow-wrap:anywhere; text-align:center; text-wrap:balance;
+    font-size:clamp(14px,1.24vw,17px); line-height:21px; padding:6px 10px;
+  }
+  body[data-ui] .rcq-toast { top:max(9vh,72px) }
+}
+body[data-ui]:has(> #cbTgt[style*="display: block"]) .rcq-toast { top:134px }
+
+/* 保留中央的主角與地面預警。提示放在技能列右半上方，避開左側聊天和右側小地圖。 */
+@media (min-width:921px) {
+  body[data-ui] #prompt {
+    left:calc(50% + 8vw); transform:none; bottom:max(115px,15vh);
+    box-sizing:border-box; max-width:calc(42vw - 200px); padding:7px 12px;
+    background:var(--ui-panel-solid) !important;
+  }
+  body[data-ui] { --hud-cell:clamp(48px,4.25vw,60px) }
+  body[data-ui] #skBar { --cell:var(--hud-cell) }
+  /* 九格技能列的一半加上間距、邊框與聊天區左側留白。 */
+  body[data-ui] #rcChat { max-width:calc(50vw - 4.5 * var(--hud-cell) - 56px) }
+  body[data-ui] #rcChat .log p { box-sizing:border-box; overflow-wrap:anywhere; background:#101318d9 }
+  body[data-ui] #skBar .sk span { font-size:clamp(11.5px,1.02vw,14px) }
+  body[data-ui] #skBar .sk b:not(:empty),body[data-ui] #skBar .sk.pg small { font-size:13px }
+  body[data-ui] #skBar .sk.pg em { font-size:13px; color:var(--ui-text) }
+  body[data-ui] #skBar .sk u:not(:empty) {
+    right:0; top:0; padding:1px 3px; background:#08090be6; border-radius:0 0 0 4px;
+    font-size:13px; line-height:15px;
+  }
+}
+@media (min-width:921px) and (max-width:1040px) {
+  body[data-ui] #skBar { transform:translateX(-50%); gap:3px; padding-inline:6px }
+}
+@media (min-width:921px) and (max-width:1199px) {
+  body[data-ui] #toast { top:5px; padding:4px 8px; line-height:18px }
+  body[data-ui] #cbTgt { top:94px; padding-block:2px 4px; line-height:20px }
+  body[data-ui] .rcq-toast { top:94px; padding:6px 12px; font-size:16px }
+  body[data-ui]:has(> #cbTgt[style*="display: block"]) .rcq-toast { top:146px }
+}
+@media (min-width:921px) and (max-width:1140px) {
+  body[data-ui] #prompt { left:calc(50% + 68px); max-width:185px; font-size:16px }
+}
+
+/* 小視窗保留方位和操作區的字高，不影響放大地圖。 */
+@media (min-width:721px) and (max-width:1000px), (min-width:721px) and (max-height:610px) {
+  body[data-ui] #mm:not(.big) .t { transform:translateX(-50%) scale(1.3); transform-origin:bottom center }
+  body[data-ui] #mm:not(.big)::after { font-size:19px }
+  body[data-ui] #tideNow { font-size:13px !important }
+}
+@media (min-width:721px) and (min-height:500px) and (max-height:565px) {
+  body[data-ui] #mm:not(.big) { transform:scale(.67) }
+  body[data-ui] #tideNow { right:91px !important; bottom:250px !important }
+}
+@media (min-width:1001px) and (min-height:611px) and (max-height:660px) {
+  body[data-ui] #rcQuest .rcq-track { top:78px; padding-block:9px }
+}
