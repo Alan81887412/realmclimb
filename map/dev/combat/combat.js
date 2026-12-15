@@ -696,9 +696,15 @@ function bodyFix(m){const c=m.cb;if(!c||c.st==='dead'||!c.capW||m.hide||!m.g.vis
   if(m.bfOk){const n=mobClipN(m.X,m.Y,m,m.head);if(n>0){if(mobClipN(m.X,m.Y,m,m.bfH)<n)m.head=m.bfH;else if(mobClipN(m.bfX,m.bfY,m,m.bfH)<n){m.X=m.bfX;m.Y=m.bfY;m.head=m.bfH;m.v1=0}}}
   if(!CB.dead&&c.agg){let g=heroGapAt(m,P.X,P.Y);if(g<-.02&&m.bfOk&&m.bfH!==m.head){const h=m.head;m.head=m.bfH;const g2=heroGapAt(m,P.X,P.Y);if(g2>g&&mobClipN(m.X,m.Y,m,m.head)===0)g=g2;else m.head=h}
    if(g<-.02){const fx=Math.sin(m.head),fy=Math.cos(m.head),dx=P.X-m.X,dy=P.Y-m.Y,al=CL(dx*fx+dy*fy,-c.capB,c.capF),qx=dx-fx*al,qy=dy-fy*al,qd=Math.hypot(qx,qy),ux=qd>1e-3?-qx/qd:-fx,uy=qd>1e-3?-qy/qd:-fy;
-    mobSweep(m,m.X+ux*Math.min(-g+.02,.6),m.Y+uy*Math.min(-g+.02,.6));m.v1=Math.min(m.v1||0,1.2)}}}
+    heroPushOut(m,ux,uy,g);m.v1=Math.min(m.v1||0,1.2)}}}
  else if(c.st==='strike'&&!c.lstop&&!CB.dead&&!CB.dodge&&c.moves[c.mv]&&c.moves[c.mv].shape==='leap'&&heroGapAt(m,P.X,P.Y)<0)leapTouch(m,c);
  m.bfX=m.X;m.bfY=m.Y;m.bfH=m.head;m.bfOk=mobClipN(m.X,m.Y,m,m.head)===0}
+/* 推離主角：先照最近點的方向推；被牆或另一隻擋住（主角背靠牆、兩隻夾著，原本會卡在疊進 0.2 m 的位置一直不動）就依序改試
+   偏 ±35°、±70°、±105°（沿牆或沿另一隻身側滑開）。每個方向都走 mobSweep（牆、其他生物、坡度、水都檢查），哪個方向讓距離變大就用哪個。 */
+const PUSHA=[0,.6,-.6,1.2,-1.2,1.8,-1.8];
+function heroPushOut(m,ux,uy,g){const x0=m.X,y0=m.Y,L=Math.min(-g+.02,.6);
+ for(const a of PUSHA){const c=Math.cos(a),s=Math.sin(a),vx=ux*c-uy*s,vy=ux*s+uy*c,k=L/Math.max(.35,c);
+  mobSweep(m,x0+vx*k,y0+vy*k);if(heroGapAt(m,P.X,P.Y)>g+.01)return;m.X=x0;m.Y=y0}}
 /* 3 飛撲在空中撞上主角身體（主角在蓄力後才迎上去，落點是蓄力時算的）：原本騰空時不檢查，狼會從主角身體中間穿過去落在背後。
    改成退回到「剛好碰到」的位置（上一格與這格之間二分 8 次），就地結束水平位移（跟撞到牆、NPC 一樣設 lstop），之後照原本的落地流程。
    閃避中不擋（翻滾可以從撲擊底下鑽過去）。落地命中仍照原本的 M.r 判定，不改數值。 */
