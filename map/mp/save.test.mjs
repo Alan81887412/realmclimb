@@ -110,6 +110,22 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('通過', m)
   await adv(3000);
   ok(C.data[PKEY] && C.data[PKEY].X === 80, '只有位置的 keepalive 失敗 → 之後自動補送位置');
 }
+/* 6c. 本機資料被清掉、雲端讀取還沒完成時先跑了輪詢：不能把空白資料當成較新進度（Codex #109） */
+{
+  T = 0; timers.length = 0; const C = cloud(); C.data = { [KEY]: { v: 2, sv: 10, t: 5, dev: 'dOther', cid: 'c1', ls: { rc_grow: '{"lv":20}' } } };
+  const A = mk(C, 'dA'); A.store.set('rc_qual', '1'); A.sv.request('poll'); await adv(3000); A.store.set('rc_tut', 'x'); A.sv.request('poll'); await adv(10);
+  const pk = A.sv.peek();
+  const d = decide({ sv: pk.sv, base: A.sv.base(), t: pk.t, dev: 'dA', cid: '' }, C.data[KEY]);
+  ok(d === 'restore' && pk.sv === 0, '本機資料清掉＋雲端讀取前輪詢：仍判定讀回雲端（' + d + '，本機版本 ' + pk.sv + '）');
+  /* 本機原本有存檔記錄、開頁後雲端比較前真的有進度 → 算本機進度 */
+  const C2 = cloud(); C2.data = {};
+  const B = mk(C2, 'dA'); B.store.set('rc_grow', '{"lv":3}'); B.sv.start({}); await adv(10);
+  const B2 = mk(C2, 'dA', B.store); B2.store.set('rc_grow', '{"lv":4}'); B2.sv.request('level'); await adv(10);
+  const pk2 = B2.sv.peek();
+  ok(pk2.sv === B.sv.ver() + 1, '本機原有存檔、雲端比較前升級：算成本機較新的一版');
+  B2.sv.start({ base: B.sv.base() }); await adv(10);
+  ok(C2.data[KEY].ls.rc_grow === '{"lv":4}' && C2.data[KEY].sv === pk2.sv, 'start 後上傳這一版');
+}
 /* 7. 讀回決定 */
 {
   const L = { sv: 5, base: 5, t: 100, dev: 'a', cid: 'c1' };

@@ -107,6 +107,20 @@ try:
         p = light(X, port, 'X4'); time.sleep(0.5)
         check(cloud_lv(uid) == 6 and json.loads(st(p)['grow'])['lv'] == 6, f'重開頁面後自動補送：雲端 Lv.6（{cloud_lv(uid)}），本機沒被舊雲端蓋回')
         p.set_viewport_size({'width': 960, 'height': 120}); p.screenshot(path=str(OUT / 'hud_synced.png'), clip={'x': 560, 'y': 0, 'width': 400, 'height': 44}); p.set_viewport_size({'width': 640, 'height': 360})
+        # 3c. 開頁時就連不上雲端（另一個瀏覽器資料）：照玩、存本機；連上後自動補上
+        Z = b.new_context(viewport={'width': 640, 'height': 360})
+        pz = Z.new_page(); hook(pz, 'Z1'); route(pz)
+        block = lambda r: r.abort()
+        pz.route(f'http://127.0.0.1:{PORT}/**', block)
+        pz.goto(f'http://127.0.0.1:{port}/map/dev/test/mp/save_page.html?mp=1&relay=ws://127.0.0.1:9/none&sbfake=http://127.0.0.1:{PORT}', wait_until='domcontentloaded')
+        wait(pz, "()=>window.RCMP&&document.getElementById('mpHud').textContent.includes('離線')", 20)
+        lv_event(pz, 4); time.sleep(0.5)
+        check('離線（進度保存在本機）' in st(pz)['hud'], '開頁時連不上雲端：右上顯示離線（進度保存在本機）')
+        pz.unroute(f'http://127.0.0.1:{PORT}/**', block); pz.evaluate("()=>dispatchEvent(new Event('online'))")
+        wait(pz, "()=>RCMP.saver.S.ready&&RCMP.saver.state==='synced'", 20)
+        zuid = st(pz)['uid']
+        check(cloud_lv(zuid) == 4, f'網路恢復後自動連上雲端並補送開頁後的進度（雲端 Lv.{cloud_lv(zuid)}）')
+        pz.close(); Z.close()
         # 4. 兩個分頁同時玩（同一瀏覽器）
         p2 = light(X, port, 'X5')
         wait(p, "()=>!!document.getElementById('mpAsk')", 5)

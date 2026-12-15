@@ -54,7 +54,7 @@ export function createSaver(E) {
   const sT = E.setTimeout || st, cT = E.clearTimeout || ct, now = E.now || Date.now, log = E.log || (() => {});
   const num = k => { const v = +E.ls.get(k); return Number.isFinite(v) ? v : 0; };
   const S = {
-    ready: false, paused: false, conflict: null, inflight: false, again: false, force: false,
+    ready: false, paused: false, conflict: null, inflight: false, again: false, force: false, pre: false,
     due: Infinity, cap: Infinity, posDue: Infinity, timer: 0, armedAt: Infinity,
     fail: 0, retryAt: 0, err: '', state: '', vrpc: null,
     hash: E.ls.get(K.hash) || '', lastX: NaN, lastY: NaN, lastPosAt: 0, mq: false, mqCls: null,
@@ -70,11 +70,14 @@ export function createSaver(E) {
     const h = fnv(JSON.stringify(o)); cache = o;
     if (h !== S.hash) {
       S.hash = h;
-      const v = Math.max(ver(), base()) + 1;
-      E.ls.set(K.ver, String(v)); E.ls.set(K.hash, h); E.ls.set(K.t, String(now()));
+      /* 雲端第一次比較完成前不編版本（Codex #109）：本機資料被清掉時，遊戲開頁自己寫的預設值不能被當成「較新的進度」蓋掉雲端。
+         只有本機原本就有存檔記錄（mp_svh）而內容變了，才記成「開頁後有進度」，交給讀回比較（peek）與 start() 處理 */
+      if (!S.ready) { if (E.ls.get(K.hash)) S.pre = true; return o; }
+      bump(h);
     }
     return o;
   }
+  function bump(h) { const v = Math.max(ver(), base()) + 1; E.ls.set(K.ver, String(v)); E.ls.set(K.hash, h); E.ls.set(K.t, String(now())); }
   function snap() { const o = cache || commit(); cache = null; return { v: 2, sv: ver(), t: num(K.t) || now(), dev: E.dev, cid: E.cid(), ls: o, pos: E.pos() }; }
   function posRec(p) { return { X: p.X, Y: p.Y, y: p.y, f: p.f, t: now(), sv: ver(), dev: E.dev, cid: E.cid() }; }
   function ack(v) { if (v > base()) E.ls.set(K.base, String(v)); }
@@ -217,12 +220,15 @@ export function createSaver(E) {
     start({ base: b = 0, minVer = 0 } = {}) {
       E.ls.set(K.base, String(Math.max(0, b)));
       if (minVer > ver()) E.ls.set(K.ver, String(minVer));
-      commit(); cache = null;
       S.ready = true;
+      if (S.pre) { S.pre = false; bump(S.hash); }
+      commit(); cache = null;
       if (pending()) schedule(CLS.now); else arm();
     },
     /* 只在 mp.js 讀回雲端後呼叫：把本機版本、雜湊對齊雲端（讀回不算本機變更） */
-    adopt(v, t) { E.ls.set(K.ver, String(v)); E.ls.set(K.base, String(v)); E.ls.set(K.t, String(t || now())); let o; try { o = E.collect(); } catch (e) { o = {}; } S.hash = fnv(JSON.stringify(o)); E.ls.set(K.hash, S.hash); },
+    /* 讀回比較用的本機狀態（開頁後、雲端比較前若有進度，視為版本 +1、時間＝現在） */
+    peek() { commit(); cache = null; return S.pre ? { sv: ver() + 1, t: now() } : { sv: ver(), t: num(K.t) }; },
+    adopt(v, t) { S.pre = false; E.ls.set(K.ver, String(v)); E.ls.set(K.base, String(v)); E.ls.set(K.t, String(t || now())); let o; try { o = E.collect(); } catch (e) { o = {}; } S.hash = fnv(JSON.stringify(o)); E.ls.set(K.hash, S.hash); },
     pause(why) { S.paused = why || true; if (S.timer) { cT(S.timer); S.timer = 0; S.armedAt = Infinity; } upd(); },
     resume() { S.paused = false; arm(); },
     /* 網路恢復：取消退避，立刻補送 */

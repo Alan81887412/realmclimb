@@ -130,12 +130,13 @@ async function cloudInit() {
   SV.uid = me.id; SV.db = D.createDb(); SV.doc = SV.db.doc('players/' + SV.uid);
   try { const { SB } = await import('../../js/sb/config.js'); SV.base = String(SB.url || '').replace(/\/+$/, ''); SV.key = C.sbKey(); } catch (e) {}
   try { const c = await C.getClient(); if (c.restBase) SV.base = c.restBase; /* 假後端 */ SV.client = c; await refreshTok();
-    c.auth.onAuthStateChange((ev, s) => { if (s && s.access_token) SV.tok = s.access_token;
+    if (!SV.wired) SV.wired = true, c.auth.onAuthStateChange((ev, s) => { if (s && s.access_token) SV.tok = s.access_token;
       /* 換成另一個帳號（uid 不同）：這份本機進度屬於原帳號，停止寫入（綁定 Google 帳號 linkIdentity 的 uid 不變，不會走到這裡） */
       if (s && s.user && SV.uid && s.user.id !== SV.uid && !saver.S.paused) { saver.pause('uid'); svHud('conflict'); ask('登入身分已變更', '目前登入的帳號和這份進度不同，已暫停雲端存檔。重新載入就會讀取目前帳號的進度。', '重新載入'); } }); } catch (e) {}
   const d = await remote.get(); const m = d && d[SAVE_KEY], mp = d && d[PKEY];
   const num = k => { const v = +ls.get(k); return Number.isFinite(v) ? v : 0; };
-  const L = { sv: num(K.ver), base: num(K.base), t: num(K.t), dev: DEV, cid: CID0, legacyT: num(K.legacyT) };
+  const pk = saver.peek();
+  const L = { sv: pk.sv, base: num(K.base), t: pk.t, dev: DEV, cid: CID0, legacyT: num(K.legacyT) };
   let dec = decide(L, m);
   /* 上次在這台發現雲端較新、玩家按了重新載入：採用雲端 */
   const y = num('mp_yield'); if (y) { if (m && +m.sv >= y && !(CID0 && m.cid && m.cid !== CID0)) dec = 'restore'; ls.set('mp_yield', ''); }
@@ -513,7 +514,13 @@ async function saveFlush() { saver.request('force'); const t0 = Date.now(); awai
 window.RCMP = { dbg: () => ({ connected, building, queue: queue.length, sv: { ready: saver.S.ready, state: saver.state, err: saver.S.err, ver: saver.ver(), base: saver.base(), sent: saver.S.sent, fail: saver.S.fail, vrpc: saver.S.vrpc, passive: SV.passive }, stats: window.__sbStats && { sent: window.__sbStats.sent, recv: window.__sbStats.recv }, remotes: [...remotes.values()].map(r => ({ name: r.name, cc: !!r.cc, mix: !!r.mix, err: r.err || '', n: r.anim.n, x: r.x, y: r.y })) }), get connected() { return connected; }, get online() { return nOnline + (connected ? 1 : 0); }, remotes, save: saveFlush, saver, off: OFF };
 if (!OFF) {
   /* 雲端存檔與連線同時開始（不擋遊戲；失敗＝單機，進度照樣存在本機） */
-  cloudInit().catch(e => { SV.err = (e && (e.code || e.message)) || 'error'; svHud(SV.passive || 'offline'); LOG('雲端存檔停用（照常存在本機）', SV.err); });
+  /* 第一次連不上雲端（離線開頁、伺服器暫時掛掉）：退避重試（5、10、20…最多 60 秒）＋網路恢復時馬上重試；期間進度照樣存在本機，連上後補送 */
+  let initTry = 0, initing = false, initT = 0;
+  const initCloud = () => { if (initing || saver.S.ready || SV.passive || SV.err === 'not_configured') return; initing = true; clearTimeout(initT);
+    cloudInit().then(() => { initing = false; }, e => { initing = false; SV.err = (e && (e.code || e.message)) || 'error'; if (!SV.passive) svHud('offline'); LOG('雲端存檔暫時無法使用（照常存在本機）', SV.err);
+      if (SV.err !== 'not_configured' && !saver.S.ready) initT = setTimeout(initCloud, Math.min(60000, 5000 * Math.pow(2, initTry++))); }); };
+  addEventListener('online', initCloud);
+  initCloud();
   hostP.then(() => {
     H.catOn.pl = true;
     applyPos();
