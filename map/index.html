@@ -691,14 +691,63 @@ const BRSEG=[];let BRM=[];const PH={tide:[],obs:[],lamp:[],sig:[]};   // 12-14 �
 function bridge(ax,ay,bx,by,width=5,minTop=-99){const ta=Math.max(gridH(ax,ay),minTop)+.25,tb=Math.max(gridH(bx,by),minTop)+.25;const pr=[deck(ax,ay,bx,by,width,ta,tb)];BRSEG.push([ax,ay,bx,by,width,ta,tb,pr]);
  const l=Math.hypot(bx-ax,by-ay),nx=-(by-ay)/l,ny=(bx-ax)/l;for(const s of[-1,1]){const ox=nx*s*(width/2-.15),oy=ny*s*(width/2-.15);pr.push(deck(ax+ox,ay+oy,bx+ox,by+oy,.25,ta+1,tb+1,mats.dark,false,.18));
   const ang=Math.atan2(by-ay,bx-ax);colBox((ax+bx)/2+ox,(ay+by)/2+oy,ang,l/2-1.6,.12,Math.max(ta,tb)+1.1,Math.min(ta,tb)-.6);
-  for(let t=0;t<=1.001;t+=1/Math.max(1,Math.round(l/4)))pr.push(cyl(L(ax,bx,t)+ox,L(ay,by,t)+oy,L(ta,tb,t)-.1,.08,1.1,mats.dark))}}
+  for(let t=0;t<=1.001;t+=1/Math.max(1,Math.round(l/4)))pr.push(cyl(L(ax,bx,t)+ox,L(ay,by,t)+oy,L(ta,tb,t)-.1,.08,1.1,mats.dark))}
+ bridgeBase(ax,ay,bx,by,width,ta,tb)}
+// 12-15 製作人試玩：出生點（西門外）身後那座橋「橋頭懸空、底下有空洞，沒有跟地面接合」。
+//   原因：橋面是一整片平板，只在兩端貼地；岸坡往河心掉得快，橋頭底下馬上空出 1～2 m 的楔形空洞，整座橋也沒有任何支撐。
+//   另外橋面最低高度（minTop，河面＋0.8）比岸邊地面高的橋，橋端整個浮在地面上 0.8～2.3 m，從那一端根本走不上橋。
+//   修法（所有 bridge() 都套用，不動橋面本身與走路判定）：
+//   1. 橋台：兩端各一塊石砌橋台，貼著橋面底（橋模型木板＋縱梁約 0.5 m 厚），從橋端往河心延伸到橋面底離地超過 2 m 為止，底部埋進岸坡。
+//   2. 引道：橋端比地面高 0.3 m 以上時，往外接一段石砌斜坡（坡度約 1:3）到地面，可走；兩側有碰撞，從旁邊不會穿進斜坡裡。
+//   3. 橋墩：橋台之間每 6～7 m 一組木樁（左右兩根＋橫梁），只在橋面底離地超過 0.8 m 的地方立。
+//   橋台、引道、木樁都是方塊／圓柱，載入後按材質與 160 m 網格合批（mergeStatic），沒有相符批次時仍會新增繪製。
+//   碰撞的頂都在橋面底以下 0.3 m 以上，走在橋上不受影響；在岸邊、河裡會被擋住，不會穿進橋台或木樁。
+// 伯恩溪口橋頭的岸坡橫跨橋面，地面高於引道時仍會把直走的主角推進欄杆。
+// 在引道及前後銜接段內保留地形高度與碰撞，只略過陡坡的額外滑移。
+const bridgeEntries=[];
+function onBridgeEntry(X,Y){
+ for(let i=0;i<bridgeEntries.length;i++){
+  const w=bridgeEntries[i],x=X-w.x,y=Y-w.y;
+  if(Math.abs(x*w.c+y*w.s)<=w.hl+3&&Math.abs(y*w.c-x*w.s)<=w.hw-.2)return true
+ }
+ return false
+}
+function bridgeBase(ax,ay,bx,by,width,ta,tb){const l=Math.hypot(bx-ax,by-ay);if(l<2)return;const ux=(bx-ax)/l,uy=(by-ay)/l,nx=-uy,ny=ux,ang=Math.atan2(uy,ux),TH=.5,hw=width/2;
+ const top=d=>L(ta,tb,CL(d/l,0,1));   // d：從 A 端沿橋量的距離
+ const gAt=(X,Y,f)=>{let g=f>0?-1e9:1e9;for(const k of[-1,-.5,0,.5,1]){const h=gridH(X+nx*k*hw,Y+ny*k*hw);g=f>0?Math.max(g,h):Math.min(g,h)}return g};   // 橋寬範圍內地面最高（f>0）或最低
+ const gUnder=(d,f)=>gAt(ax+ux*d,ay+uy*d,f);
+ const ext=[0,0];
+ for(const e of[0,1]){const s=e?-1:1,d0=e?l:0,te=e?tb:ta;
+  // 1. 橋台
+  let La=0;const dMax=Math.min(l*.42,14);while(La<dMax&&top(d0+s*La)-TH-gUnder(d0+s*La,1)<2)La+=.5;La=Math.max(1.5,Math.min(La,dMax));ext[e]=La;
+  const dIn=d0+s*La,dOut=d0-s*.6;let lo=1e9;for(let d=-.6;d<=La+.01;d+=.5)lo=Math.min(lo,gUnder(d0+s*d,-1));
+  const th=Math.max(top(dOut),top(dIn))-TH-lo+.8;
+  deck(ax+ux*dOut,ay+uy*dOut,ax+ux*dIn,ay+uy*dIn,width+.7,top(dOut)-TH+.02,top(dIn)-TH+.02,mats.stone,false,th);
+  colBox(ax+ux*(dOut+dIn)/2,ay+uy*(dOut+dIn)/2,ang,(La+.6)/2,hw+.35,Math.min(top(dOut),top(dIn))-TH-.3);
+  // 2. 引道（橋端高出地面時）
+  const ex=e?bx:ax,ey=e?by:ay,ox=-s*ux,oy=-s*uy,SL=.32;   // 往橋外的方向
+  //   岸坡常常是斜的（橋寬一側高、一側低）：用橋寬範圍內最低的地面判斷，靠低的那一側走過來也接得上
+  if(te-gAt(ex,ey,-1)>.3){let Lr=1;while(Lr<16&&gAt(ex+ox*Lr,ey+oy*Lr,-1)<te-Lr*SL-.05)Lr+=.5;
+   const rx=ex+ox*Lr,ry=ey+oy*Lr,t1=Math.min(te,Math.max(gAt(rx,ry,-1),te-Lr*SL)+.05);let g0=1e9;for(let d=0;d<=Lr;d+=.5)g0=Math.min(g0,gAt(ex+ox*d,ey+oy*d,-1));
+   deck(rx,ry,ex,ey,width,t1,te,mats.stone,true,te-g0+.6);bridgeEntries.push(WALK[WALK.length-1]);
+   for(let d=0;d<Lr-.01;d+=1.5){const d1=Math.min(Lr,d+1.5),tl=L(te,t1,d1/Lr);if(tl-gAt(ex+ox*d1,ey+oy*d1,-1)<.3)continue;colBox(ex+ox*(d+d1)/2,ey+oy*(d+d1)/2,ang,(d1-d)/2,hw+.2,tl)}}}
+ // 3. 木樁橋墩
+ const span=l-ext[0]-ext[1];if(span<4)return;const nb=Math.max(1,Math.round(span/6.5)-1);
+ for(let i=1;i<=nb;i++){const d=ext[0]+span*i/(nb+1),bt=top(d)-TH;if(bt-gUnder(d,1)<.8)continue;const X=ax+ux*d,Y=ay+uy*d;
+  box(X,Y,bt-.35,.5,width+.5,.35,mats.dark,ang);
+  for(const k of[-1,1]){const px=X+nx*k*(hw-.1),py=Y+ny*k*(hw-.1),g=gridH(px,py)-1;cyl(px,py,g,.2,bt-g,mats.pole,.17,8);colCircle(px,py,.32,bt-.3)}}}
 function rampUp(x0,y0,x1,y1,top,width){deck(x0,y0,x1,y1,width,gridH(x0,y0)+.05,top,mats.wood)}
-function autoBridges(P){for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];
+// 12-15 同一段路連續跨兩條很近的水道（伯恩溪口 332,566 一帶）時，原本會蓋兩座重疊、高度不同的橋（橋面互相穿插）。
+//   改成先收集同一段路上的所有跨河區間，重疊的合併成一座（橋面最低高度取兩者較高者）再蓋。
+function autoBridges(P){for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],SP=[];
  for(const r of RIV){if(r.wall)continue;for(let k=0;k<r.P.length-1;k++){const c=r.P[k],d=r.P[k+1];
   const den=(b[0]-a[0])*(d[1]-c[1])-(b[1]-a[1])*(d[0]-c[0]);if(Math.abs(den)<1e-9)continue;
   const t=((c[0]-a[0])*(d[1]-c[1])-(c[1]-a[1])*(d[0]-c[0]))/den,u=((c[0]-a[0])*(b[1]-a[1])-(c[1]-a[1])*(b[0]-a[0]))/den;
   if(t<0||t>1||u<0||u>1)continue;const X=a[0]+(b[0]-a[0])*t,Y=a[1]+(b[1]-a[1])*t;const w=L(c[3],d[3],u)+18;const s=L(c[2],d[2],u);
-  const l=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/l,uy=(b[1]-a[1])/l;bridge(X-ux*w/2,Y-uy*w/2,X+ux*w/2,Y+uy*w/2,5,s+.8)}}}}
+  const l=Math.hypot(b[0]-a[0],b[1]-a[1]);SP.push([t*l-w/2,t*l+w/2,s+.8])}}
+ const l=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/l,uy=(b[1]-a[1])/l;SP.sort((p,q)=>p[0]-q[0]);
+ for(let k=0;k<SP.length;k++){const c=SP[k];while(k+1<SP.length&&SP[k+1][0]<=c[1]){const q=SP[++k];c[1]=Math.max(c[1],q[1]);c[2]=Math.max(c[2],q[2])}
+  bridge(a[0]+ux*c[0],a[1]+uy*c[0],a[0]+ux*c[1],a[1]+uy*c[1],5,c[2])}}}
 function cyl(X,Y,y,r,h,mat,r2,seg=10){const m=sh(new THREE.Mesh(new THREE.CylinderGeometry(r2??r,r,h,seg),mat));m.position.copy(E(X,Y,y+h/2));scene.add(m);return m}
 // 12-15 營火火焰（製作人：原本那顆發光球「很假，像程式算出來的光球」）。
 //   三層火焰片（外焰大、內焰小、焰心最亮），永遠側面朝鏡頭但保持直立；形狀、上竄、抖動全在著色器裡用噪聲算，不用貼圖。
@@ -3564,7 +3613,7 @@ function step(dt){
  wadeFx(dt,P.swim,dep2,ws2,v);
  if(P.swim){P.y=Math.max(g,L(P.y,ws2-SW_D,Math.min(1,dt*6)));P.vy=0;P.onG=true}
  else{P.vy-=24*dt;{const ny=P.y+P.vy*dt;if(P.vy>0&&treeBlocked(P.X,P.Y,ny)&&!treeBlocked(P.X,P.Y,P.y))P.vy=0;else P.y=ny}if(P.y<=g){P.y=g;P.vy=0;P.onG=true}else if(P.y>g+.05&&P.vy<0&&P.y-g<.35&&P.onG){P.y=g;P.vy=0}else if(P.y>g+.35)P.onG=false;
-  const onWalk=g>gridH(P.X,P.Y)+.05;if(P.onG&&!onWalk&&slopeAt(P.X,P.Y)>1.15){const e=1.5;const gx=gridH(P.X+e,P.Y)-gridH(P.X-e,P.Y),gy=gridH(P.X,P.Y+e)-gridH(P.X,P.Y-e);const gl=Math.hypot(gx,gy)||1;const nx=P.X-gx/gl*dt*5,ny=P.Y-gy/gl*dt*5;if(!blocked(nx,ny,P.y)){P.X=nx;P.Y=ny}stTxt='太陡，滑下來'}}
+  const onWalk=g>gridH(P.X,P.Y)+.05;if(P.onG&&!onWalk&&slopeAt(P.X,P.Y)>1.15&&!onBridgeEntry(P.X,P.Y)){const e=1.5;const gx=gridH(P.X+e,P.Y)-gridH(P.X-e,P.Y),gy=gridH(P.X,P.Y+e)-gridH(P.X,P.Y-e);const gl=Math.hypot(gx,gy)||1;const nx=P.X-gx/gl*dt*5,ny=P.Y-gy/gl*dt*5;if(!blocked(nx,ny,P.y)){P.X=nx;P.Y=ny}stTxt='太陡，滑下來'}}
  if(first&&!CB.lock&&!CB.atk&&!CB.cast&&!CB.dodge&&!P.climb&&!CB.dead)P.head=cam.yaw
  if(heroMix){if((cbs&&cbs.anim)||P.swim||P.climb)JMP=null;else if(JMP&&JMP.st==='land'&&(JMP.t>=.35||(v>.1&&JMP.t>.1)))JMP=null;   /* 落地 0.35 秒或 0.1 秒後開始移動就交回走跑待機 */
  if(cbs&&cbs.locked)lockMove(v);else if(cbs&&cbs.anim){}else if(P.swim&&heroActs.Swim_Idle){if(v>.1)heroPlay('Swim_Forward',CL(v/1.4,.8,1.5));else heroPlay('Swim_Idle')}else if(JMP&&!P.climb&&!(P.onG&&v>.1&&JMP.st==='land'&&JMP.t>.1)&&jumpPose(dt)){}else if(!P.onG&&P.vy!==0&&heroCur==='Jump_Full_Short'){}else if(v>.1){
