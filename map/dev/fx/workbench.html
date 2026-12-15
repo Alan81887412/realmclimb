@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>登界 ｜ 特效工作台</title>
+  <link rel="icon" href="data:," /><link rel="stylesheet" href="style.css" />
+  <header>
+    <span class="sigil">✦</span><b>登界</b><small>REALMCLIMB</small><i></i>特效工作台<span
+      class="space"
+    ></span
+    ><button id="save">↓　匯出 JSON</button>
+  </header>
+  <main>
+    <section>
+      <nav>
+        <div id="moves">
+          <button data-id="cleave">重斬</button><button data-id="quake">震地踏</button
+          ><button data-id="fireArc">火焰弧</button>
+        </div>
+        <span class="space"></span
+        ><select id="sex">
+          <option value="m">男體</option>
+          <option value="f">女體</option></select
+        ><select id="hit">
+          <option value="1">命中</option>
+          <option value="0">揮空</option></select
+        ><select id="quality">
+          <option value="0">標準畫質</option>
+          <option value="1">低畫質</option>
+        </select>
+      </nav>
+      <div id="viewport">
+        <iframe id="stage" title="遊戲動作預覽"></iframe><span class="badge">側面</span
+        ><span class="badge other">斜前方</span>
+        <div id="loading">正在載入創角、SW1 與灰狼…</div>
+      </div>
+      <footer>
+        <div class="bar">
+          <button id="prev" title="上一格">◀│</button><button id="play">暫停</button
+          ><button id="next" title="下一格">│▶</button><button id="rate">1×</button><span id="clock"></span
+          ><span class="space"></span><button id="old">現版</button><button id="fresh">新版</button>
+        </div>
+        <div class="track">
+          <div id="marker"></div>
+          <input type="range" id="time" min="0" max="167" value="0" aria-label="逐格時間軸" />
+        </div>
+        <div class="ticks"><span>0.0 s</span><span id="at"></span><span>2.8 s</span></div>
+      </footer>
+    </section>
+    <aside>
+      <h2>效果參數 <button id="restore">還原</button></h2>
+      <p id="description"></p>
+      <div class="line">
+        <label
+          >技能段數
+          <select id="tier">
+            <option>1</option>
+            <option selected>2</option>
+            <option>3</option>
+          </select></label
+        ><label>種子 <input type="number" id="seed" value="29" min="0" max="4294967295" /></label>
+      </div>
+      <div id="params"></div>
+      <div class="readout" id="info"></div>
+    </aside>
+  </main>
+  <script type="module" src="app.mjs"></script>
+</html>
