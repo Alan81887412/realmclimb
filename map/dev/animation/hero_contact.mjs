@@ -6,8 +6,11 @@ export function matchPhase(prev, next) {
   if (!prev || !next) return
   const a = prev.getClip(),
     b = next.getClip()
-  if (gait(a.name) && gait(b.name) && a.name !== b.name)
+  if (gait(a.name) && gait(b.name) && a.name !== b.name) {
+    // 淡出期間兩段共用步頻，避免第二步已經換腳。
+    prev.timeScale = next.timeScale * a.duration / b.duration
     next.time = ((1 + prev.time / a.duration + (a.name === 'MH_WALK' ? -0.14 : 0.14)) % 1) * b.duration
+  }
 }
 
 export function heroContacts(T, hero, root, sex) {
@@ -67,10 +70,10 @@ export function heroContacts(T, hero, root, sex) {
               : 0
       last = name
     }
-    const walk = sex === 'f' && gait(name)
+    const walk = gait(name)
     root.position.copy(base)
     let lift = 0
-    if (walk || timer > 0) {
+    if (walk || name === 'MH_ROLL' || timer > 0) {
       hero.updateMatrixWorld(true)
       world.multiplyMatrices(body.matrixWorld, body.bindMatrixInverse)
       for (let i = 0; i < bones.length; i++)
