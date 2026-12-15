@@ -1,6 +1,6 @@
 /* 12-15 製作人選定介面風格：奇幻羊皮紙＋木框（黃銅角飾、深褐字、襯線標題）。
    只覆蓋外觀（顏色、邊框、字型），不改各模組的位置與行為；載入順序在各模組 CSS 之後。
-   範圍：左上金幣、上方新手引導、右上任務追蹤與任務通知、右下小地圖（圓形手繪地圖＋黃銅框＋N）、潮汐提示。
+   範圍：左上金幣與新手引導、右上任務追蹤與任務通知、右下小地圖（圓形手繪地圖＋黃銅框＋N）、潮汐提示。
    左下按鍵說明：試玩版不常駐（Esc 選單裡有「操作說明」）。 */
 :root {
   --pm-paper: #efe0bc;
@@ -165,11 +165,15 @@ body #mm:not(.big) .t {
   left: 50%;
   bottom: -13px;
   transform: translateX(-50%);
-  padding: 0;
+  padding: 2px 2px 2px 10px;
   z-index: 1;
-}
-body #mm:not(.big) #mmT {
-  display: none;
+  white-space: nowrap;
+  gap: 6px;
+  background: var(--pm-wood);
+  border: 1px solid var(--pm-brass);
+  border-radius: 16px;
+  color: #f1dfb6;
+  font-size: 14px;
 }
 #mm #bMm {
   font: 700 12px var(--pm-serif) !important;
@@ -613,9 +617,16 @@ body .rcq .rcq-track { width: min(310px, 48vw); font-size: 16px; padding: 12px 1
 body .rcq-track strong { font-size: 17px; }
 body .rcq-toast { font-size: 19px; padding: 11px 24px; }
 /* 新手引導（tutorial.css） */
-body .rc-tut { font-size: 16.5px; width: min(470px, calc(100vw - 36px)); padding: 14px 18px; }
+body .rc-tut { font-size: 16.5px; }
 body .rc-tut button { font-size: 15px; }
-@media (min-width: 951px) and (max-width: 1300px) { body .rc-tut { width: min(460px, calc(100vw - 620px)); } }
+body.mmbig .rc-tut,
+body:has(#rcPanel:not([hidden])) .rc-tut { display: none; }
+/* 左上角由上而下為金幣、引導、戰利品。中間留給任務標記、目標血條和野獸預警。 */
+body #rcFeed { top: var(--rc-feed-top, 58px); }
+@media (max-width: 950px) {
+  body .rc-tut { font-size: 14px; }
+  body .rc-tut button { font-size: 13px; }
+}
 /* Esc 選單、按鍵設定、操作說明（settings.css） */
 body #rcSettings { width: min(580px, 96vw); font-size: 17px; padding: 22px 24px; }
 body #rcSettings h2 { font-size: 25px; }
