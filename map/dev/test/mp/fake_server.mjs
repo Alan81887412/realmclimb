@@ -26,7 +26,7 @@ const server = http.createServer((req, res) => {
     if (fn === 'player_get') { const p = players.get(uid); return json(res, 200, p ? p.data : null); }
     /* FAKE_SAVEV=1＝模擬已套用 save_version.sql：player_set 整列覆蓋時保留 map1／map1pos（B 段） */
     if (fn === 'player_set') { const old = players.get(uid); const d = { ...a.p_data }; if (process.env.FAKE_SAVEV === '1' && old) for (const k of ['map1', 'map1pos']) if (!(k in d) && k in old.data) d[k] = old.data[k]; players.set(uid, { data: d, at: Date.now() }); console.log('SET', uid, JSON.stringify(a.p_data).length); return json(res, 200, null); }
-    if (fn === 'player_update') { const p = players.get(uid); if (!p) return json(res, 400, { code: 'P0001', message: 'not_found' }); Object.assign(p.data, a.p_patch); p.at = Date.now(); console.log('UPDATE', uid, JSON.stringify(a.p_patch).length, req.headers['sec-fetch-mode'] || ''); return json(res, 200, null); }
+    if (fn === 'player_update') { const p = players.get(uid); if (!p) return json(res, 400, { code: 'P0001', message: 'not_found' }); Object.assign(p.data, a.p_patch); p.at = Date.now(); console.log('UPDATE', uid, JSON.stringify(a.p_patch).length, Object.keys(a.p_patch || {}).join('+'), req.headers['sec-fetch-mode'] || ''); return json(res, 200, null); }
     /* map/dev/docs/save_version.sql 的 player_save_v（環境變數 FAKE_SAVEV=1＝模擬已套用那份 SQL 才提供；預設沒有＝跟目前正式伺服器一樣） */
     if (fn === 'player_save_v' && process.env.FAKE_SAVEV === '1') {
       if (!players.has(uid)) players.set(uid, { data: {}, at: Date.now() });   /* 沒有列先建空列（不整列覆蓋） */
@@ -39,7 +39,7 @@ const server = http.createServer((req, res) => {
       if (np && typeof np === 'object') { const eff = takeProg ? P[K].cid : (p.data[K] || {}).cid, cp = p.data[PK];
         takePos = (!eff || np.cid === eff) && (!cp || cp.cid !== np.cid || (+np.t || 0) > (+cp.t || 0)); }
       const q = { ...P }; delete q[K]; delete q[PK]; if (takeProg) q[K] = P[K]; if (takePos) q[PK] = np;
-      Object.assign(p.data, q); p.at = Date.now(); console.log('SAVEV', uid, a.p_sv, takeProg ? 'prog' : '', takePos ? 'pos' : '', req.headers['sec-fetch-mode'] || '');
+      Object.assign(p.data, q); p.at = Date.now(); console.log('SAVEV', uid, a.p_sv, takeProg ? 'map1+prog' : '', takePos ? 'pos' : '', req.headers['sec-fetch-mode'] || '');
       if (K in P && !takeProg) return json(res, 200, { ok: true, stale: true, sv: curSv, pos: takePos });
       return json(res, 200, { ok: true, sv: a.p_sv, pos: takePos }); }
     return json(res, 404, { code: 'PGRST202', message: 'no fn' });

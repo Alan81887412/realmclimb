@@ -201,13 +201,14 @@ try:
             A = full('G2')
             check(A.evaluate("()=>__grow.get().lv") == lv1, '重開後等級沒有回溯')
             # 配點：連點 5 下，1 秒內合併
-            n0 = (OUT / 'server.log').read_text().count('UPDATE') + (OUT / 'server.log').read_text().count('SAVEV')
+            progw = lambda: sum(1 for l in (OUT / 'server.log').read_text().splitlines() if (l.startswith('UPDATE') or l.startswith('SAVEV')) and 'map1+' in l or l.endswith(' map1') or ' map1 ' in l)   # 只算進度（map1）寫入，不算純位置
+            n0 = progw()
             for i in range(5): A.evaluate("()=>__grow.alloc('str',1)"); time.sleep(0.12)
             sl = A.evaluate("()=>__grow.get().st.str")
             until(lambda: json.loads(cloud_of(guid)['map1']['ls']['rc_grow'])['st']['str'] == sl, 8)
-            n1 = (OUT / 'server.log').read_text().count('UPDATE') + (OUT / 'server.log').read_text().count('SAVEV')
+            n1 = progw()
             g = json.loads(cloud_of(guid)['map1']['ls']['rc_grow'])
-            check(g['st']['str'] == A.evaluate("()=>__grow.get().st.str") and n1 - n0 <= 2, f'連續配點 5 次 → 雲端寫入 {n1 - n0} 次，力量 {g["st"]["str"]}')
+            check(g['st']['str'] == A.evaluate("()=>__grow.get().st.str") and n1 - n0 <= 2, f'連續配點 5 次 → 雲端進度寫入 {n1 - n0} 次，力量 {g["st"]["str"]}')
             # 任務推進後立刻重整
             v0 = A.evaluate("()=>{const v=__quest.view();return {q:v.quest,s:v.step,c:v.count,m:v.marker&&v.marker.id,on:v.marker&&v.marker.on}}")
             A.evaluate("()=>{const v=__quest.view(),m=v.marker;if(!m)return;if(m.on==='talk')__quest.talk(m.id);else if(m.on==='interact')__quest.interact(m.id);const w=__quest.view();if(w.dialog&&w.dialog.choices&&w.dialog.choices.length)__quest.confirm(0);else if(w.dialog)__quest.confirm()}")
