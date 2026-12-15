@@ -82,12 +82,13 @@ function collectLS() {
   return o;
 }
 function curPos() {
-  if (H && H.P && Number.isFinite(H.P.X)) { const P = H.P; return { X: Math.round(P.X * 100) / 100, Y: Math.round(P.Y * 100) / 100, y: Math.round(P.y * 100) / 100, f: Math.round(P.head * 1000) / 1000 }; }
+  /* 12-15 Astra #94 審查 P1：創角中主角站在出生點，不是任何角色的位置：存檔照用本機記著的（舊角色）位置 */
+  if (H && H.P && Number.isFinite(H.P.X) && !H.ccMode) { const P = H.P; return { X: Math.round(P.X * 100) / 100, Y: Math.round(P.Y * 100) / 100, y: Math.round(P.y * 100) / 100, f: Math.round(P.head * 1000) / 1000 }; }
   try { const p = JSON.parse(ls.get(POS_KEY) || 'null'); if (p && Number.isFinite(p.X)) return p; } catch (e) {}
   return null;
 }
 /* 本機位置：每 5 秒＋離開頁面（另一個分頁接手後就不寫，免得蓋掉它的位置） */
-function keepPosLocal() { if (SV.passive) return; const p = curPos(); if (p && H) { const j = JSON.stringify(p); if (j !== ls.get(POS_KEY)) { ls.set(POS_KEY, j); ls.set('mp_post', String(saver.moveT() > (+ls.get('mp_post') || 0) ? saver.moveT() : Date.now())); } } }   /* mp_post：本機位置最後變動時間（跟雲端 map1pos 比新舊） */
+function keepPosLocal() { if (SV.passive || !H || H.ccMode) return; const p = curPos(); if (p && H) { p.cid = ls.get('rc_cid') || ''; const j = JSON.stringify(p); if (j !== ls.get(POS_KEY)) { ls.set(POS_KEY, j); ls.set('mp_post', String(saver.moveT() > (+ls.get('mp_post') || 0) ? saver.moveT() : Date.now())); } } }   /* mp_post：本機位置最後變動時間（跟雲端 map1pos 比新舊）；12-15 #110：創角中不寫、位置綁 rc_cid */
 const rpcErr = async (r, j) => { let D = null; try { D = await import('../../js/sb/db.js'); } catch (e) {} return D ? D.mapError((j && j.error) || j || { message: 'error' }, r && r.status) : Object.assign(new Error('error'), { code: 'error' }); };
 const remote = {
   async get() { const g = await SV.doc.get(); return g && g.exists ? g.data() : null; },
@@ -150,6 +151,13 @@ async function cloudInit() {
       /* 換成另一個帳號（uid 不同）：這份本機進度屬於原帳號，停止寫入（綁定 Google 帳號 linkIdentity 的 uid 不變，不會走到這裡） */
       if (s && s.user && SV.uid && s.user.id !== SV.uid && !saver.S.paused) { saver.pause('uid'); svHud('conflict'); ask('登入身分已變更', '目前登入的帳號和這份進度不同，已暫停雲端存檔。重新載入就會讀取目前帳號的進度。', '重新載入'); } }); } catch (e) {}
   const d = await remote.get(); const m = d && d[SAVE_KEY], mp = d && d[PKEY];
+  /* 12-15 Astra #110 二審 P1：雲端回應可能在創角途中或確認新角色之後才到。先拿到 GET 結果，再等創角結束（saver 還沒 start，不會存檔），
+     之後每次要套用雲端資料前都重新問一次「這一頁是不是剛確認了新角色」（newChar＝本頁的 ccNew，不看 localStorage 的 cid）。
+     是新角色 → 雲端那份是重新創角前的角色：restore／diverge 改成 push、雲端位置也不套用。換了帳號（otherUid）照 #109 的換帳號保護優先，不自動 push */
+  const ccBusy = () => document.body.classList.contains('ccm') || !!(H && H.ccMode);
+  while (ccBusy()) await new Promise(r => setTimeout(r, 500));
+  if (SV.passive) return;   /* 等待期間另一個分頁接手了 */
+  const newChar = () => !!(H && H.ccNew);
   const num = k => { const v = +ls.get(k); return Number.isFinite(v) ? v : 0; };
   const pk = saver.peek();
   /* 換了帳號（uid 跟上次同步的不同）：這台的本機進度屬於別的帳號，不能直接推上去 */
@@ -161,6 +169,7 @@ async function cloudInit() {
   const csv = m && Number.isFinite(+m.sv) ? +m.sv : 0;
   if (otherUid) dec = m && m.ls ? 'restore' : 'uid';
   LOG('雲端存檔：雲端版本', csv, '本機版本', L.sv, '→', dec);
+  if (newChar() && !otherUid && (dec === 'restore' || dec === 'diverge')) { LOG('雲端存檔是重新創角前的角色，不讀回，改存新角色'); dec = 'push'; }
   if (dec === 'diverge') {
     const lsNow = collectLS();
     const v = await choose('兩邊的進度不一樣', '雲端（' + when(m.t) + '，Lv.' + lvOf(m.ls) + '）和這台（' + when(L.t) + '，Lv.' + lvOf(lsNow) + '）各有對方沒有的進度。請選擇要保留哪一份，另一份會被取代。', '用雲端的進度', '用這台的進度');
@@ -170,9 +179,11 @@ async function cloudInit() {
     if (v !== 1) { saver.pause('uid'); svHud('offline'); return; }
     dec = 'push';
   }
+  if (SV.passive) return;
+  if (dec === 'restore' && newChar() && !otherUid) dec = 'push';   /* 選擇框開著時才確認新角色：套用前再確認一次 */
   if (dec === 'restore' && restore(m, mp, csv)) return;   /* 重新載入中 */
   /* 進度相同或本機較新時，位置另外比：另一台裝置只移動（只更新 map1pos）也要接續（t＝實際移動時間；要是同一個角色） */
-  if (dec !== 'restore' && posOk(mp, csv, CID0) && mp.dev !== DEV && +mp.t > num('mp_post')) {
+  if (!newChar() && dec !== 'restore' && posOk(mp, csv, CID0) && mp.dev !== DEV && +mp.t > num('mp_post')) {
     ls.set(POS_KEY, JSON.stringify({ X: mp.X, Y: mp.Y, y: mp.y, f: mp.f })); ls.set('mp_post', String(+mp.t));
     if (H && posDone && !Q.has('nopos')) try { placeAt(mp); } catch (e) {}
     saver.notePos(mp, +mp.t);
@@ -235,10 +246,16 @@ function placeAt(p) {
 /* 進遊戲回到上次位置（本機或雲端讀回的）；位置被擋住時 teleport 自己會往外找空地 */
 let posDone = false;
 function applyPos() {
-  if (posDone || !H) return; posDone = true;
+  if (posDone || !H) return;
+  /* 12-15 Astra #94 審查 P1：創角中先不還原（等創角結束再決定）；確認了新角色 → 從出生點起步；位置是別的角色的（cid 不同）也不還原。
+     創角失敗改用舊外觀進入時 ccMode 會關掉、ccNew 沒設 → 照舊回到上次位置 */
+  if (H.ccMode) { setTimeout(applyPos, 500); return; }
+  posDone = true;
+  if (H.ccNew) { keepPosLocal(); return; }
   if (Q.has('nopos')) return;
   let p = null; try { p = JSON.parse(ls.get(POS_KEY) || 'null'); } catch (e) {}
   if (!p || !Number.isFinite(p.X) || !Number.isFinite(p.Y)) return;
+  if (p.cid && p.cid !== (ls.get('rc_cid') || '')) return;
   try { placeAt(p); LOG('回到上次位置', p.X, p.Y); } catch (e) {}
 }
 

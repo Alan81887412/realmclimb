@@ -66,6 +66,12 @@ const CSS = `
 #rcPanel .tier span{flex:1;text-align:center;font-size:12px;padding:3px 0;border-radius:4px;background:#ffffff0d;color:var(--muted)}
 #rcPanel .tier span.on{background:#cda86544;color:var(--gold)}
 #rcPanel .why{color:#ff9f8a;font-size:12.5px}
+#rcPanel .row.off{opacity:.45}
+#rcCast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:7;width:min(300px,70vw);padding:6px 12px 8px;border-radius:8px;background:linear-gradient(112deg,rgba(24,42,54,.92),rgba(11,24,36,.88));border:1px solid var(--brass);text-align:center;pointer-events:none}
+#rcCast[hidden]{display:none}
+#rcCast span{display:block;font-size:13px;color:var(--gold);margin-bottom:4px}
+#rcCast i{display:block;height:6px;border-radius:3px;background:#ffffff1a;overflow:hidden}
+#rcCast b{display:block;height:100%;width:0;background:var(--gold)}
 @media (max-width:1100px){#rcPanel{width:min(640px,94vw)}}
 @media (max-width:700px),(max-height:500px){#rcPanel{top:8px;max-height:calc(100vh - 16px)}#rcPanel .bag{grid-template-columns:1fr}#rcFeed{top:52px}}
 `
@@ -78,20 +84,22 @@ const glyph = (id) => {
 const desc = (id) => esc(npcText((ITEMS[id] && ITEMS[id].desc) || ''))
 const tierName = (t) => (t > 0 ? `${'一二三四五'[t - 1]}階「${TIERS[t].name}」` : '基礎款')
 
+// tp（傳送卷軸，可省略）：list()＝[{id,name,on}]、why()＝現在不能用的原因（'' 可用）、start(id)＝關面板後開始施放
 // opts：inv（createInventory）、onModal(open)、bagKey()＝背包鍵名、healKey()、hp01()＝目前生命比例、talkLine(id)＝NPC 一句話
-export function mountShopUI({ inv, root = document.body, onModal = () => {}, bagKey = () => 'I', healKey = () => 'Q', hp01 = () => 0, talkLine = () => '', isBagKey = (c) => c === 'KeyI' }) {
+export function mountShopUI({ inv, root = document.body, onModal = () => {}, bagKey = () => 'I', healKey = () => 'Q', hp01 = () => 0, talkLine = () => '', isBagKey = (c) => c === 'KeyI', tp = null }) {
   const st = document.createElement('style')
   st.textContent = CSS
   document.head.appendChild(st)
   const wrap = document.createElement('div')
   wrap.className = 'rcb'
-  wrap.innerHTML = `<div id="rcGold" title="背包"><i></i><b>0</b><small>背包 ${esc(bagKey())}</small></div><div id="rcFeed"></div><section id="rcPanel" hidden role="dialog" aria-modal="true"></section>`
+  wrap.innerHTML = `<div id="rcGold" title="背包"><i></i><b>0</b><small>背包 ${esc(bagKey())}</small></div><div id="rcFeed"></div><section id="rcPanel" hidden role="dialog" aria-modal="true"></section><div id="rcCast" hidden><span></span><i><b></b></i></div>`
   root.appendChild(wrap)
   const goldEl = wrap.querySelector('#rcGold'),
     goldB = goldEl.querySelector('b'),
     goldK = goldEl.querySelector('small'),
     feed = wrap.querySelector('#rcFeed'),
-    panel = wrap.querySelector('#rcPanel')
+    panel = wrap.querySelector('#rcPanel'),
+    castEl = wrap.querySelector('#rcCast')
   let mode = '',
     npc = '',
     tab = 'tier',
@@ -134,6 +142,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
         const left = inv.potLeft()
         acts.push(`<button class="go" data-a="use" data-id="${sel}" ${left > 0 ? 'disabled' : ''}>${left > 0 ? '冷卻中 ' + Math.ceil(left) + ' 秒' : '使用'}</button>`)
       }
+      if (it.tp && tp) acts.push(`<button class="go" data-a="tpPick">使用（選地點）</button>`)
       if (it.kind === 'cloak') acts.push(`<button class="go" data-a="use" data-id="${sel}">${P.cloak === sel ? '收起來' : '穿上'}</button>`)
       det = `<b>${esc(it.name)}</b>　×${P.inv[sel]}${it.sell ? `<small>商會收購價 ${it.sell} 金</small>` : ''}<p>${desc(sel)}</p>${acts.join(' ')}`
     }
@@ -159,6 +168,20 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       })
       .join('')
     panel.innerHTML = head(ROLES[npc].title) + (line ? `<p class="say">${esc(line)}</p>` : '') + `<div class="body">${rows}</div>`
+  }
+
+  // 傳送卷軸：已走到過的地點（沒去過的灰掉）
+  function renderTp() {
+    const L = tp ? tp.list() : [],
+      why = tp ? tp.why() : '',
+      n = inv.count('tpscroll')
+    const rows = L.map(
+      (w) =>
+        `<div class="row${w.on ? '' : ' off'}">${glyph('tpscroll')}<div><b>${esc(w.on ? w.name : '？？？')}</b><small>${w.on ? '曾經到過' : '還沒去過'}</small></div><div class="bt"><button class="go" data-a="tpGo" data-id="${esc(w.id)}" ${w.on && !why && n > 0 ? '' : 'disabled'}>傳送</button></div></div>`
+    ).join('')
+    panel.innerHTML =
+      head('傳送卷軸　×' + n) +
+      `<div class="body">${why ? `<p class="why">${esc(why)}</p>` : ''}${rows}<p class="note">選一個地點後專心唸 1.5 秒：移動、翻滾或被打中會中斷，卷軸不會用掉。走到地圖上有名字的地點就會記下。</p><button data-a="back">回背包</button></div>`
   }
 
   function renderSell() {
@@ -219,6 +242,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     else if (mode === 'shop') renderShop()
     else if (mode === 'sell') renderSell()
     else if (mode === 'forge') renderForge()
+    else if (mode === 'tp') renderTp()
     const b2 = panel.querySelector('.body')
     if (b2) b2.scrollTop = top
   }
@@ -244,7 +268,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     else onModal(false)
   }
   function toggleBag() {
-    if (!panel.hidden && mode === 'bag') return close()
+    if (!panel.hidden && (mode === 'bag' || mode === 'tp')) return close()
     if (panel.hidden && window.RC_MODAL) return // 其他對話開著時不疊開
     open('bag')
   }
@@ -270,6 +294,16 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       return render()
     }
     if (a === 'close') return close()
+    if (a === 'tpPick' || a === 'back') {
+      mode = a === 'back' ? 'bag' : 'tp'
+      return render()
+    }
+    if (a === 'tpGo') {
+      if (!tp || tp.why()) return render()
+      close()
+      tp.start(id)
+      return
+    }
     if (a === 'use') inv.use(id, hp01())
     else if (a === 'buy') inv.buy(id)
     else if (a === 'sell') inv.sell(id, false)
@@ -284,7 +318,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
   // Esc 關面板（攔在最前面，不讓遊戲選單同時打開）
   function keydown(e) {
     if (panel.hidden || e === openEv) return
-    if (e.code === 'Escape' || (mode === 'bag' && isBagKey(e.code))) {
+    if (e.code === 'Escape' || ((mode === 'bag' || mode === 'tp') && isBagKey(e.code))) {
       e.preventDefault()
       e.stopImmediatePropagation()
       close(true)
@@ -315,6 +349,16 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     toggleBag,
     talk,
     feed: feedLine,
+    // 施放進度條：frac＝0–1；null＝收起
+    castBar(text, frac) {
+      if (frac == null) {
+        castEl.hidden = true
+        return
+      }
+      castEl.hidden = false
+      castEl.firstChild.textContent = text
+      castEl.querySelector('b').style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%'
+    },
     render,
     isOpen: () => !panel.hidden,
     mode: () => (panel.hidden ? '' : mode),

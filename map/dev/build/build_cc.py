@@ -44,7 +44,15 @@ P=[
  ("loop();window.done=1;window.__cc=","CCX.api="),
  # 12-15 換性別重疊（男→女還在載入又切回男）：用序號讓舊的請求不覆寫最新選擇；CCX.busy＝還沒完成的換性別數，地圖據此擋「進入遊戲」（Codex PR#94）
  ("async function setSex(sex){document.getElementById('load').style.display='grid';",
-  "let SEXQ=0;const PREP={};async function setSex(sex){CCX.busy=(CCX.busy||0)+1;try{return await setSex0(sex,++SEXQ)}finally{CCX.busy--}}\nasync function setSex0(sex,sq){document.getElementById('load').style.display='grid';"),
+  "let SEXQ=0;const PREP={};let SEXOK=null;async function setSex(sex){CCX.busy=(CCX.busy||0)+1;const sq=++SEXQ;try{const r=await setSex0(sex,sq);if(sq===SEXQ)SEXOK=null;return r}"
+  # 12-15 Astra #94 審查 P2：模型載入失敗不能卡在載入畫面。只有最新一次請求失敗才處理（過期請求不動載入畫面與選項）：
+  #   選項恢復成換性別前（SEXOK，按性別鈕時記下），用快取裡上次成功的模型重新接上，收起載入畫面；PREP 失敗已刪，可以重試。
+  #   不是按性別鈕來的（開頁建角色、setCode）照舊丟出錯誤，給地圖走「創角角色載入失敗」的退路
+  "catch(e){console.log('cc setSex fail',e&&e.message);if(sq!==SEXQ)return M.cur&&M.cur.root;if(!SEXOK){document.getElementById('load').style.display='none';throw e}"
+  "{S=Object.assign({},DEF,JSON.parse(SEXOK));SEXOK=null;if(cache[S.sex]){try{await setSex0(S.sex,sq)}catch(e2){}}else if(M.cur){scene.add(M.cur.root);apply(true)}}if(sq!==SEXQ)return M.cur&&M.cur.root;"
+  "document.getElementById('load').style.display='none';try{render();toast('角色模型載入失敗，請再試一次')}catch(e3){}return M.cur&&M.cur.root}finally{CCX.busy--}}\nasync function setSex0(sex,sq){document.getElementById('load').style.display='grid';"),
+ # 按性別鈕：記下換之前的選項（連續切換時只記第一次，也就是上次成功的那一組）
+ ("if(S.sex!==b.dataset.sex){S.sex=b.dataset.sex;","if(S.sex!==b.dataset.sex){if(!CCX.busy||!SEXOK)SEXOK=JSON.stringify(S);S.sex=b.dataset.sex;"),
  ("if(!cache[sex])cache[sex]=await prepare(sex);const C=cache[sex];M.cur=C;",
   "if(!cache[sex]){if(!PREP[sex])PREP[sex]=prepare(sex).catch(e=>{delete PREP[sex];throw e});const c=await PREP[sex];cache[sex]=cache[sex]||c}if(sq!==SEXQ)return;const C=cache[sex];M.cur=C;"),
  # 12-15 地圖內創角：切「全身／看臉」時通知地圖的鏡頭；髮型縮圖在 cc/hair/
