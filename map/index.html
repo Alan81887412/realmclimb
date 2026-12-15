@@ -3786,7 +3786,7 @@ function alignRoll(clip){
   tr.values[i*3+1]+=.029*SS(.71,.79,u)*(1-SS(.825,.9,u));
  }
 }
-function heroSet(root){if(first)fp.restore();if(heroContact){heroContact.reset();heroContact=null}root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});if(root.parent)root.parent.remove(root);
+function heroSet(root){TALKC.full=false;if(first)fp.restore();if(heroContact){heroContact.reset();heroContact=null}root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});if(root.parent)root.parent.remove(root);
  const nh=new THREE.Group();nh.position.copy(hero.position);nh.rotation.copy(hero.rotation);scene.remove(hero);hero=nh;hero.add(root);scene.add(hero);heroRoot=root;
  if(root.userData.hipK==null){let hb=null;root.traverse(o=>{if(o.isBone&&/Hips$/.test(o.name)&&!hb)hb=o});root.userData.hipK=hb?hb.position.y/.71327:1}const k=root.userData.hipK;
  heroMix=new THREE.AnimationMixer(root);heroActs={};heroCur='';
@@ -3827,6 +3827,8 @@ const WALKERS=[];
 function nearRouteNPC(X,Y,m){for(const n in NPC_ROUTES){const P=NPC_ROUTES[n].pts;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1;let t=((X-a[0])*dx+(Y-a[1])*dy)/l2;t=t<0?0:t>1?1:t;if(Math.hypot(X-a[0]-t*dx,Y-a[1]-t*dy)<m)return true}}return false}
 function wPlay(w,n){if(w.cur===n)return;const a=w.acts[n];if(!a)return;const p=w.acts[w.cur];if(p)p.fadeOut(.35);a.reset().fadeIn(.35).play();w.cur=n}
 function stepWalkers(dt){for(const w of WALKERS){if(Math.hypot(w.X-P.X,w.Y-P.Y)>110)continue;const R=w.R;
+  // 對話及淡出時保留路線與原朝向，交給對話鏡頭轉身。
+  if(TALKC.t?.w===w){w.v=0;wPlay(w,'Idle');continue}
   if(w.st==='wait'){w.t-=dt;if(w.t<=0){w.i=(w.i+1)%R.pts.length;w.st='go'}}
   if(w.st==='go'){const[tx,ty]=R.pts[w.i],dx=tx-w.X,dy=ty-w.Y,dist=Math.hypot(dx,dy);
    let da=Math.atan2(dx,-dy)-w.rot;da=((da+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;w.rot+=Math.sign(da)*Math.min(Math.abs(da),2.4*dt);
@@ -3856,7 +3858,7 @@ let pointer=null,fp=null,first=false
 const eyeLook=new THREE.Vector3()
 function toggleView(){
  if(CCMODE||!heroRoot)return
- first=!first
+ TALKC.full=false;first=!first
  if(first)fp.apply(heroRoot,CB.sword)
  else{fp.restore();fp.clear();cam.pitch=CL(cam.pitch,-.2,1.45)}
  camera.near=first?.055:.2;camera.fov=FOV0=first?78:55;camera.updateProjectionMatrix()
@@ -3897,7 +3899,7 @@ async function setupControls(){
  pointer=mouseView(cv,{
   blocked:()=>!!(CCMODE||window.RC_TYPING||window.RC_MODAL||menu.open||mmBig||!chP.hidden),
   escape:menu.home,notify:toast,
-  turn(dx,dy){cam.yaw+=dx*.0026;cam.pitch=CL(cam.pitch+dy*.0026,first?-1.35:-.2,1.45)}
+  turn(dx,dy){if(CINE.t<CINE.dur||TALKC.k>0)return;cam.yaw+=dx*.0026;cam.pitch=CL(cam.pitch+dy*.0026,first?-1.35:-.2,1.45)}
  })
  panel('map',toggleMm)
  panel('char',()=>window.__ui.char())
@@ -3951,7 +3953,7 @@ const BEAMS=[];function beam(X,Y,y,dir,L=1){const len=38,g=new THREE.ConeGeometr
 function stepBeams(dt){for(let i=BEAMS.length-1;i>=0;i--){const b=BEAMS[i];b.t+=dt;const u=b.t/b.L;b.m.material.opacity=u<.12?u/.12*.35:.35*Math.max(0,1-(u-.12)/.88);if(u>=1){scene.remove(b.m);b.m.geometry.dispose();b.m.material.dispose();BEAMS.splice(i,1)}}}
 // 12-16 鏡頭轉場：任務事件呼叫 cine(X,Y,高度,秒數)，鏡頭移到主角肩後看著目標，時間到再回來（和對話鏡頭共用 talkCam）
 const CINE={X:0,Y:0,z:0,t:0,dur:0};function cine(X,Y,z,dur){Object.assign(CINE,{X,Y,z,t:0,dur})}
-const TALKC={t:null,k:0,P:new THREE.Vector3(),L:new THREE.Vector3(),L0:new THREE.Vector3(),D:new THREE.Vector3()};
+const TALKC={full:false,t:null,k:0,P:new THREE.Vector3(),L:new THREE.Vector3(),L0:new THREE.Vector3(),D:new THREE.Vector3()};
 function talkTarget(){
  if(npcNear){const n=NPCS.find(q=>q[0]===npcNear);if(!n)return null;let X=n[1],Y=n[2],w=null;for(const q of WALKERS)if(q.n===npcNear){X=q.X;Y=q.Y;w=q;break}
   let m=null,bd=3;for(const q of NPCMIX){const d=Math.hypot(q.X-X,q.Y-Y);if(d<bd){bd=d;m=q}}
@@ -3959,17 +3961,26 @@ function talkTarget(){
  if(intNear)return {kind:'obj',X:intNear.X,Y:intNear.Y,y:walkTop(intNear.X,intNear.Y,999),h:1.1};
  return null}
 function talkCam(dt){stepBeams(dt);
- if(CINE.t<CINE.dur){CINE.t+=dt;const k=Math.min(1,CINE.t/.7,(CINE.dur-CINE.t)/.7),e=k*k*(3-2*k),dx=CINE.X-P.X,dy=CINE.Y-P.Y,dl=Math.hypot(dx,dy)||1,ux=dx/dl,uy=dy/dl;
+ // 即使點燈鏡頭接手，也要繼續完成關框和 NPC 復位。
+ const open=!!document.querySelector('.rcq-modal[open] :is(.rcq-go,.rcq-choice)');
+ if(open&&(!TALKC.t||!TALKC.open)){
+  if(TALKC.t?.m)TALKC.t.m.g.rotation.y=TALKC.t.rot0;
+  TALKC.t=talkTarget()||{kind:'none'}
+ }
+ TALKC.open=open;
+ TALKC.k=CL(TALKC.k+(open?dt:-dt)/.6,0,1);
+ const T=TALKC.t;
+ if(T?.m){
+  const want=open?Math.atan2(P.X-T.X,-(P.Y-T.Y)):T.rot0;
+  T.m.g.rotation.y+=CL(ang(want-T.m.g.rotation.y),-dt*6,dt*6)
+ }
+ if(!open&&TALKC.k<=0){if(T?.m)T.m.g.rotation.y=T.rot0;TALKC.t=null}
+ if(CINE.t<CINE.dur){CINE.t+=dt;const k=CL(Math.min(CINE.t/.7,(CINE.dur-CINE.t)/.7),0,1),e=k*k*(3-2*k),dx=CINE.X-P.X,dy=CINE.Y-P.Y,dl=Math.hypot(dx,dy)||1,ux=dx/dl,uy=dy/dl;
   const cx=P.X-ux*3.4+uy*1.1,cy=P.Y-uy*3.4-ux*1.1,cz=Math.max(P.y+2.4,gridH(CL(cx,0,1200),CL(cy,0,1100))+.6);
   camera.getWorldDirection(TALKC.D);TALKC.L0.copy(camera.position).addScaledVector(TALKC.D,20);camera.position.lerp(E(cx,cy,cz),e);TALKC.L0.lerp(E(CINE.X,CINE.Y,CINE.z),e);camera.lookAt(TALKC.L0);return}
- const open=!!document.querySelector('.rcq-modal[open] :is(.rcq-go,.rcq-choice)');
- if(open&&!TALKC.t)TALKC.t=talkTarget()||{kind:'none'};
- if(!open&&TALKC.t&&TALKC.k<=0){if(TALKC.t.m)TALKC.t.m.g.rotation.y=TALKC.t.rot0;TALKC.t=null}
- TALKC.k=CL(TALKC.k+(open?dt:-dt)/.6,0,1);
- const T=TALKC.t;if(!T||T.kind==='none'||TALKC.k<=0)return;
+ if(!T||T.kind==='none'||TALKC.k<=0)return;
  const e=TALKC.k*TALKC.k*(3-2*TALKC.k),dx=T.X-P.X,dy=T.Y-P.Y,dl=Math.hypot(dx,dy)||1,ux=dx/dl,uy=dy/dl;
  if(open){const fh=Math.atan2(dx,dy);P.head+=CL(ang(fh-P.head),-dt*6,dt*6)}
- if(T.m){const want=open?Math.atan2(P.X-T.X,-(P.Y-T.Y)):T.rot0;T.m.g.rotation.y+=CL(ang(want-T.m.g.rotation.y),-dt*5,dt*5)}
  // 肩後鏡頭：主角背後 2.4 m、右側 0.9 m、高 1.8 m（物件：稍遠、稍高），看 NPC 臉或物件上半
  const back=T.kind==='npc'?2.2:3.2,side=T.kind==='npc'?.8:1.2,up=T.kind==='npc'?1.6:2.3;
  const cx=P.X-ux*back+uy*side,cy=P.Y-uy*back-ux*side,cz=Math.max(P.y+up,gridH(CL(cx,0,1200),CL(cy,0,1100))+.6);
@@ -4127,7 +4138,7 @@ function step(dt){
  if(P.swim){P.y=Math.max(g,L(P.y,ws2-SW_D,Math.min(1,dt*6)));P.vy=0;P.onG=true}
  else{P.vy-=24*dt;{const ny=P.y+P.vy*dt;if(P.vy>0&&treeBlocked(P.X,P.Y,ny)&&!treeBlocked(P.X,P.Y,P.y))P.vy=0;else P.y=ny}if(P.y<=g){P.y=g;P.vy=0;P.onG=true}else if(P.y>g+.05&&P.vy<0&&P.y-g<.35&&P.onG){P.y=g;P.vy=0}else if(P.y>g+.35)P.onG=false;
   const onWalk=g>gridH(P.X,P.Y)+.05;if(P.onG&&!onWalk&&slopeAt(P.X,P.Y)>1.15&&!onBridgeEntry(P.X,P.Y)){const e=1.5;const gx=gridH(P.X+e,P.Y)-gridH(P.X-e,P.Y),gy=gridH(P.X,P.Y+e)-gridH(P.X,P.Y-e);const gl=Math.hypot(gx,gy)||1;const nx=P.X-gx/gl*dt*5,ny=P.Y-gy/gl*dt*5;if(!blocked(nx,ny,P.y)){P.X=nx;P.Y=ny}stTxt='太陡，滑下來'}}
- if(first&&!CB.lock&&!CB.atk&&!CB.cast&&!CB.dodge&&!P.climb&&!CB.dead)P.head=cam.yaw
+ if(first&&!TALKC.k&&!CB.lock&&!CB.atk&&!CB.cast&&!CB.dodge&&!P.climb&&!CB.dead)P.head=cam.yaw
  if(heroMix){if((cbs&&cbs.anim)||P.swim||P.climb)JMP=null;else if(JMP&&JMP.st==='land'&&(JMP.t>=.35||(v>.1&&JMP.t>.1)))JMP=null;   /* 落地 0.35 秒或 0.1 秒後開始移動就交回走跑待機 */
  if(cbs&&cbs.locked)lockMove(v);else if(cbs&&cbs.anim){}else if(P.swim&&heroActs.Swim_Idle){if(v>.1)heroPlay('Swim_Forward',CL(v/1.4,.8,1.5));else heroPlay('Swim_Idle')}else if(JMP&&!P.climb&&!(P.onG&&v>.1&&JMP.st==='land'&&JMP.t>.1)&&jumpPose(dt)){}else if(!P.onG&&P.vy!==0&&heroCur==='Jump_Full_Short'){}else if(v>.1){
   if(f<0&&heroActs.Walking_Backwards)heroPlay('Walking_Backwards',v/BACK_RATE)
@@ -4160,7 +4171,13 @@ function step(dt){
   if(cam.dist<80){const ux=-Math.sin(cam.yaw)*cp,uy=-Math.cos(cam.yaw)*cp;let hit=dist;for(let q=.6;q<dist;q+=.2){if(solidAt(tx+ux*q,ty+uy*q,tz+sp*q,1)){hit=Math.max(1,q-.45);break}}camEff=hit<camEff?hit:Math.min(hit,camEff+Math.max(4,(hit-camEff)*4)*dt);dist=camEff}else camEff=dist;
  let cx=tx-Math.sin(cam.yaw)*dist*cp,cy=ty-Math.cos(cam.yaw)*dist*cp,cz=Math.max(tz+dist*sp,gridH(CL(cx,0,1200),CL(cy,0,1100))+.6);
  camera.position.copy(E(cx,cy,cz));camera.lookAt(E(tx,ty,tz));sky.position.copy(camera.position)}
- talkCam(dt);   /* 12-16 對話／互動鏡頭（見 talkCam） */
+ talkCam(dt);
+ // 過場鏡頭離開眼點才顯示全身，回到眼點前切回手臂。保留視角選項。
+ if(first&&heroRoot){
+  const full=(TALKC.k>0||CINE.t<CINE.dur)&&Math.hypot(camera.position.x-tx+600,camera.position.z+ty-550)>.72;
+  if(full!==TALKC.full){TALKC.full=full;if(full)fp.restore();else fp.apply(heroRoot,CB.sword)}
+ }
+ /* 12-16 對話／互動鏡頭（見 talkCam） */
  const sp3=E(P.X,P.Y,P.y);camera.getWorldDirection(SHF);SHF.y=0;{const fl=SHF.length();if(fl>1e-3)sp3.addScaledVector(SHF,(QN==='low'?12:20)/fl)}sun.target.position.copy(sp3);   /* 12-15 陰影範圍往鏡頭前方挪 20 m：原本 ±70 m 以主角為中心，鏡頭背後 70 m 的東西也要畫影子 */sun.position.copy(sp3).addScaledVector(SUNDIR,300);
  // HUD
  const rg=regionAt(P.X,P.Y),zi=REG.indexOf(rg);
