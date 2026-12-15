@@ -569,6 +569,35 @@ function autoBridges(P){for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];
   if(t<0||t>1||u<0||u>1)continue;const X=a[0]+(b[0]-a[0])*t,Y=a[1]+(b[1]-a[1])*t;const w=L(c[3],d[3],u)+18;const s=L(c[2],d[2],u);
   const l=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/l,uy=(b[1]-a[1])/l;bridge(X-ux*w/2,Y-uy*w/2,X+ux*w/2,Y+uy*w/2,5,s+.8)}}}}
 function cyl(X,Y,y,r,h,mat,r2,seg=10){const m=sh(new THREE.Mesh(new THREE.CylinderGeometry(r2??r,r,h,seg),mat));m.position.copy(E(X,Y,y+h/2));scene.add(m);return m}
+// 12-15 營火火焰（製作人：原本那顆發光球「很假，像程式算出來的光球」）。
+//   三層火焰片（外焰大、內焰小、焰心最亮），永遠側面朝鏡頭但保持直立；形狀、上竄、抖動全在著色器裡用噪聲算，不用貼圖。
+//   另有 24 顆往上飄的火星、地面一圈暖光。全部加法混合、不寫深度、自己算霧（霧裡淡成黑＝看不見），不碰場景其他材質；共 3 次繪製
+const FIRE_NOISE='float fh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float fn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fh(i),fh(i+vec2(1,0)),f.x),mix(fh(i+vec2(0,1)),fh(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){return fn(p)*.55+fn(p*2.1+3.7)*.3+fn(p*4.3+9.1)*.15;}';
+const FIRE_FOG='uniform float fD;varying float vFd;';
+let fireMats=null;
+function fireMaterials(){if(fireMats)return fireMats;const base={transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false};
+ const flame=new THREE.ShaderMaterial(Object.assign({uniforms:{uT:UVT,fD:{value:.005}},side:THREE.DoubleSide,
+  vertexShader:'attribute float aL;varying vec2 vUv;varying float vL;'+FIRE_FOG+'void main(){vUv=uv;vL=aL;vec3 c=(modelMatrix*vec4(0.,0.,0.,1.)).xyz;float sc=length(modelMatrix[0].xyz);vec3 r=normalize(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]));r=normalize(vec3(r.x,0.,r.z));vec3 w=c+r*position.x*sc+vec3(0.,position.y*sc,0.);vec4 mv=viewMatrix*vec4(w,1.);vFd=-mv.z;gl_Position=projectionMatrix*mv;}',
+  fragmentShader:FIRE_NOISE+'uniform float uT;varying vec2 vUv;varying float vL;'+FIRE_FOG+'void main(){float k=vL,t=uT*(1.7+k*.35),h=vUv.y;float nn=fb(vec2(vUv.x*2.4+k*3.1,h*1.7-t*2.3));float nb=fn(vec2(k*7.,uT*3.1));'+
+   'float x=vUv.x-.5+(nn-.5)*.55*h+(nb-.5)*.1*h;float wd=.44*pow(1.-h,.9)+.015;float a=smoothstep(wd,wd*.25,abs(x))*smoothstep(1.,.3+nn*.35,h)*smoothstep(0.,.07,h);'+
+   'a*=smoothstep(.18,.55,fb(vec2(vUv.x*4.5+k*1.7,h*2.6-t*3.2))+(1.-h)*.75);a*=.82+.18*fn(vec2(uT*9.+k*5.,k));float heat=a*(1.-h*.75)*(k>1.5?1.35:k>.5?1.05:.8);vec3 col=mix(vec3(.75,.14,.03),vec3(1.,.5,.1),smoothstep(.12,.45,heat));col=mix(col,vec3(1.,.9,.6),smoothstep(.55,.95,heat));'+
+   'float fog=exp(-fD*fD*vFd*vFd);gl_FragColor=vec4(col*a*(k>1.5?1.1:.75)*fog,1.);}'},base));
+ const ember=new THREE.ShaderMaterial(Object.assign({uniforms:{uT:UVT,fD:{value:.005},pr:{value:renderer.getPixelRatio()}},
+  vertexShader:'attribute float aS;uniform float uT,pr;varying float vA;'+FIRE_FOG+'void main(){float sc=length(modelMatrix[0].xyz);float u=fract(uT*(.32+aS*.25)+aS*7.13);float a=aS*40.;'+
+   'vec3 p=vec3(sin(a+u*3.)*.25*(1.+u*2.),u*2.6,cos(a*1.3+u*2.)*.25*(1.+u*2.))*sc;vec4 mv=modelViewMatrix*vec4(p/sc,1.);vFd=-mv.z;vA=(1.-u)*smoothstep(0.,.1,u);gl_PointSize=(1.5+aS*2.)*pr*sc*(6./max(1.,-mv.z));gl_Position=projectionMatrix*mv;}',
+  fragmentShader:'varying float vA;'+FIRE_FOG+'void main(){vec2 d=gl_PointCoord-.5;float a=smoothstep(.5,.1,length(d))*vA*exp(-fD*fD*vFd*vFd);gl_FragColor=vec4(vec3(1.,.55,.15)*a,1.);}'},base));
+ const pool=new THREE.ShaderMaterial(Object.assign({uniforms:{uT:UVT,fD:{value:.005}},
+  vertexShader:'varying vec2 vUv;'+FIRE_FOG+'void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.);vFd=-mv.z;gl_Position=projectionMatrix*mv;}',
+  fragmentShader:FIRE_NOISE+'uniform float uT;varying vec2 vUv;'+FIRE_FOG+'void main(){float d=length(vUv-.5)*2.;float f=.8+.2*fn(vec2(uT*6.,1.));float a=pow(max(0.,1.-d),2.)*.5*f*exp(-fD*fD*vFd*vFd);gl_FragColor=vec4(vec3(1.,.55,.2)*a,1.);}'},base));
+ return fireMats={flame,ember,pool}}
+function fire(X,Y,y,s=1){const M=fireMaterials();const g=new THREE.BufferGeometry(),P=[],U=[],L=[],I=[];
+ [[1.,1.55,0],[.78,1.2,.05],[.46,.78,-.04]].forEach(([w,h,ox],k)=>{const o=P.length/3;P.push(ox-w/2,0,0,ox+w/2,0,0,ox+w/2,h,0,ox-w/2,h,0);U.push(0,0,1,0,1,1,0,1);L.push(k,k,k,k);I.push(o,o+1,o+2,o,o+2,o+3)});
+ g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('aL',new THREE.Float32BufferAttribute(L,1));g.setIndex(I);
+ g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.8,0),1.2);
+ const f=new THREE.Mesh(g,M.flame);f.position.copy(E(X,Y,y));f.scale.setScalar(s);f.renderOrder=3;scene.add(f);
+ const eg=new THREE.BufferGeometry(),S=new Float32Array(24);for(let i=0;i<24;i++)S[i]=hash(i*1.7,X)%1;eg.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(72),3));eg.setAttribute('aS',new THREE.BufferAttribute(S,1));eg.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1.3,0),1.6);
+ const em=new THREE.Points(eg,M.ember);em.position.copy(f.position);em.scale.setScalar(s);em.renderOrder=3;scene.add(em);
+ const pl=new THREE.Mesh(new THREE.PlaneGeometry(1,1),M.pool);pl.rotation.x=-Math.PI/2;pl.position.copy(E(X,Y,gridH(X,Y)+.06));pl.scale.setScalar(4.2*s);pl.renderOrder=2;scene.add(pl);return[f,em,pl]}
 let glowTex;
 function glow(X,Y,y,size,color=0xffd27a){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color,fog:false,depthWrite:false,transparent:true,blending:THREE.AdditiveBlending}));s.scale.set(size,size,1);s.position.copy(E(X,Y,y));scene.add(s);
  const b=new THREE.Mesh(new THREE.SphereGeometry(.35,10,8),new THREE.MeshBasicMaterial({color,fog:false}));b.position.copy(s.position);scene.add(b);return[s,b]}
@@ -2156,7 +2185,7 @@ async function placeModels(prog){
  const toC=(cx,cy,x,y)=>Math.atan2(cx-x,-(cy-y));   // 正面朝向 (cx,cy) 的 rot
  if(got.A38L&&got.A30&&got.A36){MODEL_PROPS=true;
   // 營火：井字柴堆＋12 顆河石圍一圈（正面朝外、背面朝火）＋四張長凳面向火
-  const g0=gridH(558,232);PM('A38L',{X:558,Y:232,rot:.4,s:.557},25,70,160);glow(558,232,g0+.9,3.4,0xffa040);
+  const g0=gridH(558,232);PM('A38L',{X:558,Y:232,rot:.4,s:.557},25,70,160);fire(558,232,g0+.5,1.35);   /* 12-15 原本 glow()（光暈＋實心發光球），換成火焰 */
   for(let i=0;i<12;i++){const a=i/12*Math.PI*2+.13,X=558+Math.cos(a)*1.55,Y=232+Math.sin(a)*1.55;PM('A38S',{X,Y,rot:Math.atan2(Math.cos(a),-Math.sin(a))+(hash2(i,7)-.5)*.4,s:.29*(.9+hash2(i,3)*.22),cg:null,col:null},12,40,110);colCircle(X,Y,.25,g0+.3)}
   for(const a of[.79,2.36,3.93,5.5]){const X=558+Math.cos(a)*3.7,Y=232+Math.sin(a)*3.7;PM('P5',{X,Y,rot:toC(558,232,X,Y),h:.51})}
   // 落信郵筒（正面朝營火廣場）、委託板（正面朝北＝主街）
