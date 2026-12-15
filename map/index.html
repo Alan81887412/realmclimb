@@ -3344,7 +3344,7 @@ function buildMinimap(){const W=480*MMK,H=440*MMK,c=document.createElement('canv
    墨線河湖與漣漪、城牆、虛線道路、地名、標題框與羅盤。圓形小地圖維持原本的底圖。 */
 /* 12-15 晚 製作人：地圖字體用手繪風（介面維持 A）。選 G：中文辰宇落雁體（子集改名 RC Map Hand，fonts/，OFL）、英數 Macondo */
 const MAPF='"Macondo","RC Map Hand","LXGW WenKai TC",serif';
-try{const ff=new FontFace('RC Map Hand',"url(fonts/rc_maphand.woff2?v=59f7478c80)");document.fonts.add(ff);ff.load().catch(()=>{});document.fonts.load('20px Macondo').catch(()=>{})}catch(e){}
+try{const ff=new FontFace('RC Map Hand',"url(fonts/rc_maphand.woff2?v=59f7478c80)");document.fonts.add(ff);Promise.all([ff.load(),document.fonts.load('20px Macondo')]).then(()=>{if(mmBig2)try{buildBigMap()}catch(e){}}).catch(()=>{})}catch(e){}   /* 字型晚到：已畫過的大地圖用新字型重畫一次 */
 let mmBig2=null;
 function buildBigMap(){
  /* 12-15 晚 第二版（製作人 20:50：還是太陽春，要有地形感，參考 High Rock 手繪地圖）：
