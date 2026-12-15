@@ -1,0 +1,489 @@
+import { createMobView } from './mobview.mjs'
+
+// T44。房間只搬運 presence。主控送世界快照，其他人只送自己每一世的累計傷害。
+// 切主控時連同各 peer 已入帳的高水位接手，漏包、重送與傷害先於快照都不會重扣。
+const round = (x) => Math.round((x || 0) * 100) / 100
+const states = ['roam', 'chase', 'wind', 'strike', 'recover', 'stag', 'dead']
+const valid = (v, max) => Number.isSafeInteger(v) && v >= 0 && v <= max
+const coord = (v) => Number.isFinite(v) && Math.abs(v) < 2000
+const shared = (m) => m.sp === 'wolf' || m.sp === 'boar'
+
+export function createMobSync(room, world) {
+  const fx = createMobView(world)
+  const { MOBS, P, CB } = world,
+    me = room.peerId
+  const mobs = [],
+    players = [],
+    peers = new Map(),
+    events = []
+  const self = {
+    id: me,
+    get X() {
+      return P.X
+    },
+    get Y() {
+      return P.Y
+    },
+    get mode() {
+      return CB.mode
+    },
+    get safe() {
+      return !!(CB.dead || window.RC_SAFE || window.RC_MODAL)
+    },
+  }
+  let host = '',
+    connected = false,
+    size = 0,
+    joined = 0,
+    seq = 0,
+    beat = 0,
+    elapsed = 0
+  let lastFrame = null,
+    eventNo = 0,
+    hits = 0,
+    skills = 0
+  function register() {
+    for (; size < MOBS.length; size++) {
+      const m = MOBS[size]
+      if (!shared(m) || !m.cb) continue
+      // 物種內出生順序固定，載入其他物種失敗也不會錯位。
+      let id = m.sp === 'wolf' ? 100 : 0
+      while (mobs[id]) id++
+      mobs[id] = m
+      lastFrame = null
+      m.net = {
+        id,
+        gen: 1,
+        book: new Map(),
+        mine: 0,
+        paid: false,
+        follow: false,
+        focus: null,
+        attack: 0,
+        tested: -1,
+        seen: false,
+        goalX: m.X,
+        goalY: m.Y,
+        goalF: m.head,
+        left: 0,
+        hit,
+        respawn,
+        target,
+        near,
+        view,
+        parry,
+        credit,
+        solo,
+      }
+      if (m.cb.hp < m.cb.max) {
+        m.net.mine = m.cb.max - m.cb.hp
+        m.net.book.set(me, m.net.mine)
+        m.net.paid = m.cb.st === 'dead'
+      }
+    }
+  }
+  function respawn(gen = this.gen + 1) {
+    this.gen = gen
+    this.book.clear()
+    this.mine = 0
+    this.deathX = this.deathY = undefined
+    this.paid = false
+    this.tested = -1
+    this.attack = 0
+    this.seen = false
+    this.focus = null
+  }
+  function credit() {
+    // 擊退可能讓屍體繼續滑動，先鎖定死亡格座標，未出傷的主控也要記下來。
+    if (!this.follow) {
+      this.deathX = round(mobs[this.id].X)
+      this.deathY = round(mobs[this.id].Y)
+    }
+    if (this.paid || !this.mine || !this.book.has(me)) return false
+    this.paid = true
+    return true
+  }
+  function solo() {
+    return players.length === 1
+  }
+  function near(x, y, r) {
+    for (let i = 0; i < players.length; i++) {
+      const a = players[i]
+      if (Math.hypot(a.X - x, a.Y - y) < r) return true
+    }
+    return false
+  }
+  // 接手時不能退回跟隨前的舊姿勢，首格撲擊也從接管點起算。
+  function resetBody(m) {
+    m.bfOk = false
+    m.bfX = m.lpX = m.X
+    m.bfY = m.lpY = m.Y
+    m.bfH = m.head
+  }
+  function target(m) {
+    const c = m.cb
+    let best = null,
+      dist = Infinity
+    for (let i = 0; i < players.length; i++) {
+      const a = players[i]
+      if (a.safe || (c.st === 'roam' && !c.agg && !c.hostile && !a.mode)) continue
+      const d = Math.hypot(m.X - a.X, m.Y - a.Y)
+      if (a === this.focus && (c.st === 'wind' || c.st === 'strike') && d < 45) return a
+      if (d < dist) {
+        best = a
+        dist = d
+      }
+    }
+    this.focus = best
+    return best
+  }
+  function event(kind, ...args) {
+    events.push([++eventNo, kind, ...args])
+    if (events.length > 16) events.shift()
+  }
+  function hit(d, grade, stag, push, dx, dy) {
+    this.mine += d
+    if (!this.follow) this.book.set(me, this.mine)
+    event('k', this.id, this.gen, d, grade, stag, round(push * dx), round(push * dy))
+    return this.follow
+  }
+  function parry() {
+    event('p', this.id, this.gen, this.attack)
+  }
+  function skill(id, x, y, f, x0, y0) {
+    event('s', id, round(x), round(y), round(f), round(x0), round(y0))
+  }
+  function readEvents(a, list) {
+    if (!Array.isArray(list)) return
+    const first = a.last === null
+    if (first) a.last = 0
+    for (const e of list.slice(-16)) {
+      if (!Array.isArray(e) || !valid(e[0], 1e12) || e[0] <= a.last) continue
+      a.last = e[0]
+      if (first) continue // 新加入時不要把整段歷史再播一遍
+      if (e[1] === 's') {
+        if (typeof e[2] !== 'string' || !e.slice(3, 8).every(coord) || e.length !== 8) continue
+        if (Math.hypot(e[3] - P.X, e[4] - P.Y) < 100) {
+          fx.skill(e)
+          skills++
+        }
+        if (host === me && e[2] === 'wall') world.taunt(e[3], e[4])
+        continue
+      }
+      if (!valid(e[2], 199)) continue
+      const m = mobs[e[2]]
+      if (!m || m.net.gen !== e[3]) continue
+      if (e[1] === 'p' && host === me && m.net.attack === e[4] && (m.cb.st === 'strike' || m.cb.st === 'recover'))
+        world.stagger(m, 1.3)
+      if (
+        e[1] !== 'k' ||
+        e.length !== 9 ||
+        !valid(e[4], 1e6) ||
+        !valid(e[5], 3) ||
+        !e.slice(6).every(coord) ||
+        Math.abs(e[6]) > 2 ||
+        Math.hypot(e[7], e[8]) > 20
+      )
+        continue
+      if (Math.hypot(P.X - m.X, P.Y - m.Y) < 100) {
+        fx.hit(m, e[4], e[5], a)
+        hits++
+      }
+      if (host === me && m.cb.st !== 'dead') {
+        m.cb.vx += e[7]
+        m.cb.vy += e[8]
+        if (e[6] < 0 || (e[6] > 0 && m.cb.immune <= 0 && m.cb.st !== 'wind' && m.cb.st !== 'strike'))
+          world.stagger(m, Math.abs(e[6]))
+      }
+    }
+  }
+  function ledger(who, rows) {
+    if (!Array.isArray(rows)) return
+    for (const r of rows.slice(0, 64)) {
+      if (!Array.isArray(r) || !valid(r[0], 199) || !valid(r[2], 1e6)) continue
+      const m = mobs[r[0]]
+      if (!m || m.net.gen !== r[1] || m.cb.st === 'dead') continue
+      const book = m.net.book,
+        old = book.get(who) || 0
+      if (r[2] <= old) continue
+      book.set(who, r[2])
+      m.cb.agg = true
+      m.cb.hp = Math.max(0, m.cb.hp - (r[2] - old))
+      if (!m.cb.hp) world.mobDie(m)
+    }
+  }
+  // 每列依序為編號、重生代、姿勢、血量、狀態與計時、招式與出招序號、前搖、
+  // 飛撲落點與高度、冷卻與硬直、仇恨、起點與已行距離、擊退、傷害帳本、各招冷卻。
+  function pack(m) {
+    const n = m.net,
+      c = m.cb
+    return [
+      n.id,
+      n.gen,
+      round(m.X),
+      round(m.Y),
+      round(m.head),
+      c.hp,
+      states.indexOf(c.st),
+      round(c.t),
+      c.mv || '',
+      n.attack,
+      round(c.wind),
+      round(c.lx),
+      round(c.ly),
+      round(c.lift),
+      round(c.cd),
+      round(c.rec),
+      round(c.stagD),
+      round(c.immune),
+      +!!c.agg,
+      // 死亡後不再使用衝刺起點，兩欄改放掉落基準點。
+      n.deathX ?? round(c.sx),
+      n.deathY ?? round(c.sy),
+      round(c.dsum),
+      round(c.vx),
+      round(c.vy),
+      [...n.book],
+      Object.keys(c.moves).map((k) => Math.max(0, round(c.mcd[k]))),
+    ]
+  }
+  function apply(r) {
+    if (
+      !Array.isArray(r) ||
+      r.length !== 26 ||
+      !valid(r[0], 199) ||
+      !valid(r[1], 1e9) ||
+      !valid(r[6], 6) ||
+      !valid(r[9], 1e9) ||
+      !Array.isArray(r[24]) ||
+      !Array.isArray(r[25])
+    )
+      return
+    const m = mobs[r[0]]
+    if (!m) return
+    const n = m.net,
+      c = m.cb,
+      st = states[r[6]],
+      mv = r[8]
+    if (
+      (st === 'wind' && !(r[10] > 0)) ||
+      r[1] < n.gen ||
+      !valid(r[5], c.max) ||
+      typeof mv !== 'string' ||
+      (mv && !Object.hasOwn(c.moves, mv)) ||
+      (r[6] >= 2 && r[6] <= 4 && !mv) ||
+      !r[5] !== (st === 'dead')
+    )
+      return
+    for (let i = 2; i < 24; i++) if (i !== 8 && i !== 9 && !coord(r[i])) return
+    if (r[1] !== n.gen) n.respawn(r[1])
+    n.book.clear()
+    for (const pair of r[24])
+      if (Array.isArray(pair) && typeof pair[0] === 'string' && valid(pair[1], 1e6) && pair[1])
+        n.book.set(pair[0], pair[1])
+    const snap = !n.seen || st === 'dead' || Math.hypot(m.X - r[2], m.Y - r[3]) > 6
+    n.goalX = r[2]
+    n.goalY = r[3]
+    n.goalF = r[4]
+    n.left = snap ? 0 : 0.1
+    if (snap) {
+      m.X = r[2]
+      m.Y = r[3]
+      m.head = r[4]
+    }
+    const prev = c.st,
+      fresh = n.attack !== r[9]
+    if (fresh) {
+      c.hitDone = false
+      c.miss = false
+      c.dodged = false
+      c.lstop = 0
+    }
+    n.attack = r[9]
+    if (!n.seen && st === 'recover') n.tested = n.attack
+    n.seen = true
+    c.hp = r[5]
+    c.mv = mv
+    c.wind = r[10]
+    c.lx = r[11]
+    c.ly = r[12]
+    c.lift = r[13]
+    c.cd = r[14]
+    c.rec = r[15]
+    c.stagD = r[16]
+    c.immune = r[17]
+    c.agg = !!r[18]
+    if (st === 'dead') {
+      n.deathX = r[19]
+      n.deathY = r[20]
+    } else {
+      c.sx = r[19]
+      c.sy = r[20]
+    }
+    c.dsum = r[21]
+    c.vx = r[22]
+    c.vy = r[23]
+    let i = 0
+    for (const k in c.moves) {
+      const t = r[25][i++]
+      c.mcd[k] = coord(t) ? t : 0
+    }
+    if (prev !== st || fresh) fx.transition(m, st, prev)
+    c.st = st
+    c.t = r[7]
+    c.sink = st === 'dead' ? Math.min(1.2, Math.max(0, (c.t - 3.5) * 0.5)) : 0
+    if (st === 'dead' && n.credit()) world.reward(m)
+  }
+  function view(m, dt) {
+    const c = m.cb,
+      x = m.X,
+      y = m.Y
+    if (this.left > 0) {
+      const f = Math.min(1, dt / this.left),
+        a = this.goalF - m.head
+      m.X += (this.goalX - x) * f
+      m.Y += (this.goalY - y) * f
+      m.head += Math.atan2(Math.sin(a), Math.cos(a)) * f
+      this.left -= dt
+    }
+    c.t += dt
+    fx.view(m, x, y)
+  }
+  // 收到房間心跳不代表遊戲還在更新。只讓有送遊戲心跳的人接手。
+  // 三秒內若還沒有合格主控，先由最早的 peer 暫代，避免同時開房各跑一套。
+  function elect(now) {
+    players.length = 0
+    players.push(self)
+    let low = me,
+      ready = now - joined >= 3000 ? me : ''
+    for (const p of room.peers()) {
+      const pr = p.presence,
+        b = pr?.b44,
+        s = pr?.s
+      if (p.sameTab || pr?.g !== 'm1' || !Array.isArray(b) || !Array.isArray(s) || !coord(s[0]) || !coord(s[1])) continue
+      let a = peers.get(p.peer)
+      if (!a) {
+        a = { id: p.peer, remote: true, last: null, at: now }
+        peers.set(p.peer, a)
+      }
+      a.present = now
+      if (a.beat !== b[0]) {
+        a.beat = b[0]
+        a.at = now
+      }
+      if (now - a.at > 3500) continue
+      a.X = s[0]
+      a.Y = s[1]
+      a.mode = !!b[2]
+      a.safe = !!b[3]
+      a.pr = pr
+      players.push(a)
+      if (a.id < low) low = a.id
+      if (b[1] && (!ready || a.id < ready)) ready = a.id
+    }
+    for (const [id, a] of peers) if (now - a.present > 30000) peers.delete(id)
+    return ready || low
+  }
+  function tick(dt) {
+    if ((elapsed += dt) < 0.1) return
+    elapsed = 0
+    const now = performance.now()
+    if (!room.connected()) {
+      if (connected) {
+        connected = false
+        host = ''
+        lastFrame = null
+        for (const m of mobs)
+          if (m) {
+            if (m.net.follow) resetBody(m)
+            m.net.follow = false
+            m.net.focus = null
+          }
+        players.length = 0
+        players.push(self)
+      }
+      return
+    }
+    register()
+    if (!mobs.length) return
+    if (!connected) {
+      joined = now
+      connected = true
+      beat = 0
+    }
+    const next = elect(now)
+    if (next !== host) {
+      host = next
+      lastFrame = null
+      for (const m of mobs)
+        if (m) {
+          const n = m.net
+          if (n.follow && n.seen && host === me) {
+            m.X = n.goalX
+            m.Y = n.goalY
+            m.head = n.goalF
+            world.adopt(m)
+          }
+          if (n.follow && host === me) resetBody(m)
+          if (!n.follow && host !== me) {
+            world.freePack(m)
+            n.seen = false
+          }
+          n.follow = host !== me
+          n.focus = null
+        }
+    }
+    for (let i = 1; i < players.length; i++) {
+      const a = players[i],
+        pr = a.pr
+      if (pr.e44 !== a.events) {
+        a.events = pr.e44
+        readEvents(a, pr.e44)
+      }
+      if (a.id === host && Array.isArray(pr.w44) && lastFrame !== pr.w44) {
+        lastFrame = pr.w44
+        for (const r of lastFrame) apply(r)
+      }
+    }
+    const dmg = [],
+      rows = []
+    for (const m of mobs)
+      if (m) {
+        m.net.follow = host !== me
+        if (m.net.mine) dmg.push([m.net.id, m.net.gen, m.net.mine])
+      }
+    if (host === me) {
+      ledger(me, dmg)
+      for (let i = 1; i < players.length; i++) ledger(players[i].id, players[i].pr.d44)
+      if (players.length > 1) for (const m of mobs) if (m) rows.push(pack(m))
+    }
+    // b44＝心跳、進場滿三秒、戰鬥模式、安全狀態。舊版房間不讀這四個欄位。
+    if (now - beat > 900 || !beat) {
+      beat = now
+      seq++
+    }
+    room.presence({
+      b44: [seq, +(now - joined >= 3000), +self.mode, +self.safe],
+      w44: host === me ? rows : null,
+      d44: dmg,
+      e44: events,
+    })
+  }
+  return {
+    tick,
+    skill,
+    shots: fx.shots,
+    get host() {
+      return host
+    },
+    get me() {
+      return me
+    },
+    get hits() {
+      return hits
+    },
+    get skills() {
+      return skills
+    },
+  }
+}

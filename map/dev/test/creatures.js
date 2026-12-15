@@ -1,7 +1,7 @@
 // 交給 shot.mjs 的 EVAL，在獨立頁面執行。等背景載入完成才凍結時間。
 (async () => {
   const d = window.__dbg, { MOBS, P, CB, gridH, walkTop, waterAt, blocked } = d;
-  const expected = 'boar deer bison capy heron wolf croc lynx porc ibex'.split(' ');
+  const expected = (window.RC_DEV ? 'boar deer bison capy heron wolf croc lynx porc ibex' : 'boar wolf lynx deer croc').split(' ');
   const ready = () => expected.every(sp => MOBS.some(m => m.sp === sp));
   for (let i = 0; !ready() && i < 600; i++) await new Promise(ok => setTimeout(ok, 500));
   if (!ready()) throw Error('生物載入不完整：' + expected.filter(sp => !MOBS.some(m => m.sp === sp)));
