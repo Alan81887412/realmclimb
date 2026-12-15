@@ -156,7 +156,10 @@ VERIFY_FEMALE = """async () => {
   for (const [name, raw] of Object.entries(clips)) {
     const clip = window.__dbg.heroActs[name]?.getClip()
     if (!clip) throw Error('缺少女性片段 ' + name)
-    for (const track of parse(raw).tracks) {
+    const reference = parse(raw)
+    if (name === 'MH_WALK') window.__mpHost.prepareWalk(reference, 'f')
+    if (name === 'MH_ROLL') window.__mpHost.alignRoll(reference)
+    for (const track of reference.tracks) {
       const v = clip.tracks.find(t => t.name === track.name)?.values
       if (!v || v.length !== track.values.length ||
           !v.every((x,i) => Math.abs(x - track.values[i]) < 1e-6))
@@ -216,14 +219,17 @@ TEST = r"""({old, female}) => {
     attack(M1H.light[n-1], 'A'+n, [diagonal, horizontal, chop][n-1])
   }
   function dodge(roll) {
+    const x = P.X, y = P.Y
     keys.KeyW = roll
     press('dodge')
+    if (roll) check(CB.dodgeI === .38 && CB.dodge.G.dur === .56, '翻滾時間或無敵窗改變')
     keys.KeyW = false
     frames(4)
     const key = roll ? 'Dodge_Forward' : 'Dodge_Backward'
     check(CB.dodge?.kind === (roll ? 'roll' : 'back'), '閃避方向錯誤')
     clip(key, expected(roll ? 'ROLL' : 'BACK', key))
     until(() => !CB.dodge, key)
+    if (roll) check(Math.abs(Math.hypot(P.X-x,P.Y-y)-4.34)<.01, '平地翻滾距離錯誤')
     check(CB.dashWin > 0, '未進入閃避接招窗')
   }
   // 分層播放的上下半身片段由原始軌道篩選而來，以軌道身分核對來源。
@@ -260,7 +266,12 @@ TEST = r"""({old, female}) => {
     rest()
     dodge(false); attack(M1H.back, 'THRUST', '1H_Melee_Attack_Stab')
     rest()
-    keys.KeyW = keys.ShiftLeft = true
+    keys.KeyW = true
+    frames(8)
+    clip(expected('WALK','Running_A'), expected('WALK','Running_A'))
+    keys.ShiftLeft = true
+    frames(2)
+    if (!old) check(active(heroActs.MH_WALK) && active(heroActs.MH_RUN), '走跑沒有混合')
     frames(14)
     check(CB.sprintT >= .3, '衝刺未成立')
     clip(expected('RUN','Running_A'), expected('RUN','Running_A'))
@@ -274,7 +285,7 @@ TEST = r"""({old, female}) => {
     keys.KeyW = true
     frames(18)
     check(CB.guard && Math.hypot(P.X-x,P.Y-y) > .1, '格擋時沒有行走')
-    split('U_Block', expected('BLOCK','Sword_Block'), 'L_f', expected('RUN','Running_A'))
+    split('U_Block', expected('BLOCK','Sword_Block'), 'L_f', expected('WALK','Running_A'))
     keys.KeyW = false
     press('unblock')
     frames(5)
