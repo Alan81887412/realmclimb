@@ -150,12 +150,14 @@ async function cloudInit() {
     if (!SV.wired) SV.wired = true, c.auth.onAuthStateChange((ev, s) => { if (s && s.access_token) SV.tok = s.access_token;
       /* 換成另一個帳號（uid 不同）：這份本機進度屬於原帳號，停止寫入（綁定 Google 帳號 linkIdentity 的 uid 不變，不會走到這裡） */
       if (s && s.user && SV.uid && s.user.id !== SV.uid && !saver.S.paused) { saver.pause('uid'); svHud('conflict'); ask('登入身分已變更', '目前登入的帳號和這份進度不同，已暫停雲端存檔。重新載入就會讀取目前帳號的進度。', '重新載入'); } }); } catch (e) {}
-  /* 12-15 Astra #110 二審 P1：雲端回應可能在創角途中或確認新角色之後才到。創角中先等（saver 還沒 start，不會存檔）；
-     創角結束時已確認新角色（ccNew），或角色編號已經不是開頁時那個 → 雲端那份是重新創角前的角色，不讀回（restore／diverge 改成 push）、雲端位置也不套用 */
+  const d = await remote.get(); const m = d && d[SAVE_KEY], mp = d && d[PKEY];
+  /* 12-15 Astra #110 二審 P1：雲端回應可能在創角途中或確認新角色之後才到。先拿到 GET 結果，再等創角結束（saver 還沒 start，不會存檔），
+     之後每次要套用雲端資料前都重新問一次「這一頁是不是剛確認了新角色」（newChar＝本頁的 ccNew，不看 localStorage 的 cid）。
+     是新角色 → 雲端那份是重新創角前的角色：restore／diverge 改成 push、雲端位置也不套用。換了帳號（otherUid）照 #109 的換帳號保護優先，不自動 push */
   const ccBusy = () => document.body.classList.contains('ccm') || !!(H && H.ccMode);
   while (ccBusy()) await new Promise(r => setTimeout(r, 500));
-  const charChanged = !!(H && H.ccNew) || (!!CID0 && (ls.get('rc_cid') || '') !== CID0);
-  const d = await remote.get(); const m = d && d[SAVE_KEY], mp = d && d[PKEY];
+  if (SV.passive) return;   /* 等待期間另一個分頁接手了 */
+  const newChar = () => !!(H && H.ccNew);
   const num = k => { const v = +ls.get(k); return Number.isFinite(v) ? v : 0; };
   const pk = saver.peek();
   /* 換了帳號（uid 跟上次同步的不同）：這台的本機進度屬於別的帳號，不能直接推上去 */
@@ -167,7 +169,7 @@ async function cloudInit() {
   const csv = m && Number.isFinite(+m.sv) ? +m.sv : 0;
   if (otherUid) dec = m && m.ls ? 'restore' : 'uid';
   LOG('雲端存檔：雲端版本', csv, '本機版本', L.sv, '→', dec);
-  if (charChanged && (dec === 'restore' || dec === 'diverge')) { LOG('雲端存檔是重新創角前的角色，不讀回，改存新角色'); dec = 'push'; }
+  if (newChar() && !otherUid && (dec === 'restore' || dec === 'diverge')) { LOG('雲端存檔是重新創角前的角色，不讀回，改存新角色'); dec = 'push'; }
   if (dec === 'diverge') {
     const lsNow = collectLS();
     const v = await choose('兩邊的進度不一樣', '雲端（' + when(m.t) + '，Lv.' + lvOf(m.ls) + '）和這台（' + when(L.t) + '，Lv.' + lvOf(lsNow) + '）各有對方沒有的進度。請選擇要保留哪一份，另一份會被取代。', '用雲端的進度', '用這台的進度');
@@ -177,9 +179,11 @@ async function cloudInit() {
     if (v !== 1) { saver.pause('uid'); svHud('offline'); return; }
     dec = 'push';
   }
+  if (SV.passive) return;
+  if (dec === 'restore' && newChar() && !otherUid) dec = 'push';   /* 選擇框開著時才確認新角色：套用前再確認一次 */
   if (dec === 'restore' && restore(m, mp, csv)) return;   /* 重新載入中 */
   /* 進度相同或本機較新時，位置另外比：另一台裝置只移動（只更新 map1pos）也要接續（t＝實際移動時間；要是同一個角色） */
-  if (!charChanged && dec !== 'restore' && posOk(mp, csv, CID0) && mp.dev !== DEV && +mp.t > num('mp_post')) {
+  if (!newChar() && dec !== 'restore' && posOk(mp, csv, CID0) && mp.dev !== DEV && +mp.t > num('mp_post')) {
     ls.set(POS_KEY, JSON.stringify({ X: mp.X, Y: mp.Y, y: mp.y, f: mp.f })); ls.set('mp_post', String(+mp.t));
     if (H && posDone && !Q.has('nopos')) try { placeAt(mp); } catch (e) {}
     saver.notePos(mp, +mp.t);
