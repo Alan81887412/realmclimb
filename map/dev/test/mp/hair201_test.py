@@ -49,7 +49,11 @@ def measure(p, cdp, n):
 
 def run(p):
     cdp = p.context.new_cdp_session(p)
-    p.evaluate("performance.clearResourceTimings()")
+    requests = []
+    p.on(
+        "request",
+        lambda req: requests.append(req.url) if "/f1/h201_l2.json" in req.url else None,
+    )
     t.place(p, 12, False)
     p.evaluate("""()=>{
       window.crowns=()=>peers().filter(r=>r.cc?.hairObj.userData.f1)
@@ -82,7 +86,7 @@ def run(p):
     for j, i in enumerate([1, 3, 7, 9]):
         s = p.evaluate(
             """j=>{
-          const x=470+(j-1.5)*1.03,y=252.05,g=__mpHost.walkTop
+          const x=470+(j-1.5)*1.03,y=250.8,g=__mpHost.walkTop
           return [x,y,g(x,y,g(x,y,-99)+.4),[3.14,2.8,3.7,.5][j],'Idle',0,1,0,0]
         }""",
             j,
@@ -90,6 +94,15 @@ def run(p):
         t.send(t.bots[i], s=s)
     p.wait_for_timeout(450)
     p.evaluate("()=>{__dbg.cam.dist=6.2;__dbg.cam.pitch=.13;__dbg.frame(60)}")
+    p.evaluate("""()=>{
+      window.closeUp=()=>{
+        const cam=__mpHost.camera, y=crowns()[1].h
+        cam.position.set(-130,y+1.95,302.7)
+        cam.lookAt(-130,y+1.04,299.2)
+        cam.updateMatrixWorld()
+      }
+      closeUp()
+    }""")
     shot(p, "crown")
     # 四個不同相位的翻滾。驗證著色器地平面轉回世界座標後與各自腳下相符。
     for j, i in enumerate([1, 3, 7, 9]):
@@ -116,6 +129,7 @@ def run(p):
       })
     }"""),
     )
+    p.evaluate("closeUp()")
     shot(p, "roll")
     p.evaluate(
         "()=>{window.original=crowns()[3].cc.hairObj.geometry.attributes.position}"
@@ -126,9 +140,10 @@ def run(p):
     p.wait_for_function("()=>{__dbg.frame();return crowns().length===4}")
     assert p.evaluate("""()=>{
       show()
-      return crowns()[3].cc.hairObj.geometry.attributes.position===original &&
-        performance.getEntriesByType('resource').filter(e=>e.name.includes('/f1/h201_l2.json')).length===1
+      return crowns()[3].cc.hairObj.geometry.attributes.position===original
     }""")
+    print("冠編長髮模型請求", requests)
+    assert len(requests) == 1, requests
     assert not t.errors, t.errors
 
 
