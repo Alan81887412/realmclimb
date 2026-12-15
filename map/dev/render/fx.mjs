@@ -118,6 +118,7 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
     angle: 0,
   }))
   let carry = 0,
+    move = '',
     def = null,
     time = 0,
     at = 0,
@@ -151,6 +152,7 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
     if (!Object.hasOwn(definitions, id) || !(duration >= hitTime && hitTime > 0))
       throw Error('未知特效或時間錯誤')
     reset()
+    move = id
     def = definitions[id]
     seed = randomSeed >>> 0
     cast = duration
@@ -306,6 +308,75 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
       edge(aa, a.b, cc, b.b, f, accent)
     }
   }
+  // 同一批曲面畫出貼地射程，判定後固定在出招方向。
+  function lane(age) {
+    if (age >= 0.52) return
+    for (let i = 0; i <= 32; i++) {
+      const d = i * 0.25
+      polar(cc, d, angle, 0.035)
+      dd.copy(cc)
+      dd.x += Math.cos(angle) * 0.16
+      dd.z -= Math.sin(angle) * 0.16
+      dd.y = ground(dd.x, dd.z) + 0.035
+      if (i) edge(aa, bb, cc, dd, 0.38 * (1 - age / 0.52), color)
+      aa.copy(cc)
+      bb.copy(dd)
+    }
+  }
+  // 劍身實際掃過的曲面之外，再用薄刃標出判定扇形，兩端收尖。
+  function harvest(age) {
+    const u = age / 0.36
+    if (u >= 1) return
+    const steps = low ? 36 : 72
+    for (let i = 0; i <= steps; i++) {
+      const f = i / steps, a = angle + (f - 0.5) * 0.75 * TAU
+      const h = Math.sin(f * Math.PI), w = h * def.width * (1 - u)
+      const x = Math.sin(a), z = Math.cos(a)
+      dd.set(origin.x + x * def.arc, origin.y + 1 - 0.24 * Math.sin(a-angle), origin.z + z * def.arc)
+      cc.set(dd.x - x * w * 1.6, dd.y - w * 0.28, dd.z - z * w * 1.6)
+      if (i) {
+        edge(aa, bb, cc, dd, (0.22 + h * 0.58) * (1-u), color)
+        aa.lerp(bb, 0.9)
+        base.copy(cc).lerp(dd, 0.9)
+        edge(aa, bb, base, dd, 1-u, accent)
+      }
+      aa.copy(cc)
+      bb.copy(dd)
+    }
+  }
+  // 兩片交叉的金劍，尖端、劍脊、翼狀護手與柄首共用曲面池。
+  function judgment(age) {
+    if (age < -0.21 || age >= 0.72) return
+    const y = origin.y + 8 * (Math.min(0, age) / 0.21) ** 2
+    const fade = clamp((0.72 - age) / 0.4)
+    for (let j = 0; j < 4; j++) {
+      const a = angle + 0.36 + j * TAU / 4
+      const x = Math.cos(a), z = Math.sin(a)
+      for (let i = 0; i < blade.length; i += 2) {
+        const w = blade[i+1]
+        cc.set(origin.x, y + blade[i], origin.z)
+        dd.set(origin.x + w*x, cc.y, origin.z + w*z)
+        if (i) {
+          edge(aa, bb, cc, dd, fade, color)
+          tip.copy(bb).lerp(aa, 0.82)
+          base.copy(dd).lerp(cc, 0.82)
+          edge(tip, aa, base, cc, fade * 0.7, accent)
+        }
+        aa.copy(cc)
+        bb.copy(dd)
+      }
+      if (age < 0 || age >= 0.46) continue
+      const w = 0.86 * (1 - age / 0.46)
+      aa.set(origin.x + w*x, y, origin.z + w*z)
+      bb.copy(origin)
+      cc.copy(aa)
+      dd.copy(bb)
+      cc.y = dd.y = y + 8
+      edge(aa, bb, cc, dd, 0.32 * w, color)
+    }
+  }
+  const blade = [-0.25,0, 0.65,0.19, 2.75,0.23, 3.05,0.34, 3.2,0.2,
+    3.32,0.94, 3.57,1.04, 3.49,0.13, 4.13,0.09, 4.28,0.2, 4.55,0]
   function crescent(age) {
     const u = clamp(age / 0.29)
     if (u >= 1) return
@@ -398,6 +469,11 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
       const a = path[head]
       a.time = time
       a.b.copy(tip)
+      if (move === 'reap') {
+        const dx = tip.x - root.x, dz = tip.z - root.z
+        const k = Math.min(2.1, def.arc / Math.max(0.01, Math.hypot(dx, dz)))
+        a.b.set(root.x + k * dx, tip.y, root.z + k * dz)
+      }
       a.a.copy(tip).lerp(base, def.width)
       head = (head + 1) % HISTORY
       count = Math.min(count + 1, HISTORY)
@@ -420,10 +496,22 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
       }
     }
     if (def.radius) {
+      if (move === 'judge') {
+        if (impact >= 0) judgment(time - impact)
+        else if (!cancelled) {
+          origin.copy(root)
+          angle = yaw
+          judgment(elapsed - at)
+        }
+      }
       if (impact >= 0) quake(time - impact)
     } else {
       ribbon()
-      if (impact >= 0) crescent(time - impact)
+      if (impact >= 0) {
+        if (move === 'cleave') lane(time - impact)
+        if (move === 'reap') harvest(time - impact)
+        else crescent(time - impact)
+      }
     }
     surface.visible = n > 0
     if (n) {
@@ -445,6 +533,7 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
   }
   return {
     group,
+    get active() { return !!def },
     start,
     hit,
     update,
