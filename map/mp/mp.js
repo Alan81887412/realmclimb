@@ -15,13 +15,12 @@
 
 const Q = new URLSearchParams(location.search);
 const OFF = Q.get('mp') === '0' || (navigator.webdriver && !Q.has('mp'));
-const SBD = '../../js/sb/';
 const GAME = 'm1', SAVE_KEY = 'map1', T_KEY = 'mp_saveT', POS_KEY = 'mp_pos', GUEST_KEY = 'mp_guest';
 const SEND_MS = 100;            /* 自己狀態最多每秒 10 次（只在有變化時送） */
 const INTERP_MS = 150;          /* 其他玩家：畫面落後 0.15 秒做內插，網路抖動也平順 */
 const SAVE_MS = 30000;          /* 雲端存檔：每 30 秒（有變化才寫）＋離開頁面 */
 const NEAR = 60, FAR = 150;     /* 60 m 內每格更新動作、手指、頭髮；60～150 m 每 3 格更新一次；150 m 外不畫 */
-const MAX_FULL = 6;             /* 同時最多幾個完整外觀（創角引擎實例，每個約多 150～200 MB 記憶體）；超過的人先用簡易身體，有人離開再補建 */
+const MAX_FULL = 4;             /* 同時最多幾個完整外觀（創角引擎實例，每個約多 150～200 MB 記憶體，筆電偏重：預設 4 人）；超過的人先用簡易身體，有人離開再補建 */
 const LOG = (...a) => { try { console.log('[mp]', ...a); } catch (e) {} };
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 const withTimeout = (p, ms, what) => new Promise((ok, no) => { const t = setTimeout(() => no(Object.assign(new Error((what || 'op') + ' timeout'), { code: 'timeout' })), ms); Promise.resolve(p).then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); no(e); }); });
@@ -71,12 +70,12 @@ function snapshot() { return { v: 1, t: Date.now(), cid: ls.get('rc_cid') || '',
 const sameSnap = s => JSON.stringify([s.ls, s.pos]);
 
 async function cloudInit() {
-  const C = await withTimeout(import(SBD + 'client.js'), 10000, 'load client');
+  const C = await withTimeout(import('../../js/sb/client.js'), 10000, 'load client');
   if (!C.configured()) throw new Error('not_configured');
-  const D = await withTimeout(import(SBD + 'db.js'), 10000, 'load db');
+  const D = await withTimeout(import('../../js/sb/db.js'), 10000, 'load db');
   const me = await withTimeout(C.ensureSession(), 12000, 'session');
   SV.uid = me.id; SV.db = D.createDb(); SV.doc = SV.db.doc('players/' + SV.uid);
-  try { const { SB } = await import(SBD + 'config.js'); SV.base = String(SB.url || '').replace(/\/+$/, ''); SV.key = C.sbKey(); } catch (e) {}
+  try { const { SB } = await import('../../js/sb/config.js'); SV.base = String(SB.url || '').replace(/\/+$/, ''); SV.key = C.sbKey(); } catch (e) {}
   try { const c = await C.getClient(); if (c.restBase) SV.base = c.restBase; /* 假後端 */ SV.client = c; await refreshTok(); c.auth.onAuthStateChange((ev, s) => { if (s && s.access_token) SV.tok = s.access_token; }); } catch (e) {}
   const g = await SV.doc.get(); const d = g && g.exists ? g.data() : null; const m = d && d[SAVE_KEY];
   const localT = +ls.get(T_KEY) || 0;
@@ -163,7 +162,7 @@ function deviceId() { let v = ls.get('dengjie-device'); if (!v) { v = 'd' + Math
 async function netInit() {
   const R = await withTimeout(import('./room.js'), 10000, 'load room');   /* js/sb/room.js 的複本（加了 rateHz），連線、傳輸層、設定照用 js/sb/ */
   room = R.createRoom({
-    getUid: async () => { try { const C = await import(SBD + 'client.js'); if (!C.configured()) return deviceId(); return (await withTimeout(C.ensureSession(), 8000, 'uid')).id; } catch (e) { return deviceId(); } },
+    getUid: async () => { try { const C = await import('../../js/sb/client.js'); if (!C.configured()) return deviceId(); return (await withTimeout(C.ensureSession(), 8000, 'uid')).id; } catch (e) { return deviceId(); } },
     rateHz: N => Math.max(3, Math.min(10, 100 / N)),   /* 10 人以內每秒 10 次；更多人自動降（伺服器每連線上限 30 則／秒） */
   });
   window.__mpRoom = room;
