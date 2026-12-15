@@ -105,7 +105,7 @@ const remote = {
   keepalive(patch, sv, base, useV) {
     if (!SV.tok || !SV.base) return null;
     const body = JSON.stringify(useV ? { p_patch: patch, p_key: SAVE_KEY, p_sv: sv || null, p_base: base, p_dev: DEV } : { p_patch: patch }); if (body.length > 60000) return null;
-    try { return fetch(SV.base + '/rest/v1/rpc/' + (useV ? 'player_save_v' : 'player_update'), { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', apikey: SV.key || '', Authorization: 'Bearer ' + SV.tok }, body }).then(async r => { if (!r.ok) return false; if (useV) { const j = await r.json().catch(() => null); return !!(j && j.ok === true && !j.stale); } return true; }, () => false); } catch (e) { return null; }
+    try { return fetch(SV.base + '/rest/v1/rpc/' + (useV ? 'player_save_v' : 'player_update'), { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', apikey: SV.key || '', Authorization: 'Bearer ' + SV.tok }, body }).then(async r => { if (!r.ok) return false; if (useV) { const j = await r.json().catch(() => null); return !!(j && j.ok === true && !j.stale && !(patch[PKEY] && j.pos === false)); } return true; }, () => false); } catch (e) { return null; }   /* 位置被伺服器判定較舊（pos:false）也不算送出 */
   },
 };
 const saver = createSaver({ ls, dev: DEV, collect: collectLS, cid: () => ls.get('rc_cid') || '', pos: curPos, remote, log: LOG, onState: s => { if (!OFF && !SV.passive) svHud(s); }, onConflict: c => { ls.set('mp_yield', String(c.sv)); ask('雲端有較新的進度', '這個角色在另一台裝置或另一個分頁有更新的進度。為了不蓋掉它，這裡已暫停雲端存檔。重新載入就會接續最新的進度。', '重新載入'); } });

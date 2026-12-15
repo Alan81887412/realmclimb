@@ -126,6 +126,13 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('通過', m)
   B2.sv.start({ base: B.sv.base() }); await adv(10);
   ok(C2.data[KEY].ls.rc_grow === '{"lv":4}' && C2.data[KEY].sv === pk2.sv, 'start 後上傳這一版');
 }
+/* 6d. 移動後在下一次每秒檢查前就離頁：送出的位置要帶新的移動時間（Codex #109） */
+{
+  T = 5000; timers.length = 0; const C = cloud(); C.data = {};
+  const A = mk(C, 'dA'); A.sv.start({}); A.sv.posTick(); await adv(10); T = 10000; A.pos.X = 80; A.sv.posTick(); await adv(10);
+  T = 20000; A.pos.X = 100; A.sv.leave(); await adv(1);
+  ok(C.data[PKEY].X === 100 && C.data[PKEY].t >= 20000, '離頁前剛移動：位置帶新的移動時間（t=' + C.data[PKEY].t + '）');
+}
 /* 7. 讀回決定 */
 {
   const L = { sv: 5, base: 5, t: 100, dev: 'a', cid: 'c1' };

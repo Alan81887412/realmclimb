@@ -82,7 +82,7 @@ export function createSaver(E) {
   function bump(h) { const v = Math.max(ver(), base()) + 1; E.ls.set(K.ver, String(v)); E.ls.set(K.hash, h); E.ls.set(K.t, String(now())); }
   function snap() { const o = cache || commit(); cache = null; return { v: 2, sv: ver(), t: num(K.t) || now(), dev: E.dev, cid: E.cid(), ls: o, pos: E.pos() }; }
   /* 位置的 t＝實際最後移動的時間（不是送出或落盤時間），跨裝置比新舊才準 */
-  function posRec(p) { return { X: p.X, Y: p.Y, y: p.y, f: p.f, t: S.moveT || now(), sv: ver(), dev: E.dev, cid: E.cid() }; }
+  function posRec(p) { seen(p); return { X: p.X, Y: p.Y, y: p.y, f: p.f, t: S.moveT || now(), sv: ver(), dev: E.dev, cid: E.cid() }; }
   function ack(v) { if (v > base()) E.ls.set(K.base, String(v)); }
 
   function stateNow() {
@@ -192,11 +192,15 @@ export function createSaver(E) {
   }
 
   /* 位置（約每秒呼叫一次，不是每幀）：移動中每 10 秒；一次移動超過 50 m（傳送、騎乘）最短 3 秒就送 */
+  /* 記錄實際移動：座標跟上次看到的不同 → 移動時間＝現在（posTick 每秒、送出位置前都會先呼叫） */
+  function seen(p) {
+    if (!Number.isFinite(S.seenX)) { S.seenX = p.X; S.seenY = p.Y; }
+    else if (Math.abs(p.X - S.seenX) + Math.abs(p.Y - S.seenY) > 0.05) { S.seenX = p.X; S.seenY = p.Y; S.moveT = now(); }
+  }
   function posTick() {
     const p = E.pos(); if (!p) return;
     const t = now();
-    if (!Number.isFinite(S.seenX)) { S.seenX = p.X; S.seenY = p.Y; }
-    else if (Math.abs(p.X - S.seenX) + Math.abs(p.Y - S.seenY) > 0.05) { S.seenX = p.X; S.seenY = p.Y; S.moveT = t; }
+    seen(p);
     if (!S.ready || S.paused || S.conflict || S.posDue !== Infinity) return;
     const d = Number.isFinite(S.lastX) ? Math.hypot(p.X - S.lastX, p.Y - S.lastY) : Infinity;
     if ((d > POS.far && t - S.lastPosAt >= POS.minMs) || (d > POS.moved && t - S.lastPosAt >= POS.everyMs)) { S.posDue = t; arm(); }
