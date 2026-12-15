@@ -115,6 +115,9 @@ body:not(.dev) #skBar .tier{display:none}
 #skBar .sk.tier{display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 10px system-ui;color:#ddd}#skBar .sk.tier strong{font-size:17px;color:#ffe08a}
 #tbtn .cbb{display:none}#tbtn.cb .cbb{display:inline-block}
 </style>
+<link rel="stylesheet" href="./dev/game/quest_ui.css">
+<style>#tideNow{position:fixed;right:14px;bottom:262px;z-index:5;padding:3px 9px;border-radius:5px;background:rgba(20,22,18,.78);border:1px solid rgba(244,236,217,.16);color:#cfe6f5;font:12px "Noto Sans TC",sans-serif;pointer-events:none}
+body.dev #tideNow{display:none}.lb.qmk{border-left-color:#ffd24a!important;color:#ffe9a8;font-weight:700;font-size:14px}</style>
 </head>
 <body>
 <script>/* 12-15 試玩版：測試工具（潮汐、叫出生物、傳送、座標面板）只在網址加 ?dev 才出現 */window.RC_DEV=/[?&]dev\b/.test(location.search);if(RC_DEV)document.body.classList.add('dev')</script>
@@ -517,7 +520,7 @@ function buildWater(){
  {const g=new THREE.PlaneGeometry(6000,3000);g.rotateX(-Math.PI/2);g.translate(600,0,550+1500-170);flatWater(worldUV(g),0,1)}
  {const g=new THREE.PlaneGeometry(48,113);g.rotateX(-Math.PI/2);g.translate(925-600,0,550-1028.5);flatWater(worldUV(g),8.4,0)}
 }
-function setTide(t,quiet){tide=t;const o=TIDE[t];
+function setTide(t,quiet){tide=t;const o=TIDE[t];if(QST)QST.tide(t);
  for(const w of waters){if(w.base){const a=w.m.geometry.attributes.position;for(let i=0;i<w.base.length;i++)a.setY(i,w.base[i]+o*w.fac[i]);a.needsUpdate=true}else w.m.position.y=w.y0+o*w.f}
  document.querySelectorAll('#tide button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
  if(!quiet)toast({low:'低潮：退潮石碑路、克雷渡、河口灘地、瑞德灣灘地都能走',mid:'中潮：踏石要跳、灘地涉水減速',high:'高潮：受潮的灘地與渡口都斷，只剩棧道和替代路'}[t])}
@@ -970,11 +973,11 @@ function buildRoutes(){Object.values(ROUTES).forEach(r=>{const S=resample(r.P,3)
 
 // ===================== 標籤 =====================
 const CATS=[['main','主線 01–24','#3a7fd0',1],['side','支線 S01–S12','#2fa36a',0],['lore','秘聞 M1–M8','#9a5bd0',0],['elite','菁英 E1–E10','#d23b3b',1],['daily','日常 D01–D12','#25a5a5',0],['hid','稀有／隱藏','#bbbbbb',0],['lamp','七盞燈・信號柱','#f2b33d',1],['mark','地標','#ffffff',1],['bld','城內建築','#d9b98a',1],['rg','區域名（俯瞰）','#ffffff',1]];
-const catOn={};CATS.forEach(c=>catOn[c[0]]=!!c[3]);
+const catOn={};CATS.forEach(c=>catOn[c[0]]=!!c[3]);catOn.quest=true;if(!window.RC_DEV)for(const k of['main','side','lore','elite','daily','hid','lamp','mark'])catOn[k]=false;
 const LB=[];const lbBox=document.getElementById('labels');
 function addLabel(X,Y,txt,cat,color,maxD,lift=3){const d=document.createElement('div');d.className='lb'+(cat==='rg'?' rg':'');d.textContent=txt;d.style.borderLeftColor=color;lbBox.appendChild(d);LB.push({X,Y,y:typeof lift==='object'?lift.abs:walkTop(X,Y,999)+lift,d,cat,maxD})}
 const pinMat={};
-function pin(X,Y,color){pinMat[color]=pinMat[color]||new THREE.MeshBasicMaterial({color});const b=walkTop(X,Y,999);const s=new THREE.Mesh(new THREE.OctahedronGeometry(.4),pinMat[color]);s.position.copy(E(X,Y,b+2.6));s.userData.bob=b+2.6;scene.add(s);PINS.push(s)}
+function pin(X,Y,color){if(!window.RC_DEV)return;pinMat[color]=pinMat[color]||new THREE.MeshBasicMaterial({color});const b=walkTop(X,Y,999);const s=new THREE.Mesh(new THREE.OctahedronGeometry(.4),pinMat[color]);s.position.copy(E(X,Y,b+2.6));s.userData.bob=b+2.6;scene.add(s);PINS.push(s)}
 const PINS=[];
 function buildLabels(){
  MAIN.forEach((p,i)=>{const c=ACTC[actOf(i)];pin(p[0],p[1],c);addLabel(p[0],p[1],String(i+1).padStart(2,'0')+' '+MAINN[i],'main',c,180,3.6)});
@@ -1287,7 +1290,7 @@ const ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const headPos=(h=2.1)=>hero.position.clone().add(new THREE.Vector3(0,h,0));
 // 自動驗收保留獨立的虛擬按鍵，實際操控只讀動作狀態。
 let gameInput=null
-const actionDown=id=>gameInput?.isDown(id)||!!keys[id]
+const actionDown=id=>!window.RC_MODAL&&(gameInput?.isDown(id)||!!keys[id])   /* 12-15 任務對話開著時不移動、不出招 */
 function moveDir(){let f=0,r=0;if(actionDown('forward'))f+=1;if(actionDown('back'))f-=1;if(actionDown('right'))r+=1;if(actionDown('left'))r-=1;f-=jv.y;r+=jv.x;
  const l=Math.hypot(f,r);if(l<.2)return null;f/=l;r/=l;const fx=Math.sin(cam.yaw),fy=Math.cos(cam.yaw),rx=Math.cos(cam.yaw),ry=-Math.sin(cam.yaw);return Math.atan2(fx*f+rx*r,fy*f+ry*r)}
 const sprinting=()=>actionDown('sprint');
@@ -2864,6 +2867,56 @@ function checkRoute(Pts){const bad=[];const S=resample(Pts,1);let py=walkTop(S[0
  for(let i=1;i<S.length;i++){const x=S[i][0],y=S[i][1];const g=walkTop(x,y,py+.4);const ws=waterAt(x,y);const sw=ws-g>1.25;
   if(!sw&&g-py>.35+1*MAXRISE)bad.push([x|0,y|0,'坡',+(g-py).toFixed(2)]);else if(blocked(x,y,g))bad.push([x|0,y|0,'擋']);py=sw?ws-1.15:g}return bad}
 
+// ===================== 12-15 試玩版：第一幕任務（Astra T33 的 quest.mjs／quest_ui.mjs／quests_act1.json） =====================
+// 潮汐自動循環 8 分鐘：低潮 0–2、中潮 2–4、高潮 4–6、中潮 6–8（照真實時間，所有玩家同一時刻同一潮位）
+const TIDE_CYC=[['low',120],['mid',120],['high',120],['mid',120]];
+function tideNow(){let u=(Date.now()/1000)%480;for(const[t,d]of TIDE_CYC){if(u<d)return t;u-=d}return'mid'}
+function tideLeft(){let u=(Date.now()/1000)%480;for(const[t,d]of TIDE_CYC){if(u<d)return d-u;u-=d}return 0}
+let QST=null,QUI=null,qMk=null,qT=0,qTT=0,QLYNX=false;
+const qPin=new THREE.Mesh(new THREE.OctahedronGeometry(.42),new THREE.MeshBasicMaterial({color:0xffd24a}));qPin.visible=false;scene.add(qPin);
+const qLab={X:0,Y:0,y:-999,d:Object.assign(document.createElement('div'),{className:'lb qmk'}),cat:'quest',maxD:600};
+const tideEl=document.createElement('div');tideEl.id='tideNow';document.body.appendChild(tideEl);
+const qIsNpc=id=>NPCS.some(n=>n[0]===id);
+function qNpcPos(id){for(const w of WALKERS)if(w.n===id)return[w.X,w.Y];const n=NPCS.find(n=>n[0]===id);return n?[n[1],n[2]]:null}
+function qMarker(m){if(qMk&&qMk.reg)window.__demo.removeInteract(qMk.reg);qMk=m?{...m}:null;if(!qMk){qPin.visible=false;qLab.y=-999;return}
+ // 對話目標是地圖上的 NPC → 走近按互動鍵（rc:talk）；不是 NPC 的對話點（巡守哨）和調查目標 → 登記成互動點
+ if(qMk.on==='interact'||(qMk.on==='talk'&&!qIsNpc(qMk.target))){qMk.reg='q:'+qMk.target;window.__demo.addInteract(qMk.reg,qMk.x,qMk.y,(qMk.on==='talk'?'對話（':'調查（')+qMk.name+'）',Math.max(2.6,Math.min(qMk.radius||3,6)))}
+ qLab.d.textContent=(qMk.on==='talk'?qMk.icon+' ':'◆ ')+qMk.name;qPin.visible=qMk.on!=='talk'||!qIsNpc(qMk.target)}
+function qEvent(e){try{
+ if(e.type==='setMarker')qMarker(e.marker);
+ else if(e.type==='giveXP')window.__grow&&window.__grow.exp(e.amount,'quest');
+ else if(e.type==='completed')toast('任務完成：'+(e.title||''));
+ else if(e.type==='accepted')toast('接受任務：'+(e.title||''));
+ else if(e.type==='saveError')toast('任務進度存檔失敗（瀏覽器空間不足），這次仍可繼續');
+ else if(e.type==='playEvent')qPlay(e)}catch(err){console.log('quest event fail',err.message)}}
+function qPlay(e){const id=e.id;
+ if(id==='mailKnocks'){for(let k=0;k<3;k++)setTimeout(()=>sfx('hitL',.5),k*450)}
+ else if(id==='signalFlash'){const g=walkTop(585,352,999);flash(E(585,352,g+6.5),3+e.count,0xffe7a0,.5);sfx('perfect',.6)}
+ else if(id==='firstLightReply'){const g=walkTop(702,352,999);flash(E(702,352,g+9),9,0xffe2a0,1.2);toast('遠岸亮起了一盞燈。')}
+ else if(id==='lynxImpact'){if(window.__act1)__act1.obsBroken(true);CB.shake=Math.max(CB.shake,.4);sfx('down',1);toast('有東西撞上了觀測台！')}
+ else if(id==='gavinInjured')toast('蓋文被撞下觀測台，受了傷。')
+ else if(id==='lynxFight'){QLYNX=true;window.__demo.lynx(true,592,343);toast('菁英「夜鉤猞」現身！')}
+ else if(id==='escortGavin')toast('扶蓋文回北門。')
+ else if(id==='act1Complete'){QLYNX=false;setTimeout(()=>toast('第一幕〈信落艾柏〉完成，感謝試玩！'),1500)}}
+// 讀檔還原：觀測台撞壞、任務菁英
+function qRestore(){const v=QST.view();if(v.flags&&v.flags.obsBroken){const t=setInterval(()=>{if(window.__act1&&ACT1.obs){__act1.obsBroken(true);clearInterval(t)}},1000)}
+ const m=v.marker;if(m&&m.on==='kill'){QLYNX=true;window.__demo.lynx(true,592,343)}}
+async function questInit(){try{
+ const[{createQuestEngine},{mountQuestUI},data]=await Promise.all([import('./dev/game/quest.mjs'),import('./dev/game/quest_ui.mjs'),fetch('./dev/game/quests_act1.json').then(r=>{if(!r.ok)throw Error('任務資料 '+r.status);return r.json()})]);
+ let cid=localStorage.getItem('rc_cid');if(!cid){cid=Math.random().toString(36).slice(2,10);try{localStorage.setItem('rc_cid',cid)}catch(e){}}
+ QST=createQuestEngine(data,{key:'rc_quest_act1_'+cid,onEvent:qEvent});
+ QUI=mountQuestUI(QST,{journalCode:()=>gameInput?gameInput.code('journal',0):'KeyJ',onModal(open){window.RC_MODAL=open;window.RC_SAFE=open;if(open&&gameInput)gameInput.reset()}});
+ lbBox.appendChild(qLab.d);LB.push(qLab);
+ window.__quest=QST;window.__questUI=QUI;QST.tide(tide);QST.sync();qRestore();QUI.update(P.X,P.Y);console.log('quest ok')}catch(e){console.log('quest init fail',e.message)}}
+addEventListener('rc:talk',e=>{const id=e.detail.id;if(QST&&QST.talk(id))return;toast(NPCNAME[id]+'：「今天風有點大，路上小心。」')});
+addEventListener('rc:interact',e=>{const id=e.detail.id;if(!QST||!qMk||id!==qMk.reg)return;if(qMk.on==='talk')QST.talk(qMk.id);else QST.interact(qMk.id)});
+addEventListener('rc:kill',e=>{if(QST&&QLYNX&&e.detail.sp==='lynx'){QST.kill('lynx')}});
+function questTick(dt,t){
+ if(!window.RC_DEV){qTT+=dt;if(qTT>5){qTT=0;const tn=tideNow();if(tn!==tide)setTide(tn)}tideEl.textContent={low:'低潮',mid:'中潮',high:'高潮'}[tide]+'　'+Math.ceil(tideLeft()/60)+' 分後轉潮'}
+ if(!QST)return;if(qMk){let x=qMk.x,y=qMk.y;if(qMk.on==='talk'&&qIsNpc(qMk.target)){const p=qNpcPos(qMk.target);if(p){x=p[0];y=p[1]}}
+  const g=walkTop(x,y,999);qLab.X=x;qLab.Y=y;qLab.y=g+(qMk.on==='talk'&&qIsNpc(qMk.target)?2.9:3.4);if(qPin.visible){qPin.position.set(x-600,g+2.6+Math.sin(t/400)*.18,550-y);qPin.rotation.y=t/700}}
+ qT+=dt;if(qT<.25||window.RC_MODAL)return;qT=0;QST.enter(P.X,P.Y);QUI.update(P.X,P.Y)}
+
 // ===================== 啟動 =====================
 const wait=()=>new Promise(r=>setTimeout(r,20));
 (async()=>{
@@ -2874,7 +2927,7 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  msg('載入建築模型…');wallModels();towerModels();bridgeModels();dockModels();pileModels();act1Models();await placeModels((d,n)=>{const e=document.getElementById('lmsg');if(e)e.textContent='載入建築模型 '+d+'／'+n;const b=document.getElementById('lprog');if(b)b.style.width=(48+30*d/n)+'%'});
  msg('鋪城鎮地面、種花草…');await wait();try{buildTown();buildPlants()}catch(e){console.log('town fail',e.message)}for(const f of LATE)f();
  msg('種樹、放石頭與草…');await wait();placeTrees();initTreeMeshes();loadTreeCards();buildRocks();placeCover();buildReeds();buildGrass();buildRoutes();buildLabels();buildMinimap();
- teleport(P.X,P.Y);setTide('mid',true);updTrees();updGrass();{const SC=staticCands();setTimeout(()=>{try{mergeStatic(SC)}catch(e){console.log('merge fail',e.message)}},3000)}{const L=document.getElementById('load');document.getElementById('lprog').style.width='100%';document.getElementById('lmsg').textContent='完成';setTimeout(()=>{L.classList.add('out');setTimeout(()=>L.remove(),700)},350)}
+ teleport(P.X,P.Y);setTide(window.RC_DEV?'mid':tideNow(),true);questInit();updTrees();updGrass();{const SC=staticCands();setTimeout(()=>{try{mergeStatic(SC)}catch(e){console.log('merge fail',e.message)}},3000)}{const L=document.getElementById('load');document.getElementById('lprog').style.width='100%';document.getElementById('lmsg').textContent='完成';setTimeout(()=>{L.classList.add('out');setTimeout(()=>L.remove(),700)},350)}
  window.__v6={H,gridH,waterAt,FOOT,get TOWERM(){return TOWERM},get WALLM(){return WALLM},WSEG,WALKERS,NPC_ROUTES,get TOWNS(){return TOWNS},get PLANTS(){return PLANTS},FOOT,TREES,LAZY,NPCMIX,checkRoute,PLACE,TOWN,COLS,get mb(){return mBytes},get props(){return MODEL_PROPS},walkTop,blocked,gridH};
 // 12-15 T27 畫面方案（Astra 的 dev/render/look.mjs）：預設 C 柔和陰影（製作人 09:09 選定）；網址 ?look=A／B／D 可切換對照
 let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const tok=++lookTok;if(!LOOK&&k==='A')return Promise.resolve('A');
@@ -2884,7 +2937,7 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
  let last=performance.now();const clock=()=>{};
  let MANUAL=false;
  function frame(dt,t){const gdt=cbTime(dt);step(gdt);stepMobs(gdt);cbUpdate(dt,gdt);updLazy(dt);updLilies();updTrees();updCover();updGrass();updPlants();UVT.value=t/1000;if(grassMat.userData.sh)grassMat.userData.sh.uniforms.uT.value=t/1000;
-  for(const p of PINS)p.position.y=p.userData.bob+Math.sin(t/500)*.2,p.rotation.y=t/800;
+  if(window.RC_DEV)for(const p of PINS)p.position.y=p.userData.bob+Math.sin(t/500)*.2,p.rotation.y=t/800;questTick(dt,t);
   WU.uT.value=t/1000;
   {const k=scene.fog?Math.min(.9,.42+.48*SS(60,600,cam.dist)):0;for(const m of ringMats)m.uniforms.fogK.value=k}   // 霧開著時鏡頭拉越遠，遠山越淡（不能比前景清楚）
   cbShake(dt);camera.updateMatrixWorld();fogCull(dt);OCC.value.copy(E(P.X,P.Y,P.y+1.0)).applyMatrix4(camera.matrixWorldInverse);updLabels();drawMinimap();renderer.render(scene,camera);fpsTick(t);gameInput.endFrame()}
