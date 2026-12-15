@@ -237,11 +237,39 @@ export function landscape(T, w) {
     grass = meadow(T, w, band),
     glow = halos(T, w)
   const ao = w.renderer.capabilities.maxTextures >= 13 ? contactMap(T, w) : null
+  // 最近四位 NPC 共用地面接觸陰影。只更新位置，沿用場景既有角色清單。
+  const contacts = Array.from({ length: 4 }, () => new T.Vector3(0, -1000, 0))
+  const distance = new Float32Array(4)
+  function nearPeople() {
+    const actors = window.__v6?.NPCMIX
+    distance.fill(400)
+    for (let i = 0; i < 4; i++) contacts[i].set(0, -1000, 0)
+    if (!actors) return
+    for (let i = 0; i < actors.length; i++) {
+      const root = actors[i].g
+      if (!root.visible) continue
+      const d = root.position.distanceToSquared(w.camera.position)
+      let k = 3
+      if (d >= distance[k]) continue
+      while (k > 0 && d < distance[k - 1]) {
+        distance[k] = distance[k - 1]
+        contacts[k].copy(contacts[k - 1])
+        k--
+      }
+      distance[k] = d
+      contacts[k].copy(root.position)
+    }
+  }
+  const hearth = w.lights.find((e) => e[3] > 3)
   return {
+    bankDepth: { value: null },
+    contacts: { value: contacts },
+    hearth: { value: hearth ? new T.Vector3(hearth[0], hearth[1], hearth[2]) : new T.Vector3(0, -1000, 0) },
     band,
     ao,
     update(level) {
       const high = level === 2
+      if (high) nearPeople()
       band.value.set(high ? 52 : 33, high ? 64 : 42, high ? 195 : 112, high ? 230 : 142)
       hedge.visible = level > 0 && band.ready
       // 近景網格晚到或失敗時，先用同款圖集補上近景。

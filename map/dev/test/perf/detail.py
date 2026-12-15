@@ -14,6 +14,10 @@ from audit import INIT, ROOT, Local, scripts, sync_playwright
 
 SITES = [('plaza', 560, 236, 210), ('bridge', 470, 243, -67.62),
          ('meadow', 407, 239, -42), ('dock', 635, 224, 70), ('vista', 558, 242, 42)]
+# T90 西門到萊特岬，保留玩家 HUD。潮位由真實時間決定，成對取樣統一中潮。
+POLISH = [('gate',470,243,99), ('road',533,237,103), ('post',578,224,69), ('plaza',560,236,210),
+          ('market',582,211,83), ('dock',635,224,70), ('shore',646,218,125), ('bridge',470,243,-67.62),
+          ('field',425,249,-78), ('cape',590,345,-34)]
 # 固定步長清掉鏡頭平滑，前 16 格不計時也不繪製。正式取樣保留陰影、readPixels 同步。
 SETUP = INIT.replace('for (let i = 0; i < 14; i++) frame()',
                      'const draw=r.render;r.render=()=>{};try{d.frame(16)}finally{r.render=draw}')
@@ -82,11 +86,22 @@ def measure(args):
         if args.corrupt:
             page.route('**/map/m/ktx/*.ktx2*',lambda r:r.fulfill(body=b'invalid'),times=1)
         if args.before:
-            for name in ['index.html','dev/render/look.mjs','dev/render/landscape.mjs','dev/render/detail.mjs']:
-                data=subprocess.check_output(['git','show','0824810:map/'+name], cwd=ROOT)
+            ref='5d9f812' if args.polish else '0824810'
+            names=['index.html','dev/render/look.mjs','dev/render/landscape.mjs','dev/render/detail.mjs']
+            if args.polish:
+                names.extend(['dev/render/surfaces.mjs','dev/render/model_cache.mjs',
+                              'dev/render/model_versions.json','m/ktx/index.json'])
+            for name in names:
+                data=subprocess.check_output(['git','show',ref+':map/'+name], cwd=ROOT)
                 mime='text/html; charset=utf-8' if name.endswith('html') else 'application/javascript'
+                if name.endswith('.json'):
+                    mime='application/json'
                 page.route('**/map/'+name+'*',lambda r,req,b=data,m=mime:r.fulfill(body=b,content_type=m))
         page.add_init_script(PROBE)
+        if args.polish:
+            page.add_init_script('''let seed90=137;
+              Math.random=()=>((seed90=Math.imul(seed90,1664525)+1013904223>>>0)/4294967296);
+              const base90=Math.floor(Date.now()/480000)*480000+180000; Date.now=()=>base90;''')
         page.goto(f'http://127.0.0.1:{server.server_port}/map/index.html?go&mp=0&q={args.q}',
                   wait_until='domcontentloaded',timeout=120000)
         page.wait_for_function('''()=>{const d=window.__dbg;if(!d)return false;d.manual(true)
@@ -105,8 +120,8 @@ def measure(args):
             assert start[1]['fallback']==1 and start[1]['packed']>0
         print('進場及背景佇列完成',start,flush=True)
         page.wait_for_timeout(3500)
-        page.evaluate(SETUP)
-        for site in SITES:
+        page.evaluate(SETUP.replace('i < 4; i++','i < 1; i++') if args.polish else SETUP)
+        for site in (POLISH if args.polish else SITES):
             name=site[0]
             page.evaluate('wide=>{__dbg.cam.pitch=wide?.41:.19;__dbg.cam.dist=wide?125:6.5}',name=='vista')
             xy=page.evaluate('s=>audit.place(s)',site)
@@ -122,6 +137,8 @@ def measure(args):
             ms=median(sum(r[6:9]) for r in rows)
             print(name,data['device'],median(r[0] for r in rows),median(r[1] for r in rows),
                   round(ms,1),'ms',data['textures'],'MiB',data['packed'],'MiB packed',errors[:1],flush=True)
+            if args.polish:
+                assert page.locator('#tide .on').get_attribute('data-t')=='mid'
             page.screenshot(path=str(args.folder/f'{name}.jpg'), quality=95)
             if args.fps:
                 # 獨立跑螢幕更新率。每幀不讀回像素，最後一格才等待 GPU 完成。
@@ -148,7 +165,8 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder',type=Path)
     parser.add_argument('--corrupt',action='store_true',help='刻意破壞第一張 KTX2，驗證 JPEG 回退')
-    parser.add_argument('--before',action='store_true',help='使用 0824810 的頁面及樹看板')
+    parser.add_argument('--before',action='store_true',help='使用基準版，預設 0824810，--polish 時為 5d9f812')
+    parser.add_argument('--polish',action='store_true',help='T90 十個鏡位，搭配 --frames 1')
     parser.add_argument('--q',choices=['high','mid','low'],default='high')
     parser.add_argument('--frames',type=int,default=60)
     parser.add_argument('--fps',type=int,default=0,help='另跑指定格數的 requestAnimationFrame 測試')
