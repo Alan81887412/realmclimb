@@ -44,7 +44,14 @@ const GMON={wolf:['wolf',0],boar:['boar',0],lynx:['tiger',1]};
 // 12-15 裝備加成（照本體 game.js 的 M6：武器階級與獸飾、披肩，由 dev/game/inventory.mjs 照 js/arsenal.js 的 mods 算好寫進來）：dmg 造成的傷害倍率｜heavy 重擊倍率｜crit 暴擊率加值｜act 攻擊與閃避耗體力倍率｜dr 減傷
 const GEAR=window.RC_GEAR||(window.RC_GEAR={dmg:1,heavy:1,crit:0,act:1,dr:0});
 // 12-15 回復道具（照本體 POTION／MEAT）：dur 秒內回 heal 比例的生命；brk＝挨打中斷（獸肉）。由背包的「使用」呼叫 window.__heal
-const HOT={r:0,t:0,brk:false};window.__heal=(frac,dur,brk)=>{if(CB.dead)return false;HOT.r=D.maxHp*frac/dur;HOT.t=dur;HOT.brk=!!brk;return true};const SPELLS_ID=new Set(['fire','missile','nova']);   // 地圖物種 → 遊戲 MON 種類、是否菁英
+const HOT={r:0,t:0,brk:false};
+// 12-15 喝藥／進食是一個動作（照本體 game.js useItem＋drinkDone，Astra 審查 #100）：use 秒內站著不能出手，被打中、倒下就中斷、道具不扣；做完才扣道具、開始回復與冷卻（done 由背包給）
+const DRINK={t:0,u:0,frac:0,dur:0,brk:false,done:null};
+function drinkStop(msg){if(DRINK.u<=0)return;DRINK.u=0;DRINK.done=null;if(msg)toast(msg)}
+window.__heal=(frac,dur,brk,use,done)=>{if(CB.dead||CB.dodge||CB.atk||CB.cast||DRINK.u>0)return false;
+ if(!(use>0)){HOT.r=D.maxHp*frac/dur;HOT.t=dur;HOT.brk=!!brk;if(done)done();return true}
+ DRINK.t=0;DRINK.u=use;DRINK.frac=frac;DRINK.dur=dur;DRINK.brk=!!brk;DRINK.done=done||null;CB.charge=null;CB.guard=false;CB.queued=null;return true};
+const SPELLS_ID=new Set(['fire','missile','nova']);   // 地圖物種 → 遊戲 MON 種類、是否菁英
 function growSave(){try{localStorage.setItem('rc_grow',JSON.stringify({lv:GROW.lv,exp:GROW.exp,st:GROW.st,pts:GROW.pts,kc:GROW.kc}))}catch(e){}}
 function growApply(){const C=GROW.core;if(!C)return;const d=C.derive(GROW.st,GROW.lv);const k=CB.hp/(D.maxHp||1);
  D.maxHp=d.maxHp;D.maxSt=d.maxSt;D.maxMp=d.maxMp;D.crit=d.crit;D.dmgMul=d.dmgMul;D.defMul=d.defMul;D.spellMul=d.spellMul;D.throwMul=d.throwMul;D.speedMul=d.speedMul;D.atkSpeed=d.atkSpeed;D.stCost=d.stCost;D.miss=d.miss;D.castMul=d.castMul;CB.hp=Math.min(D.maxHp,Math.max(1,k*D.maxHp));CB.mp=Math.min(CB.mp,D.maxMp);growHud()}
@@ -254,7 +261,7 @@ function hHold(n,time,fd=.06){const a=heroActs[n];if(!a)return;if(heroCur!==n||(
 function atkClipT(A,t,dur,hit,c0=0){const imp=HCLIP[A.clip]||hit,cd=heroActs[A.clip]?heroActs[A.clip].getClip().duration:dur;if(t<=hit)return c0+t/hit*(imp-c0);return imp+Math.min(1,(t-hit)/(dur-hit))*(cd-imp)*.8}
 function showMove(n){dmgNum(headPos(2.5),n,'mv')}
 // ---------- 玩家操作 ----------
-const canAct=()=>!window.RC_MODAL&&!CB.dead&&CB.stun<=0&&!CB.hurt&&!CB.cast&&!P.climb&&!P.swim;
+const canAct=()=>!window.RC_MODAL&&!CB.dead&&CB.stun<=0&&!CB.hurt&&!CB.cast&&!P.climb&&!P.swim&&DRINK.u<=0;
 function startAttack(A,code,k=1){const cost=val(A.cost,k)*(D.stCost||1)*GEAR.act;if(CB.st<cost){dmgNum(headPos(),'體力不足','warn');return false}
  const L0=A.lunge||0;P.head=aimAt(5.5+L0);let lunge=L0;const tg=CB.target&&CB.target.cb&&CB.target.cb.st!=='dead'?CB.target:null;
  if(L0&&tg){const dd=Math.hypot(tg.X-P.X,tg.Y-P.Y);if(dd<L0+A.range+2)lunge=CL(tgSurf(tg,dd)-Math.min(2.1,A.range*.58),.3,L0)}
@@ -326,10 +333,10 @@ function cbMove(dt){if(!heroMix)return null;
  for(const k of['iframe','dodgeI','comboT','dashWin','counter','stun','stDelay','cwin','blkT','gcd'])CB[k]=Math.max(0,(CB[k]||0)-dt);for(const k in CB.skCd)CB.skCd[k]=Math.max(0,CB.skCd[k]-dt);
  CB.engagedT=Math.max(0,CB.engagedT-dt);CB.flash=Math.max(0,(CB.flash||0)-dt*4);
  if(CB.stDelay<=0&&!CB.guard)CB.st=Math.min(D.maxSt,CB.st+27*dt);
- CB.mp=Math.min(D.maxMp,CB.mp+D.maxMp/75*dt);if(HOT.t>0){const u=Math.min(dt,HOT.t);HOT.t-=u;if(!CB.dead)CB.hp=Math.min(D.maxHp,CB.hp+HOT.r*u)}if(CB.engagedT<=0&&!CB.dead&&CB.hp<D.maxHp)CB.hp=Math.min(D.maxHp,CB.hp+6*dt);
+ CB.mp=Math.min(D.maxMp,CB.mp+D.maxMp/75*dt);if(DRINK.u>0){if(CB.dead)drinkStop('');else{DRINK.t+=dt;if(DRINK.t>=DRINK.u){const f=DRINK.done;DRINK.u=0;DRINK.done=null;HOT.r=D.maxHp*DRINK.frac/DRINK.dur;HOT.t=DRINK.dur;HOT.brk=DRINK.brk;if(f)f()}}}if(HOT.t>0){const u=Math.min(dt,HOT.t);HOT.t-=u;if(!CB.dead)CB.hp=Math.min(D.maxHp,CB.hp+HOT.r*u)}if(CB.engagedT<=0&&!CB.dead&&CB.hp<D.maxHp)CB.hp=Math.min(D.maxHp,CB.hp+6*dt);
  if(Math.abs(CB.kx)+Math.abs(CB.ky)>.02){tryMoveSwept(P.X+CB.kx*dt,P.Y+CB.ky*dt);const f=Math.exp(-9*dt);CB.kx*=f;CB.ky*=f}else CB.kx=CB.ky=0;
  if(sprinting()&&!CB.atk&&!CB.guard)CB.sprintT+=dt;else if(!sprinting())CB.sprintT=0;
- if(CB.dead){CB.deadT+=dt;if(CB.deadT>3.6){CB.dead=false;CB.hp=D.maxHp;CB.st=D.maxSt;CB.guard=false;CB.guardHeld=false;if(window.RC_DEV){teleport(P.X-6,P.Y-6);toast('倒下了：在附近重新站起來（測試版不扣東西）')}else{const lost=growDeath();window.dispatchEvent(new CustomEvent('rc:death',{detail:{x:P.X,y:P.Y}}));teleport(GROW.home[0],GROW.home[1]);toast('倒下了：回到西門外'+(lost?'（失去 '+lost+' 經驗）':''))}hPlay('Idle',.2,1,true)}return{lock:true,anim:true}}
+ if(CB.dead){CB.deadT+=dt;if(CB.deadT>3.6){CB.dead=false;CB.hp=D.maxHp;CB.st=D.maxSt;CB.guard=false;CB.guardHeld=false;if(window.RC_DEV){teleport(P.X-6,P.Y-6);toast('倒下了：在附近重新站起來（測試版不扣東西）')}else{teleport(GROW.home[0],GROW.home[1]);toast(CB.deathMsg||'倒下了：回到西門外')}hPlay('Idle',.2,1,true)}return{lock:true,anim:true}}
  if(CB.stun>0)return{lock:true,anim:true};
  if(CB.hurt){CB.hurt.t+=dt;if(CB.hurt.t<CB.hurt.lock)return{lock:true,anim:true};CB.hurt=null;afterAction()}
  if(CB.cast)return stepCast(dt);
@@ -416,7 +423,7 @@ function hurtHero(raw,m,heavy){if(CB.dead||window.RC_MODAL)return'none';   /* 12
    dmgNum(headPos(2.4),'破防','hurt');sfx('break');burst(bp,14,0xffb080,6,.3);flash(bp,.8,0xffc090,.12)}
   else{dmg*=1-GUARD.cut;CB.st-=need;CB.stDelay=.9;kb=2.5;res='blocked';CB.stats.blocked++;feelHit(m,FEEL.block,Math.sin(fa),Math.cos(fa),false,-1);
    if(skillFX)skillFX.feedback('block',bp);else{burst(bp,12,0xfff1c8,6,.26);flash(bp,.6,0xffffff,.09);}sfx('block');hPlay('Sword_BlockHit',.03,1,false);CB.blkT=.3}}
- if(wall){dmg*=1-(CB.buff.wallCut||SK.wall.cut);kb=0}dmg=Math.max(1,Math.round(dmg*(D.defMul||1)*(1-GEAR.dr)*growLvHurt(m&&m.cb)));CB.hp=Math.max(0,CB.hp-dmg);if(HOT.brk)HOT.t=0;CB.flash=res==='blocked'?.4:1;CB.engagedT=6;
+ if(wall){dmg*=1-(CB.buff.wallCut||SK.wall.cut);kb=0}dmg=Math.max(1,Math.round(dmg*(D.defMul||1)*(1-GEAR.dr)*growLvHurt(m&&m.cb)));CB.hp=Math.max(0,CB.hp-dmg);if(HOT.brk)HOT.t=0;drinkStop('被打中，回復道具沒有用掉');CB.flash=res==='blocked'?.4:1;CB.engagedT=6;
  const dx=P.X-m.X,dy=P.Y-m.Y,l=Math.hypot(dx,dy)||1;CB.kx+=dx/l*kb;CB.ky+=dy/l*kb;CB.shake=Math.max(CB.shake,(res==='blocked'?.25:.5)*.12);
  if(res!=='blocked'){CB.hs=Math.max(CB.hs,res==='broken'?.09:.06);camKick(dx/l,dy/l,res==='broken'?.34:.26);CB.cwin=0;CB.atk=null;CB.cast=null;CB.trailOn=false;CB.visYaw=0;CB.hop=0;CB.queued=null;CB.charge=null;CB.dodge=null;CB.iframe=.45;
   if(res==='hit'){CB.hurt={t:0,lock:heavy?.62:.3};hPlay(heavy?'Hit_Heavy':'Hit_Light',.03,1,false)}else hPlay('Hit_Heavy',.03,1,false);
@@ -428,7 +435,12 @@ function perfectDodge(m){CB.dodgeI=Math.max(CB.dodgeI,.12);CB.counter=PERFECT.co
 function parry(m,bp){CB.counter=PERFECT.counter;CB.st=Math.min(D.maxSt,CB.st+12);CB.mp=Math.min(D.maxMp,CB.mp+PERFECT.mp);CB.iframe=.3;CB.stats.parry++;CB.hs=Math.max(CB.hs,.1);CB.shake=Math.max(CB.shake,.25*.12);
  dmgNum(headPos(2.5),'精準格擋','pf');vignette(.55,'255,225,150');punch(1.6);if(skillFX)skillFX.feedback('parry',bp);else{ringFx(bp,3,0xffe9a8);burst(bp,22,0xffe9a8,7,.35);flash(bp,1.0,0xfff2c0,.14);}sfx('parry');
  feelHit(m,FEEL.parry,m.X-P.X,m.Y-P.Y,false);if(m.cb){mobStagger(m,m.cb.elite?.7:1.3)}CB.cwin=COUNTER.win;hPlay('Sword_BlockHit',.03,1,false);CB.blkT=.3;CB.log.push(['parry'])}
-function heroDie(){CB.hp=0;CB.dead=true;CB.deadT=0;CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;CB.guardHeld=false;hPlay('Death_A',.08,1,false);sfx('down')}
+function heroDie(){CB.hp=0;CB.dead=true;CB.deadT=0;CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;CB.guardHeld=false;HOT.t=0;hPlay('Death_A',.08,1,false);sfx('down');heroDeathSettle()}
+// 12-15 倒下結算（Astra 審查 #100）：倒下當下就結算一次（照本體 game.js die），不等 3.6 秒復活；倒地中重整也不會漏扣。
+//   經驗與金幣用同一個保護判定：復活後 5 分鐘內再倒，兩者都不扣（保護期的時間記在背包存檔 lastDeath）。復活時只傳送、顯示結果。
+function heroDeathSettle(){CB.deathMsg='';if(window.RC_DEV)return;const inv=window.__inv&&window.__inv.INV,grace=!!(inv&&inv.inGrace&&inv.inGrace());
+ const lost=grace?0:growDeath();window.dispatchEvent(new CustomEvent('rc:death',{detail:{x:P.X,y:P.Y,grace}}));
+ CB.deathMsg='倒下了：回到西門外'+(grace?'（5 分鐘內再次倒下，不重複扣除）':lost?'（失去 '+lost+' 經驗）':'');if(window.__save&&window.__save.now)window.__save.now('death')}
 // ---------- 敵人 AI（照遊戲：預備→出招→收招、狼群輪流出手、撲空踉蹌、狂暴） ----------
 let PACK=null,PACK_T=0;
 function mobInit(m){const C=MOBCB[m.sp];if(!C||m.cb)return;m.cb={...C,st:'roam',t:0,hp:C.hp,max:C.hp,flash:0,ftone:0,vx:0,vy:0,cd:.5+Math.random()*.5,mcd:{},orbit:Math.random()<.5?1:-1,immune:0,rcV:0,rcP:0,rcX:0,rcY:0};

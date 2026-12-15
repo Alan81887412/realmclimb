@@ -19,7 +19,7 @@ test('擊殺掉落照本體公式：金幣範圍、菁英 6 倍、等級加成�
 
 test('整備一階、獸飾、買賣與存讀檔', () => {
   const store = mem()
-  const inv = createInventory({ store, heal: () => true })
+  const inv = createInventory({ store, heal: (f, d, b, u, done) => (done && done(), true) })
   assert.equal(inv.weapon().t, 0)
   inv.gain(500, [['pelt_wolf', 3], ['tusk', 3], ['meat', 2]])
   const I = inv.upgradeInfo()
@@ -45,7 +45,7 @@ test('整備一階、獸飾、買賣與存讀檔', () => {
 
 test('回復道具冷卻與倒下掉金幣（5 分鐘內不重複）', () => {
   let t = 1e6
-  const inv = createInventory({ store: mem(), now: () => t, heal: () => true })
+  const inv = createInventory({ store: mem(), now: () => t, heal: (f, d, b, u, done) => (done && done(), true) })
   inv.gain(1000, [['potion', 2]])
   assert.equal(inv.use('potion', 1), false) // 生命已滿
   assert.ok(inv.use('potion', 0.5))

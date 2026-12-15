@@ -56,7 +56,7 @@ const CSS = `
 #rcPanel .cell{position:relative;height:52px;padding:0;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;color:#1a1a14}
 #rcPanel .cell u{position:absolute;right:3px;bottom:1px;text-decoration:none;font:700 11px system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
 #rcPanel .cell.sel{outline:2px solid var(--gold);outline-offset:1px}
-#rcPanel .empty{color:var(--muted);font-size:13px;padding:10px 0}
+#rcPanel .empty{color:var(--muted);font-size:13px;padding:10px 0}#rcPanel .grid>.empty{grid-column:1/-1}
 #rcPanel .det{margin-top:10px;border-top:1px solid #cda86555;padding-top:8px;min-height:64px}
 #rcPanel .det b{color:var(--gold)}
 #rcPanel .det p{margin:2px 0 6px;color:#e8dfc8;font-size:13px}
@@ -206,7 +206,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     panel.innerHTML =
       head(ROLES.brock.title) +
       (line ? `<p class="say">${esc(line)}</p>` : '') +
-      `<nav><button data-tab="tier" class="${tab === 'tier' ? 'on' : ''}">整備武器</button><button data-tab="charm" class="${tab === 'charm' ? 'on' : ''}">獸飾</button></nav><div class="body">${body}</div>`
+      `<nav><button data-tab="tier" class="${tab === 'tier' ? 'on' : ''}">整備武器</button><button data-tab="charm" class="${tab === 'charm' ? 'on' : ''}">獸飾</button></nav><div class="body">${body}<p class="note">試玩版：第一幕只開放一階整備；二階「鑲牙」（需要鐵礦）與獸飾格在正式版開放。</p></div>`
   }
 
   function render() {

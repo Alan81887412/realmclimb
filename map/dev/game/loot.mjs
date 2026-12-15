@@ -127,14 +127,15 @@ export function mountLoot({ THREE, scene, ground, world, inv, luck = () => 1, on
   syncBag()
 
   // 每幀：上下浮動、走近自動撿（不建立新物件）
-  function tick(dt, X, Y) {
+  // dead＝主角倒地中：不自動撿（不然倒下當格就把自己的錢袋撿回去）
+  function tick(dt, X, Y, dead) {
     t0 += dt
     for (let i = piles.length - 1; i >= 0; i--) {
       const p = piles[i]
       p.s.position.y = p.y + 0.45 + Math.sin(t0 * 2.4 + p.ph) * 0.12
       const dx = p.X - X,
         dy = p.Y - Y
-      if (dx * dx + dy * dy < PICK_R * PICK_R) {
+      if (!dead && dx * dx + dy * dy < PICK_R * PICK_R) {
         if (p.wait) continue // 上次帶不下：等玩家走開再回來才重試（不每幀重試）
         let can = p.gold > 0
         for (let k = 0; !can && k < p.items.length; k++) if (inv.room(p.items[k][0]) > 0) can = true
@@ -161,7 +162,7 @@ export function mountLoot({ THREE, scene, ground, world, inv, luck = () => 1, on
     }
     if (bagS && bagS.visible) {
       bagS.position.y = bagY + 0.5 + Math.sin(t0 * 2) * 0.1
-      const g = inv.bagCheck(X, Y)
+      const g = dead ? 0 : inv.bagCheck(X, Y)
       if (g > 0) onPick('撿回 ' + g + ' 金幣', g, null)
       if (!inv.P.bag) bagS.visible = false
     }

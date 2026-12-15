@@ -178,12 +178,16 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
         return false
       }
       const K = id === 'potion' ? POTION : MEAT
-      if (heal && heal(K.heal, K.dur, id !== 'potion') === false) return false
-      take(id, 1)
-      P.potCd = now() + K.cd * 1000
-      sfx('heal')
-      changed()
-      return true
+      // 本體：喝藥／進食要 POTION.use 秒的動作，做完才扣道具、開始冷卻（被打中斷不扣）；沒有戰鬥那邊（heal 未給）就直接生效
+      const finish = () => {
+        if (!(P.inv[id] > 0)) return
+        take(id, 1)
+        P.potCd = now() + K.cd * 1000
+        sfx('heal')
+        changed()
+      }
+      if (!heal) return finish(), true
+      return heal(K.heal, K.dur, id !== 'potion', POTION.use, finish) !== false
     },
     // 快速回復（本體 quickHeal）：戰鬥中喝藥水（沒有才吃肉）；沒在戰鬥先吃肉
     quick(hp01 = 0) {
@@ -208,6 +212,8 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
     matRows: (m) => Ars.matRows(m),
     wearCloak: (id) => done(Ars.wearCloak(id)),
     // 倒下（本體 game.js die）：5 分鐘內再倒不重複扣；扣 3% 金幣，留在倒下的地方 15 分鐘（只留最新的一袋）
+    // 是否在倒下保護期（復活後 5 分鐘內）：戰鬥那邊在扣經驗前先問，經驗與金幣用同一個判定
+    inGrace: () => P.lastDeath > 0 && now() - P.lastDeath < 300000,
     died(x, y) {
       const grace = P.lastDeath > 0 && now() - P.lastDeath < 300000
       const gold = grace ? 0 : Math.floor(P.gold * 0.03)
