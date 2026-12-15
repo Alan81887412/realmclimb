@@ -40,7 +40,11 @@ const D={maxHp:100,maxSt:100,maxMp:50,crit:.05};
 // 12-15 試玩版成長：等級、經驗、能力點數、倒下扣經驗、打怪經驗全部照遊戲本體 js/core.js（expNeed、derive、monStats、deathExp、LV_CAP），
 //   升級 +10 能力點數（同 game.js），D 的生命／體力／魔力上限、傷害倍率、防禦倍率由 derive 算。存在 localStorage rc_grow（多人存檔會一起存）
 const GROW={lv:1,exp:0,st:{str:5,agi:5,acc:5,int:5,luk:5,end:5},pts:0,kc:{},core:null,home:[470,243]};
-const GMON={wolf:['wolf',0],boar:['boar',0],lynx:['tiger',1]};const SPELLS_ID=new Set(['fire','missile','nova']);   // 地圖物種 → 遊戲 MON 種類、是否菁英
+const GMON={wolf:['wolf',0],boar:['boar',0],lynx:['tiger',1]};
+// 12-15 裝備加成（照本體 game.js 的 M6：武器階級與獸飾、披肩，由 dev/game/inventory.mjs 照 js/arsenal.js 的 mods 算好寫進來）：dmg 造成的傷害倍率｜heavy 重擊倍率｜crit 暴擊率加值｜act 攻擊與閃避耗體力倍率｜dr 減傷
+const GEAR=window.RC_GEAR||(window.RC_GEAR={dmg:1,heavy:1,crit:0,act:1,dr:0});
+// 12-15 回復道具（照本體 POTION／MEAT）：dur 秒內回 heal 比例的生命；brk＝挨打中斷（獸肉）。由背包的「使用」呼叫 window.__heal
+const HOT={r:0,t:0,brk:false};window.__heal=(frac,dur,brk)=>{if(CB.dead)return false;HOT.r=D.maxHp*frac/dur;HOT.t=dur;HOT.brk=!!brk;return true};const SPELLS_ID=new Set(['fire','missile','nova']);   // 地圖物種 → 遊戲 MON 種類、是否菁英
 function growSave(){try{localStorage.setItem('rc_grow',JSON.stringify({lv:GROW.lv,exp:GROW.exp,st:GROW.st,pts:GROW.pts,kc:GROW.kc}))}catch(e){}}
 function growApply(){const C=GROW.core;if(!C)return;const d=C.derive(GROW.st,GROW.lv);const k=CB.hp/(D.maxHp||1);
  D.maxHp=d.maxHp;D.maxSt=d.maxSt;D.maxMp=d.maxMp;D.crit=d.crit;D.dmgMul=d.dmgMul;D.defMul=d.defMul;D.spellMul=d.spellMul;D.throwMul=d.throwMul;D.speedMul=d.speedMul;D.atkSpeed=d.atkSpeed;D.stCost=d.stCost;D.miss=d.miss;D.castMul=d.castMul;CB.hp=Math.min(D.maxHp,Math.max(1,k*D.maxHp));CB.mp=Math.min(CB.mp,D.maxMp);growHud()}
@@ -49,7 +53,7 @@ function growExp(n,why){const C=GROW.core;if(!C||!(n>0))return;if(GROW.lv>=C.LV_
  while(GROW.lv<C.LV_CAP&&GROW.exp>=C.expNeed(GROW.lv)){GROW.exp-=C.expNeed(GROW.lv);GROW.lv++;GROW.pts+=10;up++}
  if(up){growApply();CB.hp=D.maxHp;CB.st=D.maxSt;CB.mp=D.maxMp;sfx('perfect',.8);toast('升級！Lv.'+GROW.lv+'（能力點數 +'+(10*up)+'，按 C 分配）');window.dispatchEvent(new CustomEvent('rc:level',{detail:{lv:GROW.lv}}))}
  dmgNum(headPos(2.4),'+'+Math.round(n)+' 經驗','heal');growSave();growHud()}
-function growKill(m){const c=m.cb,C=GROW.core;window.dispatchEvent(new CustomEvent('rc:kill',{detail:{sp:m.sp,lv:c.lv,elite:!!c.elite}}));if(!C)return;
+function growKill(m){const c=m.cb,C=GROW.core;window.dispatchEvent(new CustomEvent('rc:kill',{detail:{sp:m.sp,lv:c.lv,elite:!!c.elite,x:m.X,y:m.Y}}));if(!C)return;
  const g=GMON[m.sp];if(!g)return;try{const k=m.sp,n=GROW.kc[k]||0;GROW.kc[k]=n+1;const x=C.killExp(C.monStats(g[0],c.lv||1,!!g[1]).exp,c.lv||1,GROW.lv,n,!!g[1]);if(x>0)growExp(x,'kill');else growSave()}catch(e){}}
 function growLvDeal(c){const C=GROW.core;return C&&C.lvDeal?C.lvDeal((c.lv||1)-GROW.lv):1}
 function growLvHurt(c){const C=GROW.core;return C&&C.lvHurt&&c?C.lvHurt((c.lv||1)-GROW.lv):1}
@@ -251,7 +255,7 @@ function atkClipT(A,t,dur,hit,c0=0){const imp=HCLIP[A.clip]||hit,cd=heroActs[A.c
 function showMove(n){dmgNum(headPos(2.5),n,'mv')}
 // ---------- 玩家操作 ----------
 const canAct=()=>!window.RC_MODAL&&!CB.dead&&CB.stun<=0&&!CB.hurt&&!CB.cast&&!P.climb&&!P.swim;
-function startAttack(A,code,k=1){const cost=val(A.cost,k)*(D.stCost||1);if(CB.st<cost){dmgNum(headPos(),'體力不足','warn');return false}
+function startAttack(A,code,k=1){const cost=val(A.cost,k)*(D.stCost||1)*GEAR.act;if(CB.st<cost){dmgNum(headPos(),'體力不足','warn');return false}
  const L0=A.lunge||0;P.head=aimAt(5.5+L0);let lunge=L0;const tg=CB.target&&CB.target.cb&&CB.target.cb.st!=='dead'?CB.target:null;
  if(L0&&tg){const dd=Math.hypot(tg.X-P.X,tg.Y-P.Y);if(dd<L0+A.range+2)lunge=CL(tgSurf(tg,dd)-Math.min(2.1,A.range*.58),.3,L0)}
  // 12-13 製作人選 A：目標在判定距離內、但劍其實碰不到時，出招到命中之間自動往前貼近（最多 1.3 m），畫面上真的砍到；判定距離不變
@@ -278,9 +282,9 @@ function releaseHeavy(){const c=CB.charge;if(!c)return;CB.charge=null;startAttac
 function tryDodge(){if(!canAct()||CB.dodge)return;const d=moveDir();let kind,dir,G;
  if(d===null){kind='back';dir=P.head+Math.PI}else if(!lockOk(CB.lock)){kind='roll';dir=d}
  else{const f=Math.atan2(CB.lock.X-P.X,CB.lock.Y-P.Y);P.head=f;const rel=ang(d-f),ar=Math.abs(rel);kind=ar>2.35?'back':ar<.8?'fwd':rel<0?'left':'right';dir=kind==='back'?f+Math.PI:d}
- G=kind==='back'?DODGES.back:kind==='roll'?DODGES.roll:Object.assign({},DODGES.step,{clip:{left:'Dodge_Left',right:'Dodge_Right',fwd:'Dodge_Forward'}[kind]});if(CB.st<G.cost*(D.stCost||1)){dmgNum(headPos(),'體力不足','warn');return}
+ G=kind==='back'?DODGES.back:kind==='roll'?DODGES.roll:Object.assign({},DODGES.step,{clip:{left:'Dodge_Left',right:'Dodge_Right',fwd:'Dodge_Forward'}[kind]});if(CB.st<G.cost*(D.stCost||1)*GEAR.act){dmgNum(headPos(),'體力不足','warn');return}
  CB.dodge={t:0,kind,dir,G};CB.atk=null;CB.visYaw=0;CB.hop=0;CB.queued=null;CB.charge=null;CB.guard=false;if(kind==='roll')P.head=dir;
- CB.st-=G.cost*(D.stCost||1);CB.stDelay=.8;CB.dodgeI=G.iframe;CB.dashWin=0;CB.sprintT=0;CB.engagedT=Math.max(CB.engagedT,3);
+ CB.st-=G.cost*(D.stCost||1)*GEAR.act;CB.stDelay=.8;CB.dodgeI=G.iframe;CB.dashWin=0;CB.sprintT=0;CB.engagedT=Math.max(CB.engagedT,3);
  const cl=heroActs[G.clip];hPlay(G.clip,.05,cl?cl.getClip().duration/G.dur*(kind==='roll'?1:.85):1);sfx('dodge');
  burst(hero.position.clone().add(new THREE.Vector3(0,.2,0)),kind==='roll'?12:7,0x8a7a55,2.2,.5,.6)}
 function endAttack(){const a=CB.atk;CB.atk=null;CB.visYaw=0;CB.hop=0;
@@ -322,10 +326,10 @@ function cbMove(dt){if(!heroMix)return null;
  for(const k of['iframe','dodgeI','comboT','dashWin','counter','stun','stDelay','cwin','blkT','gcd'])CB[k]=Math.max(0,(CB[k]||0)-dt);for(const k in CB.skCd)CB.skCd[k]=Math.max(0,CB.skCd[k]-dt);
  CB.engagedT=Math.max(0,CB.engagedT-dt);CB.flash=Math.max(0,(CB.flash||0)-dt*4);
  if(CB.stDelay<=0&&!CB.guard)CB.st=Math.min(D.maxSt,CB.st+27*dt);
- CB.mp=Math.min(D.maxMp,CB.mp+D.maxMp/75*dt);if(CB.engagedT<=0&&!CB.dead&&CB.hp<D.maxHp)CB.hp=Math.min(D.maxHp,CB.hp+6*dt);
+ CB.mp=Math.min(D.maxMp,CB.mp+D.maxMp/75*dt);if(HOT.t>0){const u=Math.min(dt,HOT.t);HOT.t-=u;if(!CB.dead)CB.hp=Math.min(D.maxHp,CB.hp+HOT.r*u)}if(CB.engagedT<=0&&!CB.dead&&CB.hp<D.maxHp)CB.hp=Math.min(D.maxHp,CB.hp+6*dt);
  if(Math.abs(CB.kx)+Math.abs(CB.ky)>.02){tryMoveSwept(P.X+CB.kx*dt,P.Y+CB.ky*dt);const f=Math.exp(-9*dt);CB.kx*=f;CB.ky*=f}else CB.kx=CB.ky=0;
  if(sprinting()&&!CB.atk&&!CB.guard)CB.sprintT+=dt;else if(!sprinting())CB.sprintT=0;
- if(CB.dead){CB.deadT+=dt;if(CB.deadT>3.6){CB.dead=false;CB.hp=D.maxHp;CB.st=D.maxSt;CB.guard=false;CB.guardHeld=false;if(window.RC_DEV){teleport(P.X-6,P.Y-6);toast('倒下了：在附近重新站起來（測試版不扣東西）')}else{const lost=growDeath();teleport(GROW.home[0],GROW.home[1]);toast('倒下了：回到西門外'+(lost?'（失去 '+lost+' 經驗）':''))}hPlay('Idle',.2,1,true)}return{lock:true,anim:true}}
+ if(CB.dead){CB.deadT+=dt;if(CB.deadT>3.6){CB.dead=false;CB.hp=D.maxHp;CB.st=D.maxSt;CB.guard=false;CB.guardHeld=false;if(window.RC_DEV){teleport(P.X-6,P.Y-6);toast('倒下了：在附近重新站起來（測試版不扣東西）')}else{const lost=growDeath();window.dispatchEvent(new CustomEvent('rc:death',{detail:{x:P.X,y:P.Y}}));teleport(GROW.home[0],GROW.home[1]);toast('倒下了：回到西門外'+(lost?'（失去 '+lost+' 經驗）':''))}hPlay('Idle',.2,1,true)}return{lock:true,anim:true}}
  if(CB.stun>0)return{lock:true,anim:true};
  if(CB.hurt){CB.hurt.t+=dt;if(CB.hurt.t<CB.hurt.lock)return{lock:true,anim:true};CB.hurt=null;afterAction()}
  if(CB.cast)return stepCast(dt);
@@ -367,8 +371,8 @@ function meleeHit(a){const A=a.A;let n=0;
  if(n&&CB.counter>0)CB.counter=0;CB.log.push(['hit',A.name,n])}
 const _hp=new THREE.Vector3();
 function hitPoint(m,dx,dy){const l=Math.hypot(dx,dy)||1,c=m.cb;return _hp.set(m.g.position.x-dx/l*bodyR(m)*.6,m.g.position.y+(c.h||.6),m.g.position.z+dy/l*bodyR(m)*.6).clone()}
-function hitMob(m,a,dx,dy){const A=a.A,c=m.cb;if(Math.random()<(D.miss||0)){dmgNum(hitPoint(m,dx,dy),'失手','warn');return}const counter=CB.counter>0,crit=counter||Math.random()<D.crit*(A.crit||1);
- const acting=c.st==='wind'||c.st==='strike';const dmg=Math.max(1,Math.round(a.dmg*(D.dmgMul||1)*growLvDeal(c)*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));const big=!!A.heavy||a.code===8||dmg>=c.max*AI.big;
+function hitMob(m,a,dx,dy){const A=a.A,c=m.cb;if(Math.random()<(D.miss||0)){dmgNum(hitPoint(m,dx,dy),'失手','warn');return}const counter=CB.counter>0,crit=counter||Math.random()<(D.crit+GEAR.crit)*(A.crit||1);
+ const acting=c.st==='wind'||c.st==='strike';const dmg=Math.max(1,Math.round(a.dmg*(D.dmgMul||1)*GEAR.dmg*(a.code===8||a.code===10||a.code===11?GEAR.heavy:1)*growLvDeal(c)*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));const big=!!A.heavy||a.code===8||dmg>=c.max*AI.big;
  c.hp-=dmg;c.agg=true;CB.engagedT=6;CB.target=m;CB.stats.hits++;let G=FEEL.light,res='hit';
  if(c.hp<=0){G=big||crit?FEEL.crush:FEEL.heavy;res='kill'}
  else if(acting){if(c.st==='wind'&&big){G=FEEL.brk;res='brk'}else{G=FEEL.armor;res='armor'}}
@@ -412,7 +416,7 @@ function hurtHero(raw,m,heavy){if(CB.dead||window.RC_MODAL)return'none';   /* 12
    dmgNum(headPos(2.4),'破防','hurt');sfx('break');burst(bp,14,0xffb080,6,.3);flash(bp,.8,0xffc090,.12)}
   else{dmg*=1-GUARD.cut;CB.st-=need;CB.stDelay=.9;kb=2.5;res='blocked';CB.stats.blocked++;feelHit(m,FEEL.block,Math.sin(fa),Math.cos(fa),false,-1);
    if(skillFX)skillFX.feedback('block',bp);else{burst(bp,12,0xfff1c8,6,.26);flash(bp,.6,0xffffff,.09);}sfx('block');hPlay('Sword_BlockHit',.03,1,false);CB.blkT=.3}}
- if(wall){dmg*=1-(CB.buff.wallCut||SK.wall.cut);kb=0}dmg=Math.max(1,Math.round(dmg*(D.defMul||1)*growLvHurt(m&&m.cb)));CB.hp=Math.max(0,CB.hp-dmg);CB.flash=res==='blocked'?.4:1;CB.engagedT=6;
+ if(wall){dmg*=1-(CB.buff.wallCut||SK.wall.cut);kb=0}dmg=Math.max(1,Math.round(dmg*(D.defMul||1)*(1-GEAR.dr)*growLvHurt(m&&m.cb)));CB.hp=Math.max(0,CB.hp-dmg);if(HOT.brk)HOT.t=0;CB.flash=res==='blocked'?.4:1;CB.engagedT=6;
  const dx=P.X-m.X,dy=P.Y-m.Y,l=Math.hypot(dx,dy)||1;CB.kx+=dx/l*kb;CB.ky+=dy/l*kb;CB.shake=Math.max(CB.shake,(res==='blocked'?.25:.5)*.12);
  if(res!=='blocked'){CB.hs=Math.max(CB.hs,res==='broken'?.09:.06);camKick(dx/l,dy/l,res==='broken'?.34:.26);CB.cwin=0;CB.atk=null;CB.cast=null;CB.trailOn=false;CB.visYaw=0;CB.hop=0;CB.queued=null;CB.charge=null;CB.dodge=null;CB.iframe=.45;
   if(res==='hit'){CB.hurt={t:0,lock:heavy?.62:.3};hPlay(heavy?'Hit_Heavy':'Hit_Light',.03,1,false)}else hPlay('Hit_Heavy',.03,1,false);
@@ -771,7 +775,7 @@ function stepPillars(dt){for(let i=PILLARS.length-1;i>=0;i--){const q=PILLARS[i]
 function stepSpears(dt){stepPillars(dt);for(let i=SPEARS.length-1;i>=0;i--){const s=SPEARS[i];s.t+=dt;const u=s.t/s.L;if(u>=1){scene.remove(s.m);s.m.material.dispose();SPEARS.splice(i,1);continue}
  s.m.scale.set(1+u*.6,1+u*.6,s.len*Math.min(1,u*4));s.m.material.opacity=(1-u)*.75;s.m.rotation.z+=dt*(s.T>=2?18:0)}}
 // 技能命中（遊戲 hitMon 的 skill 版：strong＝能打斷預備）
-function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter||Math.random()<D.crit*(o.crit2?2:1);const mk=o.mul!==undefined?o.mul:CB.cast&&CB.cast.id==='quake'?1+(GROW.st.end-5)*.03:(D.dmgMul||1);const d=Math.max(1,Math.round(dmg*mk*growLvDeal(c)*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));
+function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter||Math.random()<(D.crit+GEAR.crit)*(o.crit2?2:1);const mk=o.mul!==undefined?o.mul:CB.cast&&CB.cast.id==='quake'?1+(GROW.st.end-5)*.03:(D.dmgMul||1);const d=Math.max(1,Math.round(dmg*mk*GEAR.dmg*growLvDeal(c)*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));
  const acting=c.st==='wind'||c.st==='strike';c.hp-=d;c.agg=true;CB.target=m;let G=o.G||FEEL.light,res='hit';
  if(c.hp<=0)res='kill';else if(acting){if(c.st==='wind'&&(o.strong||o.kick)){res='brk';G=FEEL.brk}else{res='armor';G=FEEL.armor}}
  const dx=m.X-P.X,dy=m.Y-P.Y,l=Math.hypot(dx,dy)||1;feelHit(m,crit&&res!=='armor'?FEEL.crush:G,dx/l,dy/l,res==='armor');
