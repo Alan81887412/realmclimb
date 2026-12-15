@@ -54,6 +54,7 @@ export function shadowOnly(im) {
 export function createDetail(T, scene, items) {
   const caster = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, toneMapped: false }),
     batches = new Map(),
+    list = [],
     fr = new T.Frustum(),
     vp = new T.Matrix4()
   let dirty = true,
@@ -65,14 +66,15 @@ export function createDetail(T, scene, items) {
     const m = src.material.clone()
     m.onBeforeCompile = src.material.onBeforeCompile
     dissolve(m, false)
-    b = { src, m, near: null, far: null, cap: 0 }
+    b = { src, m, shadow: null, view: null, cap: 0 }
     batches.set(src.material, b)
+    list.push(b)
     src.material.addEventListener('dispose', release)
     return b
   }
   function release() {
     const b = batches.get(this)
-    for (const im of [b.near, b.far])
+    for (const im of [b.shadow, b.view])
       if (im) {
         scene.remove(im)
         im.dispose()
@@ -80,6 +82,7 @@ export function createDetail(T, scene, items) {
     b.m.dispose()
     this.removeEventListener('dispose', release)
     batches.delete(this)
+    list.splice(list.indexOf(b), 1)
     dirty = true
   }
   function allocate(b, shadow) {
@@ -97,11 +100,14 @@ export function createDetail(T, scene, items) {
     return im
   }
   function rebuild() {
-    for (const b of batches.values()) b.cap = 0
     for (const item of items) {
       const lod = item.lod
+      // 串流只重建實際換模的位置。已載好的 700 多個位置沿用原矩陣與包圍球。
+      if (item.parts && !lod.userData.changed) continue
+      lod.userData.changed = false
+      if (item.parts) for (const layer of item.parts) for (const part of layer) part.b.cap--
       lod.parent.updateWorldMatrix(true, true)
-      item.parts = lod.levels.map((l, i) => {
+      item.parts = lod.levels.map((l) => {
         const list = []
         l.object.traverse((o) => {
           if (!o.isMesh) return
@@ -118,7 +124,7 @@ export function createDetail(T, scene, items) {
       })
     }
     for (const b of batches.values())
-      for (const key of ['near', 'far']) {
+      for (const key of ['shadow', 'view']) {
         const im = b[key]
         if (im && im.instanceMatrix.count < b.cap) {
           scene.remove(im)
@@ -133,7 +139,7 @@ export function createDetail(T, scene, items) {
       const p = parts[j],
         b = p.b
       if (!shadow && !fr.intersectsSphere(p.ball)) continue
-      const im = shadow ? b.near || (b.near = allocate(b, true)) : b.far || (b.far = allocate(b, false))
+      const im = shadow ? b.shadow || (b.shadow = allocate(b, true)) : b.view || (b.view = allocate(b, false))
       const i = im.count++
       im.setMatrixAt(i, p.matrix)
       im.instanceColor.setX(i, cut)
@@ -144,17 +150,19 @@ export function createDetail(T, scene, items) {
     if (enabled !== active) {
       active = enabled
       for (const item of items) item.lod.visible = !active
-      for (const b of batches.values()) {
-        if (b.near) b.near.visible = false
-        if (b.far) b.far.visible = false
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i]
+        if (b.shadow) b.shadow.visible = false
+        if (b.view) b.view.visible = false
       }
     }
     if (!enabled) return
 
     if (dirty) rebuild()
-    for (const b of batches.values()) {
-      if (b.near) b.near.count = 0
-      if (b.far) b.far.count = 0
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i]
+      if (b.shadow) b.shadow.count = 0
+      if (b.view) b.view.count = 0
     }
     fr.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     for (let j = 0; j < items.length; j++) {
@@ -180,9 +188,10 @@ export function createDetail(T, scene, items) {
       }
       if (i >= 0) submit(parts[i], 1, false)
     }
-    for (const b of batches.values()) {
-      finish(b.near)
-      finish(b.far)
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i]
+      finish(b.shadow)
+      finish(b.view)
     }
   }
   function finish(im) {
@@ -196,8 +205,49 @@ export function createDetail(T, scene, items) {
   }
   return {
     update,
-    changed() {
+    changed(lod) {
+      if (!lod?.isLOD) return
+      lod.userData.changed = true
       dirty = true
     },
   }
+}
+
+// 原檔有正反面共用頂點的葉片，兩邊加總會抵消。只補零法線，取最大相鄰面的方向。
+// s1Geo 已把 r128 的量化資料轉為浮點。只在解碼時執行，不動索引與原有法線。
+export function fillMissingNormals(T, g) {
+  const p = g.attributes.position,
+    n = g.attributes.normal,
+    index = g.index
+  let missing = 0
+  for (let i = 0; i < n.count; i++) if (!n.getX(i) && !n.getY(i) && !n.getZ(i)) missing++
+  if (!missing) return 0
+  const weights = new Float64Array(n.count)
+  for (let i = 0; i < n.count; i++) if (n.getX(i) || n.getY(i) || n.getZ(i)) weights[i] = Infinity
+  const a = new T.Vector3(),
+    b = new T.Vector3(),
+    c = new T.Vector3()
+  for (let i = 0; i < (index ? index.count : p.count); i += 3) {
+    const x = index ? index.getX(i) : i,
+      y = index ? index.getX(i + 1) : i + 1,
+      z = index ? index.getX(i + 2) : i + 2
+    if (weights[x] === Infinity && weights[y] === Infinity && weights[z] === Infinity) continue
+    a.fromBufferAttribute(p, x)
+    b.fromBufferAttribute(p, y).sub(a)
+    c.fromBufferAttribute(p, z).sub(a)
+    b.cross(c)
+    const w = b.lengthSq()
+    if (!w) continue
+    b.multiplyScalar(1 / Math.sqrt(w))
+    for (let j = 0; j < 3; j++) {
+      const v = j === 0 ? x : j === 1 ? y : z
+      if (w > weights[v]) {
+        weights[v] = w
+        n.setXYZ(v, b.x, b.y, b.z)
+      }
+    }
+  }
+  for (let i = 0; i < n.count; i++) if (!weights[i]) n.setXYZ(i, 0, 1, 0)
+  n.needsUpdate = true
+  return missing
 }
