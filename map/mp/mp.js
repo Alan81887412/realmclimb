@@ -334,12 +334,12 @@ function onPeers(list) {
     if (p.isMe && p.sameTab) continue;
     const pr = p.presence || {}; if (pr.g !== GAME || !Array.isArray(pr.s) || pr.s.length < 9) continue;
     n++; seen.add(p.peer);
-    let r = remotes.get(p.peer); if (!r) { r = addRemote(p.peer); remotes.set(p.peer, r); RL.push(r); }
+    let r = remotes.get(p.peer); if (!r) { r = addRemote(p.peer); r.sayN = pr.say?.n ?? 0; remotes.set(p.peer, r); RL.push(r); }
     r.seenAt = performance.now();
     if (pr.n !== r.name) { r.name = String(pr.n || '旅人').slice(0, 16); if (r.lab) r.lab.d.textContent = r.name; }
     if ((pr.k || '') !== r.look) { r.look = pr.k || ''; r.err = ''; r.gen++; r.retry = 0; }
     if (pr.s !== r.lastS) { r.lastS = pr.s; ingest(r, pr.s); }
-    { const sy = pr.say; if (sy && typeof sy.t === 'string' && sy.n !== r.sayN) { const first = r.sayN === undefined; r.sayN = sy.n; if (!first) { const t = sy.t.slice(0, 80); chatLine(r.name, t, false); sayBubble(r.lab, t) } } }
+    { const sy = pr.say; if (sy && typeof sy.t === 'string' && sy.n !== r.sayN) { r.sayN = sy.n; const t = sy.t.slice(0, 80); chatLine(r.name, t, false); sayBubble(r.lab, t) } }
   }
   for (const [id, r] of remotes) if (!seen.has(id)) { removeRemote(r); remotes.delete(id); const i = RL.indexOf(r); if (i >= 0) RL.splice(i, 1); }
   nOnline = n; hudUpd();

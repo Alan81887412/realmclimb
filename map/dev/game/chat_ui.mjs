@@ -3,7 +3,7 @@
 // - 按 Enter 開輸入框（會先放開滑鼠視角），Enter 送出、Esc 取消；送出走 window.RC_CHAT.say（mp/mp.js，presence 的 say 欄位）。
 // - 沒連上多人時也能打字，只會顯示在自己畫面上並提示「目前沒有其他玩家在線」。
 
-export function mountChat() {
+export function mountChat({ blocked, sync }) {
   const box = document.createElement('div')
   box.id = 'rcChat'
   box.innerHTML = '<div class="log" aria-live="polite"></div><input class="in" maxlength="80" placeholder="輸入訊息，Enter 送出、Esc 取消" hidden>'
@@ -40,7 +40,8 @@ export function mountChat() {
   })
 
   function open() {
-    if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock()
+    window.RC_TYPING = true
+    sync()
     input.hidden = false
     input.value = ''
     box.classList.add('typing')
@@ -48,7 +49,9 @@ export function mountChat() {
     input.focus()
   }
   function close() {
+    window.RC_TYPING = false
     input.hidden = true
+    sync()
     input.blur()
     box.classList.remove('typing')
     wake()
@@ -70,18 +73,19 @@ export function mountChat() {
       close()
     }
   })
+  input.addEventListener('blur', () => { if (!input.hidden) close() })
   input.addEventListener('keyup', (e) => e.stopPropagation())
 
   addEventListener(
     'keydown',
     (e) => {
       if (e.key !== 'Enter' || e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return
-      if (!input.hidden) return
+      if (!input.hidden || e.defaultPrevented || blocked(e.code)) return
       const t = e.target
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
       if (document.querySelector('dialog[open], #load:not(.out), body.ccm')) return
       e.preventDefault()
-      e.stopPropagation()
+      e.stopImmediatePropagation()
       open()
     },
     true,

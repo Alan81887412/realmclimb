@@ -94,9 +94,12 @@ function acx(){if(!ACX){try{ACX=new (window.AudioContext||window.webkitAudioCont
 let NOISE=null;function noiseBuf(a){if(NOISE)return NOISE;const b=a.createBuffer(1,a.sampleRate*.6,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return NOISE=b}
 /* 12-16 真的錄音（萬獸原野音效庫，dev/game/audio.mjs）：對得到的就播錄音，沒有才用下面的合成音；區域音樂與戰鬥音樂也在那邊 */
 const SFX_EV={swing:'swing',swingH:'swing/strong',hitL:'hit',hitH:'hit/strong',hurt:'hurt',dodge:'dodge/roll',perfect:'perfect',parry:'parry',block:'block/weapon',break:'break',growl:'growl',ding:'quest/found',down:'kill'};
-import('./dev/game/chat_ui.mjs').then(m=>m.mountChat()).catch(()=>{});   /* 12-16 聊天（Enter 開輸入框） */
+import('./dev/game/chat_ui.mjs').then(m=>m.mountChat({
+ blocked:code=>!gameInput||CCMODE||window.RC_MODAL||mmBig||!chP.hidden||gameInput.action(code)||document.querySelector('#rcPanel:not([hidden])'),
+ sync:()=>pointer?.sync()
+})).catch(()=>{});   /* 12-16 聊天（Enter 開輸入框） */
 let RCA=null;import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:()=>CB.engagedT>0,zone:()=>window.__rcZone});window.RC_AUDIO=RCA;return RCA.init()}).catch(()=>{});
-{const iv=setInterval(()=>{const L=document.getElementById('load');if(!RCA||!RCA.ready||!L||!L.classList.contains('out')||document.body.classList.contains('ccm'))return;clearInterval(iv);window.RC_INGAME_MUSIC=true;const b=document.getElementById('bgmA');if(b)b.pause();RCA.startMusic()},1000)}
+{const iv=setInterval(()=>{const L=document.getElementById('load');if(!RCA||!RCA.ready||L&&!L.classList.contains('out')||document.body.classList.contains('ccm'))return;clearInterval(iv);window.RC_INGAME_MUSIC=true;const b=document.getElementById('bgmA');if(b)b.pause();RCA.startMusic()},1000)}
 function sfx(kind,vol=1){if(!sfxOn())return;if(RCA&&RCA.ready&&SFX_EV[kind]&&RCA.play(SFX_EV[kind],vol))return;const a=acx();if(!a)return;const t0=a.currentTime,out=a.createGain();out.gain.value=.55*vol;out.connect(a.destination);
  const nz=(dur,f0,f1,q,g0,type='bandpass')=>{const s=a.createBufferSource();s.buffer=noiseBuf(a);const f=a.createBiquadFilter();f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t0);f.frequency.exponentialRampToValueAtTime(f1,t0+dur);
   const g=a.createGain();g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(g0,t0+.012);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);s.connect(f);f.connect(g);g.connect(out);s.start(t0);s.stop(t0+dur+.02)};
@@ -415,7 +418,7 @@ let gameInput=null
 const actionDown=id=>!window.RC_MODAL&&(gameInput?.isDown(id)||!!keys[id])   /* 12-15 任務對話開著時不移動、不出招 */
 function moveDir(){let f=0,r=0;if(actionDown('forward'))f+=1;if(actionDown('back'))f-=1;if(actionDown('right'))r+=1;if(actionDown('left'))r-=1;f-=jv.y;r+=jv.x;
  const l=Math.hypot(f,r);if(l<.2)return null;f/=l;r/=l;const fx=Math.sin(cam.yaw),fy=Math.cos(cam.yaw),rx=Math.cos(cam.yaw),ry=-Math.sin(cam.yaw);return Math.atan2(fx*f+rx*r,fy*f+ry*r)}
-let HERO_RUN=false;const RUN_ST=6,JUMP_ST=10,ST_REGEN=11;   /* 12-16 體力：奔跑／跳躍消耗、恢復速度（見 cbMove） */
+const RUN_ST=6,JUMP_ST=10,ST_REGEN=11;   /* 12-16 體力：奔跑／跳躍消耗、恢復速度（見 cbMove） */
 const sprinting=()=>actionDown('sprint')&&!CB.tired;
 // 12-14 Codex #2：主角一格位移很長時（突進、翻滾、擊退、技能衝刺），切成 0.2 m 小步逐步檢查，撞到就停在最後安全位置（原本只檢查終點，薄牆會被跳過）
 function tryMoveSwept(nx,ny){const dx=nx-P.X,dy=ny-P.Y,d=Math.hypot(dx,dy);if(d<=.2)return tryMove(nx,ny);const n=Math.ceil(d/.2);const sx=dx/n,sy=dy/n;for(let i=0;i<n;i++)if(!tryMove(P.X+sx,P.Y+sy))return false;return true}
@@ -545,14 +548,18 @@ function bindCombatControls(input){
  return ()=>{if(pending&&!inCombat()){clearTimeout(pending);pending=0}}
 }
 // ---------- 每格（遊戲時間）：回傳 {lock 不能自由走, anim 動作由戰鬥決定, mul 移動速度倍率, face 不轉向移動方向} ----------
+// 等當格碰撞與速度求完才扣體力，避免撞牆空耗或鬆鍵後補扣。
+function runStamina(dt,running){
+ /* 12-16 製作人：「體力恢復太快，快到消耗沒意義」「跳躍與奔跑要消耗體力」。
+    恢復 27 → 11／秒（滿條約 10 秒）、停止消耗後 1 秒才開始回；奔跑每秒 6（滿條約可跑 16 秒）、跳躍每次 10；耗盡進入「喘氣」，回到 30% 才能再跑 */
+ if(running){CB.st-=RUN_ST*(D.stCost||1)*dt;CB.stDelay=Math.max(CB.stDelay,1);if(CB.st<=0){CB.st=0;CB.tired=true;dmgNum(headPos(),'喘不過氣','warn')}}
+
+ else if(CB.stDelay<=0&&!CB.guard)CB.st=Math.min(D.maxSt,CB.st+ST_REGEN*dt);
+ if(CB.tired&&CB.st>=D.maxSt*.3)CB.tired=false
+}
 function cbMove(dt){if(!heroMix)return null;
  for(const k of['iframe','dodgeI','comboT','dashWin','counter','stun','stDelay','cwin','blkT','gcd'])CB[k]=Math.max(0,(CB[k]||0)-dt);for(const k in CB.skCd)CB.skCd[k]=Math.max(0,CB.skCd[k]-dt);
  CB.engagedT=Math.max(0,CB.engagedT-dt);CB.flash=Math.max(0,(CB.flash||0)-dt*4);
- /* 12-16 製作人：「體力恢復太快，快到消耗沒意義」「跳躍與奔跑要消耗體力」。
-    恢復 27 → 11／秒（滿條約 10 秒）、停止消耗後 1 秒才開始回；奔跑每秒 6（滿條約可跑 16 秒）、跳躍每次 10；耗盡進入「喘氣」，回到 30% 才能再跑 */
- if(HERO_RUN){CB.st-=RUN_ST*(D.stCost||1)*dt;CB.stDelay=Math.max(CB.stDelay,1);if(CB.st<=0){CB.st=0;CB.tired=true;dmgNum(headPos(),'喘不過氣','warn')}}
- if(CB.tired&&CB.st>=D.maxSt*.3)CB.tired=false;
- if(CB.stDelay<=0&&!CB.guard)CB.st=Math.min(D.maxSt,CB.st+ST_REGEN*dt);
  CB.mp=Math.min(D.maxMp,CB.mp+D.maxMp/75*dt);if(DRINK.u>0){if(CB.dead)drinkStop('');else{DRINK.t+=dt;if(DRINK.t>=DRINK.u){const f=DRINK.done;DRINK.u=0;DRINK.done=null;if(!f||f()!==false){HOT.r=D.maxHp*DRINK.frac/DRINK.dur;HOT.t=DRINK.dur;HOT.brk=DRINK.brk}}}}if(HOT.t>0){const u=Math.min(dt,HOT.t);HOT.t-=u;if(!CB.dead)CB.hp=Math.min(D.maxHp,CB.hp+HOT.r*u)}if(CB.engagedT<=0&&!CB.dead&&CB.hp<D.maxHp)CB.hp=Math.min(D.maxHp,CB.hp+6*dt);
  if(Math.abs(CB.kx)+Math.abs(CB.ky)>.02){tryMoveSwept(P.X+CB.kx*dt,P.Y+CB.ky*dt);const f=Math.exp(-9*dt);CB.kx*=f;CB.ky*=f}else CB.kx=CB.ky=0;
  if(sprinting()&&!CB.atk&&!CB.guard)CB.sprintT+=dt;else if(!sprinting())CB.sprintT=0;
@@ -879,7 +886,7 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
  if(!(c.lift>.3)&&c.capW){const g=capGap(m,m.X,m.Y);if(g<0){   /* 12-14 Codex #3：衝刺、撲咬中也不能疊在主角身上（騰空時例外，落地後再推開）；12-15 改膠囊，每格最多推 0.25 m 免得跳 */
   const fx=Math.sin(m.head),fy=Math.cos(m.head),al=CL(dx*fx+dy*fy,-c.capB,c.capF),qx=dx-fx*al,qy=dy-fy*al,qd=Math.hypot(qx,qy),ux=qd>1e-3?-qx/qd:-fx,uy=qd>1e-3?-qy/qd:-fy,push=Math.min(-g,.25),px=m.X+ux*push,py=m.Y+uy*push;
   if(mobFree(px,py,m)){m.X=px;m.Y=py}m.v1=Math.min(m.v1||0,1.2)}}
- if(c.introT>0){c.introT-=dt;const fa=Math.atan2(P.X-m.X,P.Y-m.Y);m.head+=CL(ang(fa-m.head),-dt*4,dt*4);mobAnim(m,c.idle,.3);if(c.introT<=0){c.agg=true;c.st='chase';c.t=0}return false}   /* 12-16 菁英現身：先面對玩家對峙，時間到才進攻 */
+ if(c.introT>0){c.introT-=dt;const fa=Math.atan2(P.X-m.X,P.Y-m.Y);mobTurn(m,CL(ang(fa-m.head),-dt*4,dt*4));if(c.introT<=1e-6){c.introT=0;c.agg=true;c.st='chase';c.t=0}return true}   /* 12-16 菁英現身：先面對玩家對峙，時間到才進攻 */
  if(c.st==='roam'){if((c.agg||(((focus?focus.mode:CB.mode)||c.hostile)&&d<c.aggro&&!absent&&(focus||!window.RC_SAFE)))&&d<45){c.agg=true;c.st='chase';c.t=0}return c.agg}
  if(absent||d>45){c.agg=false;c.st='roam';hideTel(m);freePack(m);m.st='idle';m.t=1;mobAnim(m,c.idle,.3);return true}
  c.t+=dt;c.cd-=dt;const face=Math.atan2(dx,dy),enr=c.hp<c.max*.35;

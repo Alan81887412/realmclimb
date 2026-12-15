@@ -14,6 +14,22 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
   const last = {}
   let ready = false
   let musicGain = null
+  let pending = null
+  let voices = 0
+  let bus = null
+  // 合併後才限幅，保留輕擊的動態，群戰多層同時出聲也留一點餘裕。
+  function output(a) {
+    if (bus) return bus
+    bus = a.createWaveShaper()
+    const curve = new Float32Array(2049)
+    for (let i = 0; i < curve.length; i++) {
+      const x = i / 1024 - 1, v = Math.abs(x)
+      curve[i] = v <= .65 ? x : Math.sign(x) * (.65 + .3 * Math.tanh((v - .65) / .3))
+    }
+    bus.curve = curve
+    bus.connect(a.destination)
+    return bus
+  }
   let cur = null // { name, src, gain }
   let want = null
   let lastSwitch = 0
@@ -58,6 +74,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
     if (!a) return false
     buf(sp.file)
       .then((b) => {
+        if (voices >= 12 || !sfxOn()) return
         const [off, dur, gseg] = pickSeg(g)
         const s = a.createBufferSource()
         s.buffer = b
@@ -66,8 +83,10 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
         const V = idx.volumes || {}
         gn.gain.value =
           (V.master ?? 0.8) * (V.sfx ?? 0.9) * (g.vol || 1) * (gseg || 1) * vol * (1 + (Math.random() * 2 - 1) * (g.vj || 0))
-        s.connect(gn).connect(a.destination)
+        s.connect(gn).connect(output(a))
+        s.onended = () => { voices-- }
         s.start(0, off + (sp.cal || 0), dur)
+        voices++
       })
       .catch(() => {})
     return true
@@ -116,18 +135,23 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
     const target = (V.master ?? 0.8) * (V.music ?? 0.5) * (T.gain || 1) * 0.8
     if (!musicGain) {
       musicGain = a.createGain()
-      musicGain.connect(a.destination)
+      musicGain.connect(output(a))
     }
-    const old = cur
-    cur = { name: track, src: null, gain: null }
-    const mine = cur
+    // 解碼成功才交接曲目，避免中途關音樂或換區後遺留舊曲。
+    if (pending === track) return
+    pending = track
     let b
     try {
       b = await buf(T.file)
-    } catch (e) {
+    } catch {
+      if (pending === track) pending = null
       return
     }
-    if (cur !== mine) return
+    if (pending !== track) return
+    pending = null
+    if (!musicOn() || want !== track) return
+    const old = cur
+    const mine = cur = { name: track, src: null, gain: null }
     const s = a.createBufferSource()
     s.buffer = b
     s.loop = true
@@ -154,6 +178,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
   }
 
   function stopMusic() {
+    pending = null
     if (!cur) return
     const a = ctx()
     const c = cur
