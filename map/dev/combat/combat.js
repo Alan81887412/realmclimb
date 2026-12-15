@@ -794,7 +794,18 @@ function stepPunch(dt){if(FOV0===null)FOV0=camera.fov;PUNCH=Math.max(0,PUNCH-dt*
 function cbTime(dt){if(CB.hs>0){CB.hs-=dt;return dt*.06}return dt}
 const shakeV=new THREE.Vector3();function cbShake(dt){CB.kick.multiplyScalar(Math.exp(-dt*14));camera.position.add(CB.kick);if(CB.shake<.002){CB.shake=0;return}const a=CB.shake;shakeV.set((Math.random()-.5)*a,(Math.random()-.5)*a,(Math.random()-.5)*a);CB.shake*=Math.exp(-dt*12);camera.position.add(shakeV)}
 // 測試：在玩家附近叫出灰狼
-function cbSpawnWolves(n=3,sp='wolf'){const W=MOBS.filter(m=>m.sp===sp);if(!W.length){toast('灰狼模型還在載入');return}for(let i=0;i<n&&i<W.length;i++){const m=W[i];mobInit(m);if(m.ohx===undefined){m.ohx=m.hx;m.ohy=m.hy}const a0=i/n*6.28+1;let a=a0,R=12;/* 12-13 出生點避開房子、城牆、水：轉角度、縮距離找空地 */for(let k=0;k<24;k++){a=a0+(k%8)*.4*(k%2?1:-1);R=12-Math.floor(k/8)*3;const x=P.X+Math.sin(a)*R,y=P.Y+Math.cos(a)*R;if(mobFree(x,y,m)&&waterAt(x,y)-gridH(x,y)<.3&&slopeAt(x,y)<.75)break}m.X=P.X+Math.sin(a)*R;m.Y=P.Y+Math.cos(a)*R;m.hx=m.X;m.hy=m.Y;
+/* 12-15 body-col：出生點錯開（原本不同物種的第 i 隻用同一個角度；mobFree 又拿「舊位置的地面高度」比台階，常常 24 個候選全部不合格，
+   最後都落在同一個保底點 → 野豬和灰狼生在同一點、疊在一起好幾秒）。
+   改成：物種加偏移角（SPOFF）；每個候選用「該點自己的地面」檢查身體 5 點不在牆／樹／建築裡（blocked＋walkTop，同 mobUnstick）、不在水裡、不陡；
+   再檢查與已經叫出來（交戰中）的生物中心距離 ≥ 兩者身體半長之和（任何朝向都不重疊）。找不到完全分開的點就退而求其次用「只有身體靠太近」的點。 */
+const SPOFF={wolf:0,boar:.45,lynx:.9};
+function spawnR(m){return bodyCap(m)?bReach(m):(m.spec.len||1)*.6}
+function spawnOk(m,x,y){if(waterAt(x,y)-gridH(x,y)>=.3||slopeAt(x,y)>=.75||!mobFree(x,y,m,m.head,mobSupport(x,y,m,gridH(x,y)+.4)))return 0;const r=spawnR(m);
+ for(const o of MOBS){if(o===m||o.hide||!o.cb||!o.cb.agg||o.cb.st==='dead')continue;const q=r+spawnR(o);if((x-o.X)**2+(y-o.Y)**2<q*q)return 1}return 2}
+function spawnPlace(m,a0){let fx=NaN,fy=NaN,lx=0,ly=0;for(let k=0;k<48;k++){const a=a0+(k%8)*.4*(k%2?1:-1),R=12-Math.floor(k/8)*1.2,x=P.X+Math.sin(a)*R,y=P.Y+Math.cos(a)*R;lx=x;ly=y;
+  const ok=spawnOk(m,x,y);if(ok===2){m.X=x;m.Y=y;m.y=mobSupport(x,y,m,gridH(x,y)+.4);return}if(ok===1&&fx!==fx){fx=x;fy=y}}
+ if(fx===fx){m.X=fx;m.Y=fy}else{m.X=lx;m.Y=ly}m.y=mobSupport(m.X,m.Y,m,gridH(m.X,m.Y)+.4)}   /* 都不行時 mobUnstick 每秒會再挪到空地 */
+function cbSpawnWolves(n=3,sp='wolf'){const W=MOBS.filter(m=>m.sp===sp);if(!W.length){toast('灰狼模型還在載入');return}for(let i=0;i<n&&i<W.length;i++){const m=W[i];mobInit(m);if(m.ohx===undefined){m.ohx=m.hx;m.ohy=m.hy}spawnPlace(m,i/n*6.28+1+(SPOFF[sp]||0));m.hx=m.X;m.hy=m.Y;
   const c=m.cb;c.hp=c.max;c.st='roam';c.agg=true;c.immune=0;m.g.visible=true}toast('戰鬥測試：叫出 '+Math.min(n,W.length)+' 隻'+(sp==='boar'?'野豬':'灰狼')+'（'+combatKeyTip()+'）');CB.engagedT=6}
 // ---------- 技能（照遊戲 SKILLS 的近戰六招：範圍、時間、傷害、魔力、冷卻都用遊戲的數字） ----------
 // 技能三段（1 樸素／2 加技能顏色的能量／3 再加衝擊環、餘燼、畫面閃光），用相同天賦球升段，畫面和數值一起升（見 tiered）
