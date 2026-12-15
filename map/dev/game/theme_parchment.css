@@ -104,17 +104,20 @@
   color: var(--pm-ink2) !important;
 }
 /* 潮汐提示：放在小地圖上方 */
+#tideNow:empty {
+  display: none;
+}
 #tideNow {
   font-family: var(--pm-serif) !important;
   font-size: 12.5px !important;
   padding: 3px 10px !important;
-  bottom: 250px !important;
-  right: 32px !important;
+  bottom: 304px !important;
+  right: 88px !important;
 }
 /* 小地圖：圓形、手繪地圖、木框＋黃銅環、上方 N */
 body #mm:not(.big) {
-  right: 18px;
-  bottom: 18px;
+  right: 22px;
+  bottom: 64px;
   width: 224px;
   height: 224px;
   padding: 0;
@@ -174,8 +177,15 @@ body #mm:not(.big) #mmT {
   min-height: 22px !important;
   padding: 0 10px !important;
 }
-/* 放大地圖：羊皮紙大地圖＋木框 */
+/* 放大地圖：羊皮紙大地圖＋木框，置中蓋在任務欄等介面之上 */
 #mm.big {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  z-index: 60;
   background: var(--pm-wood);
   border: 0;
   padding: 8px;
