@@ -140,6 +140,7 @@ body.ccm #info,body.ccm #tools,body.ccm #mm,body.ccm #help,body.ccm #labels,body
 /* 12-15 QA：右下角「選單」「音樂」兩顆圓鈕原本壓在小地圖右下角（蓋住河口一帶）：桌面版小地圖整組往上讓 50 px；放大的小地圖不超出畫面高 */
 @media(min-width:701px){#mm{bottom:60px}body #tideNow{bottom:312px}#mm.big canvas{width:min(560px,90vw,calc((100vh - 120px)*1.09));height:min(513px,82vw,calc(100vh - 120px))}}
 @media(min-width:701px) and (max-height:639px){#mm canvas{width:200px;height:183px}body #tideNow{bottom:275px}}   /* 矮螢幕：小地圖縮小，上移後才不會頂到任務欄（任務欄有潮汐提示時約 135 px 高） */
+@media(min-width:701px) and (max-width:959px){#mm canvas{width:160px;height:147px}body #tideNow{bottom:239px}}   /* 窄桌面（例 800 寬）：小地圖用手機尺寸，才不會壓到置中的技能列與血條 */
 /* 12-15 QA：矮螢幕（540～720 高）新手引導框蓋住頂端的目標血條（#cbTgt 58～88 px）和任務完成通知（9vh 起約 40 px）：引導框至少從兩者下緣開始；
    任務完成通知也讓開最上面的區域提示（#toast 14～52 px） */
 @media(min-width:701px){body .rcq-toast{top:max(9vh,58px)}body .rc-tut{top:max(var(--tutorial-top,clamp(82px,15vh,155px)),calc(max(9vh,58px) + 46px),96px)}}
