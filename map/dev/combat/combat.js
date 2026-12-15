@@ -617,7 +617,7 @@ function trySkill(id){const S=SK[id];if(!S||!canAct()||CB.cast)return false;
  CB.cast={id,S:S2,T:TT,t:0,x0:P.X,y0:P.Y,dir:P.head,hitN:0,done:false};showMove(S.name);
  if(S.clip)hHold(S.clip,0,.06);if(id==='dash'){CB.dodgeI=Math.max(CB.dodgeI,S.at+.05)}
  if(id==='quake')sfx('swingH',.6);
- if(id==='judge'){const tg=CB.target&&CB.target.cb&&CB.target.cb.st!=='dead'?CB.target:nearest(S.leap+4);let L=S.leap;if(tg){const d=tgSurf(tg,Math.hypot(tg.X-P.X,tg.Y-P.Y));L=CL(d-.3,1.2,S.leap);P.head=CB.cast.dir=Math.atan2(tg.X-P.X,tg.Y-P.Y);CB.target=tg}CB.cast.L=L;CB.cast.mv=0;sfx('swingH',.7)}
+ if(id==='judge'){const ct=CB.target,ok=ct&&ct.cb&&ct.cb.st!=='dead'&&(lockOk(CB.lock)&&ct===CB.lock||Math.hypot(ct.X-P.X,ct.Y-P.Y)<=S.leap+4),tg=ok?ct:nearest(S.leap+4);   /* Codex：舊目標走遠了就不用，重新找 10 m 內最近的 */let L=S.leap;if(tg){const d=tgSurf(tg,Math.hypot(tg.X-P.X,tg.Y-P.Y));L=CL(d-.3,1.2,S.leap);P.head=CB.cast.dir=Math.atan2(tg.X-P.X,tg.Y-P.Y);CB.target=tg}CB.cast.L=L;CB.cast.mv=0;sfx('swingH',.7)}
  if(id==='reap')sfx('swingH',.8);return true}
 function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;const col=S.col;
  if(SK_B.indexOf(id)>=0){castB(c,dt);if(t>=S.cast){CB.cast=null;CB.trailOn=false;CB.hop=0;afterAction()}return{lock:id!=='wall'&&id!=='warcry',anim:true}}
