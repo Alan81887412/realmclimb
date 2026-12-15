@@ -1905,7 +1905,7 @@ function heroPushOut(m,ux,uy,g){const x0=m.X,y0=m.Y,L=Math.min(-g+.02,.6);
    閃避中不擋（翻滾可以從撲擊底下鑽過去）。落地命中仍照原本的 M.r 判定，不改數值。 */
 function leapTouch(m,c){const x1=m.X,y1=m.Y,x0=m.lpX!==undefined?m.lpX:c.sx,y0=m.lpY!==undefined?m.lpY:c.sy;let a=0,b=1;   /* 上一格就已經碰到（主角迎面撞上）就停在上一格，不再更深 */
  m.X=x0;m.Y=y0;if(heroGapAt(m,P.X,P.Y)>=0){for(let i=0;i<8;i++){const t=(a+b)*.5;m.X=x0+(x1-x0)*t;m.Y=y0+(y1-y0)*t;if(heroGapAt(m,P.X,P.Y)<0)b=t;else a=t}m.X=x0+(x1-x0)*a;m.Y=y0+(y1-y0)*a}
- c.lstop=1;c.lx=m.X;c.ly=m.Y;const T=c.tel&&c.tel[c.mv];if(T&&T.userData&&T.userData.warn&&typeof fitWarning==='function')fitWarning(m,T,c.moves[c.mv])}   /* fitWarning 是 Astra #101 的新預警；還沒合併時跳過 */
+ c.lstop=1;c.lx=m.X;c.ly=m.Y;if(c.tel&&c.tel[c.mv])placeTel(m,c.mv)}   /* Codex #104：預警跟著搬到新落點（新預警 fitWarning、灰狼舊式 makeTel2 圓都由 placeTel 處理），命中用的 c.lx/c.ly 與地上的圈一致 */
 function cbMobBody(m,dt){const r=cbMob(m,dt);if(r)bodyFix(m);else m.bfOk=false;return r}
 // 12-14 Codex #4：分開（mobSep）和移動檢查（mobFree→mobBodyBlock）用同一個身體形狀；兩隻完全同位置時用固定方向；mobFree 允許「拉開距離」的移動，不會互相卡死（12-15 body-col 由 mobSepR 圓改成膠囊）
 const SEPA=[];function mobSep(){SEPA.length=0;for(const m of MOBS)if(m.cb&&m.cb.agg&&m.cb.st!=='dead'&&!m.hide)SEPA.push(m);const A=SEPA;
