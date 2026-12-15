@@ -1,0 +1,483 @@
+/* 12-16 凌晨 Claude：介面改版（製作人：除了手繪大地圖，背包、小地圖、任務、能力值都很不滿意，羊皮紙邊框感也差）。
+   三種風格讓製作人早上選，設定頁或網址 ?ui=a／b／c 切換，預設 A：
+   A 暗金鍛鐵：深色鍛鐵底＋金色細框（經典 MMORPG 質感）
+   B 深林皮革：墨綠皮革底＋黃銅框（貼近遊戲的森林與港口色調）
+   C 清透玻璃：半透明霧面深色＋細金線（現代、不擋畫面）
+   這個檔放在 theme_parchment.css 之後，用相同的 --pm-* 變數把各面板一次換掉，再補上 HUD 的新版型。 */
+
+body[data-ui] {
+  --ui-panel: linear-gradient(180deg, #2b2621 0%, #1c1916 100%);
+  --ui-panel-solid: #221e1a;
+  --ui-edge: #c9a35a;
+  --ui-edge-dim: #6d5528;
+  --ui-text: #f1e6cc;
+  --ui-dim: #bba887;
+  --ui-accent: #f0c46a;
+  --ui-slot: rgba(0, 0, 0, 0.35);
+  --ui-glow: rgba(240, 196, 106, 0.35);
+  --ui-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+  --ui-blur: none;
+  --pm-paper: #2b2621;
+  --pm-paper2: #1c1916;
+  --pm-ink: #f1e6cc;
+  --pm-ink2: #c9b48a;
+  --pm-wood: #3a2c1b;
+  --pm-wood2: #6d5528;
+  --pm-brass: #c9a35a;
+  --pm-brass2: #8c6a2c;
+}
+body[data-ui='b'] {
+  --ui-panel: linear-gradient(180deg, #2e3b2d 0%, #1b241b 100%);
+  --ui-panel-solid: #233023;
+  --ui-edge: #b8955a;
+  --ui-edge-dim: #5b4a2a;
+  --ui-text: #eef0dc;
+  --ui-dim: #b7bf9f;
+  --ui-accent: #e6c879;
+  --ui-glow: rgba(230, 200, 121, 0.3);
+  --pm-paper: #2e3b2d;
+  --pm-paper2: #1b241b;
+  --pm-ink: #eef0dc;
+  --pm-ink2: #c8cca8;
+  --pm-wood: #3b3020;
+  --pm-wood2: #5b4a2a;
+  --pm-brass: #b8955a;
+}
+body[data-ui='c'] {
+  --ui-panel: rgba(14, 18, 26, 0.62);
+  --ui-panel-solid: rgba(14, 18, 26, 0.85);
+  --ui-edge: rgba(255, 226, 170, 0.55);
+  --ui-edge-dim: rgba(255, 226, 170, 0.18);
+  --ui-text: #f6f1e6;
+  --ui-dim: #c6c2b8;
+  --ui-accent: #ffd98a;
+  --ui-slot: rgba(255, 255, 255, 0.07);
+  --ui-glow: rgba(255, 217, 138, 0.3);
+  --ui-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  --ui-blur: blur(10px) saturate(1.2);
+  --pm-paper: rgba(14, 18, 26, 0.62);
+  --pm-paper2: rgba(14, 18, 26, 0.62);
+  --pm-ink: #f6f1e6;
+  --pm-ink2: #d8d2c4;
+  --pm-wood: rgba(255, 226, 170, 0.25);
+  --pm-wood2: rgba(255, 226, 170, 0.15);
+  --pm-brass: rgba(255, 226, 170, 0.55);
+}
+
+/* ---------- 各面板：拿掉紙紋與焦邊，統一成同一套框 ---------- */
+body[data-ui] :is(.rc-tut, .rcq .rcq-track, .rcq-toast, #rcGold, #rcCast, #tideNow, .rcq-modal, #rcPanel, #chPanel, #rcSettings, #prompt) {
+  color: var(--ui-text) !important;
+  background: var(--ui-panel) !important;
+  border: 1px solid var(--ui-edge) !important;
+  border-radius: 10px !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    var(--ui-shadow) !important;
+  backdrop-filter: var(--ui-blur);
+  -webkit-backdrop-filter: var(--ui-blur);
+}
+/* 角飾換成細金線角 */
+body[data-ui] :is(.rc-tut, .rcq .rcq-track)::before,
+body[data-ui] :is(.rc-tut, .rcq .rcq-track)::after {
+  width: 10px !important;
+  height: 10px !important;
+  background: none !important;
+  border: 0 solid var(--ui-accent) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+body[data-ui] :is(.rc-tut, .rcq .rcq-track)::before {
+  border-width: 2px 0 0 2px !important;
+  border-radius: 8px 0 0 0 !important;
+  left: -1px !important;
+  top: -1px !important;
+}
+body[data-ui] :is(.rc-tut, .rcq .rcq-track)::after {
+  border-width: 0 2px 2px 0 !important;
+  border-radius: 0 0 8px 0 !important;
+  right: -1px !important;
+  bottom: -1px !important;
+  left: auto !important;
+  top: auto !important;
+}
+body[data-ui] :is(.rcq-modal, #rcPanel, #chPanel, #rcSettings) :is(h2, h3, strong, .rcq-title) {
+  color: var(--ui-accent) !important;
+  letter-spacing: 0.04em;
+}
+body[data-ui] :is(.rcq-modal, #rcPanel, #chPanel, #rcSettings, .rc-tut, .rcq-track) :is(small, .sub, em) {
+  color: var(--ui-dim) !important;
+}
+body[data-ui] :is(.rcq-modal, #rcPanel, #chPanel, #rcSettings, .rc-tut) button {
+  color: var(--ui-text) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.25)) !important;
+  border: 1px solid var(--ui-edge-dim) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+body[data-ui] :is(.rcq-modal, #rcPanel, #chPanel, #rcSettings, .rc-tut) button:hover {
+  border-color: var(--ui-edge) !important;
+  box-shadow: 0 0 10px var(--ui-glow) !important;
+}
+body[data-ui] :is(#rcSettings, .rcq-modal) button:is(.primary, .rcq-go, [aria-pressed='true']) {
+  color: #1d160c !important;
+  background: linear-gradient(180deg, #f6d68a, #c9963f) !important;
+  border-color: #f6d68a !important;
+}
+body[data-ui] .rcq-modal::backdrop {
+  background: rgba(0, 0, 0, 0.35) !important;
+}
+/* 背包、裝備格子 */
+body[data-ui] #rcPanel :is(.slot, .cell, li, .it) {
+  background: var(--ui-slot) !important;
+  border-color: var(--ui-edge-dim) !important;
+  color: var(--ui-text) !important;
+}
+body[data-ui] #rcPanel :is(.slot, .cell, li, .it):hover {
+  border-color: var(--ui-edge) !important;
+  box-shadow: inset 0 0 8px var(--ui-glow) !important;
+}
+body[data-ui] #chPanel :is(.cr, .cd, .cp, .ca, .cask) {
+  background: var(--ui-slot) !important;
+  border-color: var(--ui-edge-dim) !important;
+}
+/* 名牌與互動提示 */
+body[data-ui] #labels .lb {
+  color: var(--ui-text) !important;
+  background: rgba(10, 10, 12, 0.55) !important;
+  border: 1px solid var(--ui-edge-dim) !important;
+  border-radius: 6px !important;
+}
+body[data-ui] #prompt b {
+  color: #1d160c !important;
+  background: var(--ui-accent) !important;
+  border-radius: 4px !important;
+}
+body[data-ui] #toast {
+  color: var(--ui-text) !important;
+  background: var(--ui-panel-solid) !important;
+  border: 1px solid var(--ui-edge) !important;
+  border-radius: 8px !important;
+}
+/* 小地圖：外框改成鍛鐵金環 */
+body[data-ui] #mm:not(.big) canvas {
+  border: 3px solid var(--ui-edge) !important;
+  box-shadow:
+    0 0 0 3px rgba(0, 0, 0, 0.55),
+    0 0 0 5px var(--ui-edge-dim),
+    var(--ui-shadow) !important;
+}
+body[data-ui] #mm #mmT,
+body[data-ui] #mm #bMm {
+  color: var(--ui-text) !important;
+  background: var(--ui-panel-solid) !important;
+  border: 1px solid var(--ui-edge) !important;
+}
+
+/* ---------- 新 HUD：左上血魔球＋體力外圈 ---------- */
+body #cbHud.v2 {
+  left: 18px !important;
+  top: 14px !important;
+  bottom: auto !important;
+  transform: none !important;
+  width: auto !important;
+  opacity: 1;
+  pointer-events: none;
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+#cbHud.v2 .vit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#cbHud.v2 .orb {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  flex: none;
+}
+#cbHud.v2 .orb::before {
+  /* 外框：金屬環 */
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, transparent 58%, var(--ui-edge-dim, #6d5528) 59%, var(--ui-edge, #c9a35a) 63%, #2a1f10 66%, transparent 67%);
+}
+#cbHud.v2 .fill {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  width: 40px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, #1a1416, #070506);
+}
+#cbHud.v2 .fill.hp {
+  left: 12px;
+  border-radius: 40px 0 0 40px;
+}
+#cbHud.v2 .fill.mp {
+  right: 12px;
+  border-radius: 0 40px 40px 0;
+}
+#cbHud.v2 .fill i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  transition: height 0.2s ease-out;
+}
+#cbHud.v2 .fill.hp i {
+  background:
+    radial-gradient(circle at 70% 18%, rgba(255, 190, 170, 0.55), transparent 40%),
+    linear-gradient(180deg, #ff5a45 0%, #c0201a 55%, #6d0c0b 100%);
+  box-shadow: inset 0 3px 0 rgba(255, 170, 150, 0.6);
+}
+#cbHud.v2 .fill.mp i {
+  background:
+    radial-gradient(circle at 30% 18%, rgba(170, 210, 255, 0.55), transparent 40%),
+    linear-gradient(180deg, #5aa8ff 0%, #1f5fd0 55%, #0b2463 100%);
+  box-shadow: inset 0 3px 0 rgba(160, 210, 255, 0.6);
+}
+#cbHud.v2 .gloss {
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse 60% 35% at 45% 22%, rgba(255, 255, 255, 0.35), transparent 70%);
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+#cbHud.v2 .split {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  margin-left: -1.5px;
+  background: linear-gradient(180deg, transparent, var(--ui-edge, #c9a35a) 15%, var(--ui-edge, #c9a35a) 85%, transparent);
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+}
+#cbHud.v2 .ring {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  transform: rotate(-90deg);
+}
+#cbHud.v2 .ring circle {
+  fill: none;
+  stroke-width: 4;
+}
+#cbHud.v2 .ring .rb {
+  stroke: rgba(0, 0, 0, 0.55);
+}
+#cbHud.v2 .ring .rf {
+  stroke: #e9d45a;
+  stroke-linecap: round;
+  stroke-dasharray: 289;
+  filter: drop-shadow(0 0 3px rgba(233, 212, 90, 0.7));
+  transition: stroke-dashoffset 0.15s linear;
+}
+#cbHud.v2 .orb.tired .ring .rf {
+  stroke: #e06a3a;
+  animation: rcTired 0.6s ease-in-out infinite alternate;
+}
+#cbHud.v2 .orb.low .fill.hp i {
+  animation: rcLowHp 0.8s ease-in-out infinite alternate;
+}
+@keyframes rcLowHp {
+  to {
+    filter: brightness(1.6);
+  }
+}
+@keyframes rcTired {
+  to {
+    opacity: 0.45;
+  }
+}
+#cbHud.v2 .lvb {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  min-width: 30px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  font: 700 13px/20px var(--pm-serif, serif);
+  text-align: center;
+  color: #1d160c;
+  background: linear-gradient(180deg, #f6d68a, #c9963f);
+  border: 1px solid #2a1f10;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+#cbHud.v2 .plate {
+  display: grid;
+  gap: 3px;
+  padding: 7px 12px 7px 10px;
+  min-width: 150px;
+  color: var(--ui-text, #f1e6cc);
+  background: var(--ui-panel, rgba(20, 16, 12, 0.8));
+  border: 1px solid var(--ui-edge-dim, #6d5528);
+  border-radius: 0 10px 10px 0;
+  box-shadow: var(--ui-shadow);
+  backdrop-filter: var(--ui-blur);
+  -webkit-backdrop-filter: var(--ui-blur);
+}
+#cbHud.v2 .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+#cbHud.v2 .row em {
+  font-style: normal;
+  width: 30px;
+  color: var(--ui-dim, #bba887);
+}
+#cbHud.v2 .row b {
+  position: static;
+  font: 700 14px/18px var(--pm-serif, serif);
+  text-shadow: 0 1px 2px #000;
+  text-align: left;
+}
+#cbHud.v2 .row.hp b {
+  color: #ff8f7d;
+}
+#cbHud.v2 .row.mp b {
+  color: #8fc3ff;
+}
+#cbHud.v2 .row.st b {
+  color: #f0e08a;
+  font-size: 12px;
+}
+#cbHud.v2 .sbar {
+  position: relative;
+  width: 62px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+#cbHud.v2 .sbar i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, #c9b23a, #f3e27a);
+}
+/* 舊版條的外觀全部不套到新版 */
+body #cbHud.v2 .hpb:not(.xp) {
+  display: none !important;
+}
+
+/* ---------- 經驗條：壓扁拉長，貼齊畫面最下方左右 ---------- */
+body #cbHud.v2 .hpb.xp {
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: auto !important;
+  height: 8px !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  border-top: 1px solid var(--ui-edge, #c9a35a) !important;
+  background: rgba(8, 6, 4, 0.85) !important;
+  pointer-events: auto;
+  cursor: pointer;
+  overflow: visible !important;
+  z-index: 30;
+}
+body #cbHud.v2 .hpb.xp i {
+  height: 100% !important;
+  background: linear-gradient(180deg, #b9f0ff, #3fb6e8 50%, #1a6d9c) !important;
+  box-shadow: 0 0 8px rgba(80, 200, 255, 0.7);
+}
+body #cbHud.v2 .hpb.xp::after {
+  /* 十等分刻度，讓長條也看得出進度 */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(0, 0, 0, 0.55) calc(10% - 1px) 10%);
+  pointer-events: none;
+}
+body #cbHud.v2 .hpb.xp b {
+  position: absolute !important;
+  inset: auto !important;
+  left: 12px !important;
+  bottom: 10px !important;
+  right: auto !important;
+  width: auto !important;
+  font: 600 12px/16px var(--pm-serif, serif) !important;
+  color: #d8f3ff !important;
+  text-shadow: 0 1px 2px #000, 0 0 6px rgba(0, 0, 0, 0.8) !important;
+  background: none !important;
+}
+
+/* ---------- 技能列：移到經驗條正上方，未學會的格子上鎖 ---------- */
+body:has(#cbHud.v2) #skBar {
+  bottom: 18px !important;
+}
+body[data-ui] #skBar .sk {
+  background: var(--ui-panel-solid) !important;
+  border: 1px solid var(--ui-edge-dim) !important;
+  border-radius: 8px !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), 0 3px 10px rgba(0, 0, 0, 0.45) !important;
+}
+body[data-ui] #skBar .sk:not(.empty):not(.locked):hover {
+  border-color: var(--ui-edge) !important;
+}
+#skBar .sk.locked {
+  filter: grayscale(1) brightness(0.45);
+}
+#skBar .sk.locked::after {
+  content: '🔒';
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  font-size: 18px;
+  filter: grayscale(0) brightness(2);
+}
+#skBar .sk.locked span {
+  color: #fff !important;
+}
+#skBar .sk.pg small {
+  position: absolute;
+  right: 3px;
+  top: 2px;
+  font-size: 10px;
+  opacity: 0.85;
+}
+/* 金幣框配合左上：移到血魔球下方 */
+body:has(#cbHud.v2) #rcGold {
+  top: 132px !important;
+  left: 18px !important;
+}
+body:has(#cbHud.v2) .rc-tut {
+  top: 176px !important;
+}
+
+/* 任務追蹤標題、日誌：深底上改用金色 */
+body[data-ui] .rcq-track strong,
+body[data-ui] .rcq-modal :is(.rcq-current, h2) {
+  color: var(--ui-accent) !important;
+}
+body[data-ui] .rcq-track div,
+body[data-ui] .rcq-track p {
+  color: var(--ui-text) !important;
+}
+/* 技能列外框也換成同一套 */
+body[data-ui] #skBar {
+  background: var(--ui-panel) !important;
+  border: 1px solid var(--ui-edge) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--ui-shadow) !important;
+  backdrop-filter: var(--ui-blur);
+}

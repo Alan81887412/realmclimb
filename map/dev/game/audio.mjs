@@ -1,0 +1,208 @@
+// 12-16 凌晨 Claude：音樂與音效（製作人：「所有場景只有一個 BGM 一直重複也不好聽，各項東西也沒有專屬音效，
+// 比如打到怪身上就沒有打擊音效；萬獸原野那邊都有做過」）。
+// 直接沿用萬獸原野的音效庫 assets/audio（audio-index.json：Kenney CC0、0 A.D. CC BY-SA 3.0 等，出處見該檔 credits）。
+// - 音效：sfx(kind) 先問這裡，對得到的事件播真的錄音（揮劍、打擊、受傷、翻滾、格擋、擊殺、升級、任務），沒有才退回原本的合成音。
+// - 音樂：依所在區域換曲（城內 town、野外 meadow、森林 forest、高地 canyon），交戰時換戰鬥曲（城內不換），曲與曲之間淡入淡出。
+//   標題與載入畫面維持原本的 ui/bgm.mp3，進入遊戲後才換成區域音樂。
+// - 開關：沿用右下 ♪（rcMus）與設定裡的音效開關（sfxOn）。
+
+const BASE = new URL('../../../assets/audio/', import.meta.url).href
+
+export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
+  let idx = null
+  const bufs = {}
+  const last = {}
+  let ready = false
+  let musicGain = null
+  let cur = null // { name, src, gain }
+  let want = null
+  let lastSwitch = 0
+
+  async function buf(file) {
+    if (bufs[file]) return bufs[file]
+    bufs[file] = (async () => {
+      const r = await fetch(BASE + file)
+      if (!r.ok) throw new Error(file + ' ' + r.status)
+      return await ctx().decodeAudioData(await r.arrayBuffer())
+    })()
+    return bufs[file]
+  }
+
+  async function init() {
+    try {
+      const r = await fetch(BASE + 'audio-index.json')
+      idx = await r.json()
+      // 先載核心音效（揮劍、打擊、介面），其餘用到再載
+      await Promise.all(Object.values(idx.sprites).filter((s) => s.core).map((s) => buf(s.file)))
+      ready = true
+    } catch (e) {
+      console.warn('音效庫載入失敗，改用合成音', e)
+    }
+    return ready
+  }
+
+  function pickSeg(g) {
+    const segs = g.segs
+    return segs[(Math.random() * segs.length) | 0]
+  }
+
+  function playGroup(name, vol = 1, rate = 1) {
+    const g = idx.sounds[name]
+    if (!g) return false
+    const now = performance.now() / 1000
+    if (last[name] && now - last[name] < (g.gap || 0.03)) return true
+    last[name] = now
+    const sp = idx.sprites[g.sp]
+    if (!sp) return false
+    const a = ctx()
+    if (!a) return false
+    buf(sp.file)
+      .then((b) => {
+        const [off, dur, gseg] = pickSeg(g)
+        const s = a.createBufferSource()
+        s.buffer = b
+        s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * (g.rj || 0))
+        const gn = a.createGain()
+        const V = idx.volumes || {}
+        gn.gain.value =
+          (V.master ?? 0.8) * (V.sfx ?? 0.9) * (g.vol || 1) * (gseg || 1) * vol * (1 + (Math.random() * 2 - 1) * (g.vj || 0))
+        s.connect(gn).connect(a.destination)
+        s.start(0, off + (sp.cal || 0), dur)
+      })
+      .catch(() => {})
+    return true
+  }
+
+  function resolve(ev) {
+    // 事件名稱可帶子類，例如 growl/wolf/roar 找不到就退回 growl/wolf、growl
+    let k = ev
+    while (k) {
+      if (idx.events[k] !== undefined) return idx.events[k]
+      const i = k.lastIndexOf('/')
+      k = i > 0 ? k.slice(0, i) : ''
+    }
+    return idx.sounds[ev] ? ev : null
+  }
+
+  function play(ev, vol = 1, rate = 1) {
+    if (!ready || !sfxOn()) return false
+    const e = resolve(ev)
+    if (!e) return false
+    if (typeof e === 'string') return playGroup(e, vol, rate)
+    const ok = playGroup(e.g, vol * (e.vol || 1), rate * (e.rate || 1))
+    for (const l of e.layers || []) playGroup(l.g, vol * (l.vol || 1), rate * (l.rate || 1))
+    return ok
+  }
+
+  // ---------- 音樂 ----------
+  function zoneTrack(name) {
+    if (!name) return 'meadow'
+    if (/艾柏|城/.test(name)) return 'town'
+    if (/迷斯林|林|谷/.test(name)) return 'forest'
+    if (/高地|坡|崖|石/.test(name)) return 'canyon'
+    return 'meadow'
+  }
+
+  async function switchTo(track) {
+    if (!idx || !idx.music) return
+    const a = ctx()
+    if (!a) return
+    const M = idx.music
+    const T = M.tracks[track]
+    if (!T) return
+    if (cur && cur.name === track) return
+    const fade = M.switchFade || 2.2
+    const V = idx.volumes || {}
+    const target = (V.master ?? 0.8) * (V.music ?? 0.5) * (T.gain || 1) * 0.8
+    if (!musicGain) {
+      musicGain = a.createGain()
+      musicGain.connect(a.destination)
+    }
+    const old = cur
+    cur = { name: track, src: null, gain: null }
+    const mine = cur
+    let b
+    try {
+      b = await buf(T.file)
+    } catch (e) {
+      return
+    }
+    if (cur !== mine) return
+    const s = a.createBufferSource()
+    s.buffer = b
+    s.loop = true
+    s.loopStart = 0
+    s.loopEnd = T.loopAt || b.duration
+    const g = a.createGain()
+    g.gain.setValueAtTime(0, a.currentTime)
+    g.gain.linearRampToValueAtTime(target, a.currentTime + fade)
+    s.connect(g).connect(musicGain)
+    s.start()
+    mine.src = s
+    mine.gain = g
+    if (old && old.gain) {
+      old.gain.gain.cancelScheduledValues(a.currentTime)
+      old.gain.gain.setValueAtTime(old.gain.gain.value, a.currentTime)
+      old.gain.gain.linearRampToValueAtTime(0, a.currentTime + fade)
+      const os = old.src
+      setTimeout(() => {
+        try {
+          os && os.stop()
+        } catch (e) {}
+      }, fade * 1000 + 200)
+    }
+  }
+
+  function stopMusic() {
+    if (!cur) return
+    const a = ctx()
+    const c = cur
+    cur = null
+    if (c.gain && a) {
+      c.gain.gain.setValueAtTime(c.gain.gain.value, a.currentTime)
+      c.gain.gain.linearRampToValueAtTime(0, a.currentTime + 0.6)
+    }
+    setTimeout(() => {
+      try {
+        c.src && c.src.stop()
+      } catch (e) {}
+    }, 800)
+  }
+
+  // 每半秒看一次：區域、交戰、開關
+  let started = false
+  function tick() {
+    if (!started || !idx) return
+    if (!musicOn()) {
+      stopMusic()
+      return
+    }
+    const M = idx.music
+    const z = zoneTrack(zone())
+    const fight = combat() && !(M.noCombatIn || []).includes(z)
+    const t = fight ? M.combat || 'battle' : z
+    const now = performance.now() / 1000
+    if (t !== want) {
+      want = t
+      lastSwitch = now
+    }
+    // 區域切換先等一下（zoneHold），避免在邊界來回切；進入戰鬥較快（combatIn）
+    const hold = fight ? M.combatIn || 1 : cur && cur.name === (M.combat || 'battle') ? M.combatOut || 7 : M.zoneHold || 2.5
+    if ((!cur || cur.name !== want) && now - lastSwitch >= hold) switchTo(want)
+  }
+  setInterval(tick, 500)
+
+  return {
+    init,
+    play,
+    get ready() {
+      return ready
+    },
+    startMusic() {
+      started = true
+      want = null
+      tick()
+    },
+    stopMusic,
+  }
+}
