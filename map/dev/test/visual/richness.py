@@ -89,7 +89,7 @@ def setup(browser, url):
     page.goto(url, wait_until="domcontentloaded", timeout=120000)
     page.wait_for_function(
         """()=>{const d=window.__dbg;if(!d)return false;d.manual(true)
-    return d.heroActs?.Idle && d.MOBS.some(m=>m.sp==='ibex') && window.__act1 && __v6.FOOT.some(f=>f.asset==='ST1') && __v6.WALLM && __v6.TOWERM && d.s1M.oak?.c && d.s1M.fir?.c && d.cvM.sb && __v6.NPCMIX.length===routeData.NPCS.length}""",
+    return d.heroActs?.Idle && d.creaturesReady && d.sceneryReady && window.__act1 && __v6.FOOT.some(f=>f.asset==='ST1') && __v6.WALLM && __v6.TOWERM && d.s1M.oak?.c && d.s1M.fir?.c && d.cvM.sb && __v6.NPCMIX.length===routeData.NPCS.length}""",
         polling=200,
         timeout=180000,
     )
