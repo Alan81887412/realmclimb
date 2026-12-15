@@ -3527,7 +3527,7 @@ function buildMinimap(){const W=480*MMK,H=440*MMK,c=document.createElement('canv
 /* 12-15 晚 製作人：地圖字體用手繪風（介面維持 A）。選 G：中文辰宇落雁體（子集改名 RC Map Hand，fonts/，OFL）、英數 Macondo */
 const MAPF='"Macondo","RC Map Hand","LXGW WenKai TC",serif';
 try{const ff=new FontFace('RC Map Hand',"url(fonts/rc_maphand.woff2?v=59f7478c80)");document.fonts.add(ff);Promise.allSettled([ff.load(),document.fonts.load('20px Macondo')]).then(r=>{if(mmBig2&&r.some(x=>x.status==='fulfilled'))try{buildBigMap()}catch(e){}}).catch(()=>{})}catch(e){}   /* 字型晚到：已畫過的大地圖用新字型重畫一次 */
-let mmBig2=null;
+let mmBig2=null;const MAPTB=[34,900,330,96];   /* 大地圖標題框（左下）：x、y、寬、高 */
 function buildBigMap(){
  /* 12-15 晚 第二版（製作人 20:50：還是太陽春，要有地形感，參考 High Rock 手繪地圖）：
     全褐墨單色；紙面用多層雜訊做斑漬、摺痕、焦邊；地形用等高線＋坡面短線（hachure）＋大量山形／丘陵符號；
@@ -3623,10 +3623,10 @@ function buildBigMap(){
  const spaced=(t,sx,sy,px,sp)=>{x.font='700 '+px+'px '+MAPF;const chars=[...t];const w=chars.reduce((a,ch)=>a+x.measureText(ch).width,0)+sp*(chars.length-1);let cx=sx-w/2;
   for(const ch of chars){const cw=x.measureText(ch).width;x.lineWidth=4.5;x.strokeStyle='rgba(232,214,174,.95)';x.strokeText(ch,cx+cw/2,sy);x.fillStyle='#2e1c0d';x.fillText(ch,cx+cw/2,sy);x.lineWidth=.9;x.strokeStyle='#2e1c0d';x.strokeText(ch,cx+cw/2,sy);cx+=cw+sp}};   /* 落雁體筆畫細，描一圈加粗 */
  REG.forEach(r=>{let cx=r.cx,cy=r.cy;if(cx===undefined&&r.poly){cx=r.poly.reduce((a,p)=>a+p[0],0)/r.poly.length;cy=r.poly.reduce((a,p)=>a+p[1],0)/r.poly.length}if(cx===undefined)return;const[sx,sy]=P2(cx,cy);
-  const t=r.n.split('・')[0];spaced(t,sx,sy,t==='艾柏城'?42:33,t==='艾柏城'?9:7);   /* 製作人 22:10：地圖字太小；1366 寬時大地圖約縮成 0.6 倍，地名要 30px 以上 */
-  if(r.lv&&/\d/.test(r.lv)){x.font='700 21px '+MAPF;x.lineWidth=4.5;x.strokeStyle='rgba(232,214,174,.95)';x.strokeText('Lv '+r.lv,sx,sy+30);x.fillStyle='#4a2e16';x.fillText('Lv '+r.lv,sx,sy+30)}});
+  const t=r.n.split('・')[0];const ly=t==='艾柏城'?sy-34:sy;spaced(t,sx,ly,t==='艾柏城'?42:33,t==='艾柏城'?9:7);   /* 艾柏城上移，避開任務「！」 */   /* 製作人 22:10：地圖字太小；1366 寬時大地圖約縮成 0.6 倍，地名要 30px 以上 */
+  if(r.lv&&/\d/.test(r.lv)){x.font='700 21px '+MAPF;x.lineWidth=4.5;x.strokeStyle='rgba(232,214,174,.95)';x.strokeText('Lv '+r.lv,sx,ly+30);x.fillStyle='#4a2e16';x.fillText('Lv '+r.lv,sx,ly+30)}});
  // 9. 卷軸標題框（左上）
- x.save();const bx=34,by=H-200,bw=330,bh=96;   /* 放左下，避開北邊葛雷高地的地名 */x.fillStyle='rgba(236,222,186,.96)';x.strokeStyle=ink(.95);x.lineWidth=1.8;
+ x.save();const[bx,by,bw,bh]=MAPTB;   /* 放左下，避開北邊葛雷高地的地名 */x.fillStyle='rgba(236,222,186,.96)';x.strokeStyle=ink(.95);x.lineWidth=1.8;
  x.beginPath();x.moveTo(bx,by+10);x.quadraticCurveTo(bx+bw/2,by-6,bx+bw,by+10);x.lineTo(bx+bw,by+bh-6);x.quadraticCurveTo(bx+bw/2,by+bh+8,bx,by+bh-6);x.closePath();x.fill();x.stroke();
  for(const ex of[bx,bx+bw]){x.beginPath();x.ellipse(ex,by+bh/2+2,7,bh/2-2,0,0,7);x.fillStyle='rgba(210,190,150,1)';x.fill();x.stroke()}
  x.fillStyle='#2e1c0d';x.textAlign='center';x.font='700 36px '+MAPF;x.fillText('艾柏城周邊',bx+bw/2,by+38);x.font='600 19px '+MAPF;x.fillStyle='#4a2e16';x.fillText('第一幕〈信落艾柏〉',bx+bw/2,by+72);x.restore();
@@ -3642,7 +3642,7 @@ const mmEl=document.getElementById('mm');let mmBig=false;const MMR=110;   /* 圓
 function mmSize(big){mmBig=big;if(big&&!mmBig2)try{buildBigMap()}catch(e){console.log('big map fail',e.message)}const w=big?(mmBig2?1200:480):424,h=big?(mmBig2?1100:440):424;if(mmc.width!==w)mmc.width=w;if(mmc.height!==h)mmc.height=h}
 function drawMinimap(){
  if(mmBig&&mmBig2){mx.setTransform(1,0,0,1,0,0);mx.drawImage(mmBig2,0,0);
-  mx.fillStyle='#8e2a1a';for(const m of MOBS){if(m.hide||m.dead)continue;mx.beginPath();mx.arc(m.X,1100-m.Y,3,0,7);mx.fill()}
+  mx.fillStyle='#8e2a1a';for(const m of MOBS){if(m.hide||m.dead)continue;const qx=m.X,qy=1100-m.Y;if(qx>MAPTB[0]&&qx<MAPTB[0]+MAPTB[2]&&qy>MAPTB[1]&&qy<MAPTB[1]+MAPTB[3])continue;mx.beginPath();mx.arc(qx,qy,3,0,7);mx.fill()}   /* 標題框內不畫野獸紅點 */
   if(qMX===qMX)mmQuest(qMX,1100-qMY,2.4);mmArrow(P.X,1100-P.Y,2.4);return}
  if(mmBig){mx.setTransform(1,0,0,1,0,0);mx.drawImage(mmBase,0,0,480,440);
   mx.fillStyle='#8e2a1a';for(const m of MOBS){if(m.hide||m.dead)continue;mx.fillRect(m.X*MS-1,(1100-m.Y)*MS-1,2,2)}
@@ -3654,7 +3654,7 @@ function drawMinimap(){
  mx.setTransform(1,0,0,1,0,0);
  /* 地名：固定字級，只畫圓內的 */
  mx.font='700 40px '+MAPF;mx.textAlign='center';mx.lineWidth=7;mx.strokeStyle='rgba(240,226,190,.92)';mx.fillStyle='#3b2614';
- for(const r of REG){const sx=212+(r.cx*MS-px)*k,sy=212+((1100-r.cy)*MS-py)*k,dx=sx-212,dy=sy-212;if(dx*dx+dy*dy>180*180)continue;const t=r.mmN||(r.mmN=r.n.split('・')[0]);mx.strokeText(t,sx,sy);mx.fillText(t,sx,sy)}
+ for(const r of REG){const sx=212+(r.cx*MS-px)*k,sy=212+((1100-r.cy)*MS-py)*k,dx=sx-212,dy=sy-212;if(dx*dx+dy*dy>180*180)continue;const t=r.mmN||(r.mmN=r.n.split('・')[0]);let tx=sx,ty=sy;const hw=mx.measureText(t).width/2+6,ox=tx-212,oy=ty-212,far=Math.max(Math.hypot(ox-hw,oy),Math.hypot(ox+hw,oy)),RR=192;if(far>RR){const sc=Math.max(0,(RR-hw)/Math.max(1,Math.hypot(ox,oy)));if(Math.hypot(ox,oy)+hw>RR){tx=212+ox*sc;ty=212+oy*sc}}mx.strokeText(t,tx,ty);mx.fillText(t,tx,ty)   /* Astra 審 #128：圓框邊的地名往內挪，整個字留在圓內 */}
  /* 任務目標：圓內畫在原位，圓外貼在圓邊、指向目標方向 */
  if(qMX===qMX){let sx=(qMX*MS-px)*k,sy=((1100-qMY)*MS-py)*k;const d=Math.hypot(sx,sy),R0=186;if(d>R0){sx*=R0/d;sy*=R0/d}mmQuest(212+sx,212+sy,3)}
  mmArrow(212,212,2.2)}
