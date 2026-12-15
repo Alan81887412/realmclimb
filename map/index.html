@@ -742,7 +742,7 @@ const TOWN=[
  {id:'A-14',n:'鐵匠鋪',x:604,y:292,w:7.3,d:7.1,h:6.8,c:0x5a5048,m:1},{id:'A-15',n:'公共廚房',x:556,y:206,w:12,d:9.8,h:8.9,c:0xb08a5a,m:1},
  {id:'A-16',n:'藥草屋',x:518,y:210,w:7.1,d:7.8,h:7.25,c:0x7aa06a,m:1},{id:'A-17',n:'博特繩燈工坊',x:620,y:302,w:10,d:8,h:5,c:0xa07a4a,m:1},
  {id:'A-18',n:'西門巡守站',x:500,y:258,w:5,d:5,h:3.5,c:0x8a7050,m:1},{id:'A-23',n:'歐黛河邊小屋',x:614,y:209.5,w:7.2,d:7.9,h:6.72,c:0x7a8a90,m:1},
- {id:'A-30',n:'落信郵筒',x:572,y:230,r:.6,h:2.2,c:0xb04a3a,md:1},
+ {id:'A-30',n:'落信郵筒',x:572,y:230,r:.92,h:3.2,c:0xb04a3a,md:1},
  // 12-11 A-31 街角郵筒改位置（原設計點 (500,240) 擋在民居門前小路口、(542,178) 離牆 2 m、(628,268) 在河岸陡坡上、(570,314) 孤立在街邊）：每個城門進城處一個，背貼牆、正面朝街；rot＝模型正面朝向
  {id:'A-31',n:'街角郵筒',x:492.75,y:237.04,rot:Math.PI,r:.55,h:1.4,c:0xb04a3a,md:1},{id:'A-31',n:'街角郵筒',x:540.7,y:179.4,rot:0,r:.55,h:1.4,c:0xb04a3a,md:1},
  {id:'A-31',n:'街角郵筒',x:617.28,y:259.25,rot:Math.PI/2,r:.55,h:1.4,c:0xb04a3a,md:1},{id:'A-31',n:'街角郵筒',x:564.4,y:310.78,rot:Math.PI,r:.55,h:1.4,c:0xb04a3a,md:1},
@@ -778,7 +778,9 @@ function buildObjects(){
      平台避開 (632,224) 的潮位柱（任務 03 物件，不移動）：上岸段只用 Y 225.5～232，北碼頭由 X 634～640 的接道連過去。
      12-15 T28 重跑：從岸邊 Y 234 直接往南碼頭走仍會掉進水裡 → 城牆內側（X 625～632）的平台往南延伸到南段城牆（Y 236），岸邊任何位置往東走都會先踩到平台。 */
   DKSEG.push([625,230.75,632,230.75,10.5,t,deck(625,230.75,632,230.75,10.5,t,t)]);DKSEG.push([632,228.75,640,228.75,6.5,t,deck(632,228.75,640,228.75,6.5,t,t)]);DKSEG.push([637,216,637,225.5,6,t,deck(637,216,637,225.5,6,t,t)]);
-  for(const[x,y]of[[629,225.7],[633.8,225.7],[639.8,228.5],[639.8,220.5]])PLSEG.push([x,y,-2.5,t,cyl(x,y,-2.5,.25,t+2.5,mats.pole)])}
+  // T40 漁人棧橋沿老錫德的原巡走線接到 Y=232，接縫共邊，不疊甲板。
+  DKSEG.push([649,225,649,232,3.2,t,deck(649,225,649,232,3.2,t,t)]);
+  for(const[x,y]of[[647.65,225.3],[650.35,225.3],[647.65,229],[650.35,229],[629,225.7],[633.8,225.7],[639.8,228.5],[639.8,220.5]])PLSEG.push([x,y,-2.5,t,cyl(x,y,-2.5,.25,t+2.5,mats.pole)])}
  // 艾柏水門（牆頂＝SC1 維修通道，兩端有階梯）
  {const top=Math.max(gridH(612,592),gridH(692,592),6)+.3;for(let x=626;x<=678;x+=6.5){const b=gridH(x,592)-1.5;box(x,592,b,6,9,top-b,mats.stone);colBox(x,592,0,3,4.5,top)}
   deck(622,592,682,592,4.5,top,top,mats.stone);rampUp(604,592,622,592,top,4);rampUp(700,592,682,592,top,4);
@@ -2428,7 +2430,7 @@ let A13R=null;
 async function placeModels(prog){
  const MID=['A07','A08','A18','A18P','A35','A35P','P14','P26','W3','W3f','A21C','A21Cf','A21A','A21Af','A21B','A21Bf',
   'A09','A09f','A10','A10f','A14','A14f','A15','A15f','A16','P4','P4f','A30','A30f','A36','A36f','P1','P1f','P3','P3f','P7','P7f','A38L','A38Lf',
-  'P2','P2f','P5','P5f','P6','P6f','P8','P8f','P15','P15f','P32','P32f','P33','P33f','P34','P34f','P35','P35f','S1W','S1Wf','P11','P11f','P9','P9f','P19','P19f','A24a','A24af','A24b','A24bf','A24c','A24cf','S5','S5f','P20','P20f','A13','A13f','A17','A17f','A23','A23f','P28','P28f','P25a','P25af','P25b','P25bf','A38S','A38Sf','A31','A31f','P13','P13f'];let done=0;
+  'P2','P2f','P5','P5f','P6','P6f','P8','P8f','P15','P15f','P32','P32f','P33','P33f','P34','P34f','P35','P35f','S1W','S1Wf','P11','P11f','P9','P9f','P19','P19f','MB1','MB1f','A24a','A24af','A24b','A24bf','A24c','A24cf','S5','S5f','P20','P20f','A13','A13f','A17','A17f','A23','A23f','P28','P28f','P25a','P25af','P25b','P25bf','A38S','A38Sf','A31','A31f','P13','P13f'];let done=0;
  const got={};await Promise.all(MID.map(n=>mdl(n).then(t=>got[n]=t).catch(e=>console.log('model fail',n,e.message)).then(()=>prog(++done,MID.length))));
  const CG={};await Promise.all(['A07','A08','A18','A21C','A21A','A21B','W3','A18P','A09','A10','A13','A14','A15','A16','A17','A23','P4','A30','A36','P1','P3','P7','A38L','P2','P5','P6','P8','A24a','A24b','A24c','P25a','P25b'].map(n=>cgrid(n).then(g=>CG[n]=g)));
  // 三級：近（走近才載）→ 中 → 遠；d3＝超過就不畫（小道具）
@@ -2456,15 +2458,18 @@ async function placeModels(prog){
     const r=placeM(got.W3,{X:p.X,Y:p.Y,rot,h:5.0,y:2.8,lod:L,cg:CG.W3,col:.8,bot:2.6});for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])PILES.push([p.X+a*2,p.Y+b*2,-1.5,2.85,.9])}
   else p.fb()}catch(e){console.log('place fail',p.k,e.message);p.fb()}}
  // ---- v6 道具（大小照實物：凳高 0.5、桌高 0.78、水桶 0.5、貨箱 0.8 m 見方…）
- const PM=(n,o,dn=15,dm=45,dh=130)=>{if(!got[n])return null;try{return placeM(got[n],Object.assign({lod:LV(n,dn,dm,dh),cg:CG[n],col:.8},o))}catch(e){console.log('prop fail',n,e.message);return null}};
+ // T40 城內小件只埋底緣，避免沿用建築地基的 15 cm 下沉量。甲板、疊箱、階梯等已有指定高度者優先。
+ const PM=(n,o,dn=15,dm=45,dh=130)=>{if(!got[n])return null;
+  if(o.y===undefined&&o.X>=490&&o.X<=632&&o.Y>=172&&o.Y<=320)o.y=gridH(o.X,o.Y)-.025;
+  try{return placeM(got[n],Object.assign({lod:LV(n,dn,dm,dh),cg:CG[n],col:.8},o))}catch(e){console.log('prop fail',n,e.message);return null}};
  const toC=(cx,cy,x,y)=>Math.atan2(cx-x,-(cy-y));   // 正面朝向 (cx,cy) 的 rot
  if(got.A38L&&got.A30&&got.A36){MODEL_PROPS=true;
   // 營火：井字柴堆＋12 顆河石圍一圈（正面朝外、背面朝火）＋四張長凳面向火
-  const g0=gridH(558,232);PM('A38L',{X:558,Y:232,rot:.4,s:.557},25,70,160);fire(558,232,g0+.5,1.35);   /* 12-15 原本 glow()（光暈＋實心發光球），換成火焰 */
+  const g0=gridH(558,232);PM('A38L',{X:558,Y:232,rot:.4,s:.557},25,70,160);fire(558,232,g0+.63,1.35);   /* 12-15 原本 glow()（光暈＋實心發光球），換成火焰 */
   for(let i=0;i<12;i++){const a=i/12*Math.PI*2+.13,X=558+Math.cos(a)*1.55,Y=232+Math.sin(a)*1.55;PM('A38S',{X,Y,rot:Math.atan2(Math.cos(a),-Math.sin(a))+(hash2(i,7)-.5)*.4,s:.29*(.9+hash2(i,3)*.22),cg:null,col:null},12,40,110);colCircle(X,Y,.25,g0+.3)}
   for(const a of[.79,2.36,3.93,5.5]){const X=558+Math.cos(a)*3.7,Y=232+Math.sin(a)*3.7;PM('P5',{X,Y,rot:toC(558,232,X,Y),h:.51})}
   // 落信郵筒（正面朝營火廣場）、委託板（正面朝北＝主街）
-  PM('A30',{X:572,Y:230,rot:-Math.PI/2,h:2.2},25,70,170);PM('A36',{X:546,Y:240,rot:Math.PI,h:2.5},25,70,170);
+  PM('A30',{X:572,Y:230,rot:-Math.PI/2,h:3.2},25,70,170);PM('A36',{X:546,Y:240,rot:Math.PI,h:2.5},25,70,170);
   // 公共廚房前：兩張長桌＋四張長凳、石灶湯鍋、水桶
   for(const X of[550.5,561]){PM('P6',{X,Y:217,rot:0,h:.78});PM('P5',{X,Y:215.75,rot:Math.PI,h:.51});PM('P5',{X,Y:218.25,rot:0,h:.51})}
   PM('P7',{X:564.6,Y:213.4,rot:Math.PI,h:1.15},20,60,150);PM('P15',{X:566.4,Y:214.7,rot:.6,h:.5,cg:null,col:null});colCircle(566.4,214.7,.25,gridH(566.4,214.7)+.5);
@@ -2551,6 +2556,20 @@ async function placeModels(prog){
      const r=PM(n,o,...(DL[n]||[15,45,130]));if(!r)continue;
      if(c[0]==='c')colCircle(X,Y,c[1],r.top);else if(c[0]==='b')colBox(X,Y,rot,c[1],c[2],r.top);
      done.push({n,X,Y,r})}}}
+  // T40 西門值勤休息處、郵管站收發區、工坊備料。保留郵管站通往階梯的中央小路及露米的西北向通道。
+  PM('P5',{X:497.55,Y:253,rot:.12,h:.51});BR(496,253.15,.9);PM('P2',{X:495.8,Y:254.3,rot:.12,h:.93});
+  PM('P2',{X:583.5,Y:222.6,rot:.16,h:.93});PM('P2',{X:584.55,Y:222.55,rot:-.08,h:.83});
+  PM('P5',{X:582,Y:229.65,rot:-1.57,h:.51});
+  // 郵袋用未壓扁的 MB1。繩捲和小水桶只擋底座，不封住市集走道。
+  const small=(n,X,Y,rot,h,r,y)=>{const a=PM(n,{X,Y,rot,h,y,cg:null,col:null});if(a)colCircle(X,Y,r,a.top)};
+  small('MB1',582.55,222.85,-1.2,.81,.36);small('MB1',583.35,223.48,-.7,.76,.32);
+  small('MB1',582.1,228.16,-1.5,.78,.33);
+  PM('P11',{X:622,Y:296.35,rot:-.35,h:1.45,col:1});
+  small('P19',620.65,296.3,1.1,.37,.47);small('P19',621.5,295.3,2.7,.33,.42);
+  for(const[cx,cy]of[[584,211],[533,221.5]]){
+   small('P15',cx-5.62,cy+3.56,.7,.52,.25);
+   small('P19',cx-5.93,cy-2.85,1.3,.36,.46);
+   PM('P2',{X:cx+5.65,Y:cy+3.45,rot:.08,h:.81})}
   // 12-15 T30：北碼頭朝水一側太空 → 甲板北緣放貨箱、木桶、水桶（底取甲板頂；中線 Y=212 與奧倫站位留空）
   {const d=DKSEG.find(q=>q[1]===212&&q[3]===212);if(d){const t=d[5];
    for(const[n,X,Y,rot,h,r]of[['P2',638.4,209.0,.15,.93,.6],['P32',639.7,209.1,1.3,.95,.4],['P15',640.75,208.95,.5,.5,.25]]){const q=PM(n,{X,Y,rot,h,y:t,cg:null,col:null});if(q)colCircle(X,Y,r,q.top)}}}
@@ -2564,6 +2583,11 @@ async function placeModels(prog){
   {const X=406.6,Y=244.0,g=gridH(X,Y);const r=PM('S1W',{X,Y,rot:-Math.PI/2,h:4.3,y:g-.12,cg:null,col:null},20,60,170);if(r)colCircle(X,Y,.5,g+3)}
   // 12-15 P19 船頭麻繩捲（製作人 Meshy 建模；近 1.2 萬／中 3000／遠 700 面）：北碼頭貨物旁、南碼頭外緣各一捲，底取甲板頂（甲板中線留空）
   for(const[yy,X,Y,rot]of[[212,636.7,209.3,.6],[236,638.2,239.1,2.1]]){const d=DKSEG.find(q=>q[1]===yy&&q[3]===yy);if(!d)continue;const q=PM('P19',{X,Y,rot,h:.36,y:d[5],cg:null,col:null},15,45,120);if(q)colCircle(X,Y,.5,q.top)}
+  // T40 郵船泊位等候長凳、待運郵袋與信件箱，同高貼甲板，留出橫向通道。
+  {const t=DKSEG[1][5];
+   PM('P5',{X:641.5,Y:239.3,rot:0,h:.51,y:t});
+   PM('P2',{X:639.75,Y:239.25,rot:.12,h:.92,y:t});
+   small('MB1',639.0,238.67,.5,.82,.36,t);small('MB1',639.9,238.38,-.4,.71,.32,t)}
   // 12-11 P34 木花箱：位置在 buildTown 裡依民居門口算（貼牆）；這裡只定義放法。高 0.66 m（箱寬約 1.05 m）
   // 12-11 P35 水井：廣場西側一口（面向營火）、民居區街角一口（面向南北大街）；井圈半徑約 0.9 m、全高 2.8 m
   {const WL=(X,Y,rot)=>{const g=gridH(X,Y);const r=PM('P35',{X,Y,rot,h:2.8,y:g,cg:null,col:null},20,60,170);if(r)colCircle(X,Y,.95,g+2.8);return r};
@@ -2623,7 +2647,7 @@ async function placeModels(prog){
    window.__A13S={g0,deckY,r,s28,Lm,SW,Xc,Ys,Yc,Xs,Xe,Xb0,Xb1,Xg0,Xg1,Yrail,Yin,Xw,Yb}}
   PLANTER=(X,Y,rot)=>{const g=gridH(X,Y);const r=PM('P34',{X,Y,rot,h:.66,y:g,cg:null,col:null});if(r){colBox(X,Y,rot,.55,.3,g+.66);(window.__planted||(window.__planted=[])).push([X,Y,rot])}return r};
   // 碼頭：吊貨臂（吊臂伸向水面、絞盤側裝曲柄搖把）
-  {const t=gridH(626,228)+.2;PM('P3',{X:648.8,Y:213.5,rot:Math.PI/2,h:4.5,y:t},25,80,170);PM('P15',{X:648.3,Y:239.7,rot:1.1,h:.5,y:t,cg:null,col:null})}
+  {const t=gridH(626,228)+.2;PM('P3',{X:648.8,Y:213.5,rot:Math.PI/2,h:4.5,y:t},25,80,170);small('P15',648.05,239.48,1.1,.5,.25,t)}
   // 瓦登會前庭兩側：矮石欄（牆段＋方石柱，正面朝前庭；放在平地上，斜坡會讓牆段一頭埋進土裡）
   for(const X of[532,548]){const ro=X<540?Math.PI/2:-Math.PI/2;let Y=264;for(let k=0;k<6;k++,Y+=1.95){if(k%3===0)PM('P25b',{X,Y:Y-.975,rot:ro,h:1.15});PM('P25a',{X,Y,rot:ro,h:.85})}PM('P25b',{X,Y:Y-.975,rot:ro,h:1.15})}
  }
@@ -2633,7 +2657,7 @@ async function placeModels(prog){
  const gate=[[485.5,238.6,-Math.PI/2],[485.5,251.4,-Math.PI/2],[569.5,325.6,Math.PI],[580.5,325.6,Math.PI]];const heads=[];   // 地圖 Y 往北增加：北門在 y=320
  if(got.A18P)for(const[X,Y,rot]of gate){const r=placeM(got.A18P,{X,Y,rot,h:4,cg:CG.A18P,col:.7});heads.push({X,Y,y:r.top-.05,rot,s:1/1.903})}
  // 弓架（巡守站旁）
- if(got.P14)placeM(got.P14,{X:506.5,Y:256,rot:0,h:1.7,col:.9});
+ if(got.P14)placeM(got.P14,{X:506.5,Y:256,rot:0,h:1.7,y:gridH(506.5,256)-.025,col:.9});
  // 12-11 P13 箭靶（背面已換成草繩色）：和弓架組成巡守站旁的射箭場——弓架＝射擊線，箭靶在它正東 9 m、正面朝西對著弓架（中間 7 m 草坪是射箭道，前方沒有東西）；
  //   從西門進城就看得到靶面。避開：巡守站東側門口、蓋文巡邏路線 (504.6–506.4, 247.6–253.4)、門口小路（地圖屋石板路 X 517.2–519.8 在靶背後 1.2 m、
  //   民居小路 X≈513.5 在靶前 1.5 m）、大街。全高 1.75 m（靶盤直徑約 1.1 m）；佔地、碰撞放進 LATE
@@ -2641,11 +2665,14 @@ async function placeModels(prog){
   const n0=FOOT.length;const r=placeM(got.P13,{X,Y,rot,h:1.75,y:g,lod:LV('P13',18,55,150)});const ft=FOOT.splice(n0);
   if(r)LATE.push(()=>{FOOT.push(...ft);colBox(X,Y,rot,.55,.45,g+1.75)})}
  // 街燈 A-35：主街兩側、廣場、營火、郵管站門口（避開建築與碰撞）
- const LP=[];const tryL=(X,Y)=>{const g=gridH(X,Y);if(!blocked(X,Y,g)&&!LP.some(q=>Math.hypot(q[0]-X,q[1]-Y)<8))LP.push([X,Y])};
+ const LP=[];const tryL=(X,Y,spacing=8)=>{const g=gridH(X,Y);if(!blocked(X,Y,g)&&!LP.some(q=>Math.hypot(q[0]-X,q[1]-Y)<spacing))LP.push([X,Y])};
  for(let x=498,i=0;x<=628;x+=13,i++)tryL(x,245+(i%2?6.5:-6.5));
- for(let y=180,i=0;y<=316;y+=13,i++)if(Math.abs(y-245)>9)tryL(575+(i%2?6:-6),y);
+ for(let y=180,i=0;y<=316;y+=13,i++)if(Math.abs(y-245)>9)tryL(y===258?570.5:575+(i%2?6:-6),y);   // 鐘樓東側留出石基座
  for(let a=0;a<6;a++)tryL(565+Math.cos(a*1.047+.5)*16.5,255+Math.sin(a*1.047+.5)*16.5);
  for(let a=0;a<4;a++)tryL(558+Math.cos(a*1.571+.78)*21,232+Math.sin(a*1.571+.78)*21);
+ // T40 廣場原有兩盞，補足八盞。城門內街與南橋兩端照明留出橋面及中線。
+ for(const [x,y] of [[546.2,231.4],[550,225.8],[558,222],[565,226],[563.5,238.4],[556.8,239.2]])tryL(x,y,6);
+ for(const [x,y] of [[495,250.8],[506,239],[522,228],[536,174],[544,174],[536,128],[544,128]])tryL(x,y);
  if(got.A35P&&got.A35){const posts=LP.map(([X,Y],i)=>({X,Y,y:gridH(X,Y)-.1,s:3.1/1.903,rot:i*1.3}));instM(got.A35P,posts);
   for(const p of posts){heads.push({X:p.X,Y:p.Y,y:p.y+3.08,rot:p.rot,s:1/1.903});colCircle(p.X,p.Y,.5,p.y+3)}}
  if(got.A35&&heads.length)instM(got.A35,heads);
