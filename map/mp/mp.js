@@ -162,8 +162,8 @@ function sendTick(dt) {
   if (!room || !connected || !H) return;
   last.acc += dt * 1000; if (last.acc < SEND_MS) return; last.acc = 0;
   const P = H.P, hero = H.hero, CB = H.CB; if (!P || !hero) return;
-  let n = H.heroCur; if (n === '__split') n = H.split || 'Idle';
-  const a = H.heroActs[n]; const t = a ? a.time : 0, ts = a ? (a.paused || !a.enabled ? 0 : a.timeScale) : 1, once = a && a.loop === H.THREE.LoopOnce ? 1 : 0;
+  let n = H.heroCur, a;
+  if (n === '__split') { n = H.splitN || 'Idle'; a = H.splitA; } else a = H.heroActs[n];   /* 上下半身分開播（蓄力、邊跑邊擋）：送上半身的片段 */ const t = a ? a.time : 0, ts = a ? (a.paused || !a.enabled ? 0 : a.timeScale) : 1, once = a && a.loop === H.THREE.LoopOnce ? 1 : 0;
   /* 只播一次的片段：同一片段又從頭播（連段）→ 重播序號 +1 */
   if (a && a === last.at && once && t + 0.05 < last.at0) last.rs = (last.rs + 1) % 1000;
   last.at = a; last.at0 = t;

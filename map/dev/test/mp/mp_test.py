@@ -47,9 +47,11 @@ def goto(ctx, port, qs=''):
     return p, errs
 
 def shot(p, path):
-    p.evaluate("()=>{const R=window.__dbg.renderer;R.render=R.__r0}"); time.sleep(1.2)
+    p.set_viewport_size({'width': 960, 'height': 540})
+    p.evaluate("()=>{const R=window.__dbg.renderer;R.render=R.__r0;for(const id of ['info','tools','mm','help'])document.getElementById(id).style.visibility='hidden'}"); time.sleep(1.5)
     p.screenshot(path=path)
-    p.evaluate("()=>{const R=window.__dbg.renderer;R.render=()=>{}}")
+    p.evaluate("()=>{const R=window.__dbg.renderer;R.render=()=>{};for(const id of ['info','tools','mm','help'])document.getElementById(id).style.visibility=''}")
+    p.set_viewport_size({'width': 640, 'height': 360})
 
 import queue as _q
 def rss():
@@ -63,8 +65,8 @@ try:
         b = pw.chromium.launch(executable_path=which('chromium'), args=['--enable-unsafe-swiftshader'])
         cA = open_page(b, port, '阿蘭測試', None)
         A, eA = goto(cA, port, '&nopos')
-        A.evaluate("()=>{const d=window.__dbg;d.teleport(560,240);d.P.head=Math.PI/2;d.cam.yaw=Math.PI/2;d.cam.dist=5;d.cam.pitch=.2}")
-        g = lambda X, Y: A.evaluate(f"()=>window.__mpHost.walkTop({X},{Y},999)")
+        A.evaluate("()=>{const d=window.__dbg;d.teleport(560,240);d.P.head=Math.PI/2;d.cam.yaw=Math.PI/2+.5;d.cam.dist=6;d.cam.pitch=.18}")
+        g = lambda X, Y: A.evaluate(f"()=>window.__mpHost.walkTop({X},{Y},window.__mpHost.walkTop({X},{Y},-99)+.4)")
         m0 = rss()
         bot = subprocess.Popen(['node', str(HERE / 'bot.mjs'), f'ws://127.0.0.1:{PORT}/room/realmclimb-08', '小美測試', LOOK_F], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={**os.environ})
         rx = _q.Queue(); threading.Thread(target=lambda: [rx.put(l) for l in bot.stdout], daemon=True).start()
@@ -104,7 +106,7 @@ try:
         st = A.evaluate("()=>{const r=[...RCMP.remotes.values()][0];return {clip:r.cur&&r.cur.getClip().name,t:r.cur&&r.cur.time}}")
         print('B 攻擊時 A 播：', st)
         check(st['clip'] == 'MH_A1', 'A 看到 B 的攻擊動作')
-        A.evaluate("()=>{const d=window.__dbg;d.teleport(565,"+str(Y-4)+");d.P.head=0;d.cam.yaw=0;d.cam.dist=4;d.cam.pitch=.12}")
+        A.evaluate("()=>{const d=window.__dbg;d.teleport(562,"+str(Y-3)+");d.P.head=.6;d.cam.yaw=.6;d.cam.dist=4;d.cam.pitch=.12}")
         shot(A, str(OUT / '3_attack_close.png'))
         bsend({'n': '小美改名'}); time.sleep(1)
         check(A.evaluate("()=>[...RCMP.remotes.values()][0].lab.d.textContent") == '小美改名', '改名字後 A 頭上名字跟著換')
