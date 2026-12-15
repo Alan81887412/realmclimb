@@ -183,6 +183,7 @@ async function netInit() {
     rateHz: N => Math.max(3, Math.min(10, 100 / N)),   /* 10 人以內每秒 10 次；更多人自動降（伺服器每連線上限 30 則／秒） */
   });
   window.__mpRoom = room;
+  import('./mobsync.mjs').then(({createMobSync}) => { window.__mobSync = createMobSync(room, window.__mobWorld); }).catch(e => LOG('野獸同步停用', e.message));
   room.onConnection(c => { connected = !!c; hudUpd(); if (c) idSync(true); });
   room.onPeers(onPeers);
   idSync(true);
@@ -460,6 +461,7 @@ let tAcc = 0;
 function tick(dt) {
   if (!H) return;
   sendTick(dt);
+  window.__mobSync?.tick(dt);
   if (!RL.length) return;
   const now = performance.now(), P = H.P;
   for (let ri = 0; ri < RL.length; ri++) {

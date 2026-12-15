@@ -64,7 +64,7 @@ def start(b, port):
   const d = window.__dbg
   if (!d) return false
   d.manual(true)
-  return d.heroActs?.Idle && d.MOBS.some((m) => m.sp === 'ibex') && window.RCMP?.connected
+  return d.heroActs?.Idle && d.creaturesReady && d.sceneryReady && window.RCMP?.connected
 }
 """,
         polling=100,
