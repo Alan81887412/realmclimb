@@ -63,9 +63,11 @@ const SPELLS_ID=new Set(['fire','missile','nova']);   // 地圖物種 → 遊戲
 function growSave(w){try{localStorage.setItem('rc_grow',JSON.stringify({lv:GROW.lv,exp:GROW.exp,st:GROW.st,pts:GROW.pts,kc:GROW.kc}))}catch(e){}try{window.dispatchEvent(new CustomEvent('rc:grow',{detail:{why:w||'exp',lv:GROW.lv}}))}catch(e){}}
 function growApply(){const C=GROW.core;if(!C)return;const d=C.derive(GROW.st,GROW.lv);const k=CB.hp/(D.maxHp||1);
  D.maxHp=d.maxHp;D.maxSt=d.maxSt;D.maxMp=d.maxMp;D.crit=d.crit;D.dmgMul=d.dmgMul;D.defMul=d.defMul;D.spellMul=d.spellMul;D.throwMul=d.throwMul;D.speedMul=d.speedMul;D.atkSpeed=d.atkSpeed;D.stCost=d.stCost;D.miss=d.miss;D.castMul=d.castMul;CB.hp=Math.min(D.maxHp,Math.max(1,k*D.maxHp));CB.mp=Math.min(CB.mp,D.maxMp);growHud()}
-function growNeed(){return GROW.core?GROW.core.expNeed(GROW.lv):1}
+/* 12-16 製作人：升等經驗需求與怪物數值調成 1.5～2 倍 → 試玩版取 1.75 倍（本體 core.js 不動，地圖這邊乘） */
+const DEMO_EXP_K=1.75,needOf=lv=>Math.round(GROW.core.expNeed(lv)*DEMO_EXP_K);
+function growNeed(){return GROW.core?needOf(GROW.lv):1}
 function growExp(n,why){const C=GROW.core;if(!C||!(n>0))return;if(GROW.lv>=C.LV_CAP)return;GROW.exp+=Math.round(n);let up=0;
- while(GROW.lv<C.LV_CAP&&GROW.exp>=C.expNeed(GROW.lv)){GROW.exp-=C.expNeed(GROW.lv);GROW.lv++;GROW.pts+=10;up++}
+ while(GROW.lv<C.LV_CAP&&GROW.exp>=needOf(GROW.lv)){GROW.exp-=needOf(GROW.lv);GROW.lv++;GROW.pts+=10;up++}
  if(up){growApply();CB.hp=D.maxHp;CB.st=D.maxSt;CB.mp=D.maxMp;sfx('perfect',.8);toast('升級！Lv.'+GROW.lv+'（能力點數 +'+(10*up)+'，按 '+(gameInput?.label('char')||'Alt+S')+' 分配）');window.dispatchEvent(new CustomEvent('rc:level',{detail:{lv:GROW.lv}}))}
  dmgNum(headPos(2.4),'+'+Math.round(n)+' 經驗','heal');growSave(up?'level':'exp');growHud()}
 function growKill(m){const c=m.cb,C=GROW.core;window.dispatchEvent(new CustomEvent('rc:kill',{detail:{sp:m.sp,lv:c.lv,elite:!!c.elite,x:m.net?.deathX??m.X,y:m.net?.deathY??m.Y}}));if(!C)return;
@@ -373,14 +375,14 @@ function makeTel2(shape,len,wid){let g;
  const m=new THREE.Mesh(g,telMat());m.renderOrder=3;m.visible=false;scene.add(m);return m}
 const WHIFF={rec:.3,skid:.75};
 // ---------- 敵人設定（照遊戲 MON.wolf、MOVES.wolf_*） ----------
-const MOBCB={wolf:{name:'灰狼',lv:4,hostile:1,hp:95,dmg:14,speed:6.6,aggro:14,orbit:4.6,body:.92,   /* 12-14 body 照遊戲算法乘體型：MON.wolf.body .8 × size 1.15 */
+const MOBCB={wolf:{name:'灰狼',lv:4,hostile:1,hp:166,dmg:25,speed:6.6,aggro:14,orbit:4.6,body:.92,   /* 12-14 body 照遊戲算法乘體型：MON.wolf.body .8 × size 1.15 */
  h:.5,mass:1,
  moves:{wolf_bite:{name:'撲咬',clip:'wolf_bite',shape:'line',wind:.6,strike:.34,recover:.75,dash:7.4,w:1.6,min:2.4,max:6.2,dmg:1,off:.15},
   wolf_snap:{name:'啃咬',clip:'wolf_snap',shape:'cone',wind:.42,strike:.18,recover:.55,dash:.6,r:2.8,arc:.8,at:.06,dmg:.7,min:0,max:2.6,off:.1},
   wolf_leap:{name:'飛撲',clip:'wolf_leap',shape:'leap',wind:.8,strike:.5,recover:.9,r:2.3,min:6,max:10,dmg:1.25,at:.5,cd:4,heavy:1,off:.15}},
  idle:'wolf_idle',walk:'wolf_walk',run:'wolf_gallop',trot:'wolf_trot',hitL:'wolf_hit1',hitH:'wolf_hitHeavy',death:['wolf_deathL','wolf_deathR']},
  // 野豬（遊戲 MON.boar：中立、pace 0.75 出招比較慢；MOVES.boar_*）
- boar:{name:'野豬',lv:3,hp:160,dmg:13,speed:5.4,aggro:11,orbit:5.2,pace:.75,body:.935,   /* 12-14 body .85 × size 1.1（照遊戲） */
+ boar:{name:'野豬',lv:3,hp:280,dmg:23,speed:5.4,aggro:11,orbit:5.2,pace:.75,body:.935,   /* 12-14 body .85 × size 1.1（照遊戲） */
  h:.55,mass:1.2,
  moves:{boar_charge:{name:'衝撞',clip:'boar_charge',shape:'line',wind:.78,strike:.6,recover:1.05,dash:11,w:1.9,min:3.4,max:10.5,dmg:1,heavy:1,off:.2},
   boar_spin:{name:'甩牙旋身',clip:'boar_spin',shape:'circle',wind:.5,strike:.3,recover:.6,r:3.0,at:.14,dmg:.8,min:0,max:3.0,off:.2},
@@ -391,11 +393,14 @@ const MOBCB={wolf:{name:'灰狼',lv:4,hostile:1,hp:95,dmg:14,speed:6.6,aggro:14,
  //   爪擊、招牌「側向長撲→落空前腳陷地」等 Astra 離線動作做好再加。body 依地圖模型大小（體長 1.35 m，比照灰狼比例）
  /* 12-15 晚 製作人要我們判斷難度：Astra T56 三次實走都倒下兩次；生命是前段三隻灰狼合計的 4.15 倍、比本體同級菁英悍豬多 22%。
     決定只把任務版生命 1183 → 592（＝340×0.87×2），傷害、速度、招式時序、狂暴規則不動，全域菁英倍率不動。 */
- lynx:{name:'夜鉤猞',lv:5,elite:1,hostile:1,hp:592,dmg:43,speed:7.7,aggro:18,orbit:7.5,pace:1.3,body:.78,
- h:.5,mass:1.1,
- moves:{tiger_lunge:{name:'低撲',clip:'tiger_lunge',shape:'line',wind:.5,strike:.3,recover:.55,dash:6.5,w:1.7,min:2.8,max:5.6,dmg:.85,wrec:.1},
-  tiger_pounce:{name:'飛撲',clip:'tiger_pounce',shape:'leap',wind:.62,strike:.45,recover:.6,r:2.7,min:5,max:11.5,at:.45,dmg:1,heavy:1,cd:2.5,wrec:.1},
-  tiger_swipe:{name:'爪擊',clip:'tiger_swipe',shape:'cone',wind:.42,strike:.2,recover:.45,r:3.5,arc:1.05,at:.1,min:0,max:3.3,dmg:.7}},   /* 12-15 照 core.js MOVES.tiger_swipe；招牌陷地 lynx_miss 片段已有，招式數值待製作人確認，先不放 */
+ /* 12-16 製作人：「夜鉤猞數值調成 3～4 倍，目前太簡單」「怪物數值 1.5～2 倍」「夜鉤猞應是灰狼的 1.5～2 倍大」。
+    決定：灰狼、野豬生命與傷害 ×1.75；夜鉤猞生命 592 → 2072（×3.5），傷害 43 → 86（×2：照 ×3.5 會是 150，Lv5 主角生命約 184，兩下倒地、幾乎沒有失誤空間）；
+    體型改成灰狼約 1.55 倍（地圖體長 1.35 → 4.4 m），身體膠囊、招式距離跟著放大；出場改成在玩家正前方現身、先對峙 2.4 秒才進攻（不再從背後突襲）。 */
+ lynx:{name:'夜鉤猞',lv:5,elite:1,hostile:1,hp:2072,dmg:86,speed:7.7,aggro:22,orbit:9.5,pace:1.3,body:1.45,
+ h:.9,mass:2.2,
+ moves:{tiger_lunge:{name:'低撲',clip:'tiger_lunge',shape:'line',wind:.5,strike:.3,recover:.55,dash:8.5,w:2.6,min:4,max:7.6,dmg:.85,wrec:.1},
+  tiger_pounce:{name:'飛撲',clip:'tiger_pounce',shape:'leap',wind:.62,strike:.45,recover:.6,r:4,min:6.5,max:13.5,at:.45,dmg:1,heavy:1,cd:2.5,wrec:.1},
+  tiger_swipe:{name:'爪擊',clip:'tiger_swipe',shape:'cone',wind:.42,strike:.2,recover:.45,r:5.2,arc:1.05,at:.1,min:0,max:4.9,dmg:.7}},   /* 12-15 照 core.js MOVES.tiger_swipe；招牌陷地 lynx_miss 片段已有，招式數值待製作人確認，先不放 */
  idle:'lynx_idle',walk:'lynx_walk',run:'lynx_walk',trot:'lynx_walk',hitL:'L_hitL',hitH:'L_hitH',hitHoff:0,death:['L_leopard_dead','L_leopard_dead'],runTs:1.6}};
 // ---------- 小工具 ----------
 const ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -405,7 +410,8 @@ let gameInput=null
 const actionDown=id=>!window.RC_MODAL&&(gameInput?.isDown(id)||!!keys[id])   /* 12-15 任務對話開著時不移動、不出招 */
 function moveDir(){let f=0,r=0;if(actionDown('forward'))f+=1;if(actionDown('back'))f-=1;if(actionDown('right'))r+=1;if(actionDown('left'))r-=1;f-=jv.y;r+=jv.x;
  const l=Math.hypot(f,r);if(l<.2)return null;f/=l;r/=l;const fx=Math.sin(cam.yaw),fy=Math.cos(cam.yaw),rx=Math.cos(cam.yaw),ry=-Math.sin(cam.yaw);return Math.atan2(fx*f+rx*r,fy*f+ry*r)}
-const sprinting=()=>actionDown('sprint');
+let HERO_RUN=false;const RUN_ST=9,JUMP_ST=10,ST_REGEN=11;   /* 12-16 體力：奔跑／跳躍消耗、恢復速度（見 cbMove） */
+const sprinting=()=>actionDown('sprint')&&!CB.tired;
 // 12-14 Codex #2：主角一格位移很長時（突進、翻滾、擊退、技能衝刺），切成 0.2 m 小步逐步檢查，撞到就停在最後安全位置（原本只檢查終點，薄牆會被跳過）
 function tryMoveSwept(nx,ny){const dx=nx-P.X,dy=ny-P.Y,d=Math.hypot(dx,dy);if(d<=.2)return tryMove(nx,ny);const n=Math.ceil(d/.2);const sx=dx/n,sy=dy/n;for(let i=0;i<n;i++)if(!tryMove(P.X+sx,P.Y+sy))return false;return true}
 function cbEnemies(){return MOBS.filter(m=>m.cb&&m.cb.st!=='dead'&&m.g.visible)}
@@ -537,7 +543,11 @@ function bindCombatControls(input){
 function cbMove(dt){if(!heroMix)return null;
  for(const k of['iframe','dodgeI','comboT','dashWin','counter','stun','stDelay','cwin','blkT','gcd'])CB[k]=Math.max(0,(CB[k]||0)-dt);for(const k in CB.skCd)CB.skCd[k]=Math.max(0,CB.skCd[k]-dt);
  CB.engagedT=Math.max(0,CB.engagedT-dt);CB.flash=Math.max(0,(CB.flash||0)-dt*4);
- if(CB.stDelay<=0&&!CB.guard)CB.st=Math.min(D.maxSt,CB.st+27*dt);
+ /* 12-16 製作人：「體力恢復太快，快到消耗沒意義」「跳躍與奔跑要消耗體力」。
+    恢復 27 → 11／秒（滿條約 10 秒）、停止消耗後 1 秒才開始回；奔跑每秒 9、跳躍每次 10；耗盡進入「喘氣」，回到 30% 才能再跑 */
+ if(HERO_RUN){CB.st-=RUN_ST*(D.stCost||1)*dt;CB.stDelay=Math.max(CB.stDelay,1);if(CB.st<=0){CB.st=0;CB.tired=true;dmgNum(headPos(),'喘不過氣','warn')}}
+ if(CB.tired&&CB.st>=D.maxSt*.3)CB.tired=false;
+ if(CB.stDelay<=0&&!CB.guard)CB.st=Math.min(D.maxSt,CB.st+ST_REGEN*dt);
  CB.mp=Math.min(D.maxMp,CB.mp+D.maxMp/75*dt);if(DRINK.u>0){if(CB.dead)drinkStop('');else{DRINK.t+=dt;if(DRINK.t>=DRINK.u){const f=DRINK.done;DRINK.u=0;DRINK.done=null;if(!f||f()!==false){HOT.r=D.maxHp*DRINK.frac/DRINK.dur;HOT.t=DRINK.dur;HOT.brk=DRINK.brk}}}}if(HOT.t>0){const u=Math.min(dt,HOT.t);HOT.t-=u;if(!CB.dead)CB.hp=Math.min(D.maxHp,CB.hp+HOT.r*u)}if(CB.engagedT<=0&&!CB.dead&&CB.hp<D.maxHp)CB.hp=Math.min(D.maxHp,CB.hp+6*dt);
  if(Math.abs(CB.kx)+Math.abs(CB.ky)>.02){tryMoveSwept(P.X+CB.kx*dt,P.Y+CB.ky*dt);const f=Math.exp(-9*dt);CB.kx*=f;CB.ky*=f}else CB.kx=CB.ky=0;
  if(sprinting()&&!CB.atk&&!CB.guard)CB.sprintT+=dt;else if(!sprinting())CB.sprintT=0;
@@ -797,6 +807,7 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
  if(!(c.lift>.3)&&c.capW){const g=capGap(m,m.X,m.Y);if(g<0){   /* 12-14 Codex #3：衝刺、撲咬中也不能疊在主角身上（騰空時例外，落地後再推開）；12-15 改膠囊，每格最多推 0.25 m 免得跳 */
   const fx=Math.sin(m.head),fy=Math.cos(m.head),al=CL(dx*fx+dy*fy,-c.capB,c.capF),qx=dx-fx*al,qy=dy-fy*al,qd=Math.hypot(qx,qy),ux=qd>1e-3?-qx/qd:-fx,uy=qd>1e-3?-qy/qd:-fy,push=Math.min(-g,.25),px=m.X+ux*push,py=m.Y+uy*push;
   if(mobFree(px,py,m)){m.X=px;m.Y=py}m.v1=Math.min(m.v1||0,1.2)}}
+ if(c.introT>0){c.introT-=dt;const fa=Math.atan2(P.X-m.X,P.Y-m.Y);m.head+=CL(ang(fa-m.head),-dt*4,dt*4);mobAnim(m,c.idle,.3);if(c.introT<=0){c.agg=true;c.st='chase';c.t=0}return false}   /* 12-16 菁英現身：先面對玩家對峙，時間到才進攻 */
  if(c.st==='roam'){if((c.agg||(((focus?focus.mode:CB.mode)||c.hostile)&&d<c.aggro&&!absent&&(focus||!window.RC_SAFE)))&&d<45){c.agg=true;c.st='chase';c.t=0}return c.agg}
  if(absent||d>45){c.agg=false;c.st='roam';hideTel(m);freePack(m);m.st='idle';m.t=1;mobAnim(m,c.idle,.3);return true}
  c.t+=dt;c.cd-=dt;const face=Math.atan2(dx,dy),enr=c.hp<c.max*.35;
