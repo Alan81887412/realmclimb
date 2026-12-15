@@ -199,6 +199,8 @@ body.dev #tideNow{display:none}.lb.qmk{border-left-color:#ffd24a!important;color
 <script>/* 12-15 試玩版：測試工具（潮汐、叫出生物、傳送、座標面板）只在網址加 ?dev 才出現 */window.RC_DEV=/[?&]dev\b/.test(location.search);if(RC_DEV)document.body.classList.add('dev')</script>
 <button id="bMus" type="button" aria-label="音樂開關" title="音樂開關">♪</button>
 <audio id="bgmA" src="ui/bgm.mp3" loop preload="auto"></audio>
+<script>/* 12-16 製作人：載入久一點沒關係，但要搭不同的 BGM → 標題／載入畫面每次隨機一首（0 A.D. CC BY-SA 3.0，萬獸原野音效庫），進遊戲後換區域音樂 */
+(()=>{const L=['ui/bgm.mp3','../assets/audio/mus-forest.mp3','../assets/audio/mus-meadow.mp3','../assets/audio/mus-canyon.mp3'];const a=document.getElementById('bgmA');a.src=L[(Math.random()*L.length)|0]})()</script>
 <dialog id="accountChoice"><form method="dialog"><p></p><button value="cancel" autofocus>取消</button><button value="switch">改用 Google 帳號的角色</button></form></dialog>
 <div id="load">
  <img class="bg on" id="lbgT" src="ui/title.jpg" alt="">
@@ -3310,7 +3312,7 @@ function wallLOD(force){const c=camera.position,CX=c.x+600,CY=550-c.z;camera.get
 let A13R=null;
 const TOWN_MODELS=['A07','A08','A18','A18P','A35','A35P','P14','P26','W3','W3f','A21C','A21Cf','A21A','A21Af','A21B','A21Bf',
   'A09','A09f','A10','A10f','A14','A14f','A15','A15f','A16','P4','P4f','A30','A30f','A36','A36f','P1','P1f','P3','P3f','P7','P7f','A38L','A38Lf',
-  'P2','P2f','P5','P5f','P6','P6f','P8','P8f','P15','P15f','P32','P32f','P33','P33f','P34','P34f','P35','P35f','S1W','S1Wf','P11','P11f','P9','P9f','P19','P19f','MB1','MB1f','A24a','A24af','A24b','A24bf','A24c','A24cf','S5','S5f','P20','P20f','A13','A13f','A17','A17f','A23','A23f','P28','P28f','P25a','P25af','P25b','P25bf','A38S','A38Sf','A31','A31f','P13','P13f'];
+  'P2','P2f','P5','P5f','P6','P6f','P8','P8f','P15','P15f','P32','P32f','P33','P33f','P34','P34f','P35','P35f','S1W','S1Wf','P11','P11f','P9','P9f','P19','P19f','MB1','MB1f','A24a','A24af','A24b','A24bf','A24c','A24cf','S5','S5f','P20','P20f','P36','P36f','A13','A13f','A17','A17f','A23','A23f','P28','P28f','P25a','P25af','P25b','P25bf','A38S','A38Sf','A31','A31f','P13','P13f'];
 async function placeModels(){
  const got={};await Promise.all(TOWN_MODELS.map(n=>planModel(n).then(t=>got[n]=t).catch(e=>console.log('model fail',n,e.message))));
  const CG={};await Promise.all(['A07','A08','A18','A21C','A21A','A21B','W3','A18P','A09','A10','A13','A14','A15','A16','A17','A23','P4','A30','A36','P1','P3','P7','A38L','P2','P5','P6','P8','A24a','A24b','A24c','P25a','P25b'].map(n=>cgrid(n).then(g=>CG[n]=g)));
@@ -3488,6 +3490,8 @@ async function placeModels(){
   // 模型吊臂在 −x；placeM 以包圍盒置中，柱子中心離包圍盒中心 0.505 m（往吊臂反方向）
   {const t=gridH(626,228)+.2;const DP=(px,py,ay)=>{const rot=ay>0?-Math.PI/2:Math.PI/2;const r=PM('P20',{X:px,Y:py+ay*.505,rot,h:2.6,y:t,cg:null,col:null},18,55,150);if(r)colCircle(px,py,.42,t+2.6);return r};
    DP(636,208.5,1);DP(643.5,215.5,-1);DP(636,239.5,-1);DP(643.5,232.5,1)}
+  // 12-16 P36 舵輪絞盤（製作人 02:12 給的模型 Rustic Ship's Wheel Winch）：放在北碼頭，舵輪朝碼頭中線；高 1.5 m，碰撞圓半徑 0.7 m
+  {const t=gridH(626,228)+.2;if(PM('P36',{X:640.5,Y:211.2,rot:Math.PI/2,h:1.5,y:t,cg:null,col:null},18,55,150))colCircle(640.5,211.2,.7,t+1.5)}
   // 12-11 A13 外牆樓梯：P28 樓梯段 8 段，沿西牆往北爬到西北角平台，轉向沿背牆往東爬到頂平台，再走木板跨過屋簷進欄杆缺口
   //  樓梯離牆 0.8 m（避開石基座 0.57 m、屋簷外伸 0.71–0.79 m，頭不會撞屋簷）；每段 6 階，總共 6×8＋轉角平台＋上觀景台＝50 級
   //  P28 量測：踏面 y −0.612…0.381（6 階，平均級高 0.1986）、第一階離底 0.34、長 1.40、寬 1.096、扶手在模型 −z 側 → 鏡射讓扶手朝外
