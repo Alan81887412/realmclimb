@@ -99,6 +99,8 @@ def run(b, port):
         assert p.evaluate("""()=>{const g=JSON.parse(localStorage.rc_grow)
         if(boar.cb.hp!==0||!g.exp||g.kc.boar!==1||piles.count()!==1)return false
         piles.tick(.02,kills[0].x,kills[0].y);return gold>0&&piles.count()===0}""")
+    pos='[kills[0].x,kills[0].y]'
+    assert a.evaluate(pos)==z.evaluate(pos)
     skew=abs(a.evaluate('kills[0].t')-z.evaluate('kills[0].t'))
     assert skew<DELAY+850,skew
     print('雙端結算相差',skew,'ms')

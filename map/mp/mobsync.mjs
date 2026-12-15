@@ -50,6 +50,7 @@ export function createMobSync(room, world) {
       let id = m.sp === 'wolf' ? 100 : 0
       while (mobs[id]) id++
       mobs[id] = m
+      lastFrame = null
       m.net = {
         id,
         gen: 1,
@@ -85,6 +86,7 @@ export function createMobSync(room, world) {
     this.gen = gen
     this.book.clear()
     this.mine = 0
+    this.deathX = this.deathY = undefined
     this.paid = false
     this.tested = -1
     this.attack = 0
@@ -92,6 +94,11 @@ export function createMobSync(room, world) {
     this.focus = null
   }
   function credit() {
+    // 擊退可能讓屍體繼續滑動，先鎖定死亡格座標，未出傷的主控也要記下來。
+    if (!this.follow) {
+      this.deathX = round(mobs[this.id].X)
+      this.deathY = round(mobs[this.id].Y)
+    }
     if (this.paid || !this.mine || !this.book.has(me)) return false
     this.paid = true
     return true
@@ -223,8 +230,9 @@ export function createMobSync(room, world) {
       round(c.stagD),
       round(c.immune),
       +!!c.agg,
-      round(c.sx),
-      round(c.sy),
+      // 死亡後不再使用衝刺起點，兩欄改放掉落基準點。
+      n.deathX ?? round(c.sx),
+      n.deathY ?? round(c.sy),
       round(c.dsum),
       round(c.vx),
       round(c.vy),
@@ -298,8 +306,13 @@ export function createMobSync(room, world) {
     c.stagD = r[16]
     c.immune = r[17]
     c.agg = !!r[18]
-    c.sx = r[19]
-    c.sy = r[20]
+    if (st === 'dead') {
+      n.deathX = r[19]
+      n.deathY = r[20]
+    } else {
+      c.sx = r[19]
+      c.sy = r[20]
+    }
     c.dsum = r[21]
     c.vx = r[22]
     c.vy = r[23]
