@@ -584,8 +584,3 @@ body[data-ui] #rcPanel .cell:hover {
 body[data-ui] :is(#rcPanel, #chPanel) :is(p, span, small, dd, dt, li) {
   color: inherit;
 }
-/* 任務對話框貼近畫面下緣、不留大片空白，讓上半畫面給說話的 NPC */
-body[data-ui] .rcq-modal:has(.rcq-go, .rcq-choice) {
-  margin: auto auto 26px !important;
-  min-height: 0 !important;
-}
