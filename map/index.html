@@ -3070,7 +3070,7 @@ function ccmStart(){const ui=ccEl('ccUI');
  ccEl('ccGo').onclick=ccmEnter}
 function ccmEnter(){if(!CCM||CCM.go)return;if(!ccmNameOK(true)){ccEl('ccName').focus();return}
  /* 換性別還沒完成（CCH.busy＝創角頁還在跑的 setSex 數；連續切換時載入提示可能被較快的那次提早關掉）或新身體還沒接成主角：先不進遊戲，不然存的是新性別、畫面是舊身體（Codex PR#94） */
- if(CCH.busy>0||ccEl('cc_load').style.display==='grid'||CCH.root()!==heroRoot){const t=ccEl('cc_toast');t.textContent='角色模型載入中，請稍候再按一次';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);return}
+ if(CCH.busy>0||ccEl('cc_load').style.display==='grid'||CCH.root()!==heroRoot||heroRoot.parent!==hero){const t=ccEl('cc_toast');t.textContent='角色模型載入中，請稍候再按一次';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);return}
  const name=ccmName(),look=CCH.code(),cid='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
  /* 創角＝新角色：新的角色編號 rc_cid（任務進度鍵 rc_quest_act1_<rc_cid>，舊角色的任務鍵留著不刪）、清掉等級經驗 rc_grow */
  try{localStorage.setItem(LOOKK,look);localStorage.setItem('rc_name',name);localStorage.setItem('rc_cid',cid);localStorage.removeItem('rc_grow')}catch(e){console.log('save fail',e)}
@@ -3079,7 +3079,7 @@ function ccmEnter(){if(!CCM||CCM.go)return;if(!ccmNameOK(true)){ccEl('ccName').f
  CCM.go={t:0,y0:cam.yaw,d0:cam.dist,p0:cam.pitch,tz0:camTZ,h0:P.head};rcPlayer(name,look,cid);questStart()}
 // 每格（在 step 之前）：創角時鎖住朝向、算鏡頭；換性別後把新身體接成主角；進入遊戲的轉場
 function ccmTick(dt){if(!CCM)return;CB.iframe=Math.max(CB.iframe,.5);
- {const r=CCH.root();if(r&&r!==heroRoot)heroSet(r)}   /* 換性別：創角頁換了另一個身體（轉場中也同步） */
+ {const r=CCH.root();if(r&&(r!==heroRoot||r.parent!==hero))heroSet(r)}   /* 換性別：創角頁換了另一個身體（轉場中也同步）；切回快取的同一個身體時，創角頁會把它搬回自己的群組，也要重新掛回主角（Codex PR#94） */
  if(!CCM.go){
   CCM.z+=(CCM.zt-CCM.z)*Math.min(1,dt*6);if(CCM.spin&&!drag)cam.yaw+=dt*.5;const h=CCH.api.S.height||1;
   cam.dist=L(CCV.full.d,CCV.face.d,CCM.z)*(.6+.4*h);camTZ=L(CCV.full.tz,CCV.face.tz,CCM.z)*h;P.head=CCM.face;
