@@ -380,8 +380,8 @@ function hitMob(m,a,dx,dy){const A=a.A,c=m.cb;if(Math.random()<(D.miss||0)){dmgN
  const grade=G===FEEL.crush||G===FEEL.brk?3:G===FEEL.heavy?2:res==='armor'?0:1;
  if(skillFX){
   // 火花貼著朝向玩家的體表，避免藏進軀幹。跳字仍用原本的 hp。
-  const reach=Math.min(l,Math.max(.25,tgSurf(m,l)-.06));
-  skillFX.feedback('hit',_hp.set(P.X-600+ux*reach,hp.y+.16,550-P.Y-uy*reach),grade)
+  const reach=Math.min(l,Math.max(.25,l-1.18*bodyR(m),tgSurf(m,l)-.03));
+  skillFX.feedback('hit',_hp.set(P.X-600+ux*reach,m.y+(c.h||.6)+.28,550-P.Y-uy*reach),grade)
  }
  else{burst(hp,[6,12,20,30][grade],[0xb8c8d8,0xfff0d0,0xffd27a,0xffc14a][grade],[4,6,8,10][grade],[.2,.26,.32,.38][grade]);
  flash(hp,[.45,.75,1.0,1.35][grade],[0xd8e8ff,0xfff6e8,0xffe0a0,0xffd070][grade],[.08,.1,.13,.16][grade]);if(grade>=2)ringFx(hp,grade);}
