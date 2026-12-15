@@ -1,0 +1,53 @@
+{
+  "cleave": {
+    "color": "#ffda8a",
+    "accent": "#fff8df",
+    "life": 0.17,
+    "width": 0.78,
+    "lead": 0.15,
+    "tail": 0.1,
+    "arc": 1.58,
+    "sparks": 36,
+    "spread": 5.6,
+    "glow": 1.15,
+    "radius": 0,
+    "dust": 0,
+    "rocks": 0,
+    "rays": 0,
+    "embers": 0
+  },
+  "quake": {
+    "color": "#ffb45c",
+    "accent": "#ffedbc",
+    "life": 0.56,
+    "width": 0.22,
+    "lead": 0,
+    "tail": 0,
+    "arc": 0,
+    "sparks": 23,
+    "spread": 4.8,
+    "glow": 1.15,
+    "radius": 5.6,
+    "dust": 34,
+    "rocks": 38,
+    "rays": 11,
+    "embers": 0
+  },
+  "fireArc": {
+    "color": "#ff5313",
+    "accent": "#ffd04d",
+    "life": 0.32,
+    "width": 0.98,
+    "lead": 0.18,
+    "tail": 0.13,
+    "arc": 1.8,
+    "sparks": 50,
+    "spread": 6.5,
+    "glow": 1.5,
+    "radius": 0,
+    "dust": 0,
+    "rocks": 0,
+    "rays": 0,
+    "embers": 6
+  }
+}
