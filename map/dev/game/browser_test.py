@@ -48,6 +48,7 @@ def check(p, url, dev=False):
     def panel(k, condition):
         key(k)
         p.wait_for_function('!document.pointerLockElement && (' + condition + ')', timeout=4000)
+        p.wait_for_timeout(180)  # 面板會忽略 150 毫秒內的重複切換
         key(k)
         p.wait_for_function('!!document.pointerLockElement && !(' + condition + ')', timeout=4000)
 
@@ -56,8 +57,13 @@ def check(p, url, dev=False):
     p.keyboard.down('s')
     assert get("pad.isDown('back')")
     p.keyboard.up('s')
-    panel('i', '!rcPanel.hidden')
-    panel('e', '!rcPanel.hidden')
+    # 兩個面板共用容器，須驗證內容，並在互切期間保持游標可見。
+    for k, mode in [('e','equip'), ('i','bag'), ('e','equip'), ('e',''), ('i','bag'), ('i','')]:
+        p.wait_for_timeout(180)
+        key(k)
+        p.wait_for_function('m => __inv.SHOP.mode() === m && !!document.pointerLockElement === !m', arg=mode, timeout=4000)
+    panel('m', 'mmc.width > 424')
+    print('E、I 開關互切與 M 通過')
     panel('k', 'rcSettings.open')
     panel('q', 'window.__questUI.busy')
     key('v')
@@ -161,6 +167,51 @@ def check(p, url, dev=False):
     get("d.CB.charge=null")
     key("j")
     assert get("d.CB.cast?.id==='cleave'")
+    # 用本機測試角色取得配點與藥水，實際以鍵鼠操作。
+    get("d.CB.cast=null;d.CB.gcd=0;__grow.exp(__grow.get().need,'test')")
+    key("Alt+s")
+    p.wait_for_function('!chPanel.hidden && !document.pointerLockElement')
+    click('#chPanel [data-k="str"][data-d="1"]')
+    p.wait_for_timeout(180)
+    key("Escape")
+    assert get("!!chPanel.querySelector('[data-giveup]') && !document.pointerLockElement && RC_MODAL")
+    key("Escape")
+    assert get("!chPanel.querySelector('[data-giveup]') && !chPanel.hidden && !document.pointerLockElement")
+    p.wait_for_timeout(180)
+    key("Alt+s")
+    assert get("!!chPanel.querySelector('[data-giveup]') && !document.pointerLockElement")
+    click("#chPanel [data-giveup]")
+    p.wait_for_function('chPanel.hidden && !!document.pointerLockElement && !window.RC_MODAL')
+    # 沿用舊習慣的玩家可以將 C 設為能力值副鍵。裝備標籤也須跟著改鍵。
+    get("pad.bind('char',1,'KeyC');pad.bind('equip',0,'KeyH')")
+    p.wait_for_timeout(180)
+    panel('c', '!chPanel.hidden')
+    key('h')
+    p.wait_for_function("__inv.SHOP.mode()==='equip' && !document.pointerLockElement")
+    assert get("rcPanel.innerText.includes('按 H')")
+    p.wait_for_timeout(180)
+    key('h')
+    p.wait_for_function('!!document.pointerLockElement && rcPanel.hidden')
+    print("Alt+S 配點、放棄確認、返回、游標、副鍵 C 與裝備改鍵通過")
+    get("d.renderer.render=()=>{};d.teleport(584,226);d.frame(3)")
+    key("f")
+    p.wait_for_function("window.RC_MODAL && !document.pointerLockElement",timeout=5000)
+    key("Escape")
+    p.wait_for_function("!window.RC_MODAL && !!document.pointerLockElement",timeout=5000)
+    get("__inv.INV.gain(0,[['potion',1]]);d.CB.hp=25")
+    count=get("__inv.INV.count('potion')")
+    key("r")
+    get("d.frame(100)")
+    assert get("__inv.INV.count('potion')") == count-1 and get("d.CB.hp>25")
+    p.keyboard.down("g")
+    assert get("d.CB.charge?.held")
+    p.keyboard.up("g")
+    get("d.CB.charge=null;d.teleport(250,385);d.cbSpawnWolves(3);d.frame(3)")
+    key("Tab")
+    assert get("!!(window.oldTarget=d.CB.lock)")
+    key("t")
+    assert get("!!d.CB.lock && d.CB.lock!==oldTarget")
+    print("F 對話、R 喝藥、G 重擊、Tab 鎖定與 T 換目標通過")
     print("改鍵、交換、滑鼠、跳躍、閃避、蓄力、技能與輸入框通過", flush=True)
 
 
@@ -171,7 +222,7 @@ with ThreadingHTTPServer(
     b = pw.chromium.launch(
         executable_path=which("chromium"), args=["--enable-unsafe-swiftshader"]
     )
-    p = b.new_page()
+    p = b.new_page(viewport={"width": 1366, "height": 768})
     errors = []
     p.on("pageerror", lambda e: errors.append(e.stack))
     for src, path in scripts().items():

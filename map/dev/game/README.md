@@ -13,7 +13,7 @@
 
 點一下遊戲場景啟用 Pointer Lock，這一下不出招。面板開啟會釋放游標，關閉後嘗試恢復。瀏覽器拒絕自動捕捉時再點遊戲場景。創角、觸控及無法捕捉游標的環境保留拖曳。Esc 選單的靈敏度與反轉 Y 軸分別寫入 `rc_mouse_sensitivity`、`rc_mouse_invert`。V 切換人稱，每次進場預設第三人稱。
 
-輸入層在 window 派發可取消的 `rc:open-char`、`rc:open-skills`、`rc:open-equip`、`rc:open-bag`、`rc:open-journal` 和 `rc:open-map`。接手的面板請同步呼叫 `event.preventDefault()`，並處理再次按鍵與 Esc 關閉。未接手時，E 顯示含武器與披風的背包，K 開啟技能鍵位和 A／B 組技能名稱。沿用原有 `onModal` 回呼以同步游標。Alt＋字母用 `Alt+KeyS` 形式儲存。舊鍵表優先保留自訂與刻意清空的格子，受影響的預設先試原鍵，再分配空鍵。
+輸入層在 window 派發可取消的 `rc:open-char`、`rc:open-skills`、`rc:open-equip`、`rc:open-bag`、`rc:open-journal` 和 `rc:open-map`。接手的面板請同步呼叫 `event.preventDefault()`，並處理再次按鍵與 Esc 關閉。E 開當前裝備、I 開背包，兩者共用容器，靠各自的鍵位切換與關閉。K 開啟技能鍵位和 A／B 組技能名稱。背包與裝備沿用 `onModal` 回呼以同步游標。能力值面板有未確認配點時，放棄詢問與返回都保持游標可用，直到真正關閉並解除 `RC_MODAL` 後才重新捕捉。Alt＋字母用 `Alt+KeyS` 形式儲存。舊鍵表優先保留自訂與刻意清空的格子，受影響的預設先試原鍵，再分配空鍵。
 
 動作識別字見 input.mjs 的 actions。isDown 讀持續狀態，justPressed 讀當格按下，地圖於幀末呼叫 endFrame。onPress 回呼收到動作名，onRelease 第二參數為是否因失焦、重設等取消。主副鍵同按只觸發一次，兩鍵都放開才釋放。input.bind 的位置為 0 或 1，傳 KeyboardEvent.code、Mouse0～Mouse2 或 null。收到 conflict 時先請玩家確認，再以第四參數 true 交換。input.restore() 還原預設。自動測試的 __dbg.keys 保留原始鍵名，獨立於玩家鍵位。
 

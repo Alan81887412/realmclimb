@@ -28,7 +28,7 @@ function mhApply(){if(!heroActs.MH_A1){if(M1H.mh){for(const r of mh0())Object.as
  M1H.b.clip='MH_SPIN';HCLIP.MH_SPIN=.35;M1H.dodge.clip='MH_TURN';HCLIP.MH_TURN=.2;M1H.back.clip=CMOVE.clip='MH_THRUST';HCLIP.MH_THRUST=.3;M1H.mh=q;console.log('hero meshy',q)}
 const CMOVE=Object.assign({},M1H.back,{name:'反擊',stag:7,cost:5,cmove:1,lunge:5.5,heavy:1});
 const COMBO_WIN=.6,CHARGE={hold:.24,min:.3,max:2.6,move:.45},SPRINT={atk:.3},COUNTER={win:1.2};
-const DODGES={roll:{name:'翻滾',clip:'Dodge_Forward',dur:.56,dist:6.2,iframe:.38,cost:24,win:.35},step:{name:'快閃',clip:'Dodge_Left',dur:.3,dist:3.6,iframe:.2,cost:14,win:.45},back:{name:'後撤步',clip:'Dodge_Backward',dur:.36,dist:4.4,iframe:.16,cost:12,win:.45}};
+const DODGES={roll:{name:'翻滾',clip:'Dodge_Forward',dur:.56,dist:4.34,iframe:.38,cost:24,win:.35},step:{name:'快閃',clip:'Dodge_Left',dur:.3,dist:3.6,iframe:.2,cost:14,win:.45},back:{name:'後撤步',clip:'Dodge_Backward',dur:.36,dist:4.4,iframe:.16,cost:12,win:.45}};
 const LOCK={range:24,lose:32,arc:1.15,next:14};
 const MAGNET=1.3;   // 自動貼近上限（公尺）
 const PERFECT={st:22,counter:3,mul:1.5,slow:.16,mp:6};
@@ -185,31 +185,130 @@ function makeTel(kind,len,wid){let g;if(kind==='rect'){g=new THREE.PlaneGeometry
   for(let k=0;k<seg;k++){const a=k,b=k+1,c=seg+1+k,d=c+1;I.push(a,c,b,b,c,d)}g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I)}
  const m=new THREE.Mesh(g,telMat());m.renderOrder=3;m.visible=false;scene.add(m);return m}
 // ---------- 傷害數字、血條 ----------
-const dmgLayer=document.createElement('div');dmgLayer.id='dmgL';document.body.appendChild(dmgLayer);const DN=[];
-function dmgNum(pos,txt,cls){const e=document.createElement('div');e.className='dn '+(cls||'');e.textContent=txt;dmgLayer.appendChild(e);DN.push({e,p:pos.clone(),self:Math.hypot(pos.x-hero.position.x,pos.z-hero.position.z)<.18,t:0,L:cls==='big'?.95:.75,dx:(Math.random()-.5)*30})}
-const _v=new THREE.Vector3();
-function stepNums(dt){for(let i=DN.length-1;i>=0;i--){const d=DN[i];d.t+=dt;if(d.t>d.L){d.e.remove();DN.splice(i,1);continue}const u=d.t/d.L;_v.copy(d.p).project(camera);let x=(_v.x*.5+.5)*innerWidth,y=(-_v.y*.5+.5)*innerHeight,ok=_v.z<1;
-  // 第一人稱受擊點常在相機後，改在視野內顯示近身戰鬥數字。
+// T68：數字節點與世界座標重用，先畫較早出現的字。新命中往兩側排，鏡頭移動時再避讓。
+const dmgLayer=document.createElement('div');dmgLayer.id='dmgL';document.body.appendChild(dmgLayer);
+const hitStyle=document.createElement('style');
+hitStyle.textContent=`
+#dmgL .dn{font-weight:900;font-variant-numeric:tabular-nums;paint-order:stroke fill;-webkit-text-stroke:4px #1a0d10;text-shadow:0 3px 2px #150810,0 4px 7px #100815da}
+#dmgL .dn.num{font-family:Arial,sans-serif;font-size:32px;color:#fffdf3}
+#dmgL .dn.num.hv{font-size:39px;color:#ffaf51}
+#dmgL .dn.num.big{font-size:46px;color:#ffed54;-webkit-text-stroke-width:6px}
+#dmgL .dn.num.hurt{font-size:37px;color:#ff6059;-webkit-text-stroke-color:#300815}
+#dmgL .dn.num.blk{font-size:28px;color:#bdeaff}
+#dmgL .dn.peer{filter:opacity(.85)}
+#dmgL .danger{position:absolute;left:0;top:0;width:26px;height:26px;box-sizing:border-box;border-radius:5px;background:#bd1c14;border:2px solid #ffe19b;box-shadow:0 0 0 2px #300d0b,2px 2px 6px #210606a8}
+#dmgL .danger b{display:block;text-align:center;transform:rotate(-45deg);font:900 23px/22px Arial,sans-serif;color:#fff8da;text-shadow:0 1px 2px #42140a}
+`;
+document.head.appendChild(hitStyle);
+const DN=[],numV=new THREE.Vector3();
+for(let i=0;i<48;i++){
+ const e=document.createElement('div');e.hidden=true;dmgLayer.appendChild(e);
+ DN.push({e,p:new THREE.Vector3(),t:0,L:0,x:0,y:0,w:0,h:0,dx:0,draw:false,peer:false})
+}
+// 只在新手引導框顯示或尺寸改變時讀取版面，避免每格強迫瀏覽器重新排版。
+let numFirst=0,numLive=0,guideEl=null,guideRect=null,alertCount=0;
+const alertX=new Float32Array(48),alertY=new Float32Array(48);
+function measureGuide(){guideRect=guideEl&&!guideEl.hidden?guideEl.getBoundingClientRect():null}
+const guideWatch=typeof ResizeObserver==='function'?new ResizeObserver(measureGuide):null;
+addEventListener('resize',measureGuide);
+function safeTop(x,w){
+ return guideRect&&guideRect.height&&x+w>guideRect.left&&x-w<guideRect.right?guideRect.bottom+6:4
+}
+function dmgNum(pos,txt,cls,peer=false){
+ const numeric=!cls||cls==='hv'||cls==='big'||cls==='hurt'||cls==='arm'||cls==='blk';
+ let lane=0;
+ for(let j=0;j<numLive;j++){
+  const prev=DN[(numFirst+j)%DN.length];
+  if(prev.t<prev.L&&prev.p.distanceToSquared(pos)<5)lane++
+ }
+ if(numLive===DN.length){numFirst=(numFirst+1)%DN.length;numLive--}
+ const d=DN[(numFirst+numLive++)%DN.length];
+ d.e.className='dn '+(numeric?'num ':'')+(cls||'')+(peer?' peer':'');d.e.textContent=txt;
+ d.p.copy(pos);d.t=0;d.L=numeric?(cls==='big'?1.18:1.02):.8;d.peer=peer;d.self=!peer&&Math.hypot(pos.x-hero.position.x,pos.z-hero.position.z)<.18;
+ d.h=numeric?(cls==='big'?46:cls==='hv'||cls==='hurt'?39:32):24;
+ d.w=d.h*(numeric?.6:1)*txt.length+8;
+ d.dx=lane?(lane%2?-1:1)*(48+14*(lane%4)):0
+}
+function stepNums(dt){
+ if(!guideEl&&window.__tut){
+  guideEl=document.querySelector('.rc-tut');
+  if(guideEl){measureGuide();guideWatch?.observe(guideEl)}
+ }
+ alertCount=0;
+ if(!OLD_FX)stepAlerts();
+ for(let i=0;i<numLive;i++){
+  const d=DN[(numFirst+i)%DN.length],e=d.e;
+  d.draw=false;d.t+=dt;
+  if(d.t>=d.L){if(!e.hidden)e.hidden=true;continue}
+  numV.copy(d.p).project(camera);
+  // 第一人稱的自身受擊點可能在鏡頭後，近身數字移入視野後仍走共用避讓與排版。
+  const outside=!Number.isFinite(numV.x+numV.y+numV.z)||Math.abs(numV.z)>1||Math.abs(numV.x)>1.1||Math.abs(numV.y)>1.1;
   if(first&&(d.self||d.p.distanceToSquared(camera.position)<16)){
-   if(d.self||!ok||!Number.isFinite(x+y)){x=innerWidth*.58;y=innerHeight*.51;ok=true}
-   x=CL(x,64,innerWidth-64);y=CL(y,innerHeight*.32,innerHeight*.68)+(i%3-1)*40
+   if(d.self||outside)numV.set(.16,-.02,0);
+   else numV.y=CL(numV.y,-.36,.36)
+  }else if(outside){e.hidden=true;continue}
+  const u=d.t/d.L,scale=(d.peer?.88:1)*(u<.07?.76+u*8:u<.20?1.32-(u-.07)*2.46:1);
+  const hw=d.w*.62,hh=d.h*.61+4;
+  const anchor=(numV.x*.5+.5)*innerWidth,dir=d.dx<0?-1:1;
+  let x=CL(anchor+d.dx,hw,innerWidth-hw);
+  let y=Math.max(safeTop(x,hw)+hh,(.5-numV.y*.5)*innerHeight-18-83*u*(2-u));
+  // 同一波連擊優先往兩側排，靠近畫面邊緣再換列。保留已讓出的空間，不在舊字淡出時跳回。
+  for(let pass=0;pass<6;pass++){
+   let next=x;
+   for(let j=0;j<alertCount;j++){
+    if(Math.abs(x-alertX[j])<hw+25&&Math.abs(y-alertY[j])<hh+25)next=alertX[j]+dir*(hw+26)
+   }
+   for(let j=0;j<i;j++){
+    const a=DN[(numFirst+j)%DN.length];
+    if(!a.draw||Math.abs(y-a.y)>hh+a.h*.61+4)continue;
+    const gap=hw+a.w*.62;
+    if(Math.abs(x-a.x)<gap)next=a.x+dir*(gap+1)
+   }
+   if(next===x)break;
+   if(next<hw||next>innerWidth-hw||Math.abs(next-anchor)>245){y+=2*hh;x=CL(anchor,hw,innerWidth-hw)}
+   else x=next
   }
-  d.e.style.display=ok?'':'none';d.e.style.transform=`translate(${x+d.dx*u}px,${y-60*Math.sqrt(u)}px) translate(-50%,-50%) scale(${u<.12?1.6-5*u:1})`;d.e.style.opacity=u>.6?(1-u)/.4:1}}
+  if(Math.abs(x-anchor)>Math.abs(d.dx))d.dx=x-anchor;
+  d.draw=true;d.x=x;d.y=y;
+  if(e.hidden)e.hidden=false;
+  e.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-50%) scale(${scale})`;
+  e.style.opacity=u>.68?(1-u)/.32:1
+ }
+ while(numLive&&DN[numFirst].t>=DN[numFirst].L){numFirst=(numFirst+1)%DN.length;numLive--}
+}
+// 線型衝撞從出手起即可能接觸。定點命中的旋身、爪擊、落地則接續計入 M.at。
+function stepAlerts(){
+ for(let i=0;i<MOBS.length;i++){
+  const m=MOBS[i],c=m.cb;
+  if(!c||!c.alert)continue;
+  const e=c.alert,wind=c.st==='wind',T=(wind||c.st==='strike')&&c.tel[c.mv];
+  if(!T||!T.visible||m.hide){if(!e.hidden)e.hidden=true;continue}
+  const left=(wind?c.wind:0)+(c.moves[c.mv].at||0)-c.t;
+  const flash=left>0&&left<.15?Math.sin(Math.PI*left/.15):0;
+  T.material.uniforms.pulse.value=flash;
+  if(!wind||!m.g.visible||Math.hypot(m.X-P.X,m.Y-P.Y)>32){if(!e.hidden)e.hidden=true;continue}
+  numV.set(m.X-600,m.y+2.25,550-m.Y).project(camera);
+  if(Math.abs(numV.z)>1||Math.abs(numV.x)>1||Math.abs(numV.y)>1){e.hidden=true;continue}
+  if(e.hidden)e.hidden=false;
+  const x=(numV.x*.5+.5)*innerWidth,y=Math.max(safeTop(x,23)+21,(.5-numV.y*.5)*innerHeight);
+  if(alertCount<alertX.length){alertX[alertCount]=x;alertY[alertCount++]=y}
+  e.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-50%) rotate(45deg) scale(${1+.24*flash})`
+ }
+}
 // ---------- 地面範圍提示：line 長方形、cone 扇形、leap 落點圓 ----------
 // T41：只讀攻擊資料。方格貼合腳下行走面，著色器用公尺裁出判定邊界。
 // 直線兩側的斜紋是膠囊碰撞時才會觸發的外緣；白線跑滿表示前搖結束。
-const warnedMoves=new Set(['wolf_bite','boar_charge','tiger_lunge','tiger_pounce','tiger_swipe']);
 function warningMesh(C,M){
- const line=M.shape==='line',cone=M.shape==='cone',r=M.r+(cone?C.body*.5:0)+.35;
+ const line=M.shape==='line',cone=M.shape==='cone',r=(M.r||0)+(cone||M.shape==='circle'?C.body*.5:0)+.35;
  const width=line?M.w+0.7+2*C.body:2*r,depth=line?M.dash+C.body+.9:2*r;
  const g=new THREE.PlaneGeometry(width,depth,line?6:12,line?24:12);
  g.rotateX(-Math.PI/2);
  if(line)g.translate(0,0,depth/2-.4*C.body);
  const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
-  uniforms:{uF:{value:0},uA:{value:0},shape:{value:line?0:cone?1:2},radius:{value:line?M.w*.5+.35:r},
+  uniforms:{uF:{value:0},uA:{value:0},pulse:{value:0},shape:{value:line?0:cone?1:2},radius:{value:line?M.w*.5+.35:r},
     arc:{value:cone?M.arc+.12:0},endZ:{value:depth},startZ:{value:line?-.4*C.body:0},extra:{value:0}},
   vertexShader:`varying vec2 v;void main(){v=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec2 v;uniform float uF,uA,shape,radius,arc,startZ,endZ,extra;
+  fragmentShader:`varying vec2 v;uniform float uF,uA,pulse,shape,radius,arc,startZ,endZ,extra;
    void main(){
     float d=length(v),edge=radius-d,t=d/radius,hatch=0.,mark=0.;
     if(shape<.5){
@@ -223,14 +322,19 @@ function warningMesh(C,M){
      edge=min(edge,max(.9-d,(arc-a)*d));
     }
     if(edge<0.)discard;
-    float rim=1.-smoothstep(.025,.11,edge);
-    float front=1.-smoothstep(.006,.028,abs(t-uF));
-    float hot=max(uA,smoothstep(.7,1.,uF));
-    vec3 col=mix(vec3(1.,.17,.045),vec3(1.,.57,.08),hot);
-    col=mix(col,vec3(1.,.94,.68),max(front,rim*(.56+.44*hot)));
-    float opacity=.20+.23*step(t,uF)+.11*hot+.53*rim+.45*front+.16*mark;
-    if(hatch>.5)opacity*=.16+.46*step(.5,fract((v.x+v.y)*3.));
-    gl_FragColor=vec4(col,min(1.,opacity));
+    // 深色邊線壓住亮地面，米白內緣在暗草地上仍能辨識。保留衝撞兩側的斜紋緩衝區。
+    float ink=1.-smoothstep(.045,.075,edge);
+    float rim=1.-smoothstep(.13,.18,edge);
+    float front=1.-smoothstep(.007,.026,abs(t-uF));
+    float fill=1.-smoothstep(uF-.015,uF+.015,t);
+    vec3 col=mix(vec3(.77,.025,.055),vec3(1.,.30,.025),uF);
+    col=mix(col,vec3(1.,.79,.33),.42*mark+.5*pulse);
+    col=mix(col,vec3(1.,.96,.73),max(front,rim));
+    col=mix(col,vec3(.27,.035,.045),ink);
+    float opacity=.32+.22*uF+.20*fill+.21*pulse+.09*mark;
+    opacity=mix(opacity,1.,max(front,rim));
+    if(hatch>.5)opacity*=.12+.62*step(.5,fract((v.x+v.y)*2.4));
+    gl_FragColor=vec4(col,min(1.,opacity)*(1.-.28*uA*(1.-pulse)));
    }`});
  const mesh=new THREE.Mesh(g,mat);
  mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=3;
@@ -239,7 +343,7 @@ function warningMesh(C,M){
 }
 function fitWarning(m,T,M){
  const c=m.cb,w=T.userData.warn,U=T.material.uniforms,leap=M.shape==='leap';
- const X=leap?c.lx:m.X,Y=leap?c.ly:m.Y,a=leap?0:m.head;
+ const X=leap?c.lx:m.X,Y=leap?c.ly:m.Y,a=leap?0:m.head+(M.dir||0);
  const s=Math.sin(a),co=Math.cos(a),h=leap?gridH(X,Y):m.y;
  if(M.shape==='line'){
   // 以現有掃掠預測可通過的距離；最後一格再核對，絕不回寫攻擊位置。
@@ -323,18 +427,30 @@ function updLock(){const v=CB.lock;if(!v)return;if(lockOk(v)&&Math.hypot(v.X-P.X
 const lockRing=new THREE.Mesh(new THREE.RingGeometry(.9,1.05,40,1,0,Math.PI*1.6),new THREE.MeshBasicMaterial({color:0xff7a50,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}));lockRing.rotation.x=-Math.PI/2;lockRing.renderOrder=4;lockRing.visible=false;scene.add(lockRing);
 function stepLockFx(dt){const v=CB.lock;lockRing.visible=!!v;if(!v)return;lockRing.position.set(v.g.position.x,gridH(v.X,v.Y)+.08,v.g.position.z);lockRing.rotation.z+=dt*2.2;lockRing.scale.setScalar(bodyR(v)*1.25+.1*Math.sin(performance.now()/160))}
 // 鎖定中移動：面向目標，依方向用前進／後退／左右側跑整身片段
-let LMV=null;function lockMove(){const md=moveDir();let n='Sword_Idle',ts=1;if(md!==null){const rel=ang(md-P.head),ar=Math.abs(rel);n=ar<.8?'Running_A':ar>2.35?'Walking_Backwards':rel<0?'Running_Strafe_Left':'Running_Strafe_Right';ts=n==='Running_A'?.85:n==='Walking_Backwards'?1.3:.9}
- if(LMV!==n||heroCur!==n){hPlay(n,.15,ts,true);LMV=n}else if(heroActs[n])heroActs[n].timeScale=ts}
+function lockMove(v){
+ const md=moveDir();
+ if(v<=.1||md===null){heroPlay('Sword_Idle');return}
+ const rel=ang(md-P.head),ar=Math.abs(rel);
+ if(ar<.8)heroPlay(heroActs.MH_WALK?'MH_WALK':'Running_A',heroActs.MH_WALK?v/WALK_RATE:.85);
+ else if(ar>2.35)heroPlay('Walking_Backwards',v/BACK_RATE);
+ else heroPlay(rel<0?'Running_Strafe_Left':'Running_Strafe_Right',v/SIDE_RATE)
+}
 // ---------- 主角動作（招式時間對齊：片段裡劍經過正前方的那一格＝招式的 hit） ----------
 // ---------- 戰鬥中邊擋邊走、邊蓄邊走：上半身用格擋／蓄力姿勢，下半身用走路方向的片段（原本是整個人滑著走） ----------
 const LOWER=/(Hips|UpLeg|Leg|Foot|ToeBase)\./;let SPL=null,SPLM=null;/* 12-13 換主角模型（創角角色）後要重建：記住是哪個 mixer 建的 */
 function splitInit(){if((SPL&&SPLM===heroMix&&SPL.hc===M1H.heavy.clip)||!heroMix||!heroActs.Sword_Block)return;   /* 12-14 蓄力上半身用重劈的同一個片段（Meshy 或舊），換片段就重建（Codex PR#12） */const mk=(src,name,low)=>{const a=heroActs[src];if(!a)return null;const c=a.getClip();const tr=c.tracks.filter(t=>LOWER.test(t.name)===low);return heroMix.clipAction(new THREE.AnimationClip(name,c.duration,tr))};
- SPLM=heroMix;SPL={U_Block:mk('Sword_Block','U_Block',false),U_Chop:mk(M1H.heavy.clip,'U_Chop',false),hc:M1H.heavy.clip,L_Stand:mk('Sword_Block','L_Stand',true),L_f:mk(heroActs.MH_RUN?'MH_RUN':'Running_A','L_f',true),mr:!!heroActs.MH_RUN,L_b:mk('Walking_Backwards','L_b',true),L_l:mk('Running_Strafe_Left','L_l',true),L_r:mk('Running_Strafe_Right','L_r',true),cur:null,leg:null}}
+ SPLM=heroMix;SPL={U_Block:mk('Sword_Block','U_Block',false),U_Chop:mk(M1H.heavy.clip,'U_Chop',false),hc:M1H.heavy.clip,L_Stand:mk('Sword_Block','L_Stand',true),L_f:mk(heroActs.MH_WALK?'MH_WALK':'Running_A','L_f',true),L_b:mk('Walking_Backwards','L_b',true),L_l:mk('Running_Strafe_Left','L_l',true),L_r:mk('Running_Strafe_Right','L_r',true),cur:null,leg:null}}
 function splitOff(fd=.1){if(!SPL||!SPL.cur)return;for(const k in SPL){const a=SPL[k];if(a&&a.isScheduled&&a.isScheduled())a.fadeOut(fd)}SPL.cur=null;SPL.leg=null}   /* 12-14 Codex 任務 7 重現：蓄力時上半身用 timeScale 0 定格，isRunning() 會是 false，原本不會被淡出，放開後上半身一直殘留蓄力姿勢；改用 isScheduled() */
 function splitPose(upper,time,fd=.1){splitInit();if(!SPL)return;if(SPL.cur!==upper){const prev=heroActs[heroCur];if(prev)prev.fadeOut(fd);if(SPL.cur&&SPL[SPL.cur])SPL[SPL.cur].fadeOut(fd);const a=SPL[upper];a.reset();a.setLoop(THREE.LoopRepeat);a.fadeIn(fd).play();SPL.cur=upper;heroCur='__split'}
  const a=SPL[upper];if(time!==undefined){a.timeScale=0;a.time=time}else a.timeScale=1;
- const md=moveDir();let leg='L_Stand',ts=1;if(md!==null){const rel=ang(md-P.head),ar=Math.abs(rel);leg=ar<.8?'L_f':ar>2.35?'L_b':rel<0?'L_l':'L_r';ts=leg==='L_b'?.9:leg==='L_f'&&SPL.mr?.71:.42}   /* 12-14 格擋／蓄力時往前走的下半身改用 Meshy 跑步：移動約 2.9 m/s ÷ 片段無滑速度 4.08 ≈ 0.71 倍 */
+ const md=moveDir();let leg='L_Stand',ts=1;if(md!==null){const rel=ang(md-P.head),ar=Math.abs(rel);leg=ar<.8?'L_f':ar>2.35?'L_b':rel<0?'L_l':'L_r';ts=leg==='L_f'&&!heroActs.MH_WALK?.42:1}
  if(SPL.leg!==leg){if(SPL.leg&&SPL[SPL.leg])SPL[SPL.leg].fadeOut(.15);const l=SPL[leg];l.reset();l.setLoop(THREE.LoopRepeat);l.fadeIn(.15).play();SPL.leg=leg}SPL[leg].timeScale=ts}
+// 分層動作在位移解算後才知道實際步速；遇牆停腳，保持上身格擋或蓄力。
+function splitSpeed(v){
+ if(!SPL||!SPL.cur||!SPL.leg||SPL.leg==='L_Stand')return;
+ const leg=SPL.leg;if(leg==='L_f'&&!heroActs.MH_WALK)return;
+ SPL[leg].timeScale=v/(leg==='L_f'?WALK_RATE:leg==='L_b'?BACK_RATE:SIDE_RATE)
+}
 function hPlay(n,fd=.08,ts=1,loop=false){if(!heroMix||!heroActs[n])return null;splitOff(fd);const a=heroActs[n];const prev=heroActs[heroCur];if(prev&&prev!==a)prev.fadeOut(fd);
  a.reset();a.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce);a.clampWhenFinished=!loop;a.timeScale=ts;a.fadeIn(fd).play();heroCur=n;return a}
 const heroPlayCB=(n,fd,ts,once)=>hPlay(n,fd,ts,!once);
@@ -435,8 +551,7 @@ function cbMove(dt){if(!heroMix)return null;
   if(CB.blkT<=0)splitPose('U_Block',undefined,.08);
   const tg=nearest(8);if(tg)P.head+=ang(Math.atan2(tg.X-P.X,tg.Y-P.Y)-P.head)*Math.min(1,dt*10);return{lock:false,anim:true,mul:GUARD.move,face:true}}
  else if(CB.guard){CB.guard=false;afterAction()}
- if(lockOk(CB.lock)&&!sprinting()&&canAct()){P.head+=ang(Math.atan2(CB.lock.X-P.X,CB.lock.Y-P.Y)-P.head)*Math.min(1,dt*12);lockMove();return{lock:false,anim:true,face:true}}
- if(LMV){LMV=null;afterAction()}
+ if(lockOk(CB.lock)&&!sprinting()&&canAct()){P.head+=ang(Math.atan2(CB.lock.X-P.X,CB.lock.Y-P.Y)-P.head)*Math.min(1,dt*12);return{lock:false,anim:true,face:true,locked:true}}
  return null}
 function stepAtk(dt){const a=CB.atk,A=a.A;const tp=a.t;a.t+=dt*(D.atkSpeed||1);   /* 敏捷的攻擊速度（遊戲 D.atkSpeed，同 game.js 以 atkSpeed 縮短出招） */const t=a.t;
  if(a.lunge>0&&tp<a.hit){const e=u=>1-(1-u)*(1-u),u0=Math.max(0,(tp)/a.hit),u1=Math.min(1,t/a.hit),s=(e(u1)-e(u0))*a.lunge;tryMoveSwept(P.X+a.lx*s,P.Y+a.ly*s)}
@@ -450,7 +565,15 @@ function stepAtk(dt){const a=CB.atk,A=a.A;const tp=a.t;a.t+=dt*(D.atkSpeed||1); 
  if(!a.done&&t>=a.hit){a.done=true;meleeHit(a)}
  if(t>=a.dur||(A.chain&&a.done&&CB.queued==='L'&&t>=A.chain))endAttack();   /* 12-14 共同決議 5：輕攻擊在 chain 秒就能接下一刀 */
  return{lock:true,anim:true}}
-function stepDodge(dt){const d=CB.dodge,G=d.G,e=u=>1-Math.pow(1-u,2.2);if(d.t<G.dur*.7&&Math.random()<.35)dust(E(P.X,P.Y,gridH(P.X,P.Y)+.12),1,.25,.9,.45,0xb0a080,1,.4);const u0=Math.min(1,d.t/G.dur);d.t+=dt;const u1=Math.min(1,d.t/G.dur);const s=(e(u1)-e(u0))*G.dist;
+// T67：按 MH_ROLL 蹬地、騰空翻身、落腳分配行程。三次插值在接點維持相同速度。
+function rollSegment(t,a,b,va,vb){return a+(b-a)*t*t*(3-2*t)+t*(1-t)*((1-t)*va-t*vb)}
+function rollTravel(u){
+ if(u<.275)return rollSegment(u/.275,0,.145,.72*.275,.47*.275);
+ if(u<.85)return rollSegment((u-.275)/.575,.145,.84,.47*.575,1.24*.575);
+ if(u<.95)return rollSegment((u-.85)/.1,.84,.964,1.24*.1,1.2*.1);
+ return rollSegment((u-.95)/.05,.964,1,1.2*.05,0)
+}
+function stepDodge(dt){const d=CB.dodge,G=d.G,e=d.kind==='roll'&&heroActs.MH_ROLL?rollTravel:u=>1-Math.pow(1-u,2.2);if(d.t<G.dur*.7&&Math.random()<.35)dust(E(P.X,P.Y,gridH(P.X,P.Y)+.12),1,.25,.9,.45,0xb0a080,1,.4);const u0=Math.min(1,d.t/G.dur);d.t+=dt;const u1=Math.min(1,d.t/G.dur);const s=(e(u1)-e(u0))*G.dist;
  tryMoveSwept(P.X+Math.sin(d.dir)*s,P.Y+Math.cos(d.dir)*s);
  if(d.t>=G.dur){CB.dodge=null;CB.dashWin=G.win;CB.dashKind=d.kind;const q=CB.queued;CB.queued=null;if(q==='L')tryAttack();else if(q==='H')tryHeavy();if(!CB.atk&&!CB.charge)afterAction()}
  return{lock:true,anim:true}}
@@ -481,7 +604,7 @@ function hitMob(m,a,dx,dy){const A=a.A,c=m.cb;if(Math.random()<(D.miss||0)){dmgN
  flash(hp,[.45,.75,1.0,1.35][grade],[0xd8e8ff,0xfff6e8,0xffe0a0,0xffd070][grade],[.08,.1,.13,.16][grade]);if(grade>=2)ringFx(hp,grade);}
  sfx(grade===0?'armor':grade>=2?'hitH':'hit',grade===3?1.2:1);
  dmgNum(hp.clone().add(new THREE.Vector3(0,.5,0)),String(dmg),crit?'big':grade>=2?'hv':res==='armor'?'arm':'');
- if(m.net?.hit(dmg,grade,res==='armor'?0:res==='brk'?-(A.stag?A.stag/10:.4):A.stag?A.stag/10:big?.4:.18,(A.push||0)*.6,ux,uy))return;
+ if(m.net?.hit(dmg,grade,res==='armor'?0:res==='brk'?-(A.stag?A.stag/10:.4):A.stag?A.stag/10:big?.4:.18,(A.push||0)*.6,ux,uy,crit))return;
  if(res==='kill'){mobDie(m,Math.atan2(dx,dy));return}
  if(res==='brk'){mobStagger(m,A.stag?A.stag/10:.4);dmgNum(hp.clone().add(new THREE.Vector3(0,1,0)),'打斷','stag');return}
  if(res==='armor')return;
@@ -530,7 +653,11 @@ let PACK=null,PACK_T=0;
 function mobInit(m){const C=MOBCB[m.sp];if(!C||m.cb)return;m.cb={...C,st:'roam',t:0,hp:C.hp,max:C.hp,flash:0,ftone:0,vx:0,vy:0,cd:.5+Math.random()*.5,mcd:{},orbit:Math.random()<.5?1:-1,immune:0,rcV:0,rcP:0,rcX:0,rcY:0};
  const mats=new Set();m.g.traverse(o=>{if(o.isMesh){o.material=Array.isArray(o.material)?o.material.map(x=>x.clone()):o.material.clone();(Array.isArray(o.material)?o.material:[o.material]).forEach(x=>mats.add(x))}});
  m.cb.mats=[...mats].filter(x=>x.emissive);m.cb.em0=m.cb.mats.map(x=>x.emissive.clone());
- m.cb.tel={};for(const k in C.moves){const M=C.moves[k];m.cb.tel[k]=!OLD_FX&&warnedMoves.has(k)?warningMesh(C,M):M.shape==='line'?makeTel2('line',M.dash+C.body,M.w):M.shape==='leap'||M.shape==='circle'?makeTel2('leap',M.r+(M.shape==='circle'?C.body*.5:0)):makeTel('arc',M.r+C.body*.5,M.arc*2*180/Math.PI)}}
+ if(!OLD_FX){
+  const e=document.createElement('div');e.className='danger';e.innerHTML='<b>!</b>';e.hidden=true;
+  dmgLayer.appendChild(e);m.cb.alert=e
+ }
+ m.cb.tel={};for(const k in C.moves){const M=C.moves[k];m.cb.tel[k]=!OLD_FX?warningMesh(C,M):M.shape==='line'?makeTel2('line',M.dash+C.body,M.w):M.shape==='leap'||M.shape==='circle'?makeTel2('leap',M.r+(M.shape==='circle'?C.body*.5:0)):makeTel('arc',M.r+C.body*.5,M.arc*2*180/Math.PI)}}
 // off：片段開頭的準備時間（動作實驗室烤的招式片段，預備是從 0.1–0.2 秒才開始），從那裡開始播才會跟招式時間對上
 function mobAnim(m,name,fd=.12,once=false,ts=1,off=0){const a=m.acts[name];if(!a){m.cb.anim=name;m.la={n:name,once,ts,off};return}   /* 12-15 舊播放器沒有這段（夜鉤猞只有 Meshy 片段）：仍記下 m.la，近景播放器照名字播 */for(const k in m.acts)if(m.acts[k]!==a&&m.acts[k].isRunning())m.acts[k].fadeOut(fd);a.reset();a.time=off;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.timeScale=ts;a.fadeIn(fd).play();m.cb.anim=name;m.la={n:name,once,ts,off}}   /* 12-14 m.la：給灰狼新播放器知道現在該播哪個單次動作 */
 function hideTel(m){for(const k in m.cb.tel)m.cb.tel[k].visible=false}
@@ -723,7 +850,7 @@ function sharedAdopt(m){
  }
 }
 window.__mobWorld={MOBS,get P(){return P},CB,get SK(){return SK},get skillFX(){return skillFX},
- ang,CL,gridH,E,bodyR,hitPoint,burst,dmgNum,DN,_hp,capMeasure,placeTel,sharedStrike,locoAnim,hideTel,
+ ang,CL,gridH,E,bodyR,hitPoint,burst,dmgNum,_hp,capMeasure,placeTel,sharedStrike,locoAnim,hideTel,
  freePack,mobDie,mobAnim,sfx,ringFx,pillar,crack,spear,cresc,adopt:sharedAdopt,stagger:mobStagger,reward:growKill,
  taunt(x,y){for(const m of MOBS)if(m.net&&m.cb.st!=='dead'&&Math.hypot(m.X-x,m.Y-y)<SK.wall.r)m.cb.agg=true}}
 function cbHeroFx(dt){// 主角閃紅（被打）、蓄滿／反擊窗口發金光、劍上的蓄力光
@@ -1003,7 +1130,7 @@ function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter|
  if(o.magic)o.magic.impact(o.kind,hp,grade,res==='armor');else if(o.fx)o.fx.hit(m,hp,grade,res==='armor');else{burst(hp,[6,12,20,28][grade],[0xb8c8d8,0xfff0d0,0xffd27a,0xffc14a][grade],[4,6,8,10][grade],[.2,.26,.32,.38][grade]);flash(hp,[.45,.75,1.0,1.3][grade],[0xd8e8ff,0xfff6e8,0xffe0a0,0xffd070][grade],[.08,.1,.13,.16][grade]);}
  sfx(grade===0?'armor':grade>=2?'hitH':'hit');dmgNum(hp.clone().add(new THREE.Vector3(0,.5,0)),String(d),crit?'big':grade>=2?'hv':res==='armor'?'arm':'');
  if(counter&&res!=='armor')CB.counter=0;   // 反擊／影步的必定暴擊只算下一擊
- if(m.net?.hit(d,grade,res==='armor'?0:res==='brk'?-(o.kick?.5:.6):o.strong||o.kick?.4:.18,res==='armor'?0:o.kick?5.5:o.up?3:0,dx/l,dy/l))return;
+ if(m.net?.hit(d,grade,res==='armor'?0:res==='brk'?-(o.kick?.5:.6):o.strong||o.kick?.4:.18,res==='armor'?0:o.kick?5.5:o.up?3:0,dx/l,dy/l,crit))return;
  if(res==='kill'){mobDie(m,Math.atan2(dx,dy));return}if(res==='brk'){mobStagger(m,o.kick?.5:.6);dmgNum(hp.clone().add(new THREE.Vector3(0,1,0)),'打斷','stag');return}if(res==='armor')return;
  if(c.immune<=0)mobStagger(m,o.strong||o.kick?.4:.18)}
 // 技能列（畫面下方）
@@ -1096,21 +1223,81 @@ function skPageSet(p){CB.skPage=p;const list=p?SK_B:SK_KEYS;skBar.innerHTML=list
  skBar.querySelector('.pg').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();skPageSet(1-CB.skPage)})}
 skPageSet(0);
 // ---------- 畫面上的條：生命／體力／魔力、目標生命 ----------
-const hud=document.createElement('div');hud.id='cbHud';hud.innerHTML='<div class="hpb hp"><i></i><b></b></div><div class="hpb st"><i></i></div><div class="hpb mp"><i></i></div><div class="hpb xp" title="經驗"><i id="xpI"></i><b id="xpT"></b></div><div class="cbtip"></div>';document.body.appendChild(hud);
-// 12-15 角色面板（Alt+S 或點經驗條）：等級、經驗、能力值與點數分配（照遊戲 STATS／derive；每次 +1、Shift +5）
-const chP=document.createElement('div');chP.id='chPanel';chP.hidden=true;document.body.appendChild(chP);
-function chRender(){const g=window.__grow.get(),S=window.__grow.stats();if(!S){chP.innerHTML='<b>角色</b><p>能力資料載入中…</p>';return}const d=g.derived||{};
- chP.innerHTML=`<div class="ct"><b>${(localStorage.getItem('rc_name')||'旅人').replace(/[<>&]/g,'')}</b><span>Lv.${g.lv}</span><button data-x>✕</button></div><div class="cx">經驗 ${g.exp} / ${g.need}</div>`+
-  `<div class="cp">能力點數 <b>${g.pts}</b></div>`+Object.keys(S).map(k=>`<div class="cr"><span title="${S[k].eff}">${S[k].name}</span><b>${g.st[k]}</b><button data-k="${k}" ${g.pts?'':'disabled'}>＋</button><small>${S[k].eff}</small></div>`).join('')+
-  `<div class="cd">生命 ${d.maxHp||'—'}　體力 ${d.maxSt||'—'}　魔力 ${d.maxMp||'—'}<br>近戰傷害 ×${(d.dmgMul||1).toFixed(2)}　暴擊 ${Math.round((d.crit||0)*100)}%　受傷 ×${(d.defMul||1).toFixed(2)}</div>`}
-chP.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-x')){chP.hidden=true;return}const k=b.dataset.k;if(k&&window.__grow.alloc(k,e.shiftKey?Math.min(5,window.__grow.get().pts):1))chRender()});
-window.__ui=Object.assign(window.__ui||{},{char(){chP.hidden=!chP.hidden;if(!chP.hidden)chRender()}});
-hud.querySelector('.xp').addEventListener('pointerdown',e=>{e.stopPropagation();window.__ui.char()});
+// 12-15 晚 製作人：下方三條太細太小看不清楚 → 每條都標名稱與數字（粗細、寬度在 theme_parchment.css）
+const hud=document.createElement('div');hud.id='cbHud';hud.innerHTML='<div class="hpb hp"><i></i><em>生命</em><b></b></div><div class="hpb st"><i></i><em>體力</em><b></b></div><div class="hpb mp"><i></i><em>魔力</em><b></b></div><div class="hpb xp" title="經驗（點一下開能力值）"><i id="xpI"></i><b id="xpT"></b></div><div class="cbtip"></div>';document.body.appendChild(hud);
+// 12-15 能力值面板（C、rc:open-char 事件或點經驗條）：版面照本體萬獸原野的角色視窗（可分配點數、六項能力列、重設／確認配點、戰鬥數值兩欄），外框用羊皮紙主題。
+// 製作人 22:04：先分配、再確認。＋／－只改暫存 chPend（－只能退回這次暫存的點數），能力與戰鬥數值即時預覽「原值 → 新值」；按「確認配點」才寫進 GROW 並存檔（growSave('alloc') → rc:grow）。
+// 有暫存沒確認就關閉：先問「要放棄嗎？」。面板開著時同背包一樣暫停遊戲按鍵（RC_MODAL）。
+const chP=document.createElement('div');chP.id='chPanel';chP.hidden=true;chP.setAttribute('role','dialog');document.body.appendChild(chP);
+const chPend={str:0,agi:0,acc:0,int:0,luk:0,end:0};let chAsk=false,chT=-1e9;
+function chSum(){let n=0;for(const k in chPend)n+=chPend[k];return n}
+function chClear(){for(const k in chPend)chPend[k]=0;chAsk=false}
+const chEsc=s=>String(s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'})[c]);
+const chPct=v=>Math.round(v*100)+'%';
+// 戰鬥數值（照本體 ui.js DERIVED）：[名稱, 取值, 顯示, 1＝越大越好／-1＝越小越好]
+const CH_D=[['生命上限',d=>d.maxHp,v=>v,1],['體力上限',d=>d.maxSt,v=>v,1],['魔力上限',d=>d.maxMp,v=>v,1],['魔力回復',d=>d.mpRegen,v=>v.toFixed(1)+' /秒',1],
+ ['法術威力',d=>d.spellMul,chPct,1],['近戰傷害',d=>d.dmgMul,chPct,1],['弓箭與投擲',d=>d.throwMul,chPct,1],['攻擊速度',d=>d.atkSpeed,chPct,1],
+ ['移動速度',d=>d.speedMul,chPct,1],['暴擊率',d=>d.crit,chPct,1],['失手率',d=>d.miss,chPct,-1],['體力消耗',d=>d.stCost,chPct,-1],['受到的傷害',d=>d.defMul,chPct,-1],['掉寶與金幣',d=>d.luck,chPct,1]];
+// 支撐不足的副作用：試玩版沒有接上的（命中不足→射箭與投擲出手變慢，地圖沒有 aimMul）就只寫支撐關係、不標紅
+const CH_NOSIDE={acc:1};
+function chRender(){const g=window.__grow.get(),C=GROW.core,S=C&&C.STATS;
+ if(!S){chP.innerHTML='<div class="ct"><b>能力值</b><button data-x title="關閉（Esc）">✕</button></div><p>能力資料載入中…</p>';return}
+ if(chSum()>g.pts)chClear();   // 點數被讀檔改少時，暫存作廢（不會扣超過）
+ const keys=C.STAT_KEYS||Object.keys(S),st2={};for(const k of keys)st2[k]=GROW.st[k]+chPend[k];
+ const D1=C.derive(GROW.st,GROW.lv),D2=C.derive(st2,GROW.lv),used=chSum(),left=g.pts-used,top=chP.scrollTop;
+ let h=`<div class="ct"><b>${chEsc(localStorage.getItem('rc_name')||'旅人')}</b><span>Lv.${g.lv}</span><small class="cx">${g.lv>=C.LV_CAP?'已達第一層的上限':`經驗 ${g.exp} / ${g.need}`}</small><button data-x title="關閉（Esc）">✕</button></div>`+
+  `<div class="cp"><span>可分配點數</span><b>${left}</b></div><div class="crs">`;
+ for(const k of keys){const s=S[k],sup=S[s.sup].name,v=st2[k],bad=!CH_NOSIDE[k]&&D2.deficit[k]>0,need=Math.ceil(v/2),have=st2[s.sup];
+  const note=CH_NOSIDE[k]?`由「${sup}」支撐。`:k==='luk'?(bad?`${sup}不足（需要 ${need}，目前 ${have}）：超出的幸運不生效，實際只算 ${D2.lukEff}`:`由「${sup}」支撐。${sup}低於${s.name}的一半時，超出的部分不生效。`)
+   :(bad?`${sup}不足（需要 ${need}，目前 ${have}）：${s.side}`:`由「${sup}」支撐。${sup}低於${s.name}的一半時：${s.side}`);
+  h+=`<div class="cr"><span class="nm">${s.name}</span><span class="val">${chPend[k]?`${GROW.st[k]} → <i>${v}</i>`:v}</span><span class="eff">${s.eff}</span>`+
+   `<span class="btns"><button data-k="${k}" data-d="-1" ${chPend[k]?'':'disabled'} aria-label="減少${s.name}" title="退回暫存的${s.name}（Shift＋點：5 點）">－</button><button data-k="${k}" data-d="1" ${left>0?'':'disabled'} aria-label="增加${s.name}" title="增加${s.name}（Shift＋點：5 點）">＋</button></span>`+
+   `<small class="note${bad?' bad':''}">${note}</small></div>`}
+ h+=`</div><div class="ca">${used?`<small>暫存 ${used} 點，按「確認配點」才生效</small>`:''}<button data-r ${used?'':'disabled'}>重設</button><button class="go" data-ok ${used?'':'disabled'}>確認配點</button></div><h3>戰鬥數值</h3><dl class="cd">`;
+ for(const [n,f,fmt,dir] of CH_D){const a=f(D1),b=f(D2),ta=fmt(a),tb=fmt(b);h+=`<div><dt>${n}</dt><dd>${ta===tb?ta:`${ta} → <i class="${(b-a)*dir<0?'dn':'up'}">${tb}</i>`}</dd></div>`}
+ h+='</dl>';
+ if(chAsk)h+='<div class="cask"><div><p>有未確認的加點，要放棄嗎？</p><button data-giveup>放棄</button><button class="go" data-back>返回</button></div></div>';
+ chP.innerHTML=h;chP.scrollTop=top;if(chAsk)chP.querySelector('[data-back]').focus()}
+function chOpen(){if(!chP.hidden)return true;
+ if(window.RC_MODAL){const sh=window.__inv&&window.__inv.SHOP;if(sh&&sh.isOpen())sh.close();if(window.RC_MODAL)return false}   // 背包／裝備開著就換成能力值；任務對話、創角中不開
+ chClear();chP.hidden=false;window.RC_MODAL=window.RC_SAFE=true;if(gameInput)gameInput.reset();chRender();return true}
+// force＝不問直接放棄暫存；later＝用按鍵關的，等這個按鍵事件跑完才放開遊戲輸入。回傳 false＝有暫存，已跳出詢問
+function chClose(force,later){if(chP.hidden)return true;if(!force&&chSum()>0){chAsk=true;chRender();return false}
+ chClear();chP.hidden=true;const off=()=>{
+  if(!chP.hidden)return;
+  window.RC_MODAL=window.RC_SAFE=false;
+  // 鍵盤關窗時 hidden 的觀察器先於計時器執行，解除輸入封鎖後再同步 T66 游標。
+  if(typeof pointer!=='undefined')pointer?.sync()
+ };if(later)setTimeout(off,0);else off();return true}
+// 開／關切換：C、點經驗條、rc:open-char 都走這裡；同一下按鍵可能同時觸發按鍵與事件，150 毫秒內只算一次
+function chToggle(){const t=performance.now();if(t-chT<150)return;chT=t;if(chP.hidden)chOpen();else chClose()}
+// 確認配點：一次檢查總數不超過可用點數，全部寫入後只存一次檔
+function chCommit(){const n=chSum();if(!n||!GROW.core||n>GROW.pts){chClear();chRender();return}
+ for(const k in chPend)if(chPend[k]>0&&k in GROW.st)GROW.st[k]+=chPend[k];GROW.pts-=n;chClear();growApply();growSave('alloc');toast('配點完成');sfx('ding',.6);chRender()}
+chP.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+ if(b.hasAttribute('data-x'))return void chClose();
+ if(b.hasAttribute('data-giveup'))return void chClose(true);
+ if(b.hasAttribute('data-back')){chAsk=false;return chRender()}
+ if(b.hasAttribute('data-r')){chClear();return chRender()}
+ if(b.hasAttribute('data-ok'))return chCommit();
+ const k=b.dataset.k,d=+b.dataset.d;if(!k||!(k in chPend))return;const n=e.shiftKey?5:1;
+ if(d>0)chPend[k]+=Math.max(0,Math.min(n,GROW.pts-chSum()));else chPend[k]-=Math.min(n,chPend[k]);chRender()});
+// Esc、C（角色鍵）、Alt+S 關面板（有暫存先問）；詢問框開著時 Esc＝返回。攔在遊戲選單之前，不讓同一下 Esc 又打開選單
+addEventListener('keydown',e=>{if(chP.hidden||e.repeat)return;const c=e.code;
+ if(c!=='Escape'&&!(gameInput?gameInput.action(e.altKey?'Alt+'+c:c)==='char':e.altKey&&c==='KeyS'))return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(c==='Escape'&&chAsk){chAsk=false;chRender();return}
+ const t=performance.now();if(t-chT<150)return;chT=t;chClose(false,true)},true);
+window.__ui=Object.assign(window.__ui||{},{char:chToggle,charOpen:chOpen,charClose:f=>chClose(!!f),charOn:()=>!chP.hidden});
+addEventListener('rc:open-char',e=>{e.preventDefault();chToggle()});
+hud.querySelector('.xp').addEventListener('pointerdown',e=>{e.stopPropagation();chToggle()});
 addEventListener('rc:level',()=>{if(!chP.hidden)chRender()});
 // 目標血條另外放（放在 #cbHud 裡面會被它的 transform 綁住位置）
 const tgE=document.createElement('div');tgE.id='cbTgt';tgE.innerHTML='<span></span><div class="hpb t"><i></i></div>';document.body.appendChild(tgE);
-const hpI=hud.querySelector('.hp i'),hpB=hud.querySelector('.hp b'),stI=hud.querySelector('.st i'),mpI=hud.querySelector('.mp i'),tgN=tgE.querySelector('span'),tgI=tgE.querySelector('.t i');
-function stepHud(){hpI.style.width=(100*CB.hp/D.maxHp)+'%';hpB.textContent=Math.ceil(CB.hp)+' / '+D.maxHp;stI.style.width=(100*Math.max(0,CB.st)/D.maxSt)+'%';mpI.style.width=(100*CB.mp/D.maxMp)+'%';
+const hpI=hud.querySelector('.hp i'),hpB=hud.querySelector('.hp b'),stI=hud.querySelector('.st i'),mpI=hud.querySelector('.mp i'),stB=hud.querySelector('.st b'),mpB=hud.querySelector('.mp b'),tgN=tgE.querySelector('span'),tgI=tgE.querySelector('.t i');
+// 數字有變才改文字（不每格新建字串寫 DOM）
+const HUDV=[-1,-1,-1,-1,-1,-1];function hudNum(el,i,v,m){if(HUDV[i]===v&&HUDV[i+1]===m)return;HUDV[i]=v;HUDV[i+1]=m;el.textContent=v+' / '+m}
+function stepHud(){hpI.style.width=(100*CB.hp/D.maxHp)+'%';hudNum(hpB,0,Math.ceil(CB.hp),D.maxHp);stI.style.width=(100*Math.max(0,CB.st)/D.maxSt)+'%';hudNum(stB,2,Math.ceil(Math.max(0,CB.st)),D.maxSt);mpI.style.width=(100*CB.mp/D.maxMp)+'%';hudNum(mpB,4,Math.floor(Math.max(0,CB.mp)),D.maxMp);
  const t=CB.target;if(t&&t.cb&&t.cb.st!=='dead'&&Math.hypot(t.X-P.X,t.Y-P.Y)<25){tgE.style.display='block';tgN.textContent=t.cb.name+' Lv.'+t.cb.lv;tgI.style.width=(100*Math.max(0,t.cb.hp)/t.cb.max)+'%'}else tgE.style.display='none';
  hud.classList.toggle('on',!window.RC_DEV||inCombat()||CB.hp<D.maxHp||CB.st<D.maxSt)}
 // ===== COMBAT END =====

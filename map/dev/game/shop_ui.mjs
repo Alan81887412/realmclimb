@@ -1,6 +1,7 @@
 // 12-15 試玩版：背包（I）、金幣、裝備欄、拾取提示、商店／收購／鍛造（整備、獸飾）面板。
 // 規則都在 inventory.mjs（照本體 arsenal.js、game.js）；這裡只畫介面。版面寫法參考本體 ui.js 的 renderShop 與武器架。
-// 風格照地圖現有面板（任務對話 quest_ui.css）：深色、黃銅邊、Noto Sans TC。
+// 風格照地圖現有面板（任務對話 quest_ui.css）：深色、黃銅邊；外觀由 theme_parchment.css 蓋成羊皮紙。
+// 12-15 晚 製作人：背包太小 → 整體放大（格子 52→68 px、字 14→16 px、面板寬 640→820 px）；新增「當前裝備」面板（E／rc:open-equip）。
 import { ITEMS } from '../../../js/core.js'
 import { TIERS, TIER_MAX, CHARMS, CHARM_IDS, CHARM_FEE, CHARM_TIER, CLOAKS } from '../../../js/data06.js'
 import { SHOPS, sellable, npcText } from './inventory.mjs'
@@ -13,9 +14,9 @@ export const ROLES = {
 }
 
 const CSS = `
-.rcb{--brass:#cda865;--gold:#ffda8c;--muted:#aec3ce;color:#f7f4ea;font:14px/1.55 'Noto Sans TC',system-ui,sans-serif}
+.rcb{--brass:#cda865;--gold:#ffda8c;--muted:#aec3ce;color:#f7f4ea;font:16px/1.55 'Noto Sans TC',system-ui,sans-serif}
 .rcb *{box-sizing:border-box}
-.rcb button{font:inherit;color:inherit;cursor:pointer;border:1px solid #cda86575;background:#ffe1a20d;padding:4px 12px;border-radius:6px;min-height:32px}
+.rcb button{font:inherit;color:inherit;cursor:pointer;border:1px solid #cda86575;background:#ffe1a20d;padding:5px 14px;border-radius:6px;min-height:38px}
 .rcb button:hover:not(:disabled){border-color:var(--gold);background:#36404a}
 .rcb button:disabled{opacity:.45;cursor:default}
 .rcb button.go{background:#eac681;color:#152331;font-weight:700}
@@ -28,51 +29,62 @@ const CSS = `
 #rcFeed div{padding:4px 10px;border-radius:6px;background:rgba(11,24,36,.86);border-left:3px solid var(--brass);color:var(--gold);font-size:13px;transition:opacity .5s,transform .5s}
 #rcFeed div.warn{color:#ffb39a;border-left-color:#d9734f}
 #rcFeed div.off{opacity:0;transform:translateX(-12px)}
-#rcPanel{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:41;width:min(640px,calc(100vw - 600px));min-width:min(520px,94vw);max-height:calc(100vh - 230px);display:flex;flex-direction:column;background:linear-gradient(112deg,rgba(24,42,54,.97),rgba(11,24,36,.95));border:1px solid var(--brass);border-radius:9px;box-shadow:0 6px 24px #03122066}
+#rcPanel{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:41;width:min(820px,94vw);max-height:calc(100vh - 112px);display:flex;flex-direction:column;background:linear-gradient(112deg,rgba(24,42,54,.97),rgba(11,24,36,.95));border:1px solid var(--brass);border-radius:9px;box-shadow:0 6px 24px #03122066}
 #rcPanel[hidden]{display:none}
-#rcPanel header{display:flex;align-items:center;gap:10px;padding:10px 16px 8px;border-bottom:1px solid #cda86555;font-size:17px}
+#rcPanel header{display:flex;align-items:center;gap:12px;padding:12px 20px 10px;border-bottom:1px solid #cda86555;font-size:21px}
 #rcPanel header strong{color:var(--gold);letter-spacing:.04em}
-#rcPanel header .g{margin-left:auto;color:var(--gold);font-size:14px;font-variant-numeric:tabular-nums}
-#rcPanel header .g i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:radial-gradient(circle at 35% 35%,#fff3c0,#e8b64a 55%,#a8761c)}
-#rcPanel header button{min-height:28px;padding:0 10px}
-#rcPanel .say{padding:8px 16px 0;color:#e8dfc8;font-size:14px}
-#rcPanel nav{display:flex;gap:6px;padding:8px 16px 0}
+#rcPanel header .g{margin-left:auto;color:var(--gold);font-size:16px;font-variant-numeric:tabular-nums}
+#rcPanel header .g i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:radial-gradient(circle at 35% 35%,#fff3c0,#e8b64a 55%,#a8761c)}
+#rcPanel header button{min-height:34px;padding:0 12px;font-size:18px}
+#rcPanel .say{padding:10px 20px 0;color:#e8dfc8;font-size:16px}
+#rcPanel nav{display:flex;gap:8px;padding:10px 20px 0}
 #rcPanel nav button.on{border-color:var(--gold);background:#cda86533;color:var(--gold)}
-#rcPanel .body{overflow:auto;padding:10px 16px 14px;overscroll-behavior:contain}
-#rcPanel .row{display:grid;grid-template-columns:38px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #ffffff14}
+#rcPanel .body{overflow:auto;padding:12px 20px 16px;overscroll-behavior:contain}
+#rcPanel .row{display:grid;grid-template-columns:46px 1fr auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid #ffffff14}
 #rcPanel .row:first-child{border-top:0}
 #rcPanel .row .bt{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-#rcPanel .row small,#rcPanel .note{color:var(--muted);font-size:12.5px;display:block}
+#rcPanel .row small,#rcPanel .note{color:var(--muted);font-size:14.5px;display:block}
 #rcPanel .note{margin-top:8px}
-#rcPanel .gl{width:38px;height:38px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;color:#1a1a14;border:1px solid #0006;box-shadow:inset 0 0 0 1px #fff3}
-#rcPanel .bag{display:grid;grid-template-columns:200px 1fr;gap:14px}
-#rcPanel .eq{display:flex;flex-direction:column;gap:8px}
-#rcPanel .slot{border:1px solid #cda86555;border-radius:8px;padding:8px 10px;background:#0b182466}
-#rcPanel .slot h4{margin:0 0 2px;font-size:12px;color:var(--muted);font-weight:400}
+#rcPanel .gl{width:46px;height:46px;flex:none;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:21px;color:#1a1a14;border:1px solid #0006;box-shadow:inset 0 0 0 1px #fff3}
+#rcPanel .bag{display:grid;grid-template-columns:250px 1fr;gap:18px}
+#rcPanel .eq{display:flex;flex-direction:column;gap:10px}
+#rcPanel .slot{border:1px solid #cda86555;border-radius:8px;padding:10px 12px;background:#0b182466}
+#rcPanel .slot h4{margin:0 0 3px;font-size:14px;color:var(--muted);font-weight:400}
 #rcPanel .slot b{color:var(--gold)}
-#rcPanel .slot small{display:block;color:var(--muted);font-size:12px}
-#rcPanel .sum{font-size:12px;color:var(--muted);line-height:1.7}
-#rcPanel .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;align-content:start}
-#rcPanel .cell{position:relative;height:52px;padding:0;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;color:#1a1a14}
-#rcPanel .cell u{position:absolute;right:3px;bottom:1px;text-decoration:none;font:700 11px system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
+#rcPanel .slot small{display:block;color:var(--muted);font-size:14px}
+#rcPanel .sum{font-size:14.5px;color:var(--muted);line-height:1.75}
+#rcPanel .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px;align-content:start}
+#rcPanel .cell{position:relative;height:68px;padding:0;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:25px;color:#1a1a14}
+#rcPanel .cell u{position:absolute;right:4px;bottom:3px;padding:0 3px;text-decoration:none;font:700 13.5px system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
 #rcPanel .cell.sel{outline:2px solid var(--gold);outline-offset:1px}
-#rcPanel .empty{color:var(--muted);font-size:13px;padding:10px 0}#rcPanel .grid>.empty{grid-column:1/-1}
-#rcPanel .det{margin-top:10px;border-top:1px solid #cda86555;padding-top:8px;min-height:64px}
+#rcPanel .empty{color:var(--muted);font-size:15px;padding:10px 0}#rcPanel .grid>.empty{grid-column:1/-1}
+#rcPanel .det{margin-top:12px;border-top:1px solid #cda86555;padding-top:10px;min-height:76px}
 #rcPanel .det b{color:var(--gold)}
-#rcPanel .det p{margin:2px 0 6px;color:#e8dfc8;font-size:13px}
-#rcPanel .mats{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px}
+#rcPanel .det p{margin:3px 0 8px;color:#e8dfc8;font-size:15px}
+#rcPanel .mats{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14.5px}
 #rcPanel .mats .ok{color:#a8e0a0}#rcPanel .mats .no{color:#ff9f8a}
 #rcPanel .tier{display:flex;gap:4px;margin:4px 0 8px}
-#rcPanel .tier span{flex:1;text-align:center;font-size:12px;padding:3px 0;border-radius:4px;background:#ffffff0d;color:var(--muted)}
+#rcPanel .tier span{flex:1;text-align:center;font-size:14px;padding:3px 0;border-radius:4px;background:#ffffff0d;color:var(--muted)}
 #rcPanel .tier span.on{background:#cda86544;color:var(--gold)}
-#rcPanel .why{color:#ff9f8a;font-size:12.5px}
+#rcPanel .why{color:#ff9f8a;font-size:14.5px}
 #rcPanel .row.off{opacity:.45}
 #rcCast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:7;width:min(300px,70vw);padding:6px 12px 8px;border-radius:8px;background:linear-gradient(112deg,rgba(24,42,54,.92),rgba(11,24,36,.88));border:1px solid var(--brass);text-align:center;pointer-events:none}
 #rcCast[hidden]{display:none}
 #rcCast span{display:block;font-size:13px;color:var(--gold);margin-bottom:4px}
 #rcCast i{display:block;height:6px;border-radius:3px;background:#ffffff1a;overflow:hidden}
 #rcCast b{display:block;height:100%;width:0;background:var(--gold)}
-@media (max-width:1100px){#rcPanel{width:min(640px,94vw)}}
+/* 當前裝備：三個大欄位（武器、獸飾、披肩）＋加成總計 */
+#rcPanel .eqv{display:flex;flex-direction:column;gap:10px}
+#rcPanel .eqv .slot{display:grid;grid-template-columns:58px 1fr;gap:4px 16px;align-items:center;padding:10px 16px}
+#rcPanel .eqv .slot .gl{width:58px;height:58px;font-size:26px;grid-row:span 2}
+#rcPanel .eqv .slot .gl.none{background:#0000;border-style:dashed;color:var(--muted)}
+#rcPanel .eqv .slot b{font-size:19px}
+#rcPanel .eqv .slot .tier{grid-column:2;margin:2px 0 0}
+#rcPanel .eqv .slot.off{opacity:.62}
+#rcPanel .eqs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 28px;margin-top:12px;padding:10px 14px;border:1px solid #cda86555;border-radius:8px;font-size:15.5px}
+#rcPanel .eqs b{float:right;font-variant-numeric:tabular-nums}
+#rcPanel .eqb{display:flex;gap:10px;margin-top:12px}
+@media (max-width:760px){#rcPanel .eqs{grid-template-columns:1fr 1fr}}
 @media (max-width:700px),(max-height:500px){#rcPanel{top:8px;max-height:calc(100vh - 16px)}#rcPanel .bag{grid-template-columns:1fr}#rcFeed{top:52px}}
 `
 
@@ -86,7 +98,8 @@ const tierName = (t) => (t > 0 ? `${'一二三四五'[t - 1]}階「${TIERS[t].na
 
 // tp（傳送卷軸，可省略）：list()＝[{id,name,on}]、why()＝現在不能用的原因（'' 可用）、start(id)＝關面板後開始施放
 // opts：inv（createInventory）、onModal(open)、bagKey()＝背包鍵名、healKey()、hp01()＝目前生命比例、talkLine(id)＝NPC 一句話
-export function mountShopUI({ inv, root = document.body, onModal = () => {}, bagKey = () => 'I', healKey = () => 'R', hp01 = () => 0, talkLine = () => '', isBagKey = (c) => c === 'KeyI', tp = null }) {
+// isEquipKey(code)／equipKey()＝當前裝備面板的鍵（預設 E）；也可用 window 事件 rc:open-bag、rc:open-equip 開關
+export function mountShopUI({ inv, root = document.body, onModal = () => {}, bagKey = () => 'I', healKey = () => 'R', hp01 = () => 0, talkLine = () => '', isBagKey = (c) => c === 'KeyI', isEquipKey = (c) => c === 'KeyE', equipKey = () => 'E', tp = null }) {
   const st = document.createElement('style')
   st.textContent = CSS
   document.head.appendChild(st)
@@ -155,6 +168,31 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       `<div class="sum">造成的傷害 ×${G.dmg.toFixed(2)}<br>重擊 ×${G.heavy.toFixed(2)}　暴擊 +${Math.round(G.crit * 100)}%<br>耗體力 ×${G.act.toFixed(2)}　減傷 ${Math.round(G.dr * 100)}%</div>` +
       `</div><div><div class="grid">${cells || '<p class="empty">背包是空的。擊敗野獸會掉落毛皮、獠牙與獸肉。</p>'}</div><div class="det">${det}</div></div></div>` +
       `<p class="note">${esc(healKey())} 鍵：使用回復道具（戰鬥中先喝藥水）。素材賣給費瑞商會的卡斯帕；武器整備找鐵匠鋪的布洛克；治療藥水在藥草屋的瑟琳。</p></div>`
+  }
+
+  // 12-15 晚 當前裝備：武器（階級條）、獸飾、披肩（防具），下方是裝備加成總計；資料同背包左欄（inv.weapon()、inv.P.cloak、inv.gear）
+  function renderEquip() {
+    const w = inv.weapon(),
+      P = inv.P,
+      G = inv.gear
+    const bar = Array.from({ length: TIER_MAX }, (_, i) => `<span class="${i < w.t ? 'on' : ''}">${esc(TIERS[i + 1].name)}</span>`).join('')
+    const none = (t) => `<span class="gl none">${t}</span>`
+    const charmOn = w.t >= CHARM_TIER
+    const charm = w.c
+      ? `${glyph(w.c)}<div><h4>獸飾</h4><b>${esc(ITEMS[w.c].name)}</b><small>${esc(CHARMS[w.c].text)}</small></div>`
+      : `${none('飾')}<div><h4>獸飾</h4><b>${charmOn ? '空著' : '未開放'}</b><small>${charmOn ? '找鐵匠鋪的布洛克製作、裝上' : '武器二階「鑲牙」起才有獸飾格（正式版開放）'}</small></div>`
+    const ck = P.cloak
+      ? `${glyph(P.cloak)}<div><h4>披肩（防具）</h4><b>${esc(ITEMS[P.cloak].name)}</b><small>受到的傷害 −${Math.round(CLOAKS[P.cloak].dr * 100)}%</small></div>`
+      : `${none('披')}<div><h4>披肩（防具）</h4><b>沒有穿</b><small>背包裡的披肩點一下就能穿上</small></div>`
+    panel.innerHTML =
+      head('當前裝備') +
+      `<div class="body"><div class="eqv">` +
+      `<div class="slot"><span class="gl" style="background:#c9ccd2">劍</span><div><h4>武器</h4><b>${esc(w.name)}</b>　${tierName(w.t)}<small>傷害 +${Math.round(w.dmg * 100)}%</small></div><div class="tier">${bar}</div></div>` +
+      `<div class="slot${w.c || charmOn ? '' : ' off'}">${charm}</div>` +
+      `<div class="slot">${ck}</div></div>` +
+      `<div class="eqs"><span>造成的傷害<b>×${G.dmg.toFixed(2)}</b></span><span>重擊<b>×${G.heavy.toFixed(2)}</b></span><span>暴擊<b>+${Math.round(G.crit * 100)}%</b></span><span>耗體力<b>×${G.act.toFixed(2)}</b></span><span>減傷<b>${Math.round(G.dr * 100)}%</b></span></div>` +
+      `<div class="eqb"><button data-a="toBag">打開背包（${esc(bagKey())}）</button></div>` +
+      `<p class="note">武器整備、獸飾找鐵匠鋪的布洛克。試玩版武器只開放到一階。按 ${esc(equipKey())} 或 Esc 關閉。</p></div>`
   }
 
   function renderShop() {
@@ -243,6 +281,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     else if (mode === 'sell') renderSell()
     else if (mode === 'forge') renderForge()
     else if (mode === 'tp') renderTp()
+    else if (mode === 'equip') renderEquip()
     const b2 = panel.querySelector('.body')
     if (b2) b2.scrollTop = top
   }
@@ -267,11 +306,45 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     if (later) setTimeout(() => panel.hidden && onModal(false), 0)
     else onModal(false)
   }
+  // 開關切換：同一下按鍵可能同時觸發按鍵處理與 rc:open-* 事件，150 毫秒內只算一次
+  let lastT = -1e9
+  function soon() {
+    const t = performance.now()
+    if (t - lastT < 150) return true
+    lastT = t
+    return false
+  }
+  // 能力值面板（地圖 #chPanel）開著：先關掉它（有未確認的加點會先問，回傳 false 就不開）
+  function charOff() {
+    const ui = window.__ui
+    return !(ui && ui.charOn && ui.charOn()) || ui.charClose()
+  }
   function toggleBag() {
+    if (soon()) return
     if (!panel.hidden && (mode === 'bag' || mode === 'tp')) return close()
+    if (!panel.hidden && mode === 'equip') {
+      mode = 'bag'
+      return render()
+    }
+    if (!charOff()) return
     if (panel.hidden && window.RC_MODAL) return // 其他對話開著時不疊開
     open('bag')
   }
+  function toggleEquip() {
+    if (soon()) return
+    if (!panel.hidden && mode === 'equip') return close()
+    if (!panel.hidden && (mode === 'bag' || mode === 'tp')) {
+      mode = 'equip'
+      return render()
+    }
+    if (!charOff()) return
+    if (panel.hidden && window.RC_MODAL) return
+    open('equip')
+  }
+  const onBagEv = e => { e.preventDefault(); toggleBag() },
+    onEquipEv = e => { e.preventDefault(); toggleEquip() }
+  window.addEventListener('rc:open-bag', onBagEv)
+  window.addEventListener('rc:open-equip', onEquipEv)
   // NPC 職能：有就開面板，回傳 true
   function talk(id) {
     const R = ROLES[id]
@@ -294,8 +367,8 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       return render()
     }
     if (a === 'close') return close()
-    if (a === 'tpPick' || a === 'back') {
-      mode = a === 'back' ? 'bag' : 'tp'
+    if (a === 'tpPick' || a === 'back' || a === 'toBag') {
+      mode = a === 'tpPick' ? 'tp' : 'bag'
       return render()
     }
     if (a === 'tpGo') {
@@ -317,12 +390,20 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
   goldEl.addEventListener('click', toggleBag)
   // Esc 關面板（攔在最前面，不讓遊戲選單同時打開）
   function keydown(e) {
-    if (panel.hidden || e === openEv) return
-    if (e.code === 'Escape' || ((mode === 'bag' || mode === 'tp') && isBagKey(e.code))) {
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      close(true)
+    if (panel.hidden || e === openEv || e.repeat) return
+    const bagK = (mode === 'bag' || mode === 'tp' || mode === 'equip') && isBagKey(e.altKey ? 'Alt+' + e.code : e.code),
+      eqK = (mode === 'bag' || mode === 'tp' || mode === 'equip') && isEquipKey(e.altKey ? 'Alt+' + e.code : e.code)
+    if (e.code !== 'Escape' && !bagK && !eqK) return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    if (e.code === 'Escape') return close(true)
+    if (soon()) return
+    // 背包與裝備互切；按自己的鍵就關
+    if ((bagK && mode === 'equip') || (eqK && mode !== 'equip')) {
+      mode = bagK ? 'bag' : 'equip'
+      return render()
     }
+    close(true)
   }
   window.addEventListener('keydown', keydown, true)
   // 冷卻倒數：面板開著且選到回復道具時每秒更新一次
@@ -347,6 +428,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     open,
     close,
     toggleBag,
+    toggleEquip,
     talk,
     feed: feedLine,
     // 施放進度條：frac＝0–1；null＝收起
@@ -367,6 +449,8 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       off()
       clearInterval(cdT)
       window.removeEventListener('keydown', keydown, true)
+      window.removeEventListener('rc:open-bag', onBagEv)
+      window.removeEventListener('rc:open-equip', onEquipEv)
       wrap.remove()
       st.remove()
     },
