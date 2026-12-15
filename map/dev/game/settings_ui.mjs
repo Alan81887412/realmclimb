@@ -1,6 +1,7 @@
+import { mouse, saveMouse } from './mouse_view.mjs'
 import { actions, input, keyName, valid } from './input.mjs'
 
-export function settingsUI({ account, quality, setQuality, refresh, clearDrag }) {
+export function settingsUI({ account, skillName, quality, setQuality, refresh, clearDrag }) {
   const sheet = document.createElement('link')
   sheet.rel = 'stylesheet'
   sheet.href = new URL('./settings.css', import.meta.url).href
@@ -16,6 +17,8 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag })
  <small id="accountMenu" role="status"></small>
  <button id="rcKeys">按鍵設定 <span>›</span></button>
  <div class="rcRow">畫質<div><button data-quality="low">低</button><button data-quality="mid">中</button><button data-quality="high">高</button></div></div>
+ <label class="rcRow">滑鼠靈敏度<input type="range" id="rcSensitivity" min="20" max="300" step="5"><output id="rcPercent"></output></label>
+ <label class="rcRow">反轉 Y 軸<input id="rcInvert" type="checkbox"></label>
  <label class="rcRow">音樂音量<input type="range" id="rcVolume" min="0" max="100"><output></output></label>
  <div class="rcRow"><button id="rcMusic"></button><button id="rcSound"></button></div>
  <button id="rcHelp">操作說明 <span>›</span></button>
@@ -40,6 +43,18 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag })
   const music = document.getElementById('bgmA'),
     toggle = document.getElementById('bMus'),
     sound = document.getElementById('bSfx')
+  $('Sensitivity').value = Math.round(100 * mouse.sensitivity)
+  $('Percent').value = $('Sensitivity').value + '%'
+  $('Invert').checked = mouse.invert
+  $('Sensitivity').oninput = () => {
+    $('Percent').value = $('Sensitivity').value + '%'
+    mouse.sensitivity = +$('Sensitivity').value / 100
+    saveMouse()
+  }
+  $('Invert').onchange = () => {
+    mouse.invert = $('Invert').checked
+    saveMouse()
+  }
   let volume = 45
   try {
     const value = localStorage.getItem('rc_music_volume')
@@ -48,7 +63,7 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag })
   function audio() {
     if (music.volume !== volume / 100) music.volume = volume / 100
     $('Volume').value = volume
-    dialog.querySelector('output').value = volume + '%'
+    $('Volume').nextElementSibling.value = volume + '%'
     $('Music').textContent = '音樂　' + (toggle.classList.contains('off') ? '關' : '開')
     $('Sound').textContent = '音效　' + (sound.classList.contains('on') ? '開' : '關')
   }
@@ -83,8 +98,10 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag })
   for (const [id, name] of actions) {
     const row = document.createElement('div')
     row.className = 'rcGrid'
+    row.dataset.skill = /^skill[1-8]$/.test(id) ? '1' : '0'
     const title = document.createElement('span')
-    title.textContent = name
+    title.textContent =
+      /^skill[1-8]$/.test(id) && skillName ? name + '　' + skillName(+id.slice(-1) - 1) : name
     row.append(title)
     for (const slot of [0, 1]) {
       const b = document.createElement('button')
@@ -95,7 +112,7 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag })
         waiting = { id, slot }
         $('Capture').hidden = false
         $('Capture').querySelector('strong').textContent = b.getAttribute('aria-label')
-        $('Capture').querySelector('p').textContent = '按下新鍵，或在此點擊滑鼠左、中、右鍵。'
+        $('Capture').querySelector('p').textContent = '按下新鍵、Alt＋字母，或點擊滑鼠左、中、右鍵。'
         $('Swap').hidden = true
         $('Clear').hidden = false
         $('Cancel').focus()
@@ -129,7 +146,12 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag })
         .map(([id]) => k(id))
         .join('　'),
       k('interact') + '　互動／攀繩　　' + k('map') + '　地圖　　' + k('journal') + '　日誌',
-      '拖曳畫面轉鏡頭，滾輪調整距離。',
+      k('char') + '　能力值　　' + k('skills') + '　技能　　' + k('equip') + '　裝備',
+      k('bag') + '　背包　　' + k('heal') + '　喝藥　　' + k('view') + '　切換人稱',
+      '點一下場景，移動滑鼠轉視角。第三人稱可滾輪調整距離。' +
+        (['AltLeft', 'AltRight'].some((code) => input.action(code) === 'jump')
+          ? '單按 Alt 放開才跳躍。'
+          : ''),
     ].join('\n')
     launcher.title = '遊戲選單　' + k('menu')
     refresh()
@@ -169,9 +191,18 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag })
   function show(name) {
     page = name
     cancel()
-    for (const key of ['Home', 'Bindings', 'Guide']) $(key).hidden = key !== page
-    $('Heading').textContent = { Home: '遊戲選單', Bindings: '按鍵設定', Guide: '操作說明' }[page]
-    $('Back').textContent = page === 'Home' ? '關閉' : '返回'
+    const skills = page === 'Skills'
+    for (const key of ['Home', 'Bindings', 'Guide']) $(key).hidden = key !== (skills ? 'Bindings' : page)
+    for (const row of $('List').children) row.hidden = skills && row.dataset.skill !== '1'
+    $('Defaults').hidden = skills
+    $('List').scrollTop = 0
+    $('Heading').textContent = {
+      Home: '遊戲選單',
+      Bindings: '按鍵設定',
+      Skills: '技能鍵位　A 組／B 組',
+      Guide: '操作說明',
+    }[page]
+    $('Back').textContent = page === 'Home' || skills ? '關閉' : '返回'
     $('Notice').textContent = ''
     if (!dialog.open) {
       input.reset()
@@ -183,7 +214,7 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag })
   }
   function back() {
     if (waiting) cancel()
-    else if (page === 'Home') dialog.close()
+    else if (page === 'Home' || page === 'Skills') dialog.close()
     else show('Home')
   }
   dialog.oncancel = (e) => {
@@ -195,17 +226,34 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag })
   $('Help').onclick = () => show('Guide')
   $('Back').onclick = back
   $('Resume').onclick = () => dialog.close()
-  $('Done').onclick = () => show('Home')
+  $('Done').onclick = back
   launcher.onclick = () => show('Home')
   input.onPress('menu', launcher.onclick)
   input.onChange(labels)
   labels()
   audio()
   return {
+    skills() {
+      show('Skills')
+    },
+    home: launcher.onclick,
     get open() {
       return dialog.open
     },
-    capture(code, repeat) {
+    capture(code, repeat, down, alt) {
+      if (!down) {
+        if (waiting?.alt === code && !waiting.conflict) choose(code)
+        return false
+      }
+      if (waiting && !waiting.conflict && code.startsWith('Alt')) {
+        waiting.alt = code
+        return true
+      }
+      if (waiting && alt && /^Key[A-Z]$/.test(code)) code = 'Alt+' + code
+      if (!waiting && page === 'Skills' && input.action(code) === 'skills') {
+        if (!repeat) dialog.close()
+        return true
+      }
       if (
         code === 'Escape' ||
         (!waiting && input.action(code) === 'menu' && !document.activeElement.matches('input'))

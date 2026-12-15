@@ -39,13 +39,13 @@ test('按住主副鍵時只觸發一次，兩鍵全放才結束', () => {
 })
 test('短按保留至幀末，改鍵取消未放開的按鍵', () => {
   const p = input()
-  p.press('KeyJ')
-  p.release('KeyJ')
+  p.press('KeyQ')
+  p.release('KeyQ')
   assert.ok(p.justPressed('journal') && !p.isDown('journal'))
   p.press('Mouse2')
   let cancel = false
   p.onRelease('guard', (_, v) => (cancel = v))
-  p.bind('guard', 0, 'KeyG')
+  p.bind('guard', 0, 'KeyH')
   assert.ok(cancel && !p.isDown('guard'))
   assert.equal(p.action('Mouse2'), undefined)
 })
@@ -63,7 +63,7 @@ test('交換須明確確認，主副鍵都能交換、清除、讀回與還原',
   assert.equal(p.action('KeyM'), 'map')
   p.bind('skill8', 1, 'KeyM', true)
   assert.equal(p.label('map'), '—')
-  p.bind('skill8', 0, 'KeyE', true)
+  p.bind('skill8', 0, 'KeyF', true)
   assert.equal(p.label('interact'), '8')
   p.bind('skill8', 0, null)
   const q = createInput(store)
@@ -81,8 +81,48 @@ test('不可信或無法寫入的儲存空間仍可操作', () => {
     },
   })
   assert.equal(p.label('forward'), 'W')
-  assert.equal(p.bind('guard', 1, 'KeyV').saved, false)
-  assert.equal(p.action('KeyV'), 'guard')
-  for (const invalid of ['Mouse4', '<b>', 'Unidentified', ''])
-    assert.throws(() => p.bind('jump', 0, invalid))
+  assert.equal(p.bind('guard', 1, 'KeyX').saved, false)
+  assert.equal(p.action('KeyX'), 'guard')
+  for (const invalid of ['Mouse4', '<b>', 'Unidentified', '']) assert.throws(() => p.bind('jump', 0, invalid))
+})
+test('試玩版快捷鍵與角色組合鍵', () => {
+  const p = input()
+  for (const [id, k] of Object.entries({
+    back: 'S',
+    char: 'Alt+S',
+    skills: 'K',
+    journal: 'Q',
+    map: 'M',
+    bag: 'I',
+    equip: 'E',
+    interact: 'F',
+    heal: 'R',
+    heavy: 'G',
+    nextTarget: 'T',
+    view: 'V',
+  }))
+    assert.equal(p.label(id), k)
+  assert.equal(p.action('Alt+KeyS'), 'char')
+  assert.equal(p.action('KeyS'), 'back')
+})
+test('舊自訂鍵優先；被占用的新預設另找空鍵，清空的不復原', () => {
+  const data = {
+    char: ['KeyC', null],
+    heavy: ['KeyF', null],
+    nextTarget: ['KeyR', null],
+    interact: ['KeyE', null],
+    journal: ['KeyJ', null],
+    heal: ['KeyQ', null],
+    skill1: ['KeyV', 'KeyK'],
+    skill2: ['KeyG', null],
+    skill3: [null, null],
+  }
+  const p = createInput({ getItem: () => JSON.stringify(data) })
+  assert.equal(p.action('KeyV'), 'skill1')
+  assert.equal(p.action('KeyK'), 'skill1')
+  assert.equal(p.action('KeyG'), 'skill2')
+  assert.equal(p.action('KeyQ'), 'journal')
+  assert.equal(p.action('KeyR'), 'heal')
+  assert.equal(p.label('skill3'), '—')
+  for (const id of ['skills', 'view', 'heavy']) assert.equal(p.action(p.code(id, 0)), id)
 })

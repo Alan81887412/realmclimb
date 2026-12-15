@@ -66,7 +66,7 @@ function growApply(){const C=GROW.core;if(!C)return;const d=C.derive(GROW.st,GRO
 function growNeed(){return GROW.core?GROW.core.expNeed(GROW.lv):1}
 function growExp(n,why){const C=GROW.core;if(!C||!(n>0))return;if(GROW.lv>=C.LV_CAP)return;GROW.exp+=Math.round(n);let up=0;
  while(GROW.lv<C.LV_CAP&&GROW.exp>=C.expNeed(GROW.lv)){GROW.exp-=C.expNeed(GROW.lv);GROW.lv++;GROW.pts+=10;up++}
- if(up){growApply();CB.hp=D.maxHp;CB.st=D.maxSt;CB.mp=D.maxMp;sfx('perfect',.8);toast('升級！Lv.'+GROW.lv+'（能力點數 +'+(10*up)+'，按 C 分配）');window.dispatchEvent(new CustomEvent('rc:level',{detail:{lv:GROW.lv}}))}
+ if(up){growApply();CB.hp=D.maxHp;CB.st=D.maxSt;CB.mp=D.maxMp;sfx('perfect',.8);toast('升級！Lv.'+GROW.lv+'（能力點數 +'+(10*up)+'，按 '+(gameInput?.label('char')||'Alt+S')+' 分配）');window.dispatchEvent(new CustomEvent('rc:level',{detail:{lv:GROW.lv}}))}
  dmgNum(headPos(2.4),'+'+Math.round(n)+' 經驗','heal');growSave(up?'level':'exp');growHud()}
 function growKill(m){const c=m.cb,C=GROW.core;window.dispatchEvent(new CustomEvent('rc:kill',{detail:{sp:m.sp,lv:c.lv,elite:!!c.elite,x:m.net?.deathX??m.X,y:m.net?.deathY??m.Y}}));if(!C)return;
  const g=GMON[m.sp];if(!g)return;try{const k=m.sp,n=GROW.kc[k]||0;GROW.kc[k]=n+1;const x=C.killExp(C.monStats(g[0],c.lv||1,!!g[1]).exp,c.lv||1,GROW.lv,n,!!g[1]);if(x>0)growExp(x,'kill');else growSave('kill')}catch(e){}}
@@ -224,7 +224,7 @@ function dmgNum(pos,txt,cls,peer=false){
  if(numLive===DN.length){numFirst=(numFirst+1)%DN.length;numLive--}
  const d=DN[(numFirst+numLive++)%DN.length];
  d.e.className='dn '+(numeric?'num ':'')+(cls||'')+(peer?' peer':'');d.e.textContent=txt;
- d.p.copy(pos);d.t=0;d.L=numeric?(cls==='big'?1.18:1.02):.8;d.peer=peer;
+ d.p.copy(pos);d.t=0;d.L=numeric?(cls==='big'?1.18:1.02):.8;d.peer=peer;d.self=!peer&&Math.hypot(pos.x-hero.position.x,pos.z-hero.position.z)<.18;
  d.h=numeric?(cls==='big'?46:cls==='hv'||cls==='hurt'?39:32):24;
  d.w=d.h*(numeric?.6:1)*txt.length+8;
  d.dx=lane?(lane%2?-1:1)*(48+14*(lane%4)):0
@@ -241,7 +241,12 @@ function stepNums(dt){
   d.draw=false;d.t+=dt;
   if(d.t>=d.L){if(!e.hidden)e.hidden=true;continue}
   numV.copy(d.p).project(camera);
-  if(Math.abs(numV.z)>1||Math.abs(numV.x)>1.1||Math.abs(numV.y)>1.1){e.hidden=true;continue}
+  // 第一人稱的自身受擊點可能在鏡頭後，近身數字移入視野後仍走共用避讓與排版。
+  const outside=!Number.isFinite(numV.x+numV.y+numV.z)||Math.abs(numV.z)>1||Math.abs(numV.x)>1.1||Math.abs(numV.y)>1.1;
+  if(first&&(d.self||d.p.distanceToSquared(camera.position)<16)){
+   if(d.self||outside)numV.set(.16,-.02,0);
+   else numV.y=CL(numV.y,-.36,.36)
+  }else if(outside){e.hidden=true;continue}
   const u=d.t/d.L,scale=(d.peer?.88:1)*(u<.07?.76+u*8:u<.20?1.32-(u-.07)*2.46:1);
   const hw=d.w*.62,hh=d.h*.61+4;
   const anchor=(numV.x*.5+.5)*innerWidth,dir=d.dx<0?-1:1;
@@ -1279,7 +1284,7 @@ chP.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(d>0)chPend[k]+=Math.max(0,Math.min(n,GROW.pts-chSum()));else chPend[k]-=Math.min(n,chPend[k]);chRender()});
 // Esc、C（角色鍵）、Alt+S 關面板（有暫存先問）；詢問框開著時 Esc＝返回。攔在遊戲選單之前，不讓同一下 Esc 又打開選單
 addEventListener('keydown',e=>{if(chP.hidden||e.repeat)return;const c=e.code;
- if(!(c==='Escape'||(gameInput?gameInput.action(c)==='char':c==='KeyC')||(e.altKey&&c==='KeyS')))return;
+ if(c!=='Escape'&&!(gameInput?gameInput.action(e.altKey?'Alt+'+c:c)==='char':e.altKey&&c==='KeyS'))return;
  e.preventDefault();e.stopImmediatePropagation();
  if(c==='Escape'&&chAsk){chAsk=false;chRender();return}
  const t=performance.now();if(t-chT<150)return;chT=t;chClose(false,true)},true);

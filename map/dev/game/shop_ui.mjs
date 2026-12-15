@@ -99,7 +99,7 @@ const tierName = (t) => (t > 0 ? `${'一二三四五'[t - 1]}階「${TIERS[t].na
 // tp（傳送卷軸，可省略）：list()＝[{id,name,on}]、why()＝現在不能用的原因（'' 可用）、start(id)＝關面板後開始施放
 // opts：inv（createInventory）、onModal(open)、bagKey()＝背包鍵名、healKey()、hp01()＝目前生命比例、talkLine(id)＝NPC 一句話
 // isEquipKey(code)／equipKey()＝當前裝備面板的鍵（預設 E）；也可用 window 事件 rc:open-bag、rc:open-equip 開關
-export function mountShopUI({ inv, root = document.body, onModal = () => {}, bagKey = () => 'I', healKey = () => 'Q', hp01 = () => 0, talkLine = () => '', isBagKey = (c) => c === 'KeyI', isEquipKey = (c) => c === 'KeyE', equipKey = () => 'E', tp = null }) {
+export function mountShopUI({ inv, root = document.body, onModal = () => {}, bagKey = () => 'I', healKey = () => 'R', hp01 = () => 0, talkLine = () => '', isBagKey = (c) => c === 'KeyI', isEquipKey = (c) => c === 'KeyE', equipKey = () => 'E', tp = null }) {
   const st = document.createElement('style')
   st.textContent = CSS
   document.head.appendChild(st)
@@ -391,8 +391,8 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
   // Esc 關面板（攔在最前面，不讓遊戲選單同時打開）
   function keydown(e) {
     if (panel.hidden || e === openEv || e.repeat) return
-    const bagK = (mode === 'bag' || mode === 'tp' || mode === 'equip') && isBagKey(e.code),
-      eqK = (mode === 'bag' || mode === 'tp' || mode === 'equip') && !e.altKey && isEquipKey(e.code)
+    const bagK = (mode === 'bag' || mode === 'tp' || mode === 'equip') && isBagKey(e.altKey ? 'Alt+' + e.code : e.code),
+      eqK = (mode === 'bag' || mode === 'tp' || mode === 'equip') && isEquipKey(e.altKey ? 'Alt+' + e.code : e.code)
     if (e.code !== 'Escape' && !bagK && !eqK) return
     e.preventDefault()
     e.stopImmediatePropagation()
