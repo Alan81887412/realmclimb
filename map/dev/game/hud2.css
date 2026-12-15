@@ -481,3 +481,6 @@ body[data-ui] #skBar {
   box-shadow: var(--ui-shadow) !important;
   backdrop-filter: var(--ui-blur);
 }
+body[data-ui] .rc-tut strong {
+  color: var(--ui-accent) !important;
+}
