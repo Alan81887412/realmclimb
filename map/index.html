@@ -2350,7 +2350,7 @@ let A13R=null;
 async function placeModels(prog){
  const MID=['A07','A08','A18','A18P','A35','A35P','P14','P26','W3','W3f','A21C','A21Cf','A21A','A21Af','A21B','A21Bf',
   'A09','A09f','A10','A10f','A14','A14f','A15','A15f','A16','P4','P4f','A30','A30f','A36','A36f','P1','P1f','P3','P3f','P7','P7f','A38L','A38Lf',
-  'P2','P2f','P5','P5f','P6','P6f','P8','P8f','P15','P15f','P32','P32f','P33','P33f','P34','P34f','P35','P35f','S1W','S1Wf','P11','P11f','P9','P9f','A24a','A24af','A24b','A24bf','A24c','A24cf','S5','S5f','P20','P20f','A13','A13f','A17','A17f','A23','A23f','P28','P28f','P25a','P25af','P25b','P25bf','A38S','A38Sf','A31','A31f','P13','P13f'];let done=0;
+  'P2','P2f','P5','P5f','P6','P6f','P8','P8f','P15','P15f','P32','P32f','P33','P33f','P34','P34f','P35','P35f','S1W','S1Wf','P11','P11f','P9','P9f','P19','P19f','A24a','A24af','A24b','A24bf','A24c','A24cf','S5','S5f','P20','P20f','A13','A13f','A17','A17f','A23','A23f','P28','P28f','P25a','P25af','P25b','P25bf','A38S','A38Sf','A31','A31f','P13','P13f'];let done=0;
  const got={};await Promise.all(MID.map(n=>mdl(n).then(t=>got[n]=t).catch(e=>console.log('model fail',n,e.message)).then(()=>prog(++done,MID.length))));
  const CG={};await Promise.all(['A07','A08','A18','A21C','A21A','A21B','W3','A18P','A09','A10','A13','A14','A15','A16','A17','A23','P4','A30','A36','P1','P3','P7','A38L','P2','P5','P6','P8','A24a','A24b','A24c','P25a','P25b'].map(n=>cgrid(n).then(g=>CG[n]=g)));
  // 三級：近（走近才載）→ 中 → 遠；d3＝超過就不畫（小道具）
@@ -2484,6 +2484,8 @@ async function placeModels(prog){
     w.rotation.set(-Math.PI/2,0,rot);w.position.copy(E(X,Y,g+H*.93));w.renderOrder=2;scene.add(w)}}
   // 12-15 S1 風歪枯樹（製作人 Meshy 建模；近 1.2 萬／中 3000／遠 700 面，烘焙顏色＋法線）：舊郵筒外牧地邊界旁，樹幹偏離郵筒與環道的連線，石楠在背風側
   {const X=406.6,Y=244.0,g=gridH(X,Y);const r=PM('S1W',{X,Y,rot:-Math.PI/2,h:4.3,y:g-.12,cg:null,col:null},20,60,170);if(r)colCircle(X,Y,.5,g+3)}
+  // 12-15 P19 船頭麻繩捲（製作人 Meshy 建模；近 1.2 萬／中 3000／遠 700 面）：北碼頭貨物旁、南碼頭外緣各一捲，底取甲板頂（甲板中線留空）
+  for(const[yy,X,Y,rot]of[[212,636.7,209.3,.6],[236,638.2,239.1,2.1]]){const d=DKSEG.find(q=>q[1]===yy&&q[3]===yy);if(!d)continue;const q=PM('P19',{X,Y,rot,h:.36,y:d[5],cg:null,col:null},15,45,120);if(q)colCircle(X,Y,.5,q.top)}
   // 12-11 P34 木花箱：位置在 buildTown 裡依民居門口算（貼牆）；這裡只定義放法。高 0.66 m（箱寬約 1.05 m）
   // 12-11 P35 水井：廣場西側一口（面向營火）、民居區街角一口（面向南北大街）；井圈半徑約 0.9 m、全高 2.8 m
   {const WL=(X,Y,rot)=>{const g=gridH(X,Y);const r=PM('P35',{X,Y,rot,h:2.8,y:g,cg:null,col:null},20,60,170);if(r)colCircle(X,Y,.95,g+2.8);return r};
