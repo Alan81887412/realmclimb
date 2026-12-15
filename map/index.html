@@ -830,7 +830,7 @@ async function loadS1Model(K){try{const[n,m,f]=await Promise.all([K+'n',K,K+'f']
 // 不做碰撞，玩家直接穿過：身體半徑 0.5 m 內的枝葉不畫、周圍枝葉稍微往外彎；平常隨風擺（只動畫面，影子不動）；只畫鏡頭周圍 Q.cover 內，成片擺放（低頻雜訊＋林緣加權）
 // 模型：Meshy 高模 784 萬面 → 貼近 2 萬（<4 m）、近 5850（<8 m）、中 1400 外殼（<22 m）、遠 500 外殼（<50 m）；距離照畫質縮；Meshy 把深度做扁了（深/寬 0.52，美術圖 0.88），擺放時深度 ×1.35
 const COVER=[],CVG=new Map(),CVS=16,cvM={},CVP={value:new THREE.Vector3(0,0,-9999)};let lastCover=null;
-function cvMat(m){m.onBeforeCompile=sh=>{sh.uniforms.uT=UVT;sh.uniforms.uP=CVP;
+function cvMat(m,base){m.onBeforeCompile=(sh,rd)=>{sh.uniforms.uT=UVT;sh.uniforms.uP=CVP;
  sh.fragmentShader='uniform vec3 uP;varying vec3 vCw;\n'+sh.fragmentShader;sh.vertexShader='uniform float uT;uniform vec3 uP;varying vec3 vCw;\n'+sh.vertexShader.replace('#include <project_vertex>',`vec4 mvPosition=vec4(transformed,1.0);
 #ifdef USE_INSTANCING
 mvPosition=instanceMatrix*mvPosition;vec3 io=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
@@ -841,7 +841,13 @@ vec4 wq=modelMatrix*mvPosition;float hg=clamp(transformed.y,0.,1.);hg*=hg;float 
 wq.x+=sin(uT*1.6+ph)*.035*hg;wq.z+=cos(uT*1.25+ph*1.3)*.03*hg;
 vec2 dd=wq.xz-uP.xy;float dl=length(dd);float hh=clamp(transformed.y*1.6,0.,1.);float kk=(1.-smoothstep(.2,1.3,dl))*.22*hh;wq.xz+=dd/max(dl,.02)*kk;vCw=wq.xyz;
 mvPosition=viewMatrix*wq;gl_Position=projectionMatrix*mvPosition;`);
- sh.fragmentShader=sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(length(vCw.xz-uP.xy)<.5&&vCw.y<uP.z+1.9)discard;\n{float cd=length(vViewPosition);if(cd<2.5){float th=clamp((cd-.8)/1.7,0.,1.);if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>th)discard;}}')};m.needsUpdate=true}
+ sh.fragmentShader=sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(length(vCw.xz-uP.xy)<.5&&vCw.y<uP.z+1.9)discard;\n{float cd=length(vViewPosition);if(cd<2.5){float th=clamp((cd-.8)/1.7,0.,1.);if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>th)discard;}}')
+  /* 12-15 石楠矮灌：Meshy 貼圖整叢同一個紫色，美術圖底部一圈墨綠枝葉沒做出來（重試兩次都一樣）→ 製作人同意：最底下約 20% 高度漸漸過渡到暗橄欖綠（草會蓋掉一部分）
+     顏色常數依輸出色彩管線給（光影 C 是線性空間、原版 A 是顯示色），兩邊看起來一樣 */
+  if(base){const lin=rd&&rd.outputEncoding===THREE.sRGBEncoding,ol=lin?'vec3(.075,.085,.028)':'vec3(.31,.33,.18)';
+   sh.vertexShader=sh.vertexShader.replace('varying vec3 vCw;','varying vec3 vCw;varying float vHy;').replace('vec4 wq=modelMatrix*mvPosition;','vHy=transformed.y;vec4 wq=modelMatrix*mvPosition;');
+   sh.fragmentShader=sh.fragmentShader.replace('varying vec3 vCw;','varying vec3 vCw;varying float vHy;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=mix('+ol+',diffuseColor.rgb,smoothstep(.03,.24,vHy));')}};
+ if(base)m.customProgramCacheKey=()=>'cvBase';m.needsUpdate=true}
 function placeCover(){let sd=4242;const rr=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};const t0=performance.now();
  const W={1:.3,2:.25,3:.8,4:.5,5:.35,6:.7,7:.2,8:.3,9:1,10:.45,11:1,12:.45};   // 各區灌木多寡（城裡 0；葛雷之後放石楠、迷斯林之後放蕨）
  const TG=new Map();for(const e of TREES){const k=Math.floor(e.x/8)*1000+Math.floor(e.y/8);let a=TG.get(k);if(!a)TG.set(k,a=[]);a.push(e)}
@@ -855,19 +861,29 @@ function placeCover(){let sd=4242;const rr=()=>{sd=(sd*16807)%2147483647;return 
   if(pn+edge<.62-.08*w||r1>w*.85)continue;const n=r2<.2?1:2+Math.floor(rr()*4);
   for(let q=0;q<n;q++){const a=rr()*6.283,dr=q?.9+rr()*1.3:0,X=x+Math.cos(a)*dr,Y=y+Math.sin(a)*dr,s0=rr(),s1=rr(),s2=rr();const h=ok(X,Y);if(h===null)continue;
    COVER.push({t:'sb',x:X,y:Y,h,s:.95+s0*.6,r:s1*6.283,u:s2})}}
+ // 12-15 石楠矮灌 HT：葛雷高地成片、薩洛坡與克雷渡坡地、法倫谷與梅朵原少量；用自己的亂數與雜訊（灌木叢位置完全不變），離灌木 1.4 m 以上
+ {let s2=9191;const r2=()=>{s2=(s2*16807)%2147483647;return s2/2147483647};const HW={2:1,9:.5,8:.35,4:.3,11:.18,10:.12};
+  const SG=new Map();for(const e of COVER){const k=Math.floor(e.x/4)*1000+Math.floor(e.y/4);let a=SG.get(k);if(!a)SG.set(k,a=[]);a.push(e)}
+  const nearSb=(x,y)=>{const i0=Math.floor(x/4),j0=Math.floor(y/4);for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){const a=SG.get(i*1000+j);if(a)for(const e of a)if(Math.hypot(e.x-x,e.y-y)<1.4)return true}return false};
+  const st2=7;for(let gx=0;gx<1250/st2;gx++)for(let gy=0;gy<1150/st2;gy++){const x=gx*st2+r2()*st2,y=gy*st2+r2()*st2,q1=r2(),q2=r2();const w=HW[regionIdx(x,y)];if(!w)continue;
+   const pn=vn(x/27+31,y/27+17,4096)*.75+vn(x/9+5,y/9+3,4096)*.25;if(pn<.6-.1*w||q1>w*.9)continue;const n=q2<.25?1:2+Math.floor(r2()*4);
+   for(let q=0;q<n;q++){const a=r2()*6.283,dr=q?.7+r2()*1.1:0,X=x+Math.cos(a)*dr,Y=y+Math.sin(a)*dr,s0=r2(),s1=r2(),u2=r2();if(nearSb(X,Y))continue;const h=ok(X,Y);if(h===null)continue;
+    COVER.push({t:'ht',x:X,y:Y,h,s:.55+s0*.32,r:s1*6.283,u:u2})}}}
  for(const e of COVER){const k=Math.floor(e.x/CVS)*1000+Math.floor(e.y/CVS);let a=CVG.get(k);if(!a)CVG.set(k,a=[]);a.push(e)}
  console.log('cover',COVER.length,Math.round(performance.now()-t0)+'ms')}
-async function loadCover(){try{const[c,n,m,f]=await Promise.all(['SBc','SBn','SB','SBf'].map(mdl));const N=s1Geo(n),C=s1Geo(c,N.X),M2=s1Geo(m,N.X),F=s1Geo(f,N.X);[C,N,M2,F].forEach(o=>cvMat(o.m));
- const cap={c:120,n:700,m:3000,f:7000},mk=(o,L,sh)=>{const k=Math.min(cap[L],COVER.length)||1;const im=new THREE.InstancedMesh(o.g,o.m,k);im.userData.cap=k;im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(k*3),3);im.count=0;im.castShadow=sh;im.receiveShadow=true;im.frustumCulled=false;scene.add(im);return im};
- cvM.sb={c:mk(C,'c',true),n:mk(N,'n',!!Q.cvSh),m:mk(M2,'m',false),f:mk(F,'f',false)};lastCover=null;console.log('cover ok')}catch(e){console.log('cover fail',e&&e.message)}}
-function updCover(){const S=cvM.sb;if(!S)return;const hw=E(P.X,P.Y,P.y);CVP.value.set(hw.x,hw.z,hw.y);
+async function loadCover(){loadCoverKind('sb','SB',false);loadCoverKind('ht','HT',true)}
+async function loadCoverKind(T,K,base){try{const[c,n,m,f]=await Promise.all([K+'c',K+'n',K,K+'f'].map(mdl));const N=s1Geo(n),C=s1Geo(c,N.X),M2=s1Geo(m,N.X),F=s1Geo(f,N.X);[C,N,M2,F].forEach(o=>cvMat(o.m,base));const NT=COVER.filter(e=>e.t===T).length;
+ const cap={c:120,n:700,m:3000,f:7000},mk=(o,L,sh)=>{const k=Math.min(cap[L],NT)||1;const im=new THREE.InstancedMesh(o.g,o.m,k);im.userData.cap=k;im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(k*3),3);im.count=0;im.castShadow=sh;im.receiveShadow=true;im.frustumCulled=false;scene.add(im);return im};
+ cvM[T]={c:mk(C,'c',true),n:mk(N,'n',!!Q.cvSh),m:mk(M2,'m',false),f:mk(F,'f',false)};lastCover=null;console.log('cover ok',T)}catch(e){console.log('cover fail',T,e&&e.message)}}
+const CVK=['sb','ht'],CVC={sb:{c:0,n:0,m:0,f:0},ht:{c:0,n:0,m:0,f:0}};   // 12-15 兩種地被（灌木叢、石楠）；計數物件重複使用
+function updCover(){if(!cvM.sb&&!cvM.ht)return;const hw=E(P.X,P.Y,P.y);CVP.value.set(hw.x,hw.z,hw.y);
  const CX=camera.position.x+600,CY=550-camera.position.z,CZ=camera.position.y;if(lastCover&&Math.hypot(CX-lastCover[0],CY-lastCover[1],CZ-lastCover[2])<3)return;lastCover=[CX,CY,CZ];
- S.n.castShadow=!!Q.cvSh;const R=Q.cover,[d0,d1,d2]=Q.cv,cnt={c:0,n:0,m:0,f:0};const i0=Math.floor((CX-R)/CVS),i1=Math.floor((CX+R)/CVS),j0=Math.floor((CY-R)/CVS),j1=Math.floor((CY+R)/CVS);
+ for(const T of CVK){const S=cvM[T];if(S){S.n.castShadow=!!Q.cvSh;const C=CVC[T];C.c=C.n=C.m=C.f=0}}const R=Q.cover,[d0,d1,d2]=Q.cv;const i0=Math.floor((CX-R)/CVS),i1=Math.floor((CX+R)/CVS),j0=Math.floor((CY-R)/CVS),j1=Math.floor((CY+R)/CVS);
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const a=CVG.get(i*1000+j);if(!a)continue;for(const e of a){const d=Math.hypot(e.x-CX,e.y-CY,Math.max(0,CZ-e.h-e.s));if(d>R)continue;
-  const L=d<d0?'c':d<d1?'n':d<d2?'m':'f',im=S[L];if(cnt[L]>=im.userData.cap)continue;const v=e.r*3.17%1,k=e.s;
-  o3.position.copy(E(e.x,e.y,e.h-.05*k));o3.rotation.set(0,e.r,0);o3.scale.set(k*.95*(.92+.16*v),k*(.9+.2*e.u),k*1.35*(1.08-.16*v));o3.updateMatrix();const q=cnt[L]++;im.setMatrixAt(q,o3.matrix);
+  const S=cvM[e.t];if(!S)continue;const cnt=CVC[e.t];const L=d<d0?'c':d<d1?'n':d<d2?'m':'f',im=S[L];if(cnt[L]>=im.userData.cap)continue;const v=e.r*3.17%1,k=e.s;
+  o3.position.copy(E(e.x,e.y,e.h-.05*k));o3.rotation.set(0,e.r,0);if(e.t==='sb')o3.scale.set(k*.95*(.92+.16*v),k*(.9+.2*e.u),k*1.35*(1.08-.16*v));else o3.scale.set(k*(.94+.12*v),k*(.88+.24*e.u),k*(1.06-.12*v));o3.updateMatrix();const q=cnt[L]++;im.setMatrixAt(q,o3.matrix);
   const b=.9+.2*e.u,hh=(v-.5)*.1;tc.setRGB(b*(1+hh),b,b*(1-hh*.5));im.setColorAt(q,tc)}}
- for(const L in cnt){const im=S[L];im.count=cnt[L];im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true}}
+ for(const T of CVK){const S=cvM[T];if(!S)continue;const cnt=CVC[T];for(const L in cnt){const im=S[L];im.count=cnt[L];im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true}}}
 const o3=new THREE.Object3D();
 // 12-12 晚 樹的遠近分級改以「鏡頭」位置算（原本以玩家算：鏡頭拉遠時，鏡頭旁的樹反而是遠景低模）
 // 12-12 晚 遠景的樹不再整張地圖都畫：霧裡看不到的（>380 m，開霧時）和鏡頭背後 60 m 外的都略過；鏡頭轉超過 12° 也重算
