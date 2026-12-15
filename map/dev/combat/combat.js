@@ -66,7 +66,7 @@ function growApply(){const C=GROW.core;if(!C)return;const d=C.derive(GROW.st,GRO
 function growNeed(){return GROW.core?GROW.core.expNeed(GROW.lv):1}
 function growExp(n,why){const C=GROW.core;if(!C||!(n>0))return;if(GROW.lv>=C.LV_CAP)return;GROW.exp+=Math.round(n);let up=0;
  while(GROW.lv<C.LV_CAP&&GROW.exp>=C.expNeed(GROW.lv)){GROW.exp-=C.expNeed(GROW.lv);GROW.lv++;GROW.pts+=10;up++}
- if(up){growApply();CB.hp=D.maxHp;CB.st=D.maxSt;CB.mp=D.maxMp;sfx('perfect',.8);toast('升級！Lv.'+GROW.lv+'（能力點數 +'+(10*up)+'，按 C 分配）');window.dispatchEvent(new CustomEvent('rc:level',{detail:{lv:GROW.lv}}))}
+ if(up){growApply();CB.hp=D.maxHp;CB.st=D.maxSt;CB.mp=D.maxMp;sfx('perfect',.8);toast('升級！Lv.'+GROW.lv+'（能力點數 +'+(10*up)+'，按 '+(gameInput?.label('char')||'Alt+S')+' 分配）');window.dispatchEvent(new CustomEvent('rc:level',{detail:{lv:GROW.lv}}))}
  dmgNum(headPos(2.4),'+'+Math.round(n)+' 經驗','heal');growSave(up?'level':'exp');growHud()}
 function growKill(m){const c=m.cb,C=GROW.core;window.dispatchEvent(new CustomEvent('rc:kill',{detail:{sp:m.sp,lv:c.lv,elite:!!c.elite,x:m.net?.deathX??m.X,y:m.net?.deathY??m.Y}}));if(!C)return;
  const g=GMON[m.sp];if(!g)return;try{const k=m.sp,n=GROW.kc[k]||0;GROW.kc[k]=n+1;const x=C.killExp(C.monStats(g[0],c.lv||1,!!g[1]).exp,c.lv||1,GROW.lv,n,!!g[1]);if(x>0)growExp(x,'kill');else growSave('kill')}catch(e){}}
@@ -186,9 +186,14 @@ function makeTel(kind,len,wid){let g;if(kind==='rect'){g=new THREE.PlaneGeometry
  const m=new THREE.Mesh(g,telMat());m.renderOrder=3;m.visible=false;scene.add(m);return m}
 // ---------- 傷害數字、血條 ----------
 const dmgLayer=document.createElement('div');dmgLayer.id='dmgL';document.body.appendChild(dmgLayer);const DN=[];
-function dmgNum(pos,txt,cls){const e=document.createElement('div');e.className='dn '+(cls||'');e.textContent=txt;dmgLayer.appendChild(e);DN.push({e,p:pos.clone(),t:0,L:cls==='big'?.95:.75,dx:(Math.random()-.5)*30})}
-const _v=new THREE.Vector3();function scr(p){_v.copy(p).project(camera);return[(_v.x*.5+.5)*innerWidth,(-_v.y*.5+.5)*innerHeight,_v.z<1]}
-function stepNums(dt){for(let i=DN.length-1;i>=0;i--){const d=DN[i];d.t+=dt;if(d.t>d.L){d.e.remove();DN.splice(i,1);continue}const u=d.t/d.L,[x,y,ok]=scr(d.p);
+function dmgNum(pos,txt,cls){const e=document.createElement('div');e.className='dn '+(cls||'');e.textContent=txt;dmgLayer.appendChild(e);DN.push({e,p:pos.clone(),self:Math.hypot(pos.x-hero.position.x,pos.z-hero.position.z)<.18,t:0,L:cls==='big'?.95:.75,dx:(Math.random()-.5)*30})}
+const _v=new THREE.Vector3();
+function stepNums(dt){for(let i=DN.length-1;i>=0;i--){const d=DN[i];d.t+=dt;if(d.t>d.L){d.e.remove();DN.splice(i,1);continue}const u=d.t/d.L;_v.copy(d.p).project(camera);let x=(_v.x*.5+.5)*innerWidth,y=(-_v.y*.5+.5)*innerHeight,ok=_v.z<1;
+  // 第一人稱受擊點常在相機後，改在視野內顯示近身戰鬥數字。
+  if(first&&(d.self||d.p.distanceToSquared(camera.position)<16)){
+   if(d.self||!ok||!Number.isFinite(x+y)){x=innerWidth*.58;y=innerHeight*.51;ok=true}
+   x=CL(x,64,innerWidth-64);y=CL(y,innerHeight*.32,innerHeight*.68)+(i%3-1)*40
+  }
   d.e.style.display=ok?'':'none';d.e.style.transform=`translate(${x+d.dx*u}px,${y-60*Math.sqrt(u)}px) translate(-50%,-50%) scale(${u<.12?1.6-5*u:1})`;d.e.style.opacity=u>.6?(1-u)/.4:1}}
 // ---------- 地面範圍提示：line 長方形、cone 扇形、leap 落點圓 ----------
 // T41：只讀攻擊資料。方格貼合腳下行走面，著色器用公尺裁出判定邊界。
@@ -1092,7 +1097,7 @@ function skPageSet(p){CB.skPage=p;const list=p?SK_B:SK_KEYS;skBar.innerHTML=list
 skPageSet(0);
 // ---------- 畫面上的條：生命／體力／魔力、目標生命 ----------
 const hud=document.createElement('div');hud.id='cbHud';hud.innerHTML='<div class="hpb hp"><i></i><b></b></div><div class="hpb st"><i></i></div><div class="hpb mp"><i></i></div><div class="hpb xp" title="經驗"><i id="xpI"></i><b id="xpT"></b></div><div class="cbtip"></div>';document.body.appendChild(hud);
-// 12-15 角色面板（C 或點經驗條）：等級、經驗、能力值與點數分配（照遊戲 STATS／derive；每次 +1、Shift +5）
+// 12-15 角色面板（Alt+S 或點經驗條）：等級、經驗、能力值與點數分配（照遊戲 STATS／derive；每次 +1、Shift +5）
 const chP=document.createElement('div');chP.id='chPanel';chP.hidden=true;document.body.appendChild(chP);
 function chRender(){const g=window.__grow.get(),S=window.__grow.stats();if(!S){chP.innerHTML='<b>角色</b><p>能力資料載入中…</p>';return}const d=g.derived||{};
  chP.innerHTML=`<div class="ct"><b>${(localStorage.getItem('rc_name')||'旅人').replace(/[<>&]/g,'')}</b><span>Lv.${g.lv}</span><button data-x>✕</button></div><div class="cx">經驗 ${g.exp} / ${g.need}</div>`+

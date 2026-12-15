@@ -86,7 +86,7 @@ const tierName = (t) => (t > 0 ? `${'一二三四五'[t - 1]}階「${TIERS[t].na
 
 // tp（傳送卷軸，可省略）：list()＝[{id,name,on}]、why()＝現在不能用的原因（'' 可用）、start(id)＝關面板後開始施放
 // opts：inv（createInventory）、onModal(open)、bagKey()＝背包鍵名、healKey()、hp01()＝目前生命比例、talkLine(id)＝NPC 一句話
-export function mountShopUI({ inv, root = document.body, onModal = () => {}, bagKey = () => 'I', healKey = () => 'Q', hp01 = () => 0, talkLine = () => '', isBagKey = (c) => c === 'KeyI', tp = null }) {
+export function mountShopUI({ inv, root = document.body, onModal = () => {}, bagKey = () => 'I', healKey = () => 'R', hp01 = () => 0, talkLine = () => '', isBagKey = (c) => c === 'KeyI', tp = null }) {
   const st = document.createElement('style')
   st.textContent = CSS
   document.head.appendChild(st)

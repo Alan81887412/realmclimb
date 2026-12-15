@@ -12,7 +12,7 @@ from smoke import scripts, ROOT, Local
 
 
 def check(p, url, dev=False):
-    p.goto(url + ("&dev" if dev else ""), wait_until="domcontentloaded")
+    p.goto(url + "&mp=0" + ("&dev" if dev else ""), wait_until="domcontentloaded")
     p.wait_for_function(
         """()=>{const d=window.__dbg;if(!d?.manual)return false;d.manual(true);return !document.getElementById('load')&&!!d.heroActs?.Idle}""",
         timeout=120000,
@@ -25,9 +25,9 @@ def check(p, url, dev=False):
     click = p.click
     print("地圖就緒", dev, flush=True)
     key("t")
-    assert get("document.querySelector('#bSw').classList.contains('on')") == dev
+    assert not get("document.querySelector('#bSw').classList.contains('on')")
     if dev:
-        assert get("pad.label('skill1')==='Q'")
+        assert get("pad.label('skill1')==='J'")
         key("3")
         assert get("document.querySelector('#tide .on').dataset.t==='high'&&!d.CB.cast")
         key("Escape")
@@ -35,13 +35,36 @@ def check(p, url, dev=False):
         click("#rcDefaults")
         assert get("pad.label('skill1')==='1'")
         return
+    p.wait_for_function('!!window.__quest && !!window.__inv')
     p.mouse.move(420, 290)
     p.mouse.down()
     p.mouse.move(460, 290)
     p.mouse.up()
     assert get("!d.CB.atk&&!d.CB.charge")
-    key("j")
-    key("e")
+    p.wait_for_function('!!document.pointerLockElement',timeout=6000)
+    yaw = get('d.cam.yaw')
+    p.mouse.move(510, 315)
+    assert get('d.cam.yaw') != yaw
+    def panel(k, condition):
+        key(k)
+        p.wait_for_function('!document.pointerLockElement && (' + condition + ')', timeout=4000)
+        key(k)
+        p.wait_for_function('!!document.pointerLockElement && !(' + condition + ')', timeout=4000)
+
+    panel('Alt+s', '!chPanel.hidden')
+    assert get("d.P.onG && d.P.vy === 0 && !events.includes('jump') && !pad.isDown('back')")
+    p.keyboard.down('s')
+    assert get("pad.isDown('back')")
+    p.keyboard.up('s')
+    panel('i', '!rcPanel.hidden')
+    panel('e', '!rcPanel.hidden')
+    panel('k', 'rcSettings.open')
+    panel('q', 'window.__questUI.busy')
+    key('v')
+    assert get('__mpHost.camera.near < .1 && d.CB.sword.visible')
+    key('v')
+    assert get('__mpHost.camera.near === .2')
+    key("f")
     key("8")
     assert get("d.CB.cast?.id==='reap'")
     get("d.CB.cast=null;d.CB.gcd=0")
@@ -49,9 +72,7 @@ def check(p, url, dev=False):
     assert get("d.CB.cast?.id==='judge'")
     get("d.CB.cast=null;d.CB.gcd=0")
     assert get("events.join()==='journal,interact,skill8'")
-    key("m")
-    assert get("document.querySelector('#mm').classList.contains('big')")
-    key("m")
+    panel('m', "document.querySelector('#mm').classList.contains('big')")
     p.keyboard.down("w")
     p.keyboard.down("Control")
     p.keyboard.up("w")
@@ -66,26 +87,29 @@ def check(p, url, dev=False):
     click("[data-quality=low]")
     p.locator("#rcVolume").fill("28")
     assert get("document.querySelector('#bgmA').volume===.28")
+    p.locator('#rcSensitivity').fill('150')
+    p.locator('#rcInvert').check()
+    assert get("localStorage.rc_mouse_sensitivity==='1.5'&&localStorage.rc_mouse_invert==='1'")
     click("#rcKeys")
 
     def assign(id, slot):
         click(f'[data-action="{id}"][data-slot="{slot}"]')
 
     assign("skill1", 0)
-    key("q")
+    key("j")
     assert get(
-        "pad.label('skill1')==='Q'&&document.querySelector('#skBar .sk b').textContent==='Q'"
+        "pad.label('skill1')==='J'&&document.querySelector('#skBar .sk b').textContent==='J'"
     )
     assign("skill8", 1)
-    key("q")
+    key("j")
     p.wait_for_selector("#rcSwap:visible")
     click("#rcCancel")
     assign("skill2", 0)
-    key("q")
+    key("j")
     click("#rcSwap")
-    assert get("pad.label('skill2')==='Q'&&pad.label('skill1')==='2'")
+    assert get("pad.label('skill2')==='J'&&pad.label('skill1')==='2'")
     assign("skill1", 0)
-    key("q")
+    key("j")
     click("#rcSwap")
     assign("journal", 1)
     p.locator("#rcCapture strong").click(button="middle")
@@ -93,21 +117,24 @@ def check(p, url, dev=False):
     assert get("pad.action('Mouse1')==='journal'")
     click("#rcDone")
     click("#rcResume")
+    p.wait_for_function('!!document.pointerLockElement',timeout=6000)
     p.mouse.move(430, 290)
     p.mouse.click(430, 290, button="middle")
     assert get("events.at(-1)==='journal'")
+    key('Escape')
+    p.wait_for_function('!!document.pointerLockElement',timeout=6000)
     key("Backquote")
     assert get(
-        "d.CB.skPage===1&&document.querySelector('#skBar .sk b').textContent==='Q'"
+        "d.CB.skPage===1&&document.querySelector('#skBar .sk b').textContent==='J'"
     )
     key("Backquote")
     get(
         "document.body.insertAdjacentHTML('beforeend','<input id=writing>');writing.focus()"
     )
-    key("q")
+    key("j")
     key("Space")
     key("j")
-    assert get("writing.value==='q j'&&!d.CB.cast&&!d.CB.dodge&&events.length===4")
+    assert get("writing.value==='j j'&&!d.CB.cast&&!d.CB.dodge&&events.length===4")
     get("writing.remove()")
     p.mouse.down(button="right")
     assert get("d.CB.guardHeld")
@@ -132,7 +159,7 @@ def check(p, url, dev=False):
     p.mouse.up()
     assert get("d.CB.charge.held===false")
     get("d.CB.charge=null")
-    key("q")
+    key("j")
     assert get("d.CB.cast?.id==='cleave'")
     print("改鍵、交換、滑鼠、跳躍、閃避、蓄力、技能與輸入框通過", flush=True)
 

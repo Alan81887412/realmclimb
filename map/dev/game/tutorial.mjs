@@ -18,7 +18,7 @@ function copy(id) {
         ' 衝刺。',
       ]
     case 'camera':
-      return ['環顧四周', '在景物上按住滑鼠拖曳，或用手指滑動，轉動鏡頭。']
+      return ['環顧四周', '點一下場景後移動滑鼠，或用手指滑動轉鏡頭。按 ', { action: 'view' }, ' 切換人稱。']
     case 'elaine':
       return ['第一封信', '跟著「！」走到郵管站，靠近伊蓮按 ', { action: 'interact' }, ' 說話。']
     case 'journal':
@@ -179,6 +179,9 @@ export function mountTutorial({
     if (!done.has('move') && !paused()) finish('move')
   })
   listen(document.getElementById('joy'), 'touchmove', () => finish('move'), { passive: true })
+  listen(document, 'mousemove', (e) => {
+    if (active === 'camera' && document.pointerLockElement === canvas && (e.movementX || e.movementY)) finish('camera')
+  })
   listen(canvas, 'pointerdown', (e) => {
     if (!done.has('camera')) drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
   })

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=3c3c638853","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=fa9b9022a3","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=6bbf28dab0","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=5ed649cc7e","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=06d67843be","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=45b2e472de","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=38e82e258b","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=91c9fe35f3","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/input.mjs":"./dev/game/input.mjs?v=91270ffee7","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=c16a27db38","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=86a579fc4a","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=72912b9f1b","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=c4ec9195b7","./dev/game/waypoints.mjs":"./dev/game/waypoints.mjs?v=d82cf4fcd8","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=434b15ba45","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=3ee1f61d05","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=a5e5f649a6","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=c7503d4951","./mp/mp.js":"./mp/mp.js?v=7480597cbf","./mp/save.js":"./mp/save.js?v=7fdb36a416","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=5f43825f01","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/mobsync.mjs":"./mp/mobsync.mjs?v=51c5366242","./mp/mobview.mjs":"./mp/mobview.mjs?v=a53187fd9b","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=96241671f7","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=bf2282fdb9","./dev/render/look.mjs":"./dev/render/look.mjs?v=6bb9bdde9e"}}</script>
+<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=3c3c638853","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=fa9b9022a3","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=6bbf28dab0","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=5ed649cc7e","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=06d67843be","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=45b2e472de","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=38e82e258b","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=91c9fe35f3","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/mouse_view.mjs":"./dev/game/mouse_view.mjs?v=5e79a67dc0","./dev/game/first_person.mjs":"./dev/game/first_person.mjs?v=dddf8958dc","./dev/game/input.mjs":"./dev/game/input.mjs?v=11757479bb","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=ab3a7058c4","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=86a579fc4a","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=72912b9f1b","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=ee8d367da2","./dev/game/waypoints.mjs":"./dev/game/waypoints.mjs?v=d82cf4fcd8","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=434b15ba45","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=c439ba8b52","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=a5e5f649a6","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=3cab6a9522","./mp/mp.js":"./mp/mp.js?v=7480597cbf","./mp/save.js":"./mp/save.js?v=7fdb36a416","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=5f43825f01","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/mobsync.mjs":"./mp/mobsync.mjs?v=51c5366242","./mp/mobview.mjs":"./mp/mobview.mjs?v=a53187fd9b","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=96241671f7","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=bf2282fdb9","./dev/render/look.mjs":"./dev/render/look.mjs?v=6bb9bdde9e"}}</script>
 
 
 <meta charset="utf-8">
@@ -299,7 +299,7 @@ function bgm(on){const a=document.getElementById('bgmA'),b=document.getElementBy
 document.getElementById('bMus').onclick=()=>bgm('toggle');
 // 標題畫面：主視覺；按「進入」後換成隨機一張載入圖再開始建地圖（網址加 ?go 直接開始）
 /* 12-15 QA：觸控提示原本叫玩家用 ?dev 才有的傳送、潮汐按鈕 */
-const TIPS='ontouchstart' in window?['左下搖桿移動，拖曳畫面轉鏡頭','靠近人物或發光的地方，按「互動」對話、調查','右上任務欄寫著下一步要去哪裡','潮水每幾分鐘漲退一次，有些路只在低潮露出來']:['選單可以調整按鍵與滑鼠配置','按住攻擊蓄力，放開劈斬','拖曳畫面轉鏡頭，滾輪拉近拉遠','陡坡和崖壁要找坡道或攀繩點'];
+const TIPS='ontouchstart' in window?['左下搖桿移動，拖曳畫面轉鏡頭','靠近人物或發光的地方，按「互動」對話、調查','右上任務欄寫著下一步要去哪裡','潮水每幾分鐘漲退一次，有些路只在低潮露出來']:['選單可以調整按鍵與滑鼠配置','按住攻擊蓄力，放開劈斬','點一下場景後移動滑鼠轉鏡頭，滾輪拉近拉遠','陡坡和崖壁要找坡道或攀繩點'];
 // 12-15 開場：沒存過角色 → 「開始冒險」進創角；存過（外觀 rc_look＋名字 rc_name 都有）→ 「繼續冒險」直接進遊戲、「重新創角」進創角
 //   ?go 照舊直接進遊戲（用存的外觀，不進創角）；?cc 跳過標題直接進創角（測試用）
 let CCMODE=false;
@@ -1283,7 +1283,7 @@ function growApply(){const C=GROW.core;if(!C)return;const d=C.derive(GROW.st,GRO
 function growNeed(){return GROW.core?GROW.core.expNeed(GROW.lv):1}
 function growExp(n,why){const C=GROW.core;if(!C||!(n>0))return;if(GROW.lv>=C.LV_CAP)return;GROW.exp+=Math.round(n);let up=0;
  while(GROW.lv<C.LV_CAP&&GROW.exp>=C.expNeed(GROW.lv)){GROW.exp-=C.expNeed(GROW.lv);GROW.lv++;GROW.pts+=10;up++}
- if(up){growApply();CB.hp=D.maxHp;CB.st=D.maxSt;CB.mp=D.maxMp;sfx('perfect',.8);toast('升級！Lv.'+GROW.lv+'（能力點數 +'+(10*up)+'，按 C 分配）');window.dispatchEvent(new CustomEvent('rc:level',{detail:{lv:GROW.lv}}))}
+ if(up){growApply();CB.hp=D.maxHp;CB.st=D.maxSt;CB.mp=D.maxMp;sfx('perfect',.8);toast('升級！Lv.'+GROW.lv+'（能力點數 +'+(10*up)+'，按 '+(gameInput?.label('char')||'Alt+S')+' 分配）');window.dispatchEvent(new CustomEvent('rc:level',{detail:{lv:GROW.lv}}))}
  dmgNum(headPos(2.4),'+'+Math.round(n)+' 經驗','heal');growSave(up?'level':'exp');growHud()}
 function growKill(m){const c=m.cb,C=GROW.core;window.dispatchEvent(new CustomEvent('rc:kill',{detail:{sp:m.sp,lv:c.lv,elite:!!c.elite,x:m.net?.deathX??m.X,y:m.net?.deathY??m.Y}}));if(!C)return;
  const g=GMON[m.sp];if(!g)return;try{const k=m.sp,n=GROW.kc[k]||0;GROW.kc[k]=n+1;const x=C.killExp(C.monStats(g[0],c.lv||1,!!g[1]).exp,c.lv||1,GROW.lv,n,!!g[1]);if(x>0)growExp(x,'kill');else growSave('kill')}catch(e){}}
@@ -1403,9 +1403,14 @@ function makeTel(kind,len,wid){let g;if(kind==='rect'){g=new THREE.PlaneGeometry
  const m=new THREE.Mesh(g,telMat());m.renderOrder=3;m.visible=false;scene.add(m);return m}
 // ---------- 傷害數字、血條 ----------
 const dmgLayer=document.createElement('div');dmgLayer.id='dmgL';document.body.appendChild(dmgLayer);const DN=[];
-function dmgNum(pos,txt,cls){const e=document.createElement('div');e.className='dn '+(cls||'');e.textContent=txt;dmgLayer.appendChild(e);DN.push({e,p:pos.clone(),t:0,L:cls==='big'?.95:.75,dx:(Math.random()-.5)*30})}
-const _v=new THREE.Vector3();function scr(p){_v.copy(p).project(camera);return[(_v.x*.5+.5)*innerWidth,(-_v.y*.5+.5)*innerHeight,_v.z<1]}
-function stepNums(dt){for(let i=DN.length-1;i>=0;i--){const d=DN[i];d.t+=dt;if(d.t>d.L){d.e.remove();DN.splice(i,1);continue}const u=d.t/d.L,[x,y,ok]=scr(d.p);
+function dmgNum(pos,txt,cls){const e=document.createElement('div');e.className='dn '+(cls||'');e.textContent=txt;dmgLayer.appendChild(e);DN.push({e,p:pos.clone(),self:Math.hypot(pos.x-hero.position.x,pos.z-hero.position.z)<.18,t:0,L:cls==='big'?.95:.75,dx:(Math.random()-.5)*30})}
+const _v=new THREE.Vector3();
+function stepNums(dt){for(let i=DN.length-1;i>=0;i--){const d=DN[i];d.t+=dt;if(d.t>d.L){d.e.remove();DN.splice(i,1);continue}const u=d.t/d.L;_v.copy(d.p).project(camera);let x=(_v.x*.5+.5)*innerWidth,y=(-_v.y*.5+.5)*innerHeight,ok=_v.z<1;
+  // 第一人稱受擊點常在相機後，改在視野內顯示近身戰鬥數字。
+  if(first&&(d.self||d.p.distanceToSquared(camera.position)<16)){
+   if(d.self||!ok||!Number.isFinite(x+y)){x=innerWidth*.58;y=innerHeight*.51;ok=true}
+   x=CL(x,64,innerWidth-64);y=CL(y,innerHeight*.32,innerHeight*.68)+(i%3-1)*40
+  }
   d.e.style.display=ok?'':'none';d.e.style.transform=`translate(${x+d.dx*u}px,${y-60*Math.sqrt(u)}px) translate(-50%,-50%) scale(${u<.12?1.6-5*u:1})`;d.e.style.opacity=u>.6?(1-u)/.4:1}}
 // ---------- 地面範圍提示：line 長方形、cone 扇形、leap 落點圓 ----------
 // T41：只讀攻擊資料。方格貼合腳下行走面，著色器用公尺裁出判定邊界。
@@ -2309,7 +2314,7 @@ function skPageSet(p){CB.skPage=p;const list=p?SK_B:SK_KEYS;skBar.innerHTML=list
 skPageSet(0);
 // ---------- 畫面上的條：生命／體力／魔力、目標生命 ----------
 const hud=document.createElement('div');hud.id='cbHud';hud.innerHTML='<div class="hpb hp"><i></i><b></b></div><div class="hpb st"><i></i></div><div class="hpb mp"><i></i></div><div class="hpb xp" title="經驗"><i id="xpI"></i><b id="xpT"></b></div><div class="cbtip"></div>';document.body.appendChild(hud);
-// 12-15 角色面板（C 或點經驗條）：等級、經驗、能力值與點數分配（照遊戲 STATS／derive；每次 +1、Shift +5）
+// 12-15 角色面板（Alt+S 或點經驗條）：等級、經驗、能力值與點數分配（照遊戲 STATS／derive；每次 +1、Shift +5）
 const chP=document.createElement('div');chP.id='chPanel';chP.hidden=true;document.body.appendChild(chP);
 function chRender(){const g=window.__grow.get(),S=window.__grow.stats();if(!S){chP.innerHTML='<b>角色</b><p>能力資料載入中…</p>';return}const d=g.derived||{};
  chP.innerHTML=`<div class="ct"><b>${(localStorage.getItem('rc_name')||'旅人').replace(/[<>&]/g,'')}</b><span>Lv.${g.lv}</span><button data-x>✕</button></div><div class="cx">經驗 ${g.exp} / ${g.need}</div>`+
@@ -3108,7 +3113,7 @@ const gq=new THREE.Quaternion();function gripTick(){if(!GRIP)return;for(const g 
 var HCM=null,heroContact=null;   /* var：避免在宣告前被呼叫（TDZ） */
 function heroContactMake(){if(window.qaNoHeroContact||!HCM||!heroActs.MH_RUN||!CCH||heroRoot!==CCH.root()||!CCH.api.S||/oldmh/.test(location.search))return;try{heroContact=HCM.heroContacts(THREE,hero,heroRoot,CCH.api.S.sex)}catch(e){console.log('hero contact fail',e.message);heroContact=null}}
 import('./dev/animation/hero_contact.mjs').then(m=>{HCM=m;if(!heroContact&&heroMix)heroContactMake()}).catch(e=>console.log('hero contact load fail',e.message));
-function heroSet(root){if(heroContact){heroContact.reset();heroContact=null}root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});if(root.parent)root.parent.remove(root);
+function heroSet(root){if(first)fp.restore();if(heroContact){heroContact.reset();heroContact=null}root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});if(root.parent)root.parent.remove(root);
  const nh=new THREE.Group();nh.position.copy(hero.position);nh.rotation.copy(hero.rotation);scene.remove(hero);hero=nh;hero.add(root);scene.add(hero);heroRoot=root;
  if(root.userData.hipK==null){let hb=null;root.traverse(o=>{if(o.isBone&&/Hips$/.test(o.name)&&!hb)hb=o});root.userData.hipK=hb?hb.position.y/.71327:1}const k=root.userData.hipK;
  heroMix=new THREE.AnimationMixer(root);heroActs={};heroCur='';
@@ -3117,7 +3122,7 @@ function heroSet(root){if(heroContact){heroContact.reset();heroContact=null}root
  /* 12-14 主角 Meshy 動作（c/hero_meshy.json，dev/assets_src/hero_meshy/seg.py 切段）：動作是在創角男性身體（12/9 Blank Slate）上做的，直接套、不轉接；只用在創角男性身體。髖高照身體換算（Meshy 1 m 尺度髖高 0.4316）。?oldmh 關閉 */
  const MSX=CCH&&root===CCH.root()&&CCH.api.S?CCH.api.S.sex:null;   /* 12-14 女性身體用 Astra 的 hero_retarget.mjs 在載入時把男性 Meshy 片段轉成女性靜止姿勢（PR #27） */
  if(MHJ&&(MSX==='m'||(MSX==='f'&&MHF))&&!/oldmh/.test(location.search)){const f=root.userData.hipK*.71327/.4316;   /* 用第一次載入時存下的靜止髖高（骨頭本身可能停在上一格動畫的位置，Codex PR#12） */for(const n in MHJ){let c;try{c=MSX==='f'?MHF(MHJ[n]):THREE.AnimationClip.parse(MHJ[n])}catch(e){console.log('mh clip fail',n,e.message);continue}c.tracks=c.tracks.filter(t=>NN.has(THREE.PropertyBinding.parseTrackName(t.name).nodeName));if(MSX==='m')for(const t of c.tracks)if(/Hips\.position$/.test(t.name))for(let i=0;i<t.values.length;i++)t.values[i]*=f;heroActs[n]=heroMix.clipAction(c)}for(const[k,v]of Object.entries(MHMAP))if(heroActs[v])heroActs[k]=heroActs[v]}   /* 待機、閃避、格擋、受擊、死亡也換成 Meshy（舊名字指到 Meshy 動作，呼叫端不用改） */
- heroActs.Jump_Full_Short&&(heroActs.Jump_Full_Short.setLoop(THREE.LoopOnce),heroActs.Jump_Full_Short.clampWhenFinished=true);gripSetup(root);heroPlay('Idle');cbHeroReady(root);heroContactMake()}
+ heroActs.Jump_Full_Short&&(heroActs.Jump_Full_Short.setLoop(THREE.LoopOnce),heroActs.Jump_Full_Short.clampWhenFinished=true);gripSetup(root);heroPlay('Idle');cbHeroReady(root);heroContactMake();if(first)fp.apply(root,CB.sword)}
 async function loadHero(){try{const[cj,cs,cx,mh]=await Promise.all([loadJSON('c/hero.json'),loadJSON('c/hero_swim.json').catch(()=>({})),loadJSON('c/hero_combat.json').catch(()=>({})),loadJSON('c/hero_meshy.json?v=3b55bff041').catch(()=>null)]);HCJ=Object.assign(cj,cs,cx);MHJ=mh;try{const[mod,bm,bf]=await Promise.all([import('./dev/animation/hero_retarget.mjs'),loadJSON('cc/base_m.json'),loadJSON('cc/base_f.json')]);MHF=mod.femaleMeshyParser(THREE,bm,bf)}catch(e){console.log('mh female fail',e.message);MHF=null}   /* 失敗時女性沿用舊片段，不影響載入 */
  let root=null;try{root=await ccLoad()}catch(e){console.log('cc fail',e.message);CCH=null}
  if(!root)root=(await loadGLB('g/hero.json')).scene;heroSet(root)}catch(e){console.log('hero fail',e.message)}}
@@ -3174,7 +3179,20 @@ function heroPlay(n,ts=1){if(!heroMix||!heroActs[n])return;const a=heroActs[n];a
 
 let speed=7.2;const keys=Object.create(null)
 const cv=document.getElementById('c');let drag=null
+let pointer=null,fp=null,first=false
+const eyeLook=new THREE.Vector3()
+function toggleView(){
+ if(CCMODE||!heroRoot)return
+ first=!first
+ if(first)fp.apply(heroRoot,CB.sword)
+ else{fp.restore();fp.clear();cam.pitch=CL(cam.pitch,-.2,1.45)}
+ camera.near=first?.055:.2;camera.fov=FOV0=first?78:55;camera.updateProjectionMatrix()
+ toast(first?'第一人稱':'第三人稱')
+}
 async function setupControls(){
+ const {mouseView}=await import('./dev/game/mouse_view.mjs')
+ const {firstPerson}=await import('./dev/game/first_person.mjs')
+ fp=firstPerson(THREE)
  const {input,actions,attachInput}=await import('./dev/game/input.mjs')
  const {settingsUI}=await import('./dev/game/settings_ui.mjs')
  gameInput=input
@@ -3191,22 +3209,45 @@ async function setupControls(){
   return true
  }
  const clearDrag=()=>{drag=null;jv.x=jv.y=0;knob.style.transform=''}
- const menu=settingsUI({account,quality:()=>QN,setQuality:setQual,clearDrag,refresh(){
+ const menu=settingsUI({account,skillName:i=>SK[SK_KEYS[i]].name+'／'+(SK[SK_B[i]]?.name||'空'),quality:()=>QN,setQuality:setQual,clearDrag,refresh(){
   refreshSkillKeys()
   const k=input.label
   document.getElementById('help').textContent=[k('forward'),k('left'),k('back'),k('right'),'移動　',k('sprint'),'衝刺　',k('jump'),'跳躍　',k('dodge'),'閃避　',k('interact'),'互動　',k('attack'),'攻擊／按住蓄力　',k('guard'),'格擋　',k('map'),'地圖　',k('menu'),'選單與說明'].join(' ')
  }})
- input.onPress('map',toggleMm)
+ // 接手的面板在 window 監聽並 preventDefault，未接手時維持現有介面。
+ function panel(id,fallback){
+  input.onPress(id,()=>{
+   if(window.dispatchEvent(new CustomEvent('rc:open-'+id,{cancelable:true})))fallback()
+   pointer.sync()
+  })
+ }
+ pointer=mouseView(cv,{
+  blocked:()=>!!(CCMODE||window.RC_MODAL||menu.open||mmBig||!chP.hidden),
+  escape:menu.home,notify:toast,
+  turn(dx,dy){cam.yaw+=dx*.0026;cam.pitch=CL(cam.pitch+dy*.0026,first?-1.35:-.2,1.45)}
+ })
+ panel('map',toggleMm)
+ panel('char',()=>window.__ui.char())
+ panel('bag',()=>SHOP?.toggleBag())
+ panel('equip',()=>SHOP?.toggleBag())
+ panel('skills',menu.skills)
+ panel('journal',()=>QUI?.toggleJournal())
+ input.onPress('view',toggleView)
  input.onPress('jump',jump)
- input.onPress('char',()=>window.__ui&&window.__ui.char());input.onPress('interact',()=>useE())
- input.onPress('bag',()=>{if(SHOP)SHOP.toggleBag()});input.onPress('heal',()=>{if(INV&&!window.RC_MODAL&&!CB.dead)INV.quick(CB.hp/(D.maxHp||1))})   /* 12-15 背包（I）、回復道具（Q）：照本體 keys.js（互動鍵見上一行：NPC 對話 → 任務物件 → 攀繩） */
+ input.onPress('interact',useE)
+ input.onPress('heal',()=>{if(INV&&!window.RC_MODAL&&!CB.dead)INV.quick(CB.hp/(D.maxHp||1))})
+ window.addEventListener('keydown',e=>{
+  if(e.code!=='Escape'||menu.open||window.RC_MODAL||CCMODE||(!mmBig&&chP.hidden))return
+  e.preventDefault();e.stopImmediatePropagation()
+  if(mmBig)toggleMm();else chP.hidden=true
+ },true)
  const dragAttack=bindCombatControls(input)
- attachInput(cv,{menu,dragAttack,devKey,clearDrag,ready:()=>!document.getElementById('load')&&!CCM})   /* 12-15 創角中不接收遊戲按鍵與滑鼠攻擊 */
+ attachInput(cv,{pointer,menu,dragAttack,devKey,clearDrag,ready:()=>!document.getElementById('load')&&!CCM})   /* 12-15 創角中不接收遊戲按鍵與滑鼠攻擊 */
 }
-cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};cv.setPointerCapture(e.pointerId)})
-cv.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;cam.yaw+=(e.clientX-drag.x)*.006;cam.pitch=CL(cam.pitch+(e.clientY-drag.y)*.004,-.2,1.45);drag.x=e.clientX;drag.y=e.clientY});
+cv.addEventListener('pointerdown',e=>{if(document.pointerLockElement===cv)return;drag={x:e.clientX,y:e.clientY,id:e.pointerId};cv.setPointerCapture(e.pointerId)})
+cv.addEventListener('pointermove',e=>{if(document.pointerLockElement===cv||!drag||drag.id!==e.pointerId)return;cam.yaw+=(e.clientX-drag.x)*.006;cam.pitch=CL(cam.pitch+(e.clientY-drag.y)*.004,-.2,1.45);drag.x=e.clientX;drag.y=e.clientY});
 cv.addEventListener('pointerup',()=>{drag=null});
-cv.addEventListener('wheel',e=>{e.preventDefault();if(CCM){if(!CCM.go)ccmZoom(CCM.zt-e.deltaY*.0015);return}cam.dist=CL(cam.dist*Math.exp(e.deltaY*.0012),2.5,700)},{passive:false});
+cv.addEventListener('wheel',e=>{e.preventDefault();if(first)return;if(CCM){if(!CCM.go)ccmZoom(CCM.zt-e.deltaY*.0015);return}cam.dist=CL(cam.dist*Math.exp(e.deltaY*.0012),2.5,700)},{passive:false});
 const joy=document.getElementById('joy'),knob=joy.firstElementChild;let jv={x:0,y:0};
 if('ontouchstart' in window){joy.style.display='block';document.getElementById('tbtn').style.display='flex';const jr=()=>joy.getBoundingClientRect();
  const mv=e=>{const r=jr(),t=e.touches[0];let x=(t.clientX-r.left-60)/50,y=(t.clientY-r.top-60)/50;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}jv={x,y};knob.style.transform=`translate(${x*40}px,${y*40}px)`;e.preventDefault()};
@@ -3285,6 +3326,7 @@ function step(dt){
  if(P.swim){P.y=Math.max(g,L(P.y,ws2-SW_D,Math.min(1,dt*6)));P.vy=0;P.onG=true}
  else{P.vy-=24*dt;{const ny=P.y+P.vy*dt;if(P.vy>0&&treeBlocked(P.X,P.Y,ny)&&!treeBlocked(P.X,P.Y,P.y))P.vy=0;else P.y=ny}if(P.y<=g){P.y=g;P.vy=0;P.onG=true}else if(P.y>g+.05&&P.vy<0&&P.y-g<.35&&P.onG){P.y=g;P.vy=0}else if(P.y>g+.35)P.onG=false;
   const onWalk=g>gridH(P.X,P.Y)+.05;if(P.onG&&!onWalk&&slopeAt(P.X,P.Y)>1.15){const e=1.5;const gx=gridH(P.X+e,P.Y)-gridH(P.X-e,P.Y),gy=gridH(P.X,P.Y+e)-gridH(P.X,P.Y-e);const gl=Math.hypot(gx,gy)||1;const nx=P.X-gx/gl*dt*5,ny=P.Y-gy/gl*dt*5;if(!blocked(nx,ny,P.y)){P.X=nx;P.Y=ny}stTxt='太陡，滑下來'}}
+ if(first&&!CB.lock&&!CB.atk&&!CB.cast&&!CB.dodge&&!P.climb&&!CB.dead)P.head=cam.yaw
  if(heroMix){if((cbs&&cbs.anim)||P.swim||P.climb)JMP=null;else if(JMP&&JMP.st==='land'&&(JMP.t>=.35||(v>.1&&JMP.t>.1)))JMP=null;   /* 落地 0.35 秒或 0.1 秒後開始移動就交回走跑待機 */
  if(cbs&&cbs.anim){}else if(P.swim&&heroActs.Swim_Idle){if(v>.1)heroPlay('Swim_Forward',CL(v/1.4,.8,1.5));else heroPlay('Swim_Idle')}else if(JMP&&!P.climb&&!(P.onG&&v>.1&&JMP.st==='land'&&JMP.t>.1)&&jumpPose(dt)){}else if(!P.onG&&P.vy!==0&&heroCur==='Jump_Full_Short'){}else if(v>.1){if(heroActs.MH_RUN){const run=v>(heroCur==='MH_RUN'?2.8:3.4);heroPlay(run?'MH_RUN':'MH_WALK',run?CL(v/4.08,.6,2.6):CL(v/1.21,.5,2.6))}else heroPlay('Running_A',CL(v/7.2,.45,1.4)*1.0)}else heroPlay(CB.engagedT>0&&heroActs.Sword_Idle?'Sword_Idle':'Idle')}}   /* 12-14 Meshy 走跑：播放倍率＝速度 ÷ 片段踩地腳後移速度（跑 4.08、走 1.21 m/s，Astra T3 骨架離線量測），腳才不會在地上滑；2.8～3.4 m/s 之間有遲滯避免來回切換 */
  if(heroMix)heroMix.update(dt);gripTick();ccTick(dt);wallLOD();stepFx(dt);stepWalkers(dt);for(const n of NPCMIX){const d=Math.hypot(n.X-P.X,n.Y-P.Y);n.g.visible=d<160;if(d<90)n.mx.update(dt);if(n.lod&&n.g.visible){const far=n.g.position.distanceTo(camera.position)>Q.npcNear;n.lod[0].visible=!far;n.lod[1].visible=far}}
@@ -3296,11 +3338,21 @@ function step(dt){
  for(const w of windmills)w.rotation.z+=dt*.6;
  // 鏡頭（不穿地）
  const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);const tx=P.X,ty=P.Y,tz=P.y+camTZ;let dist=cam.dist;
+ if(first){
+  // 眼點在玩家碰撞半徑內，靠牆或低天花板時往中心／下方退讓。
+  const sx=Math.sin(cam.yaw),sy=Math.cos(cam.yaw)
+  let h=P.y+1.53*(CCH?.api.S.height||1)+(CB.hop||0)
+  while(h>P.y+.5&&solidAt(tx,ty,h,1))h-=.1
+  const inset=solidAt(tx-sx*.12,ty-sy*.12,h,1)?0:.12
+  camera.position.set(tx-600-sx*inset,h,550-ty+sy*inset)
+  eyeLook.set(camera.position.x+sx*cp,h-sp,camera.position.z-sy*cp)
+  camera.lookAt(eyeLook);sky.position.copy(camera.position)
+ }else{
  for(let k=0;k<6;k++){const cx=tx-Math.sin(cam.yaw)*dist*cp,cy=ty-Math.cos(cam.yaw)*dist*cp,cz=tz+dist*sp;if(cz>gridH(CL(cx,0,1200),CL(cy,0,1100))+.6||dist<2)break;dist*=.8}
   // 12-11 鏡頭碰撞：從頭部往鏡頭方向每 0.2 m 查一次碰撞資料（建築格子、道具），碰到就把鏡頭拉到牆前 0.45 m；拉近立刻、放遠每秒 4 m 慢慢回，不會一閃一閃
   if(cam.dist<80){const ux=-Math.sin(cam.yaw)*cp,uy=-Math.cos(cam.yaw)*cp;let hit=dist;for(let q=.6;q<dist;q+=.2){if(solidAt(tx+ux*q,ty+uy*q,tz+sp*q,1)){hit=Math.max(1,q-.45);break}}camEff=hit<camEff?hit:Math.min(hit,camEff+Math.max(4,(hit-camEff)*4)*dt);dist=camEff}else camEff=dist;
  let cx=tx-Math.sin(cam.yaw)*dist*cp,cy=ty-Math.cos(cam.yaw)*dist*cp,cz=Math.max(tz+dist*sp,gridH(CL(cx,0,1200),CL(cy,0,1100))+.6);
- camera.position.copy(E(cx,cy,cz));camera.lookAt(E(tx,ty,tz));sky.position.copy(camera.position);
+ camera.position.copy(E(cx,cy,cz));camera.lookAt(E(tx,ty,tz));sky.position.copy(camera.position)}
  const sp3=E(P.X,P.Y,P.y);camera.getWorldDirection(SHF);SHF.y=0;{const fl=SHF.length();if(fl>1e-3)sp3.addScaledVector(SHF,20/fl)}sun.target.position.copy(sp3);   /* 12-15 陰影範圍往鏡頭前方挪 20 m：原本 ±70 m 以主角為中心，鏡頭背後 70 m 的東西也要畫影子 */sun.position.copy(sp3).addScaledVector(SUNDIR,300);
  // HUD
  const rg=regionAt(P.X,P.Y),zi=REG.indexOf(rg);
@@ -3535,7 +3587,7 @@ async function invInit(){let cid=localStorage.getItem('rc_cid');if(!cid){cid=Mat
  INV=createInventory({key:'rc_inv_'+cid,heal:(f,d,b,u,done)=>window.__heal?window.__heal(f,d,b,u,done):false,inCombat:()=>inCombat(),gear:window.RC_GEAR,sfx:k=>{if(k==='deny')sfx('hitL',.3)}});
  const W0=(v,X,Y,y)=>v.set(X-600,y,550-Y);
  LOOT=mountLoot({key:'rc_loot_'+cid,THREE,scene,ground:(X,Y)=>walkTop(X,Y,999),world:W0,inv:INV,luck:()=>{const g=window.__grow&&window.__grow.get();return(g&&g.derived&&g.derived.luck)||1},onPick:(t,g,it,k)=>{if(SHOP)SHOP.feed(t,k);if(g||(it&&it.length))sfx('perfect',.35)}});
- SHOP=mountShopUI({inv:INV,onModal(open){window.RC_MODAL=open;window.RC_SAFE=open;if(open){if(gameInput)gameInput.reset();jv.x=jv.y=0;knob.style.transform='';drag=null}},bagKey:()=>gameInput?gameInput.label('bag'):'I',healKey:()=>gameInput?gameInput.label('heal'):'Q',hp01:()=>CB.hp/(D.maxHp||1),talkLine:id=>SMALL&&QST?SMALL.pick(id,QST.view()):'',isBagKey:c=>gameInput?gameInput.action(c)==='bag':c==='KeyI',tp:{list:()=>WPT.list(),why:()=>tpWhy(true),start:tpStart}});
+ SHOP=mountShopUI({inv:INV,onModal(open){window.RC_MODAL=open;window.RC_SAFE=open;pointer?.sync();if(open){if(gameInput)gameInput.reset();jv.x=jv.y=0;knob.style.transform='';drag=null}},bagKey:()=>gameInput?gameInput.label('bag'):'I',healKey:()=>gameInput?gameInput.label('heal'):'R',hp01:()=>CB.hp/(D.maxHp||1),talkLine:id=>SMALL&&QST?SMALL.pick(id,QST.view()):'',isBagKey:c=>gameInput?['bag','equip'].includes(gameInput.action(c)):c==='KeyI',tp:{list:()=>WPT.list(),why:()=>tpWhy(true),start:tpStart}});
  window.__inv={INV,LOOT,SHOP,WPT};console.log('inv ok')}catch(e){console.log('inv init fail',e&&e.message)}}
 // 12-15 傳送卷軸（製作人 12-15 決定）：走到地圖上有名字的地點就記下（dev/game/waypoints.mjs，存 rc_wp），在背包裡用卷軸選地點傳送。
 // 施放 1.5 秒（TPM.CAST）：移動、跳、翻滾、出招、被打中就中斷，不扣卷軸；倒下、交戰中、創角中、對話中、游泳攀繩時不能用。
@@ -3599,7 +3651,7 @@ async function questInit(){try{
  const[{createQuestEngine},{mountQuestUI},data]=await Promise.all([import('./dev/game/quest.mjs'),import('./dev/game/quest_ui.mjs'),fetch('./dev/game/quests_act1.json?v=02884ca1ee').then(r=>{if(!r.ok)throw Error('任務資料 '+r.status);return r.json()})]);
  let cid=localStorage.getItem('rc_cid');if(!cid){cid=Math.random().toString(36).slice(2,10);try{localStorage.setItem('rc_cid',cid)}catch(e){}}
  QST=createQuestEngine(data,{key:'rc_quest_act1_'+cid,onEvent:qEvent});
- QUI=mountQuestUI(QST,{journalCode:()=>gameInput?gameInput.code('journal',0):'KeyJ',onModal(open){window.RC_MODAL=open;window.RC_SAFE=open;if(open){if(gameInput)gameInput.reset();jv.x=jv.y=0;knob.style.transform='';drag=null}}});   /* 開窗：清鍵盤、滑鼠拖曳與觸控搖桿 */
+ QUI=mountQuestUI(QST,{journalCode:()=>gameInput?gameInput.label('journal'):'Q',journalKey:c=>gameInput?.action(c)==='journal',onModal(open){window.RC_MODAL=open;window.RC_SAFE=open;pointer?.sync();if(open){if(gameInput)gameInput.reset();jv.x=jv.y=0;knob.style.transform='';drag=null}}});   /* 開窗：清鍵盤、滑鼠拖曳與觸控搖桿 */
  lbBox.appendChild(qLab.d);LB.push(qLab);
  window.__quest=QST;window.__questUI=QUI;QST.tide(tide);QST.sync();qRestore();QUI.update(P.X,P.Y);console.log('quest ok');
  import('./dev/game/npc_talk.mjs').then(m=>{SMALL=m}).catch(e=>console.log('npc talk fail',e.message));
@@ -3645,7 +3697,7 @@ const angD=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const heroTag=Object.assign(document.getElementById('labels').appendChild(document.createElement('div')),{id:'heroTag'});
 const htV=new THREE.Vector3();
 // 主角頭上名字：每格投影到螢幕（不建新物件）
-function heroTagTick(){if(!heroTag.textContent||cam.dist>110){if(heroTag.style.display!=='none')heroTag.style.display='none';return}
+function heroTagTick(){if(first||!heroTag.textContent||cam.dist>110){if(heroTag.style.display!=='none')heroTag.style.display='none';return}
  const S=CCH&&heroRoot===CCH.root()&&CCH.api.S;htV.copy(hero.position);htV.y+=1.63*(S?S.height:1)+.42;htV.project(camera);
  const on=htV.z<1&&Math.abs(htV.x)<1.05&&Math.abs(htV.y)<1.05;heroTag.style.display=on?'block':'none';
  if(on)heroTag.style.transform='translate('+((htV.x+1)/2*innerWidth).toFixed(1)+'px,'+((1-htV.y)/2*innerHeight).toFixed(1)+'px) translate(-50%,-100%)'}
@@ -3727,6 +3779,7 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
   if(window.RC_DEV)for(const p of PINS)p.position.y=p.userData.bob+Math.sin(t/500)*.2,p.rotation.y=t/800;questTick(dt,t);tpTick(dt);if(LOOT)LOOT.tick(dt,P.X,P.Y,CB.dead);
   WU.uT.value=t/1000;
   {const k=scene.fog?Math.min(.9,.42+.48*SS(60,600,cam.dist)):0;for(const m of ringMats)m.uniforms.fogK.value=k}   // 霧開著時鏡頭拉越遠，遠山越淡（不能比前景清楚）
+  if(first)fp.warn(MOBS,P,cam.yaw)
   cbShake(dt);camera.updateMatrixWorld();fogCull(dt);OCC.value.copy(E(P.X,P.Y,P.y+1.0)).applyMatrix4(camera.matrixWorldInverse);if(window.__mpTick)window.__mpTick(dt);updLabels();heroTagTick();drawMinimap();renderer.render(scene,camera);fpsTick(t);gameInput.endFrame()}
  (function loop(t){if(!MANUAL){const raw=t-last,dt=Math.min(.05,raw/1000);last=t;drsTick(raw);frame(dt,t)}requestAnimationFrame(loop)})(last);
  // 錄影／自我檢查用：停掉即時迴圈、用固定時間一格一格算（每格可插入按鍵）
