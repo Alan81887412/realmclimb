@@ -15,6 +15,7 @@ export const actions = [
   ['interact', '互動／攀繩', 'KeyE'],
   ['map', '地圖', 'KeyM'],
   ['journal', '任務日誌', 'KeyJ'],
+  ['char', '角色／能力點數', 'KeyC'],
   ['menu', '遊戲選單', 'Escape'],
   ['skillPage', '切換技能組', 'Backquote'],
   ...Array.from({ length: 8 }, (_, i) => ['skill' + (i + 1), '技能格 ' + (i + 1), 'Digit' + (i + 1)]),
@@ -214,6 +215,8 @@ export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack
       return
     }
     if (!ready() || editing(e.target) || e.isComposing) return
+    // 12-15 任務對話／日誌開著（globalThis.RC_MODAL）：放開照常處理，新的按下不送給遊戲（任務介面自己的捕捉監聽會處理）
+    if (down && globalThis.RC_MODAL) return
     if (
       down &&
       (e.metaKey ||
@@ -235,6 +238,7 @@ export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack
   function mouse(e) {
     if (e.button > 2 || e.sourceCapabilities?.firesTouchEvents) return
     const code = 'Mouse' + e.button
+    if (e.type === 'mousedown' && globalThis.RC_MODAL) return
     if (e.type === 'mouseup') {
       if (code === attackButton) attackButton = null
       input.release(code)
