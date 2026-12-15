@@ -62,30 +62,105 @@ function waterShadow(sh, s, sun, land) {
 }
 
 export function surfaceKind(m) {
-  if (m.skinning && (m.isMeshStandardMaterial || m.isMeshPhongMaterial)) return 'figure'
+  if ((m.skinning || m.userData.srgb) && (m.isMeshStandardMaterial || m.isMeshPhongMaterial)) return 'figure'
   if (!m.isMeshPhongMaterial || !m.map) return ''
   const name = m.map.name
   if (/^(DK1|BR1|PL1)/.test(name)) return 'timber'
+  if (/^(OT1|OB1)/.test(name)) return 'platform'
+  if (/^SG1/.test(name)) return 'signal'
   if (/^A24/.test(name)) return 'stall'
   if (/^(A38L|P5[nf]?_)/.test(name)) return 'hearth'
   return 'object'
 }
 
 function modelFinish(sh, s, kind, land) {
-  if (!kind || !s.includes('#include <normal_fragment_maps>')) return s
   const at = 'gl_FragColor = vec4( outgoingLight, diffuseColor.a );'
+  // 創角身體會先展開 normal_fragment_maps。以 r128 的最終光照輸出為錨點。
   if (kind === 'figure')
     return s.replace(
       at,
       `
-   vec3 eye90=normalize(vViewPosition);
-   float edge90=pow(1.-clamp(dot(normal,eye90),0.,1.),3.);
-   float sky90=smoothstep(-.24,.78,(normal*mat3(viewMatrix)).y);
-   outgoingLight+=vec3(.038,.056,.076)*edge90*(.14+.86*sky90);
-   outgoingLight+=diffuseColor.rgb*vec3(.09,.105,.125)*sky90;
+   vec3 view91=normalize(vViewPosition);
+   vec3 nw91=normal*mat3(viewMatrix);
+   float rim91=pow(1.-clamp(dot(normal,view91),0.,1.),3.);
+   float up91=smoothstep(-.52,.8,nw91.y);
+   float sun91=smoothstep(-.4,.8,dot(nw91,vec3(-.48,.8,.37)));
+   float value91=dot(diffuseColor.rgb,vec3(.26,.62,.12));
+   // 半球光下的臉頰與衣褶原本接近同色。用平滑法線補側光，避免放大毛孔與髮絲雜訊。
+   #ifndef FLAT_SHADED
+    vec3 soft91=normalize(vNormal);
+    #ifdef DOUBLE_SIDED
+     if(!gl_FrontFacing) soft91=-soft91;
+    #endif
+    float side91=smoothstep(-.62,.7,dot(soft91,vec3(-.66,.73,.17)));
+    vec3 bounce91=mix(vec3(-.38,-.39,-.29),vec3(.12,.10,.076),side91);
+    outgoingLight+=reflectedLight.indirectDiffuse*bounce91;
+   #endif
+   // 收斂鏡面與過亮的漫反射，保留受擊閃光、換裝顏色和臉部遮罩。
+   outgoingLight-=.54*(reflectedLight.directSpecular+reflectedLight.indirectSpecular);
+   outgoingLight-=.21*smoothstep(.24,.87,value91)*reflectedLight.directDiffuse;
+   outgoingLight+=diffuseColor.rgb*mix(vec3(.026,.042,.078),vec3(.122,.096,.065),sun91)*(.35+.65*up91);
+   outgoingLight+=rim91*(.16+.84*up91)*mix(vec3(.044,.086,.145),vec3(.21,.145,.073),sun91);
    ` + at,
     )
+  if (!s.includes('#include <normal_fragment_maps>')) return s
+  if (kind === 'platform' || kind === 'signal')
+    return s.replace(
+      at,
+      `
+    vec3 nw91=normal*mat3(viewMatrix);
+    float top91=smoothstep(-.23,.85,nw91.y);
+    float y91=dot(outgoingLight,vec3(.26,.62,.12));
+    float rim91=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+    ${
+      kind === 'platform'
+        ? `
+    // 觀測台的暖色木柱退飽和，頂面帶日曬灰，背光橫樑保留暗部。
+    float wood91=smoothstep(.02,.13,diffuseColor.r-diffuseColor.b);
+    vec3 weather91=mix(outgoingLight,vec3(y91),.31+.25*top91);
+    outgoingLight=mix(outgoingLight,weather91*vec3(.77,.87,.97)*(.69+.45*top91),wood91);
+    outgoingLight+=vec3(.021,.028,.04)*rim91*top91;
+    `
+        : `
+    // 信號柱補上黃銅邊緣反射，沿用原有點燈事件。
+    outgoingLight+=vec3(.32,.17,.05)*rim91*(.32+.68*top91);
+    outgoingLight+=vec3(.38,.32,.17)*pow(max(0.,dot(nw91,vec3(-.45,.86,.23))),22.);
+    `
+    }
+    ` + at,
+    )
   if (sh.uniforms.uPP || sh.uniforms.cvBand) {
+    // 模型標準化後樹根在 0，樹頂在 1。同一棵樹各級共用實例原點。
+    if (sh.uniforms.uPP) {
+      sh.vertexShader =
+        'varying vec2 tree91;\n' +
+        sh.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+        tree91=vec2(position.y,fract(dot(instanceMatrix[3].xz,vec2(.135,.377))));`,
+        )
+      s =
+        'varying vec2 tree91;\n' +
+        s.replace(
+          at,
+          `
+        float root91=1.-smoothstep(.0,.145,tree91.x);
+        outgoingLight*=mix(vec3(.53,.62,.54),vec3(1.),1.-root91);
+        outgoingLight*=mix(vec3(.69,.84,.93),vec3(1.05,1.,.89),tree91.y);
+        outgoingLight*=mix(vec3(.84,.9,.96),vec3(1.),smoothstep(.17,.81,tree91.x));
+      ` + at,
+        )
+    } else if (s.includes('varying float vHy;')) {
+      // 石楠花由根部的暗紫過渡到花穗的粉白色，保留底層綠葉。
+      s = s.replace(
+        at,
+        `
+        float bloom91=smoothstep(.01,.14,diffuseColor.b-diffuseColor.g);
+        float tip91=smoothstep(.28,.96,vHy+.13*sin(vCw.x*8.+vCw.z*11.));
+        outgoingLight*=mix(vec3(1.),mix(vec3(.52,.39,.67),vec3(1.14,1.,.96),tip91),bloom91);
+      ` + at,
+      )
+    }
     // 樹冠朝天的嫩葉與背光低枝分開著色，保留原本的紫花及樹幹。
     return s.replace(
       at,
@@ -135,11 +210,48 @@ function modelFinish(sh, s, kind, land) {
   )
 }
 
+// 草原與林地共用世界座標，跨近草、遠草及地表時不會換色。
+// 遊戲 X、Y 換到著色器為 X-600、550-Y。萊特岬舊信號柱旁是戰場。
+const meadow91 = `
+uniform float seconds91;
+float clearing91(vec2 q){
+ vec2 d=(q-vec2(-18.,191.))*vec2(.088,.127);
+ return 1.-smoothstep(.14,1.18,dot(d,d)+.17*sin(q.x*1.27)*sin(q.y*.89));
+}
+float forest91(vec2 q){
+ return (1.-smoothstep(-293.,-235.,q.x))*(1.-smoothstep(-14.,43.,q.y+6.*sin(q.x*.1)));
+}
+vec3 pasture91(vec2 q){
+ float wave=.5+.27*sin(.093*q.x+.047*q.y+.65*sin(.21*q.y))+.23*sin(.139*q.y-.052*q.x);
+ float shade=smoothstep(.31,.8,wave+.18*sin(.041*q.x+.082*q.y-seconds91*.043));
+ vec3 sun=mix(vec3(.78,.87,.99),vec3(1.09,1.,.87),shade);
+ return mix(sun,sun*vec3(.94,1.045,1.15),forest91(q));
+}
+`
+
+// 借用地形原有的低頻雜訊與石紋。讓邊界山壁的岩脊穿過低雲，近處沿用原始地表。
+const ridge91 = `
+vec3 ridge91(vec3 p,vec3 n,float noise91,float rock){
+ float d=distance(eye91,p);
+ float crease=sin(dot(p.xz,vec2(.095,.137))+p.y*.037+noise91*5.);
+ float fold=smoothstep(.28,.79,noise91+.19*crease+.24*(rock-.5));
+ float lit=dot(n,vec3(-.79,.09,.61));
+ float cloud=smoothstep(22.,47.,p.y)*(1.-smoothstep(47.,76.,p.y+crease*7.+noise91*15.));
+ vec3 c=mix(vec3(.093,.19,.292),vec3(.26,.417,.511),fold)*(.88+.47*lit+.4*(rock-.48));
+ c=mix(c,vec3(.45,.573,.661),cloud*.48);
+ return mix(c,vec3(.5,.61,.71),smoothstep(260.,780.,d+p.y*.46+70.*noise91));
+}
+`
+
 function ground(sh, s, land) {
+  sh.uniforms.eye91 = land.eye
+  sh.uniforms.seconds91 = land.seconds
   sh.uniforms.contacts90 = land.contacts
   sh.uniforms.hearth90 = land.hearth
   return (
-    'uniform vec3 contacts90[4],hearth90;\n' +
+    'uniform vec3 contacts90[4],hearth90,eye91;\n' +
+    ridge91 +
+    meadow91 +
     gravel +
     relief +
     s
@@ -163,7 +275,7 @@ function ground(sh, s, land) {
     float rut90=abs(abs(cross90)-.79);
     float worn90=(.09*(1.-smoothstep(.12,.34,rut90))-.36*(1.-smoothstep(.04,.145,rut90)))*span90;
     if(vAw.x>.01){
-     float near90=1.-smoothstep(7.,19.,distance(cameraPosition,vWp));
+     float near90=1.-smoothstep(7.,19.,distance(eye91,vWp));
      grit90=(chip90(q*4.8)+chip90(mat2(.8,-.6,.6,.8)*q*9.2)*.78)*near90 + worn90*(.46+.49*smoothstep(.48,.76,nLo));
     }
     `,
@@ -187,6 +299,12 @@ function ground(sh, s, land) {
     float lit83=relief83(vWp,normalize(vWn),height83);
     c*=1.+lit83*.65+grain83*.43;
     c*=mix(vec3(1.),vec3(.84,.97,.97)+vec3(.19,.11,-.05)*smoothstep(.55,.84,nLo),land83);
+    float forestFloor=forest91(q)*smoothstep(.51,.77,nLo+.16*edge83);
+    vec3 turf91=c*pasture91(q);
+    turf91=mix(turf91,turf91*vec3(1.23,.91,.95),forestFloor);
+    float wear91=.82*clearing91(q)*smoothstep(.39,.85,nLo+grain83*.64+edge83*.37);
+    turf91=mix(turf91,vec3(.47,.37,.22)*(.93+grain83*.77+veins83*.21),wear91);
+    c=mix(c,turf91,land83);
     float moss90=smoothstep(.59,.79,texture2D(tG,q*.036).r)*cracks83*path83;
     c*=1.+path83*(.03-cracks83*.31);
     c=mix(c,c*vec3(.55,.84,.47),moss90*.86);
@@ -277,25 +395,50 @@ export function surfaces(sh, s, sun, kind, land) {
       )
     )
   if (u.fogK) return s.replace('hz,1.)).rgb,fogK', 'hz,1.)).rgb*vec3(.62,.79,.96),fogK*.69')
-  if (u.sd)
-    return s
-      .replace(
-        'vec2 uv79=vP.xz/(h+.12)*vec2(.055,.033);',
-        `
-    vec2 uv79=vP.xz/(h+.105)*vec2(.034,.025);`,
-      )
-      .replace(
-        'c=sRGBToLinear(vec4(c,1.)).rgb;',
-        `
-    float detail83=texture2D(skyNoise,uv79*6.7+.37).r;
+  if (u.sd) {
+    u.seconds91 = land.seconds
+    u.warm91 = land.warmth
+    return (
+      'uniform float seconds91,warm91;\n' +
+      s
+        .replace(
+          'vec2 uv79=vP.xz/(h+.12)*vec2(.055,.033);',
+          `
+    vec2 uv79=vP.xz/(h+.105)*vec2(.034,.025)+seconds91*vec2(.00042,.00016);`,
+        )
+        .replace(
+          'c=sRGBToLinear(vec4(c,1.)).rgb;',
+          `
+    float detail83=texture2D(skyNoise,uv79*6.7+.37+seconds91*.00045).r;
     float vapor83=cloud+(detail83-.67)*.14;
     float cover83=smoothstep(.672,.738,vapor83)*smoothstep(.008,.145,h);
     float sun83=pow(max(0.,dot(vP,sd)),6.);
     vec3 blue83=mix(vec3(.75,.85,.94),vec3(.105,.385,.714),smoothstep(.0,.69,pow(h,.69)));
     vec3 cloud83=mix(vec3(.67,.76,.84),vec3(1.,.985,.944),smoothstep(.65,.78,vapor83+.027*sun83));
+    // 朝日側薄雲有金邊，背光雲底留冷色。低空漸淡接回地平線。
+    float nearSun91=smoothstep(-.25,.96,dot(normalize(vP),sd));
+    float edge91=4.*cover83*(1.-cover83);
+    float haze91=warm91*nearSun91*(1.-smoothstep(.0,.54,h));
+    cloud83=mix(vec3(.53,.64,.78),cloud83,smoothstep(.65,.765,vapor83));
+    cloud83+=vec3(.20,.10,.018)*(warm91*.51+edge91)*nearSun91;
+    blue83=mix(blue83,vec3(1.,.775,.545),haze91*.54);
     c=mix(blue83,cloud83,cover83);
+    c=mix(vec3(.81,.88,.92),c,smoothstep(.0,.08,h));
     c=sRGBToLinear(vec4(c,1.)).rgb;`,
+        )
+    )
+  }
+  if (u.grassBand || (u.band && !u.atlas)) {
+    u.seconds91 = land.seconds
+    const coord = u.grassBand ? 'instanceMatrix[3].xz' : 'cell.xz'
+    sh.vertexShader =
+      meadow91 +
+      sh.vertexShader.replace(
+        '#include <color_vertex>',
+        `#include <color_vertex>
+       vColor.xyz*=pasture91(${coord})*mix(vec3(1.),vec3(.94,.81,.68),clearing91(${coord}));`,
       )
+  }
   if (u.grassBand) {
     sh.vertexShader = sh.vertexShader.replace(
       '#include <color_vertex>',
@@ -313,7 +456,8 @@ export function surfaces(sh, s, sun, kind, land) {
       'float hh=transformed.y;',
       `
      float gust83=sin(dot(ip.xz,vec2(.32,.17))-uT*1.94)+.47*cos(ip.x*.92-ip.z*.61-uT*3.1);
-     transformed.y*=.83+.29*sway90;
+     // 戰場中央是踩伏的草，留下飛撲和扇形預警的視線。
+     transformed.y*=(.83+.29*sway90)*(1.-(.44+.19*sway90)*clearing91(patch90));
      float hh=transformed.y*transformed.y*2.7;
      vec2 breeze83=vec2(.16,.074)*gust83*hh;
      // 草簇有各自的旋轉，將同一世界風向轉回葉片空間。

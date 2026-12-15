@@ -57,10 +57,10 @@ export async function modelCache(versions) {
   async function parse(loader, text, path) {
     const j = JSON.parse(text),
       urls = []
-    // 保留原材質的來源名稱，換成 blob URL 或 KTX2 後仍能辨識碼頭、攤棚和營火。
+    // 保留原材質的來源名稱，換成 blob URL 或 KTX2 後仍能辨識各處木構和信號柱。
     for (const texture of j.textures || []) {
       const uri = j.images?.[texture.source]?.uri
-      if (!texture.name && /^(DK1|PL1|BR1|A24|A38L|P5)/.test(uri)) texture.name = uri.split('?')[0]
+      if (!texture.name && /^(DK1|PL1|BR1|A24|A38L|P5|OT1|OB1|SG1)/.test(uri)) texture.name = uri.split('?')[0]
     }
     const refs = [...(j.buffers || []), ...(j.images || [])].filter((x) => x.uri && versions[path + x.uri])
     const blobs = await Promise.all(refs.map(async (x) => (await request(path + x.uri)).blob()))
