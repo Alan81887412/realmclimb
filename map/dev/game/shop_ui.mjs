@@ -187,6 +187,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       const bar = Array.from({ length: TIER_MAX }, (_, i) => `<span class="${i < w.t ? 'on' : ''}">${TIERS[i + 1].name}</span>`).join('')
       body = `<div class="row"><span class="gl" style="background:#c9ccd2">劍</span><div><b>${esc(w.name)}</b>　${tierName(w.t)}<small>目前傷害 +${Math.round(w.dmg * 100)}%</small></div><div></div></div><div class="tier">${bar}</div>`
       if (I.max) body += '<p class="empty">已經整備到最高階了。</p>'
+      else if (w.t >= inv.DEMO_TIER) body += '<p class="empty">試玩版只開放到一階，二階以上在正式版開放。</p>'
       else {
         const show = I.show.length ? `<div class="mats">要出示（不消耗）：${I.show.map(([, n, ok]) => `<span class="${ok ? 'ok' : 'no'}">${esc(n)}</span>`).join('')}</div>` : ''
         body += `<div class="det"><b>下一階：${tierName(I.tier)}</b>　傷害 +${Math.round(I.dmg * 100)}%${I.slot ? '，開獸飾格' : ''}<p>工錢 ${I.fee} 金${I.half ? '（這一階做過，素材減半）' : ''}</p>${matsHtml(I.mats)}${show}<p>${I.why ? `<span class="why">${esc(I.why)}</span>` : ''}</p><button class="go" data-a="upgrade" ${I.why ? 'disabled' : ''}>整備（${I.fee} 金）</button></div>`

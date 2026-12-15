@@ -179,14 +179,19 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       }
       const K = id === 'potion' ? POTION : MEAT
       // 本體：喝藥／進食要 POTION.use 秒的動作，做完才扣道具、開始冷卻（被打中斷不扣）；沒有戰鬥那邊（heal 未給）就直接生效
+      // 做完動作時道具已經不在（例如進食中賣掉）→ 回 false，戰鬥那邊就不回血、不進冷卻
       const finish = () => {
-        if (!(P.inv[id] > 0)) return
+        if (!(P.inv[id] > 0)) {
+          say('toast', '道具已經不在背包裡，沒有回復')
+          return false
+        }
         take(id, 1)
         P.potCd = now() + K.cd * 1000
         sfx('heal')
         changed()
+        return true
       }
-      if (!heal) return finish(), true
+      if (!heal) return finish()
       return heal(K.heal, K.dur, id !== 'potion', POTION.use, finish) !== false
     },
     // 快速回復（本體 quickHeal）：戰鬥中喝藥水（沒有才吃肉）；沒在戰鬥先吃肉
@@ -203,7 +208,15 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
     weapon: () => ({ wp: WP, name: WP_NAME, t: Ars.tierOf(WP), c: Ars.charmOf(WP), dmg: Ars.tierDmg(Ars.tierOf(WP)) }),
     upgradeInfo: () => Ars.upgradeInfo(WP),
     // 本體 arsenal.js 有些動作（例如做獸飾）只改記憶體不呼叫存檔，成功後一律存一次
-    upgrade: () => done(Ars.upgrade(WP)),
+    // 試玩版（製作人 12-15 選 C）：第一幕只開放到一階整備；二階要鐵礦、第一幕沒有來源
+    DEMO_TIER: 1,
+    upgrade: () => {
+      if (Ars.tierOf(WP) >= 1) {
+        say('toast', '試玩版只開放到一階，二階以上在正式版開放')
+        return false
+      }
+      return done(Ars.upgrade(WP))
+    },
     charmCheck: (id) => Ars.charmCheck(id),
     makeCharm: (id) => done(Ars.makeCharm(id)),
     setCharmCheck: (id) => Ars.setCharmCheck(WP, id),
