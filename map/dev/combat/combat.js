@@ -555,8 +555,8 @@ const SK_KEYS=['cleave','dash','quake','flurry','pierce','kick','judge','reap'];
 //   特效先用現有零件拼（光柱、金環、裂地、新月刃光），T29 特效工作台第二階段做正式版（天上落下的金色光劍＋落地光柱、大範圍新月刃光）
 //   遊戲本體 js/core.js 的 SKILLS 還沒加（不在 map/ 推送範圍），地圖接回本體時照這裡的數值補：judge 稀有天賦球（菁英掉落）、reap 一般天賦球
 Object.assign(SK,{
- judge:{name:'審判之劍',glyph:'審',col:0xf2d36b,mp:18,cd:10,cast:1.0,at:.45,dmg:60,leap:6,r:3.5,clip:'MH_JUMP',req:{str:22,end:14},rare:1},
- reap:{name:'收割揮擊',glyph:'割',col:0xbfe0ea,mp:14,cd:7,cast:.9,at:.35,dmg:38,range:4,arc:2.356,clip:'MH_SPIN',req:{str:16,agi:10}}});
+ judge:{name:'審判之劍',glyph:'審',col:0xf2d36b,mp:18,cd:10,cast:1.0,at:.45,dmg:60,leap:6,r:3.5,clip:'MH_JUMP',fb:'Jump_Full_Short',req:{str:22,end:14},rare:1},
+ reap:{name:'收割揮擊',glyph:'割',col:0xbfe0ea,mp:14,cd:7,cast:.9,at:.35,dmg:38,range:4,arc:2.356,clip:'MH_SPIN',fb:'1H_Melee_Attack_Slice_Horizontal',req:{str:16,agi:10}}});
 // 技能圖示合成一張（ui/skills.png，15 格；網頁成品檔案數有上限）
 const SK_ICONS=['cleave','dash','quake','flurry','pierce','kick','wall','blade','fire','heal','warcry','blink','missile','judge','reap'],SKICON=k=>(SK_ICONS.indexOf(k)/(SK_ICONS.length-1)*100).toFixed(3);
 // 沒有圖示的技能先用「字＋技能顏色」頂著；圖示進 ui/skills.png 後加進 SK_ICONS 就自動換（審判之劍、收割揮擊已於 12-15 補上）
@@ -615,7 +615,7 @@ function trySkill(id){const S=SK[id];if(!S||!canAct()||CB.cast)return false;
  CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;CB.queued=null;CB.visYaw=0;CB.hop=0;const TT=tierOf(id),S2=tiered(S,TT);
  P.head=aimAt(S.len||S.range||5.5);CB.mp-=S.mp;CB.skCd[id]=S2.cd;CB.gcd=GCD;CB.engagedT=6;
  CB.cast={id,S:S2,T:TT,t:0,x0:P.X,y0:P.Y,dir:P.head,hitN:0,done:false};showMove(S.name);
- if(S.clip)hHold(S.clip,0,.06);if(id==='dash'){CB.dodgeI=Math.max(CB.dodgeI,S.at+.05)}
+ {const ck=heroActs[S.clip]?S.clip:S.fb;if(ck)hHold(ck,0,.06)}   /* Codex：沒有 Meshy 片段的身體（?oldmh、舊測試身體、載入失敗）改用備援動作 */if(id==='dash'){CB.dodgeI=Math.max(CB.dodgeI,S.at+.05)}
  if(id==='quake')sfx('swingH',.6);
  if(id==='judge'){const ct=CB.target,ok=ct&&ct.cb&&ct.cb.st!=='dead'&&(lockOk(CB.lock)&&ct===CB.lock||Math.hypot(ct.X-P.X,ct.Y-P.Y)<=S.leap+4),tg=ok?ct:nearest(S.leap+4);   /* Codex：舊目標走遠了就不用，重新找 10 m 內最近的 */let L=S.leap;if(tg){const d=tgSurf(tg,Math.hypot(tg.X-P.X,tg.Y-P.Y));L=CL(d-.3,1.2,S.leap);P.head=CB.cast.dir=Math.atan2(tg.X-P.X,tg.Y-P.Y);CB.target=tg}CB.cast.L=L;CB.cast.mv=0;sfx('swingH',.7)}
  if(id==='reap')sfx('swingH',.8);return true}
@@ -655,7 +655,7 @@ function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;co
    spear(x,y,P.y+1.0,c.dir,S.len,T>=2?col:0xf4f0e8,T);if(any)CB.hs=Math.max(CB.hs,.06);CB.shake=Math.max(CB.shake,.3*.12);sfx('swingH',1)}}
  else if(id==='kick'){pose(S.clip,S.at);if(!c.done&&t>=S.at){c.done=true;let any=0;for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy),b=bodyR(m);if(d<=S.range+b&&(d<=1+b||Math.abs(ang(P.head-Math.atan2(dx,dy)))<=S.arc)){skillHit(m,S.dmg,{kick:1,G:FEEL.brk});any=1}}
    const fx=Math.sin(P.head),fy=Math.cos(P.head);dust(E(P.X+fx*1.2,P.Y+fy*1.2,P.y+.6),T>=2?4:2,.3,1.3,.5,0xe8e0d0,2,.5);if(any)CB.hs=Math.max(CB.hs,.07);sfx(any?'hitH':'dodge',1)}}
- else if(id==='judge'){pose(S.clip,S.at);
+ else if(id==='judge'){pose(heroActs[S.clip]?S.clip:S.fb,S.at);
   if(t<S.at){const e=u=>u*u*(3-2*u),u0=Math.max(0,(t-dt)/S.at),u1=Math.min(1,t/S.at),st=(e(u1)-e(u0))*c.L;if(st>0)tryMoveSwept(P.X+Math.sin(c.dir)*st,P.Y+Math.cos(c.dir)*st);CB.trailOn=t>S.at*.55}
   else CB.trailOn=t<S.at+.08;
   if(!c.done&&t>=S.at){c.done=true;const g=gridH(P.X,P.Y),gc=T>=2?col:0xffe6a0;pillar(P.X,P.Y,g,gc,T);ringFx(E(P.X,P.Y,g+.08),3,gc,true);if(T>=2)setTimeout(()=>ringFx(E(P.X,P.Y,g+.1),3,0xfff4d0,true),70);
@@ -663,7 +663,7 @@ function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;co
    rocks(P.X,P.Y,T>=3?30:20,4.5,4,1);burst(E(P.X,P.Y,g+.6),T>=2?26:16,gc,7,.4,1.5);flash(E(P.X,P.Y,g+1.2),2.2,0xfff0c0,.22);if(T>=3)screenFlash(.55);
    let any=0;for(const m of cbEnemies())if(Math.hypot(m.X-P.X,m.Y-P.Y)<S.r+bodyR(m)){skillHit(m,S.dmg,{strong:1,G:FEEL.brk,up:1});any=1}
    CB.shake=Math.max(CB.shake,.7*.12);CB.hs=Math.max(CB.hs,any?.12:.06);sfx('down',1.3);sfx('hitH',1.1)}}
- else if(id==='reap'){pose(S.clip,S.at);CB.trailOn=t>S.at*.5&&t<S.at+.12;
+ else if(id==='reap'){pose(heroActs[S.clip]?S.clip:S.fb,S.at);CB.trailOn=t>S.at*.5&&t<S.at+.12;
   if(!c.done&&t>=S.at){c.done=true;let any=0;for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy),b=bodyR(m);if(d<=S.range+b&&(d<=1+b||Math.abs(ang(P.head-Math.atan2(dx,dy)))<=S.arc)){skillHit(m,S.dmg,{strong:1,kick:1,G:FEEL.heavy});any=1}}
    const rc=T>=2?col:0xf2f8ff;for(let k=0;k<3;k++)later(k*.035,()=>cresc(P.X,P.Y,P.y+.95-k*.12,P.head+(k-1)*.9,.15,4.2-k*.4,rc,.26));
    if(T>=3)ringFx(E(P.X,P.Y,P.y+.95),3,col);for(let k=0;k<8;k++){const a=P.head+(k/7-.5)*S.arc*2,X=P.X+Math.sin(a)*2.6,Y=P.Y+Math.cos(a)*2.6;dust(E(X,Y,gridH(X,Y)+.15),1,.35,1.4,.6,0xd8d0c0,1)}
