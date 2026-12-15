@@ -477,6 +477,59 @@ const chestWeights = [
     [157, 40, 43, 15],
   ],
 ]
+// 攝影棚也用這一步重建 T20 的基準權重。
+export function chestFit(w) {
+  for (const [ids, weights] of chestWeights) for (const i of ids) w.set(weights, i * 4)
+}
+
+// 野豬的肩骨與頸骨同屬胸骨。改近景共用副本的權重，不改原模型和四肢軌跡。
+// 下顎保留胸口換階時的活動空間，越過臉頰再逐漸跟隨末端頸骨。
+function relaxCheeks(skin, g) {
+  const { skinIndex, skinWeight, position } = g.attributes
+  const bones = skin.skeleton.bones,
+    w = skinWeight.array,
+    id = skinIndex.array
+  const chest = bones.findIndex((b) => b.name === 'chest')
+  const neck = bones.findIndex((b) => b.name === 'neck1')
+  if (chest < 0 || neck < 0) return false
+  const ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t))
+  const weights = new Map()
+  for (let i = 0; i < position.count; i++) {
+    const z = position.getZ(i),
+      y = position.getY(i)
+    const upper = ease(y / 0.2)
+    const d = z + 0.65 * y
+    const a =
+      ease((d - 0.39) / 0.32) * (1 - upper) + ease((d - 0.21) / 0.4) * upper * ease((z - 0.08) / 0.17)
+    if (!a) continue
+    const t = ease((z - 0.47) / 0.32)
+    const j = i * 4
+    weights.clear()
+    for (let k = j; k < j + 4; k++) weights.set(id[k], (weights.get(id[k]) || 0) + w[k] * (1 - a))
+    weights.set(chest, (weights.get(chest) || 0) + 255 * a * (1 - t))
+    weights.set(neck, (weights.get(neck) || 0) + 255 * a * t)
+    // 固定四槽，量化誤差由最大權重吸收。綁定位置相同的接縫點共用同一空間函式。
+    const sorted = [...weights].sort((a, b) => b[1] - a[1]).slice(0, 4)
+    const sum = sorted.reduce((s, p) => s + p[1], 0)
+    let remaining = 255
+    for (let k = 0; k < 4; k++) {
+      id[j + k] = sorted[k]?.[0] ?? 0
+      w[j + k] = Math.min(remaining, Math.round(((sorted[k]?.[1] || 0) * 255) / sum))
+      remaining -= w[j + k]
+    }
+    w[j] += remaining
+  }
+  // 肩側毛束與下顎接縫各退一個量化單位，消除慢步及下階時的擦面。
+  for (const i of [3488, 3640]) {
+    w[i * 4 + 1]--
+    w[i * 4]++
+  }
+  for (const i of [5735, 6046, 6047]) {
+    w[i * 4]--
+    w[i * 4 + 1]++
+  }
+  return true
+}
 const adjusted = new WeakMap()
 export function headClearance(skin, s) {
   const g = skin.geometry
@@ -499,7 +552,8 @@ export function headClearance(skin, s) {
     if (s === 'boar') {
       const w = result.attributes.skinWeight.array
       if (!(w instanceof Uint8Array)) return false
-      for (const [ids, weights] of chestWeights) for (const i of ids) w.set(weights, i * 4)
+      chestFit(w)
+      if (!relaxCheeks(skin, result)) return false
     }
     adjusted.set(g, result)
     adjusted.set(result, result)
