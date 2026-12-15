@@ -40,7 +40,7 @@ addEventListener('rc:player', e => { const d = e && e.detail || {}; if (typeof d
 /* ---------- 畫面右上：連線狀態 ---------- */
 const hud = document.createElement('div'); hud.id = 'mpHud';
 const css = document.createElement('style');
-css.textContent = '#mpHud{position:fixed;top:10px;right:270px;z-index:11;pointer-events:none;font:600 12px system-ui,sans-serif;color:#e6eef5;background:rgba(15,27,38,.72);border-radius:10px;padding:3px 9px;white-space:nowrap}#mpHud i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:#888;vertical-align:1px}#mpHud.on i{background:#5fd07a}#mpHud.wait i{background:#e0b040}@media(max-width:700px){#mpHud{top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:6px;font-size:11px}}';
+css.textContent = '#mpHud{position:fixed;top:10px;right:270px;z-index:11;pointer-events:none;font:600 12px system-ui,sans-serif;color:#e6eef5;background:rgba(15,27,38,.72);border-radius:10px;padding:3px 9px;white-space:nowrap}#mpHud i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:#888;vertical-align:1px}#mpHud.on i{background:#5fd07a}#mpHud.wait i{background:#e0b040}body:not(.dev) #mpHud{right:14px}@media(max-width:700px){#mpHud{top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:6px;font-size:11px}}';
 function hudSet(cls, txt) { if (hud.className !== cls) hud.className = cls; if (hud.textContent !== txt) { hud.innerHTML = '<i></i>'; hud.appendChild(document.createTextNode(txt)); } }
 function mountHud() { if (!hud.parentNode && document.body) { document.head.appendChild(css); document.body.appendChild(hud); } }
 if (OFF) { /* 關閉時不顯示 */ } else { mountHud(); hudSet('wait', '連線中…'); }
@@ -48,13 +48,13 @@ if (OFF) { /* 關閉時不顯示 */ } else { mountHud(); hudSet('wait', '連線�
 /* ---------- 等地圖建好（index.html 在初始化最後放 window.__mpHost） ---------- */
 let H = null;
 const hostP = new Promise(ok => { const t = () => { if (window.__mpHost) { H = window.__mpHost; ok(H); } else setTimeout(t, 200); }; t(); });
-const gameStarted = () => !!window.__mpHost || !!(document.getElementById('load') && document.getElementById('load').classList.contains('ing'));
 
 /* ============================== 雲端存檔 ============================== */
 const SV = { uid: null, db: null, doc: null, ready: false, saving: false, lastJson: '', tok: '', base: '', key: '', err: '', okAt: 0 };
 function collectLS() {
-  const o = {}; let total = 0;
-  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || k.slice(0, 3) !== 'rc_') continue; const v = localStorage.getItem(k); if (v == null || v.length > 16000) continue; if (total + v.length + k.length > 40000) continue; o[k] = v; total += v.length + k.length; } } catch (e) {}
+  const o = {}; let total = 0; const cid = ls.get('rc_cid') || '';
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || k.slice(0, 3) !== 'rc_') continue;
+    const qm = /^rc_quest_act\d+_(.+)$/.exec(k); if (qm && cid && qm[1] !== cid) continue;   /* 舊角色（重新創角前）的任務進度不存 */ const v = localStorage.getItem(k); if (v == null || v.length > 16000) continue; if (total + v.length + k.length > 40000) continue; o[k] = v; total += v.length + k.length; } } catch (e) {}
   return o;
 }
 function curPos() {
@@ -63,7 +63,7 @@ function curPos() {
   return null;
 }
 function keepPosLocal() { const p = curPos(); if (p && H) ls.set(POS_KEY, JSON.stringify(p)); }
-function snapshot() { return { v: 1, t: Date.now(), ls: collectLS(), pos: curPos() }; }
+function snapshot() { return { v: 1, t: Date.now(), cid: ls.get('rc_cid') || '', ls: collectLS(), pos: curPos() }; }   /* cid：角色 id（重新創角會換新的） */
 /* 比對用：時間不算 */
 const sameSnap = s => JSON.stringify([s.ls, s.pos]);
 
@@ -77,7 +77,9 @@ async function cloudInit() {
   try { const c = await C.getClient(); if (c.restBase) SV.base = c.restBase; /* 假後端 */ SV.client = c; await refreshTok(); c.auth.onAuthStateChange((ev, s) => { if (s && s.access_token) SV.tok = s.access_token; }); } catch (e) {}
   const g = await SV.doc.get(); const d = g && g.exists ? g.data() : null; const m = d && d[SAVE_KEY];
   const localT = +ls.get(T_KEY) || 0;
-  if (m && m.v === 1 && +m.t > localT && m.ls && typeof m.ls === 'object') restore(m);
+  /* 讀回條件：雲端比本機新，而且是同一個角色（本機沒有角色 id＝本機資料不見了，也讀回）；本機已經重新創角（角色 id 不同）就不蓋掉 */
+  const localCid = ls.get('rc_cid') || '';
+  if (m && m.v === 1 && +m.t > localT && m.ls && typeof m.ls === 'object' && (!localCid || !m.cid || m.cid === localCid)) restore(m);
   SV.ready = true; SV.lastJson = m ? sameSnap(m) : '';
   /* 還沒有存檔列：現在就建立（離開頁面的 keepalive 只能用 player_update，沒有列會失敗） */
   if (!g || !g.exists) { SV.needRow = true; await save('force'); }
@@ -94,8 +96,9 @@ function restore(m) {
   }
   ls.set(T_KEY, String(m.t));
   LOG('雲端存檔比本機新，已讀回', Object.keys(m.ls).length, '個欄位');
-  /* 遊戲已經開始讀本機資料了：重新載入一次讓遊戲用讀回的資料（同一份雲端存檔只重載一次，不會循環） */
-  if (changed && gameStarted()) { let done = null; try { done = sessionStorage.getItem('mp_reload'); } catch (e) {} if (done !== String(m.t)) { try { sessionStorage.setItem('mp_reload', String(m.t)); } catch (e) {} location.reload(); } }
+  /* 遊戲一載入就會讀本機資料（成長 rc_grow 在標題畫面就讀了）：重新載入一次讓遊戲用讀回的資料（同一份雲端存檔只重載一次，不會循環）。
+     只有雲端比本機新時才會發生（同一瀏覽器正常遊玩不會），例如本機資料被清掉但登入還在 */
+  if (changed) { let done = null; try { done = sessionStorage.getItem('mp_reload'); } catch (e) {} if (done !== String(m.t)) { try { sessionStorage.setItem('mp_reload', String(m.t)); } catch (e) {} location.reload(); } }
 }
 async function save(why) {
   if (!SV.ready || SV.saving) return false;
