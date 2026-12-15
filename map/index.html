@@ -3376,18 +3376,19 @@ function buildBigMap(){
  const tint=(M,col,blur)=>{const T=document.createElement('canvas');T.width=W;T.height=H;const t=T.getContext('2d');t.filter='blur('+blur+'px)';t.drawImage(M,0,0);t.filter='none';
   t.globalCompositeOperation='source-in';t.fillStyle=col;t.fillRect(0,0,W,H);x.drawImage(T,0,0)};
  const m0=mask(2.2);
- for(const[rad,a]of[[12,.18],[8,.28],[4.6,.5]]){const M=mask(rad);tint(M,ink(a),1);tint(M,PAPER,.5);
+ for(const[rad,a]of[[11,.12],[7,.18],[4.2,.3]]){const M=mask(rad);tint(M,ink(a),1);tint(M,PAPER,.5);
   const M2=mask(rad-1.1);tint(M2,PAPER,.6)}
- tint(m0,'rgba(58,40,22,.9)',.8);const m1=mask(1.4);tint(m1,'rgb(205,196,166)',1.2);
+ tint(m0,'rgba(58,40,22,.45)',.8);const m1=mask(1.4);tint(m1,'rgb(205,196,166)',1.2);
  x.strokeStyle=ink(.3);x.lineWidth=.7;
  for(let j=2;j<NY-2;j+=3)for(let i=2;i<NX-2;i+=4){const k=j*NX+i;if(!wet[k]||!wet[k-3]||!wet[k+3]||!wet[k-NX*2]||!wet[k+NX*2])continue;if(rr()<.5)continue;const [sx,sy]=P2(i*R,j*R);x.beginPath();x.moveTo(sx-5,sy);x.quadraticCurveTo(sx-2.5,sy-1.5,sx,sy);x.quadraticCurveTo(sx+2.5,sy+1.5,sx+5,sy);x.stroke()}
- for(const pass of [[ink(.85),1.25,1.8],['rgb(205,196,166)',1,0]]){x.strokeStyle=pass[0];
+ for(const pass of [[ink(.32),1,1.1],['rgb(205,196,166)',1,0]]){   /* 製作人：河兩側深色粗線很醜 → 只留細淡的岸線 */x.strokeStyle=pass[0];
   RIV.forEach(rv=>{for(let i=0;i<rv.P.length-1;i++){x.lineWidth=rv.P[i][3]*pass[1]+pass[2];x.beginPath();x.moveTo(...P2(rv.P[i][0],rv.P[i][1]));x.lineTo(...P2(rv.P[i+1][0],rv.P[i+1][1]));x.stroke()}})}
  // 5. 山、丘、樹（由北往南畫，前面蓋住後面）
  const marks=[];
  for(let Y=1094;Y>6;Y-=9)for(let X=6+((Y/9|0)%2?5:0);X<1194;X+=11){const jx=X+(rr()-.5)*7,jy=Y+(rr()-.5)*7;const k=gk(jx,jy);if(wet[k])continue;const h=G[k];
   if(h>g82)marks.push(['m',jx,jy,CL((h-g82)/(g95-g82+1e-6),0,1.5)]);else if(h>g72&&rr()<.75)marks.push(['m',jx,jy,-.35]);else if(h>g55&&SL[k]>.08&&rr()<.4)marks.push(['h',jx,jy,0])}
- const seen=new Set();for(const t of TREES){const key=((t.x/8)|0)+'_'+((t.y/8)|0);if(seen.has(key))continue;seen.add(key);marks.push([t.t==='dead'?'d':(t.t==='fir'||t.t==='pine')?'p':'o',t.x+(rr()-.5)*3,t.y+(rr()-.5)*3,0])}
+ const seen=new Set();for(const t of TREES){const key=((t.x/8)|0)+'_'+((t.y/8)|0);if(seen.has(key))continue;seen.add(key);if(rr()<.3)continue;   /* 製作人：波默園果樹排成方陣很怪 → 隨機略過三成、位移加大，畫成一叢一叢 */
+  marks.push([t.t==='dead'?'d':(t.t==='fir'||t.t==='pine')?'p':'o',t.x+(rr()-.5)*9,t.y+(rr()-.5)*9,0])}
  marks.sort((a,b)=>b[2]-a[2]);
  for(const[t,X,Y,s]of marks){const[sx,sy]=P2(X,Y);
   if(t==='m'){const w=7+(s+.35)*6+rr()*2,h=7+(s+.35)*9+rr()*3,tx=sx-w*(.1+rr()*.15);
