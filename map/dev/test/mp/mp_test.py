@@ -14,7 +14,7 @@ import smoke
 from playwright.sync_api import sync_playwright
 
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/mpout'); OUT.mkdir(parents=True, exist_ok=True)
-PORT = int(os.getenv('MPPORT', '18787'))
+PORT = int(os.getenv("MPPORT", "18787"))
 srv = subprocess.Popen(['node', str(HERE / 'fake_server.mjs'), str(PORT)], env={**os.environ}, stdout=open(OUT / 'server.log', 'w'), stderr=subprocess.STDOUT)
 time.sleep(0.8)
 files = smoke.scripts()
@@ -106,7 +106,7 @@ try:
         st = A.evaluate("()=>{const r=[...RCMP.remotes.values()][0];return {clip:r.cur&&r.cur.getClip().name,t:r.cur&&r.cur.time}}")
         print('B 攻擊時 A 播：', st)
         check(st['clip'] == 'MH_A1', 'A 看到 B 的攻擊動作')
-        A.evaluate("()=>{const d=window.__dbg;d.teleport(562,"+str(Y-3)+");d.P.head=.6;d.cam.yaw=.6;d.cam.dist=4;d.cam.pitch=.12}")
+        A.evaluate("()=>{const d=window.__dbg;d.P.X=565;d.P.Y="+str(Y-3.5)+";d.P.y=d.walkTop(565,"+str(Y-3.5)+",6.6);d.P.head=0;d.cam.yaw=0;d.cam.dist=3.2;d.cam.pitch=.1}")
         shot(A, str(OUT / '3_attack_close.png'))
         bsend({'n': '小美改名'}); time.sleep(1)
         check(A.evaluate("()=>[...RCMP.remotes.values()][0].lab.d.textContent") == '小美改名', '改名字後 A 頭上名字跟著換')

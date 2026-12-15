@@ -21,7 +21,7 @@ const SEND_MS = 100;            /* 自己狀態最多每秒 10 次（只在有�
 const INTERP_MS = 150;          /* 其他玩家：畫面落後 0.15 秒做內插，網路抖動也平順 */
 const SAVE_MS = 30000;          /* 雲端存檔：每 30 秒（有變化才寫）＋離開頁面 */
 const NEAR = 60, FAR = 150;     /* 60 m 內每格更新動作、手指、頭髮；60～150 m 每 3 格更新一次；150 m 外不畫 */
-const MAX_FULL = 10;            /* 同時最多幾個完整外觀（創角引擎實例）；超過的人用簡易身體 */
+const MAX_FULL = 6;             /* 同時最多幾個完整外觀（創角引擎實例，每個約多 150～200 MB 記憶體）；超過的人先用簡易身體，有人離開再補建 */
 const LOG = (...a) => { try { console.log('[mp]', ...a); } catch (e) {} };
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 const withTimeout = (p, ms, what) => new Promise((ok, no) => { const t = setTimeout(() => no(Object.assign(new Error((what || 'op') + ' timeout'), { code: 'timeout' })), ms); Promise.resolve(p).then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); no(e); }); });
@@ -79,13 +79,19 @@ async function cloudInit() {
   const localT = +ls.get(T_KEY) || 0;
   if (m && m.v === 1 && +m.t > localT && m.ls && typeof m.ls === 'object') restore(m);
   SV.ready = true; SV.lastJson = m ? sameSnap(m) : '';
+  /* 還沒有存檔列：現在就建立（離開頁面的 keepalive 只能用 player_update，沒有列會失敗） */
+  if (!g || !g.exists) { SV.needRow = true; await save('force'); }
   LOG('雲端存檔就緒', m ? '（雲端 ' + new Date(m.t).toLocaleString() + '）' : '（雲端還沒有存檔）');
 }
 async function refreshTok() { try { const g = await SV.client.auth.getSession(); const s = g && g.data && g.data.session; if (s && s.access_token) SV.tok = s.access_token; } catch (e) {} }
 function restore(m) {
   let changed = false;
   for (const k in m.ls) { if (k.slice(0, 3) !== 'rc_' || typeof m.ls[k] !== 'string') continue; if (ls.get(k) !== m.ls[k]) { ls.set(k, m.ls[k]); changed = true; } }
-  if (m.pos && Number.isFinite(m.pos.X)) ls.set(POS_KEY, JSON.stringify(m.pos));
+  if (m.pos && Number.isFinite(m.pos.X)) {
+    ls.set(POS_KEY, JSON.stringify(m.pos));
+    /* 地圖已經就緒、已經套用過本機位置：直接移過去（不然之後每 5 秒的本機位置會蓋掉讀回的位置） */
+    if (H && posDone && !Q.has('nopos')) try { H.teleport(m.pos.X, m.pos.Y); if (Number.isFinite(m.pos.f)) H.P.head = m.pos.f; } catch (e) {}
+  }
   ls.set(T_KEY, String(m.t));
   LOG('雲端存檔比本機新，已讀回', Object.keys(m.ls).length, '個欄位');
   /* 遊戲已經開始讀本機資料了：重新載入一次讓遊戲用讀回的資料（同一份雲端存檔只重載一次，不會循環） */
@@ -98,7 +104,8 @@ async function save(why) {
   if (j === SV.lastJson && why !== 'force') return true;
   SV.saving = true;
   try {
-    try { await SV.doc.update({ [SAVE_KEY]: snap }); }
+    if (SV.needRow) { await SV.doc.set({ [SAVE_KEY]: snap }); SV.needRow = false; }
+    else try { await SV.doc.update({ [SAVE_KEY]: snap }); }
     catch (e) { if (e && e.code === 'not_found') await SV.doc.set({ [SAVE_KEY]: snap }); else throw e; }
     SV.lastJson = j; ls.set(T_KEY, String(snap.t)); SV.okAt = Date.now(); SV.err = '';
     refreshTok();
@@ -113,7 +120,9 @@ function saveOnLeave() {
   if (!SV.ready || !SV.tok || !SV.base) return;
   const snap = snapshot(), j = sameSnap(snap); if (j === SV.lastJson) return;
   const body = JSON.stringify({ p_patch: { [SAVE_KEY]: snap } }); if (body.length > 60000) return;
-  try { fetch(SV.base + '/rest/v1/rpc/player_update', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', apikey: SV.key || '', Authorization: 'Bearer ' + SV.tok }, body }).catch(() => {}); SV.lastJson = j; ls.set(T_KEY, String(snap.t)); } catch (e) {}
+  if (SV.needRow) return;   /* 存檔列還沒建好（第一次存檔失敗）：交給定時存檔 */
+  /* 成功才標記已同步；失敗（斷網、token 過期）就保留，下次定時存檔或離頁再送 */
+  try { fetch(SV.base + '/rest/v1/rpc/player_update', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', apikey: SV.key || '', Authorization: 'Bearer ' + SV.tok }, body }).then(r => { if (r.ok) { SV.lastJson = j; ls.set(T_KEY, String(snap.t)); } }, () => {}); } catch (e) {}
 }
 addEventListener('pagehide', saveOnLeave);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveOnLeave(); });
@@ -131,6 +140,7 @@ function applyPos() {
 /* ============================== 連線 ============================== */
 let room = null, connected = false;
 const remotes = new Map();      /* peer → 遠端玩家 */
+const RL = [];                  /* 同一批遠端玩家的陣列：每格用索引走訪，不建迭代器 */
 let nOnline = 0;
 function deviceId() { let v = ls.get('dengjie-device'); if (!v) { v = 'd' + Math.random().toString(36).slice(2, 12); ls.set('dengjie-device', v); } return v; }
 async function netInit() {
@@ -185,13 +195,14 @@ function onPeers(list) {
     if (p.isMe && p.sameTab) continue;
     const pr = p.presence || {}; if (pr.g !== GAME || !Array.isArray(pr.s) || pr.s.length < 9) continue;
     n++; seen.add(p.peer);
-    let r = remotes.get(p.peer); if (!r) { r = addRemote(p.peer); remotes.set(p.peer, r); }
+    let r = remotes.get(p.peer); if (!r) { r = addRemote(p.peer); remotes.set(p.peer, r); RL.push(r); }
     r.seenAt = performance.now();
     if (pr.n !== r.name) { r.name = String(pr.n || '旅人').slice(0, 16); if (r.lab) r.lab.d.textContent = r.name; }
-    if ((pr.k || '') !== r.look) { r.look = pr.k || ''; queueBuild(r); }
+    if ((pr.k || '') !== r.look) { r.look = pr.k || ''; r.err = ''; queueBuild(r); }
     if (pr.s !== r.lastS) { r.lastS = pr.s; ingest(r, pr.s); }
   }
-  for (const [id, r] of remotes) if (!seen.has(id)) { removeRemote(r); remotes.delete(id); }
+  let gone = false; for (const [id, r] of remotes) if (!seen.has(id)) { removeRemote(r); remotes.delete(id); const i = RL.indexOf(r); if (i >= 0) RL.splice(i, 1); gone = true; }
+  if (gone) for (const r of remotes.values()) if (!r.cc && !r.err) queueBuild(r);   /* 有人離開、完整外觀名額空出來：補建 */
   nOnline = n; hudUpd();
 }
 function addRemote(peer) {
@@ -273,7 +284,7 @@ const queue = []; let building = false;
 function queueBuild(r) { if (!queue.includes(r)) queue.push(r); pump(); }
 async function pump() {
   if (building || !queue.length || !H) return;
-  const r = queue.shift(); if (!remotes.has(r.peer)) { pump(); return; }
+  const r = queue.shift(); if (!remotes.has(r.peer) || (r.cc && r.ccLook === r.look)) { pump(); return; }   /* 已離開、或已經是這個外觀 */
   let full = 0; for (const o of remotes.values()) if (o.cc) full++;
   if (!r.cc && full >= MAX_FULL) { pump(); return; }   /* 超過上限：留簡易身體 */
   building = true; const gen = ++r.gen, look = r.look;
@@ -300,13 +311,15 @@ async function buildCC(r, code, gen) {
   /* 等頭髮（最多 15 秒），不然會先看到光頭 */
   const t0 = performance.now();
   while (performance.now() - t0 < 15000) { const C = X.api && X.api.C, S = X.api && X.api.S; if (!C || C.hairObj || !S || (window.HAIRS && (window.HAIRS[S.sex][S.hair] || [1])[0] === 0)) break; await new Promise(ok => setTimeout(ok, 150)); }
+  /* 等主角動作資料載完（主角 heroSet 跑完＝片段、Meshy、女性轉接都已就緒），不然片段會是空的 */
+  const t1 = performance.now(); while (!(H.heroActs && H.heroActs.Idle) && performance.now() - t1 < 90000) await new Promise(ok => setTimeout(ok, 300));
   if (gen !== r.gen || !remotes.has(r.peer)) { disposeRoot(X.root && X.root()); return; }
   const root = X.root(); if (!root) return;
   const sex = X.api && X.api.S && X.api.S.sex === 'f' ? 'f' : 'm';
   disposeCC(r);
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
   if (root.parent) root.parent.remove(root);
-  r.cc = X; r.root = root; r.sex = sex;
+  r.cc = X; r.root = root; r.sex = sex; r.ccLook = code;
   if (r.body) { r.g.remove(r.body); r.body = null; }
   r.g.add(root);
   buildActs(r);
@@ -331,6 +344,7 @@ function disposeCC(r) {
 const CLIPC = {};
 function clipSet(sex, k, NN) {
   const key = sex + Math.round(k * 100); if (CLIPC[key]) return CLIPC[key];
+  const ready = !!(H.HCJ && H.heroActs && H.heroActs.Idle);   /* 主角動作還沒載完：這次照建，但不快取 */
   const THREE = H.THREE, out = {}, RT = H.RTC[sex];
   const keep = c => { c.tracks = c.tracks.filter(t => NN.has(THREE.PropertyBinding.parseTrackName(t.name).nodeName)); return c; };
   const HCJ = H.HCJ || {};
@@ -341,7 +355,8 @@ function clipSet(sex, k, NN) {
     for (const n in MHJ) { try { const c = sex === 'f' ? MHF(MHJ[n]) : THREE.AnimationClip.parse(MHJ[n]); keep(c); if (sex === 'm') for (const t of c.tracks) if (/Hips\.position$/.test(t.name)) for (let i = 0; i < t.values.length; i++) t.values[i] *= f; out[n] = c; } catch (e) {} }
     for (const kk in H.MHMAP) if (out[H.MHMAP[kk]]) out[kk] = out[H.MHMAP[kk]];
   }
-  return (CLIPC[key] = out);
+  if (ready) CLIPC[key] = out;
+  return out;
 }
 function buildActs(r) {
   const THREE = H.THREE, root = r.root;
@@ -367,7 +382,7 @@ function setupGrip(r) {
   r.grip = L.length ? L : null;
 }
 let GQ = null;
-function gripTick(r) { if (!r.grip) return; for (const g of r.grip) { GQ.setFromAxisAngle(g.ax, g.ang); g.b.quaternion.copy(g.rest).multiply(GQ); } }
+function gripTick(r) { if (!r.grip) return; for (let i = 0; i < r.grip.length; i++) { const g = r.grip[i]; GQ.setFromAxisAngle(g.ax, g.ang); g.b.quaternion.copy(g.rest).multiply(GQ); } }
 /* 劍：複製主角手上那把（同模型、共用材質），照 cbHeroReady 的方法掛到右手 */
 function attachSword(r) {
   const THREE = H.THREE, src = H.CB && H.CB.sword, h = r.hand; if (!src || !h) return;
@@ -385,9 +400,10 @@ function tick(dt) {
   if (!H) return;
   if (!GQ) GQ = new H.THREE.Quaternion();
   sendTick(dt);
-  if (!remotes.size) return;
+  if (!RL.length) return;
   const now = performance.now(), P = H.P, sun = H.sun;
-  for (const r of remotes.values()) {
+  for (let ri = 0; ri < RL.length; ri++) {
+    const r = RL[ri];
     interp(r, now);
     const d = Math.hypot(r.x - P.X, r.y - P.Y), vis = d < FAR;
     if (vis !== r.vis) { r.vis = vis; r.g.visible = vis; }
