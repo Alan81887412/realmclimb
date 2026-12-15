@@ -3675,9 +3675,43 @@ function step(dt){
 /* 12-15 晚 Claude：toast 排隊（原本後來的訊息會直接蓋掉前一則，傳送點「已記下」常被潮汐、戰鬥提示蓋掉）。
    每則至少顯示 1.1 秒，期間新訊息排隊（最多 3 則、同字不重複），之後依序顯示。 */
 let toastT,toastN,toastQ=[],toastUntil=0,toastNow='';
-function toastShow(t){const e=document.getElementById('toast');e.textContent=t;toastNow=t;e.classList.add('show');toastUntil=performance.now()+1100;clearTimeout(toastT);clearTimeout(toastN);
- toastT=setTimeout(()=>{e.classList.remove('show');toastNow=''},2600);toastN=setTimeout(()=>{if(toastQ.length)toastShow(toastQ.shift())},1100)}
-function toast(t){if(performance.now()<toastUntil){if(t!==toastNow&&!toastQ.includes(t)&&toastQ.length<3)toastQ.push(t);return}toastShow(t)}
+function toastNext(){if(toastQ.length)toastShow(toastQ.shift())}
+function toastShow(t){
+ const e=document.getElementById('toast');e.textContent=t;toastNow=t;e.classList.add('show');
+ toastUntil=performance.now()+1100;clearTimeout(toastT);clearTimeout(toastN);
+ toastT=setTimeout(()=>{e.classList.remove('show');toastNow=''},2600);
+ toastN=setTimeout(toastNext,1100)
+}
+// 只有排滿才替換。保留倒下、升級、任務完成各一席，其次是傳送點與存檔提示。
+function toastKind(t){return /^(倒下了：|升級！|任務完成：)/.exec(t)?.[0]}
+function toastRank(t){
+ if(toastKind(t))return 2;
+ return /^(已記下：|任務進度存檔失敗|第一幕〈|遊戲已更新)/.test(t)?1:0
+}
+function toast(t){
+ if(t===toastNow||toastQ.includes(t))return;
+ // 瀏覽器忙碌時，計時器可能已到期但尚未執行，先讓排隊的訊息出場。
+ if(performance.now()>=toastUntil){
+  if(!toastQ.length)return toastShow(t);
+  toastNext()
+ }
+ if(toastQ.length===3){
+  let lowest=toastRank(t),drop=-1;
+  for(let i=2;i>=0;i--){
+   const rank=toastRank(toastQ[i]);
+   if(rank<lowest){lowest=rank;drop=i}
+  }
+  // 三席全是最高優先時，同類保留最新結果，避免連升兩級擠掉死亡或任務提示。
+  if(drop<0&&lowest===2){
+   const kinds=toastQ.map(toastKind);
+   kinds.push(toastKind(t));
+   drop=kinds.findIndex((k,i)=>kinds.lastIndexOf(k)>i)
+  }
+  if(drop<0)return;
+  toastQ.splice(drop,1)
+ }
+ toastQ.push(t)
+}
 function toggleSw(){const b=document.getElementById('bSw');if(sw){sw=null;b.textContent='開始計時';b.classList.remove('on')}else{sw={t:0,d:0};b.textContent='停止';b.classList.add('on')}}
 let overSave=null;function toggleOver(){const b=document.getElementById('bOver');if(overSave){Object.assign(cam,overSave);overSave=null;b.classList.remove('on');if(document.getElementById('bFog').classList.contains('on'))scene.fog=FOG}else{overSave={dist:cam.dist,pitch:cam.pitch};cam.dist=420;cam.pitch=1.05;b.classList.add('on');scene.fog=null}}
 
