@@ -333,6 +333,7 @@ function buildTextures(){
 // ===================== 場景 =====================
 const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const UZONE={value:0};   /* 12-15 地形分區顯示開關放在最外層共用物件：材質重新編譯（切畫質、切光影方案）不會歸零；按鈕也拿得到（Codex #68） */
 const scene=new THREE.Scene();const HORIZ=new THREE.Color(0xcfe0ea);
 const FOG=new THREE.FogExp2(HORIZ,.005);scene.fog=FOG;
 const camera=new THREE.PerspectiveCamera(55,1,.2,9000);
@@ -372,7 +373,7 @@ function buildTerrain(){
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(colNat.slice(),3));
  g.setAttribute('aw',new THREE.BufferAttribute(AW,4));g.setAttribute('aw2',new THREE.BufferAttribute(AW2,2));g.setIndex(new THREE.BufferAttribute(idx,1));g.computeVertexNormals();
  terrMat=new THREE.MeshLambertMaterial({vertexColors:true});
- terrMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{tG:{value:TX.g},tGr:{value:GT.grass},tDi:{value:GT.dirt},tRk:{value:GT.rock},tCl:{value:GT.cliff},tCl2:{value:GT.cliff2},tSa:{value:GT.sand},tMu:{value:GT.mud},tLi:{value:GT.lime},tCo:{value:GT.cobble},uZone:{value:0}});Object.assign(sh.uniforms,UT);terrMat.userData.sh=sh;
+ terrMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{tG:{value:TX.g},tGr:{value:GT.grass},tDi:{value:GT.dirt},tRk:{value:GT.rock},tCl:{value:GT.cliff},tCl2:{value:GT.cliff2},tSa:{value:GT.sand},tMu:{value:GT.mud},tLi:{value:GT.lime},tCo:{value:GT.cobble},uZone:UZONE});Object.assign(sh.uniforms,UT);terrMat.userData.sh=sh;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aw;attribute vec2 aw2;varying vec4 vAw;varying vec2 vAw2;varying vec3 vWp;varying vec3 vWn;').replace('#include <begin_vertex>','#include <begin_vertex>\nvAw=aw;vAw2=aw2;vWp=(modelMatrix*vec4(transformed,1.0)).xyz;vWn=normalize(mat3(modelMatrix)*objectNormal);');
   // 貼圖單元少於 12 的裝置（部分低階手機只有 8）：崖壁2、泥灘、石灰岩改用崖壁、沙灘、岩地，總數降到 7 張
   const lowTex=renderer.capabilities.maxTextures<12;
@@ -2578,7 +2579,7 @@ document.getElementById('spdSel').addEventListener('click',e=>{if(!e.target.data
 document.getElementById('bOver').onclick=toggleOver;document.getElementById('bSw').onclick=toggleSw;document.getElementById('bMm').onclick=toggleMm;
 document.getElementById('bFog').onclick=e=>{scene.fog=scene.fog?null:FOG;e.target.classList.toggle('on',!!scene.fog);for(const m of ringMats)m.uniforms.fogK.value=scene.fog?.42:0};
 document.getElementById('bShadow').onclick=e=>{sun.castShadow=e.target.classList.toggle('on')};
-document.getElementById('bZone').onclick=e=>{const on=e.target.classList.toggle('on');terrain.geometry.attributes.color.array.set(on?colZone:colNat);terrain.geometry.attributes.color.needsUpdate=true;if(terrMat.userData.sh)terrMat.userData.sh.uniforms.uZone.value=on?1:0};
+document.getElementById('bZone').onclick=e=>{const on=e.target.classList.toggle('on');terrain.geometry.attributes.color.array.set(on?colZone:colNat);terrain.geometry.attributes.color.needsUpdate=true;UZONE.value=on?1:0};
 document.getElementById('bRoute').onclick=e=>{const on=e.target.classList.toggle('on');routeMeshes.forEach(m=>m.visible=on)};
 document.getElementById('cats').innerHTML=CATS.map(c=>`<label><input type="checkbox" data-c="${c[0]}" ${c[3]?'checked':''}><i style="background:${c[2]}"></i>${c[1]}</label>`).join('');
 document.getElementById('cats').addEventListener('change',e=>{catOn[e.target.dataset.c]=e.target.checked});
@@ -2614,7 +2615,11 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  msg('種樹、放石頭與草…');await wait();placeTrees();initTreeMeshes();loadTreeCards();buildRocks();placeCover();buildReeds();buildGrass();buildRoutes();buildLabels();buildMinimap();
  teleport(P.X,P.Y);setTide('mid',true);updTrees();updGrass();{const SC=staticCands();setTimeout(()=>{try{mergeStatic(SC)}catch(e){console.log('merge fail',e.message)}},3000)}{const L=document.getElementById('load');document.getElementById('lprog').style.width='100%';document.getElementById('lmsg').textContent='完成';setTimeout(()=>{L.classList.add('out');setTimeout(()=>L.remove(),700)},350)}
  window.__v6={H,gridH,waterAt,FOOT,get TOWERM(){return TOWERM},get WALLM(){return WALLM},WSEG,WALKERS,NPC_ROUTES,get TOWNS(){return TOWNS},get PLANTS(){return PLANTS},FOOT,TREES,LAZY,NPCMIX,checkRoute,PLACE,TOWN,COLS,get mb(){return mBytes},get props(){return MODEL_PROPS},walkTop,blocked,gridH};
- window.__ok=true;window.__dbg={get CCH(){return CCH},get heroRoot(){return heroRoot},heroSet,lookSet,tryMove,PLACE,whoBlocks:(X,Y)=>{const y=walkTop(X,Y,999);const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL))||[];return {y,g:gridH(X,Y),c:a.filter(c=>!(y>=c.top-.3)&&(c.circle?Math.hypot(X-c.x,Y-c.y)<c.r+PR:Math.abs((X-c.x)*c.c+(Y-c.y)*c.s)<c.hl+PR&&Math.abs(-(X-c.x)*c.s+(Y-c.y)*c.c)<c.hw+PR)).map(c=>({x:c.x|0,y:c.y|0,r:c.r,hl:c.hl,hw:c.hw,top:c.top,bot:c.bot}))}},P,cam,renderer,scene,camera,setTide,teleport,walkTop,waterAt,gridH,ROUTES,plen,toggleOver,checkRoute,MOBS,blocked,keys,ROPES,useRope,hero,s1M,TREES,COLS,CELL,treeGeo,treeHit,treeBlocked,scene,COVER,cvM,CB,M1H,MOBCB,SK,cbPress,cbSpawnWolves,tryAttack,tryHeavy,tryDodge,releaseHeavy,trySkill,lockToggle,get heroActs(){return heroActs},get heroCur(){return heroCur},get hero(){return hero},pickTarget,heroPlayCB};
+// 12-15 T27 畫面方案（Astra 的 dev/render/look.mjs）：預設 C 柔和陰影（製作人 09:09 選定）；網址 ?look=A／B／D 可切換對照
+let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const tok=++lookTok;if(!LOOK&&k==='A')return Promise.resolve('A');
+ return (LOOK?Promise.resolve(LOOK):import('./dev/render/look.mjs').then(m=>LOOK=LOOK||m.createLook(THREE,renderer,scene,sun))).then(L=>{if(tok===lookTok)L.set('ABCD'.includes(k)&&k?k:'A');return L.mode}).catch(e=>{console.warn('光影方案載入失敗，沿用原版',e);return 'A'})}
+{const k=(new URLSearchParams(location.search).get('look')||'C').toUpperCase();if(k&&'BCD'.includes(k))lookSet(k)}   /* 12-15 製作人選 C 柔和陰影為預設；?look=A 看原版 */
+ window.__ok=true;window.__dbg={lookSet,get CCH(){return CCH},get heroRoot(){return heroRoot},heroSet,lookSet,tryMove,PLACE,whoBlocks:(X,Y)=>{const y=walkTop(X,Y,999);const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL))||[];return {y,g:gridH(X,Y),c:a.filter(c=>!(y>=c.top-.3)&&(c.circle?Math.hypot(X-c.x,Y-c.y)<c.r+PR:Math.abs((X-c.x)*c.c+(Y-c.y)*c.s)<c.hl+PR&&Math.abs(-(X-c.x)*c.s+(Y-c.y)*c.c)<c.hw+PR)).map(c=>({x:c.x|0,y:c.y|0,r:c.r,hl:c.hl,hw:c.hw,top:c.top,bot:c.bot}))}},P,cam,renderer,scene,camera,setTide,teleport,walkTop,waterAt,gridH,ROUTES,plen,toggleOver,checkRoute,MOBS,blocked,keys,ROPES,useRope,hero,s1M,TREES,COLS,CELL,treeGeo,treeHit,treeBlocked,scene,COVER,cvM,CB,M1H,MOBCB,SK,cbPress,cbSpawnWolves,tryAttack,tryHeavy,tryDodge,releaseHeavy,trySkill,lockToggle,get heroActs(){return heroActs},get heroCur(){return heroCur},get hero(){return hero},pickTarget,heroPlayCB};
  let last=performance.now();const clock=()=>{};
  let MANUAL=false;
  function frame(dt,t){const gdt=cbTime(dt);step(gdt);stepMobs(gdt);cbUpdate(dt,gdt);updLazy(dt);updLilies();updTrees();updCover();updGrass();updPlants();UVT.value=t/1000;if(grassMat.userData.sh)grassMat.userData.sh.uniforms.uT.value=t/1000;
