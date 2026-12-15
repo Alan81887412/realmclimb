@@ -417,8 +417,8 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
         cc.copy(b.a).lerp(b.b, 0.14)
         edge(aa, a.a, cc, b.a, f, accent)
       }
-      aa.copy(a.b).lerp(a.a, 0.08)
-      cc.copy(b.b).lerp(b.a, 0.08)
+      aa.copy(a.b).lerp(a.a, 0.13)
+      cc.copy(b.b).lerp(b.a, 0.13)
       edge(aa, a.b, cc, b.b, f, accent)
     }
   }
@@ -692,4 +692,71 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
       magic.quality(v)
     },
   }
+}
+
+// 共用一批三角形。亮刺、碎屑和暗紅血點用一般透明混合，亮地面也能讀出輪廓。
+// 獨立種子，改變畫質或粒子數不會消耗戰鬥亂數。
+export function createContact(T,scene,low) {
+  const size=low?96:192, pool=Array.from({length:size},()=>({p:new T.Vector3(),age:1,life:0}))
+  const geo=new T.BufferGeometry(), xyz=new T.BufferAttribute(new Float32Array(size*9),3)
+  const rgba=new T.BufferAttribute(new Float32Array(size*12),4)
+  geo.setAttribute('position',xyz.setUsage(T.DynamicDrawUsage))
+  geo.setAttribute('tint',rgba.setUsage(T.DynamicDrawUsage))
+  const mesh=new T.Mesh(geo,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.DoubleSide,
+    vertexShader:'attribute vec4 tint; varying vec4 v; void main(){ v=tint; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader:'varying vec4 v; void main(){gl_FragColor=v;}'
+  }))
+  mesh.frustumCulled=false
+  mesh.visible=false
+  scene.add(mesh)
+  let cursor=0,seed=81,active=false
+  function rand(){seed=Math.imul(seed,1664525)+1013904223>>>0;return seed/4294967296}
+  function emit(p,power,metal,finisher,camera) {
+    active=true
+    const n=Math.ceil((low?9:15)*power)+4,angle=rand()*Math.PI
+    for(let i=0;i<n;i++){
+      const s=pool[cursor++%size],star=i<(finisher?8:4),blood=!metal&&!star&&i%3===0
+      // 由接觸點沿視線往外移，避免火花被鼻口、鬃毛和護手遮掉。保留深度測試。
+      s.p.copy(p).lerp(camera.position,Math.min(.24,.56/Math.max(.1,p.distanceTo(camera.position))))
+      s.age=0
+      s.life=star?.09:blood?.27:.13+rand()*.09
+      const a=star?angle+i*Math.PI/(finisher?4:2):rand()*6.283
+      s.x=Math.cos(a);s.y=Math.sin(a)
+      s.speed=star?0:(2+rand()*4)*power
+      s.len=power*(star?(i%2?.29:.6):blood?.095:.12+rand()*.24)
+      s.width=power*(star?.065:blood?.036:.024)
+      s.gravity=blood?10:star?0:3
+      s.r=blood?.72:metal?.48:1
+      s.g=blood?.045:metal?.88:star?.97:.69
+      s.b=blood?.055:metal?1:star?.68:.18
+    }
+  }
+  const right=new T.Vector3(),up=new T.Vector3(),base=new T.Vector3(),tip=new T.Vector3()
+  function step(dt,camera){
+    if(!active)return
+    right.set(1,0,0).applyQuaternion(camera.quaternion)
+    up.set(0,1,0).applyQuaternion(camera.quaternion)
+    let k=0
+    for(let j=0;j<size;j++){
+      const s=pool[j],t=s.age
+      if(t>=s.life)continue
+      s.age+=dt
+      const f=1-t/s.life,w=f*s.width,x=s.x,y=s.y
+      base.copy(s.p).addScaledVector(right,x*t*s.speed).addScaledVector(up,y*t*s.speed-s.gravity*t*t)
+      tip.copy(base).addScaledVector(right,f*x*s.len).addScaledVector(up,f*y*s.len)
+      xyz.setXYZ(k,tip.x,tip.y,tip.z)
+      base.addScaledVector(right,-y*w).addScaledVector(up,x*w)
+      xyz.setXYZ(k+1,base.x,base.y,base.z)
+      base.addScaledVector(right,2*y*w).addScaledVector(up,-2*x*w)
+      xyz.setXYZ(k+2,base.x,base.y,base.z)
+      rgba.setXYZW(k,s.r,s.g,s.b,f*.35)
+      for(let i=1;i<=2;i++)rgba.setXYZW(k+i,s.r,s.g,s.b,f)
+      k+=3
+    }
+    mesh.visible=active=k>0
+    geo.setDrawRange(0,k)
+    xyz.needsUpdate=rgba.needsUpdate=true
+  }
+  return {emit,step}
 }
