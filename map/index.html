@@ -1099,7 +1099,7 @@ function buildRoutes(){Object.values(ROUTES).forEach(r=>{const S=resample(r.P,3)
 const CATS=[['main','主線 01–24','#3a7fd0',1],['side','支線 S01–S12','#2fa36a',0],['lore','秘聞 M1–M8','#9a5bd0',0],['elite','菁英 E1–E10','#d23b3b',1],['daily','日常 D01–D12','#25a5a5',0],['hid','稀有／隱藏','#bbbbbb',0],['lamp','七盞燈・信號柱','#f2b33d',1],['mark','地標','#ffffff',1],['bld','城內建築','#d9b98a',1],['rg','區域名（俯瞰）','#ffffff',1]];
 const catOn={};CATS.forEach(c=>catOn[c[0]]=!!c[3]);catOn.quest=true;if(!window.RC_DEV)for(const k of['main','side','lore','elite','daily','hid','lamp','mark'])catOn[k]=false;
 const LB=[];const lbBox=document.getElementById('labels');
-function addLabel(X,Y,txt,cat,color,maxD,lift=3){if(!window.RC_DEV)txt=String(txt).replace(/^[A-Z]{1,3}-?\d+[a-z]?\s+/,'').replace('（簡單版）','');   /* 12-15 QA：試玩版標籤拿掉設計編號（N06、A-23）與「（簡單版）」 */const d=document.createElement('div');d.className='lb'+(cat==='rg'?' rg':'');d.textContent=txt;d.style.borderLeftColor=color;lbBox.appendChild(d);LB.push({X,Y,y:typeof lift==='object'?lift.abs:walkTop(X,Y,999)+lift,d,cat,maxD})}
+function addLabel(X,Y,txt,cat,color,maxD,lift=3){if(!window.RC_DEV)txt=String(txt).replace(/^[A-Z]{1,3}-?\d+[A-Za-z]?\s+/,'').replace('（簡單版）','');   /* 12-15 QA：試玩版標籤拿掉設計編號（N06、A-23）與「（簡單版）」 */const d=document.createElement('div');d.className='lb'+(cat==='rg'?' rg':'');d.textContent=txt;d.style.borderLeftColor=color;lbBox.appendChild(d);LB.push({X,Y,y:typeof lift==='object'?lift.abs:walkTop(X,Y,999)+lift,d,cat,maxD})}
 const pinMat={};
 function pin(X,Y,color){if(!window.RC_DEV)return;pinMat[color]=pinMat[color]||new THREE.MeshBasicMaterial({color});const b=walkTop(X,Y,999);const s=new THREE.Mesh(new THREE.OctahedronGeometry(.4),pinMat[color]);s.position.copy(E(X,Y,b+2.6));s.userData.bob=b+2.6;scene.add(s);PINS.push(s)}
 const PINS=[];
@@ -3531,9 +3531,12 @@ const tideEl=document.createElement('div');tideEl.id='tideNow';document.body.app
 function qIsNpc(id){for(const n of NPCS)if(n[0]===id)return true;return false}
 const QPOS=[0,0];function qNpcPos(id){for(const w of WALKERS)if(w.n===id){QPOS[0]=w.X;QPOS[1]=w.Y;return QPOS}for(const n of NPCS)if(n[0]===id){QPOS[0]=n[1];QPOS[1]=n[2];return QPOS}return null}
 const TIDE_NM={low:'低潮',mid:'中潮',high:'高潮'};let qTideTx='';
+// 12-15 QA：萊特岬信號柱在觀測台頂上，互動圈原本以台子中心 (585,352) 為圓心：玩家一路走到台腳邊才按，鏡頭轉向台子那側會被碰撞拉到頭後 1 m、卡在木架前。
+//   互動圈中心往城那側（北門方向，玩家來的方向）挪 4 m、半徑 5.5 m：從城那側與東、西兩面走近時離台子還有 3～5 m 就出現提示；任務標記照舊在台子上
+const QINT={L2:[585,348,5.5]};
 function qMarker(m){if(qMk&&qMk.reg)window.__demo.removeInteract(qMk.reg);qMk=m?{...m}:null;qMX=qMk?qMk.x:NaN;qMY=qMk?qMk.y:NaN;if(!qMk){qPin.visible=false;qLab.y=-999;return}
  // 對話目標是地圖上的 NPC → 走近按互動鍵（rc:talk）；不是 NPC 的對話點（巡守哨）和調查目標 → 登記成互動點
- if(qMk.on==='interact'||(qMk.on==='talk'&&!qIsNpc(qMk.target))){qMk.reg='q:'+qMk.target;window.__demo.addInteract(qMk.reg,qMk.x,qMk.y,(qMk.on==='talk'||qMk.speaker?'對話（':'調查（')+qMk.name+'）',Math.max(2.6,Math.min(qMk.radius||3,6)))}
+ if(qMk.on==='interact'||(qMk.on==='talk'&&!qIsNpc(qMk.target))){qMk.reg='q:'+qMk.target;const qi=QINT[qMk.target];window.__demo.addInteract(qMk.reg,qi?qi[0]:qMk.x,qi?qi[1]:qMk.y,(qMk.on==='talk'||qMk.speaker?'對話（':'調查（')+qMk.name+'）',qi?qi[2]:Math.max(2.6,Math.min(qMk.radius||3,6)))}
  qLab.d.textContent=(qMk.on==='talk'?qMk.icon+' ':'◆ ')+qMk.name;qPin.visible=qMk.on!=='talk'||!qIsNpc(qMk.target)}
 function qEvent(e){try{
  if(e.type==='setMarker')qMarker(e.marker);
@@ -3563,20 +3566,38 @@ async function questInit(){try{
  window.__quest=QST;window.__questUI=QUI;QST.tide(tide);QST.sync();qRestore();QUI.update(P.X,P.Y);console.log('quest ok');
  import('./dev/game/npc_talk.mjs').then(m=>{SMALL=m}).catch(e=>console.log('npc talk fail',e.message));
  try{const{mountTutorial}=await import('./dev/game/tutorial.mjs');TUT=mountTutorial({quest:QST,input:gameInput,canvas:cv});window.__tut=TUT;const h=document.querySelector('#rcHelp');if(h&&!document.getElementById('rcTutReset')){const b=document.createElement('button');b.type='button';b.id='rcTutReset';b.textContent='重設新手引導';b.onclick=()=>{TUT.reset();toast('已重設新手引導')};h.after(b)}}catch(e){console.log('tutorial fail',e.message)}}catch(e){console.log('quest init fail',e.message)}}
-addEventListener('rc:talk',e=>{const id=e.detail.id;if(QST&&QST.talk(id))return;if(SHOP&&SHOP.talk(id))return;const line=SMALL&&QST?SMALL.pick(id,QST.view()):null;toast(NPCNAME[id]+'　'+(line||'「今天風有點大，路上小心。」'))});
-addEventListener('rc:interact',e=>{const id=e.detail.id;if(!QST||!qMk||id!==qMk.reg)return;if(qMk.on==='talk')QST.talk(qMk.id);else QST.interact(qMk.id)});
+addEventListener('rc:talk',e=>{const id=e.detail.id;if(QST&&QST.talk(id))return;
+ // 讀檔時蓋文可能還在城門，交郵袋只認巡守哨的本人，距離與 findNear 一致。
+ if(id==='gavin'&&QST&&qMk&&qMk.target==='post'&&qMk.on==='interact'&&gavAt==='post'){
+  const g=qNpcPos(id);if(g&&Math.hypot(P.X-g[0],P.Y-g[1])<2.6){QST.interact(qMk.id);return}}
+ if(SHOP&&SHOP.talk(id))return;const line=SMALL&&QST?SMALL.pick(id,QST.view()):null;toast(NPCNAME[id]+'　'+(line||'「今天風有點大，路上小心。」'))});
+addEventListener('rc:interact',e=>{const id=e.detail.id;if(!QST||!qMk||id!==qMk.reg)return;
+ // 原巡守哨互動點可在 NPC 載入前交件，按下時重新確認仍在圈內。
+ if(qMk.target==='post'&&Math.hypot(P.X-qMk.x,P.Y-qMk.y)>=qMk.radius)return;
+ if(qMk.on==='talk')QST.talk(qMk.id);else QST.interact(qMk.id)});
 addEventListener('rc:kill',e=>{if(QST&&QLYNX&&e.detail.sp==='lynx'){QST.kill('lynx')}});
+// 12-15 QA：任務 02「到梅朵原巡守哨，把郵袋交給蓋文」時，蓋文本人站在巡守哨營火旁（原本只有哨台）；交完、玩家走遠看不到了才回西門照原路線走動。
+//   只在玩家離兩處都超過 45 m 時搬，不會在眼前瞬移；任務 04 受傷、扶回北門那段照任務資料，不動
+const GAV_POST=[[263.4,325.2],[264.6,326.8],[262.2,324.2],[265.6,324.6]];let gavAt='gate',gavInit=false;
+function gavinTick(){const w=WALKERS.find(q=>q.n==='gavin');if(!w)return;const want=!!(qMk&&qMk.target==='post')?'post':'gate';const first=!gavInit;gavInit=true;if(want===gavAt)return;
+ /* 第一次（載入 NPC、讀檔還原任務後）直接照進度放，不等玩家走遠（Codex PR#121） */
+ if(!first&&(Math.hypot(P.X-260,P.Y-330)<45||Math.hypot(P.X-w.X,P.Y-w.Y)<45||Math.hypot(P.X-504.6,P.Y-253.4)<45))return;
+ if(!w.R0)w.R0=w.R;let X,Y;if(want==='post'){for(const[x,y]of GAV_POST){const h=walkTop(x,y,999);if(!blocked(x,y,h)){X=x;Y=y;break}}if(X===undefined)return;w.R={sp:.9,pts:[[X,Y,1e9]]};w.rot=Math.atan2(262-X,-(328-Y))}
+ else{w.R=w.R0;[X,Y]=w.R.pts[0];w.rot=-Math.PI/2}
+ w.X=X;w.Y=Y;w.y=walkTop(X,Y,999);w.i=0;w.st='wait';w.t=want==='post'?1e9:3;w.v=0;gavAt=want;
+ w.g.position.copy(E(X,Y,w.y));w.g.rotation.y=w.rot;w.m.X=X;w.m.Y=Y;if(w.lab){w.lab.X=X;w.lab.Y=Y;w.lab.y=w.y+w.lift}}   /* 模型、名牌、NPCMIX 座標一起搬（stepWalkers 只更新 110 m 內的，Codex PR#121） */
 function questTick(dt,t){
  if(!window.RC_DEV){qTT+=dt;if(qTT>1){qTT=0;const tn=tideNow();if(tn!==tide)setTide(tn);const tx=TIDE_NM[tide]+'　'+Math.ceil(tideLeft()/60)+' 分後轉潮';if(tx!==qTideTx){qTideTx=tx;tideEl.textContent=tx}}}   /* 每秒檢查一次（不在每幀建字串） */
  if(!QST)return;if(qMk){let x=qMk.x,y=qMk.y;if(qMk.on==='talk'&&qIsNpc(qMk.target)){const p=qNpcPos(qMk.target);if(p){x=p[0];y=p[1]}}
   const g=walkTop(x,y,999);qLab.X=x;qLab.Y=y;qMX=x;qMY=y;qLab.y=g+(qMk.on==='talk'&&qIsNpc(qMk.target)?2.9:qMk.target==='post'?9:3.4);if(qPin.visible){qPin.position.set(x-600,g+(qMk.target==='post'?8.2:2.6)+Math.sin(t/400)*.18,550-y);qPin.rotation.y=t/700}}
- qT+=dt;if(qT<.25||window.RC_MODAL)return;qT=0;QST.enter(P.X,P.Y);QUI.update(P.X,P.Y,qMX,qMY);
+ qT+=dt;if(qT<.25||window.RC_MODAL)return;qT=0;gavinTick();QST.enter(P.X,P.Y);QUI.update(P.X,P.Y,qMX,qMY);
  if(!qWasCb&&inCombat()){qWasCb=true;window.dispatchEvent(new CustomEvent('rc:combat'))}else if(qWasCb&&!inCombat())qWasCb=false}
 // ===================== 12-15 地圖內創角 =====================
 // 地圖載完後主角站在出生點（艾柏城西門外），面向城門、背對梅朵原；鏡頭在主角前方看著他，背景就是出城第一眼。
-// 按「進入遊戲」：外觀存 rc_look、名字存 rc_name、新角色編號 rc_cid（清掉 rc_grow），發出 rc:player 事件 {name,look,cid}；鏡頭 1.2 秒轉成遊戲鏡頭，主角轉身面向出城方向，HUD 淡入。
+// 按「進入遊戲」：外觀存 rc_look、名字存 rc_name、新角色編號 rc_cid（清掉 rc_grow），發出 rc:player 事件 {name,look,cid}；鏡頭 1.2 秒轉成遊戲鏡頭，主角與鏡頭轉向第一個任務目標（伊蓮，YAWQ），HUD 淡入。
 // 創角中：HUD 隱藏、不接收移動與戰鬥輸入（attachInput 的 ready）、window.RC_MODAL／RC_SAFE＝true、主角無敵（每格把 CB.iframe 補到 0.5 秒，不動戰鬥程式）。
 const YAWOUT=Math.atan2(MAIN[0][0]-470,MAIN[0][1]-243);   /* 出城方向：從出生點 (470,243) 往任務 01（梅朵原）看，約正西 */
+const YAWQ=Math.atan2(583.4-470,225.2-243);   /* 12-15 QA：確認新角色後主角與鏡頭朝向第一個任務目標（郵管站伊蓮 583.4,225.2，約正東、城門方向）；創角時的鏡頭照舊用 YAWOUT */
 const CCV={full:{d:3.2,tz:.9,p:.1},face:{d:1.5,tz:1.36,p:.04}};   /* 全身／看臉：鏡頭距離、看的高度（身高 100% 時，m）、俯角 */
 let CCM=null,qStarted=false,CCNEW=false;   /* CCNEW：這次開頁已確認新角色（給 mp.js：新角色從出生點起步，不還原舊角色的離線位置） */
 // 任務引擎用 rc_cid 當存檔鍵：創角時等「進入遊戲」換好新 rc_cid 之後才啟動
@@ -3614,7 +3635,7 @@ function ccmEnter(){if(!CCM||CCM.go)return;if(!ccmNameOK(true)){ccEl('ccName').f
  if(CCH.busy>0||ccEl('cc_load').style.display==='grid'||CCH.root()!==heroRoot||heroRoot.parent!==hero){const t=ccEl('cc_toast');t.textContent='角色模型載入中，請稍候再按一次';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);return}
  const name=ccmName(),look=CCH.code(),cid='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
  /* 創角＝新角色：新的角色編號 rc_cid（任務進度鍵 rc_quest_act1_<rc_cid>，舊角色的任務鍵留著不刪）、清掉等級經驗 rc_grow */
- try{localStorage.setItem(LOOKK,look);localStorage.setItem('rc_name',name);localStorage.setItem('rc_cid',cid);localStorage.removeItem('rc_grow');const pt=Date.now();localStorage.setItem('mp_pos',JSON.stringify({X:P.X,Y:P.Y,y:P.y,f:YAWOUT,cid,t:pt}));localStorage.setItem('mp_post',String(pt))}catch(e){console.log('save fail',e)}
+ try{localStorage.setItem(LOOKK,look);localStorage.setItem('rc_name',name);localStorage.setItem('rc_cid',cid);localStorage.removeItem('rc_grow');const pt=Date.now();localStorage.setItem('mp_pos',JSON.stringify({X:P.X,Y:P.Y,y:P.y,f:YAWQ,cid,t:pt}));localStorage.setItem('mp_post',String(pt))}catch(e){console.log('save fail',e)}
  CCNEW=true;   /* 12-15 Astra #94 審查 P1：位置綁新角色編號；確認前（取消、中途重整）mp_pos 還是舊角色的 */
  try{GROW.lv=1;GROW.exp=0;GROW.pts=0;for(const k in GROW.st)GROW.st[k]=5;for(const k in GROW.kc)delete GROW.kc[k];growApply();CB.hp=D.maxHp;CB.mp=D.maxMp;CB.st=D.maxSt;growHud()}catch(e){console.log('grow reset fail',e)}   /* 頁面開啟時已讀過舊角色的 rc_grow：記憶體裡也換回 1 級 */
  ccEl('ccName').blur();ccEl('ccUI').classList.add('out');CCM.spin=false;
@@ -3629,10 +3650,10 @@ function ccmTick(dt){if(!CCM)return;CB.iframe=Math.max(CB.iframe,.5);
   const d=cam.dist,gx=P.X-Math.sin(cam.yaw)*d,gy=P.Y-Math.cos(cam.yaw)*d,need=(gridH(CL(gx,0,1200),CL(gy,0,1100))+1-(P.y+camTZ))/d;
   CCM.pu=CL(CCM.pu+cam.pitch-CCM.pl,-.15,.7);cam.pitch=CCM.pl=Math.max(CCM.pu,need>-1?Math.asin(Math.min(.9,need)):-1);return}   /* pu＝玩家拖出來的俯角，pl＝上一格實際用的 */
  const g=CCM.go;g.t=Math.min(1,g.t+dt/1.2);const e=SS(0,1,g.t);
- cam.yaw=g.y0+angD(g.y0,YAWOUT)*e;cam.dist=L(g.d0,7,e);cam.pitch=L(g.p0,.28,e);camTZ=L(g.tz0,1.45,e);
- P.head=g.h0+angD(g.h0,YAWOUT)*SS(.08,.75,g.t);
+ cam.yaw=g.y0+angD(g.y0,YAWQ)*e;cam.dist=L(g.d0,7,e);cam.pitch=L(g.p0,.28,e);camTZ=L(g.tz0,1.45,e);
+ P.head=g.h0+angD(g.h0,YAWQ)*SS(.08,.75,g.t);
  if(g.t>.35&&document.body.classList.contains('ccm'))document.body.classList.remove('ccm');   /* HUD 淡入（CSS 0.8 秒） */
- if(g.t>=1){CCM=null;CCMODE=false;camTZ=1.45;cam.yaw=YAWOUT;P.head=YAWOUT;ccEl('ccUI').hidden=true;window.RC_MODAL=window.RC_SAFE=false;gameInput&&gameInput.reset()}}
+ if(g.t>=1){CCM=null;CCMODE=false;camTZ=1.45;cam.yaw=YAWQ;P.head=YAWQ;ccEl('ccUI').hidden=true;window.RC_MODAL=window.RC_SAFE=false;gameInput&&gameInput.reset()}}
 
 // ===================== 啟動 =====================
 const wait=()=>new Promise(r=>setTimeout(r,20));
