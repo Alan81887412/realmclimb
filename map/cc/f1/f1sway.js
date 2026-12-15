@@ -84,7 +84,7 @@
   F1.init = function (C, h, sway, hairShade) {
     const sk = C.sk, bones = sk.skeleton.bones, bi = n => bones.findIndex(b => new RegExp('(^|:|mixamorig)' + n + '$').test(b.name));
     const NB = sway.bones, rigid = sway.rigid.map(bi);
-    const u = { uBF: { value: 0 }, uL: { value: Array.from({ length: NB }, () => M4()) }, uCa: { value: Array.from({ length: NCAP }, () => new THREE.Vector4(0, -99, 0, 0)) }, uCapB: { value: new THREE.Vector2(.008, .003) }, uCb: { value: Array.from({ length: NCAP }, () => V().set(0, -99, 0)) } };
+    const u = { uBF: { value: 0 }, uL: { value: Array.from({ length: NB }, () => M4()) }, uCa: { value: Array.from({ length: NCAP }, () => new THREE.Vector4(0, -99, 0, 0)) }, uCapB: { value: new THREE.Vector2(.008, .003) }, uCb: { value: Array.from({ length: NCAP }, () => V().set(0, -99, 0)) }, uGp: { value: new THREE.Vector4(0, 1, 0, -1e4) } };  // 12-15 地圖：uGp＝地面平面（頭髮座標的法線 xyz、距離 w），頂點不低於地面
     const caps = C.f1caps || (C.f1caps = capsDef(C));
     const chains = sway.chains.map((c, ci) => ({ anchorW: c.anchorW, J: c.joints.map(j => V().fromArray(j)), Jc: (c.jointsC || c.joints).map(j => V().fromArray(j)), x: null, xp: null, kind: c.kind, b0: 0 }));  // Jc＝預設頭大小時的關節位置（算碰撞的靜止間隙用）
     let b0 = rigid.length; for (const c of chains) { c.b0 = b0; b0 += c.J.length - 1 }
@@ -93,14 +93,15 @@
     h.material.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute vec4 _bonei;attribute vec4 _bonew;uniform mat4 uL[${NB}];uniform vec4 uCa[${NCAP}];uniform vec3 uCb[${NCAP}];uniform vec2 uCapB;`)
+attribute vec4 _bonei;attribute vec4 _bonew;uniform mat4 uL[${NB}];uniform vec4 uCa[${NCAP}];uniform vec3 uCb[${NCAP}];uniform vec2 uCapB;uniform vec4 uGp;`)
         .replace('#include <beginnormal_vertex>', `mat4 bM=uL[int(_bonei.x)]*_bonew.x+uL[int(_bonei.y)]*_bonew.y+uL[int(_bonei.z)]*_bonew.z+uL[int(_bonei.w)]*_bonew.w;
 vec3 objectNormal=normalize(mat3(bM)*vec3(normal));
 #ifdef USE_TANGENT
 vec3 objectTangent=vec3(tangent.xyz);
 #endif`)
         .replace('#include <begin_vertex>', `vec3 transformed=(bM*vec4(position,1.)).xyz;
-for(int k=0;k<${NCAP};k++){vec3 a=uCa[k].xyz,b=uCb[k];float r=uCa[k].w;if(r<=0.)continue;vec3 ab=b-a;float t=clamp(dot(transformed-a,ab)/dot(ab,ab),0.,1.);vec3 c=a+ab*t,e=transformed-c;float L=length(e);if(L<r+uCapB.y&&L>1e-6){float uu=clamp((L-r+uCapB.x)/(uCapB.x+uCapB.y),0.,1.);transformed=c+e/L*(r+uCapB.y*pow(uu,(uCapB.x+uCapB.y)/uCapB.y));}}`);
+for(int k=0;k<${NCAP};k++){vec3 a=uCa[k].xyz,b=uCb[k];float r=uCa[k].w;if(r<=0.)continue;vec3 ab=b-a;float t=clamp(dot(transformed-a,ab)/dot(ab,ab),0.,1.);vec3 c=a+ab*t,e=transformed-c;float L=length(e);if(L<r+uCapB.y&&L>1e-6){float uu=clamp((L-r+uCapB.x)/(uCapB.x+uCapB.y),0.,1.);transformed=c+e/L*(r+uCapB.y*pow(uu,(uCapB.x+uCapB.y)/uCapB.y));}}
+{float gd=dot(transformed,uGp.xyz);if(gd<uGp.w)transformed+=uGp.xyz*(uGp.w-gd);}`);
       if (hairShade) hairShade(sh, h);
       // 檢查用：uBF＝1 時背面塗洋紅（看得到洋紅＝看進頭髮殼的內側＝有開口）
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uBF;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif(uBF>.5&&!gl_FrontFacing)gl_FragColor=vec4(1.,0.,1.,1.);');
@@ -123,6 +124,8 @@ for(int k=0;k<${NCAP};k++){vec3 a=uCa[k].xyz,b=uCb[k];float r=uCa[k].w;if(r<=0.)
     if (!S_.clear) S_.clear = S_.chains.map(c => c.Jc.map(j => { const d0 = S_.caps.map(cp => segDist(V().copy(j), cp.A0, cp.B0)[0]); const rp = Math.max(0, Math.min(...d0.map((d, q) => d - S_.caps[q].r))); return d0.map((d, q) => Math.min(d - .002, S_.caps[q].r + rp)) }));
     const SW = F1.SW, steps = SW.sub, h_ = Math.min(dt, 1 / 20) / steps, sc = V().setFromMatrixScale(sk.matrixWorld).x;
     const ground = (C.groundY !== undefined ? C.groundY : 0);
+    // 12-15 地圖（Astra 審查 #106：前滾時長髮穿地）：除了鏈的關節，每個頂點也不低於地面（GPU 端；平面換到頭髮座標）。創角頁沒給 groundY 就不夾
+    if (C.groundY !== undefined) { const nL = V(0, 1, 0).transformDirection(_Mhi), hp = V().setFromMatrixPosition(h.matrixWorld); hp.y = ground + .012; hp.applyMatrix4(_Mhi); u.uGp.value.set(nL.x, nL.y, nL.z, nL.dot(hp)) } else u.uGp.value.set(0, 1, 0, -1e4);
     for (const c of S_.chains) {
       const A = S_.A[S_.chains.indexOf(c)].set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); for (const [k, w] of c.anchorW) { const e = S_.T[k].elements, o = A.elements; for (let q = 0; q < 16; q++) o[q] += w * e[q] }  // 錨點＝根關節處皮膚權重混合的剛性變換
       const Aw = c.J.map(j => V().copy(j).applyMatrix4(A)); // 錨定姿勢下各關節世界位置

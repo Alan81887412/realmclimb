@@ -19,7 +19,10 @@ P=[
  # 12-15 高級髮型 F1（冠編長髮 h201）遊戲版：原本創角頁近看用 105 萬面 l0（模型＋貼圖約 30 MB），地圖改用同一套骨頭擺動的 l2（6.9 萬面，meshopt 壓縮）＋2048² 明暗圖，全部約 3 MB；不再用精靈長直髮代替
  ("F1.load(loader,'f1/h201_l0.json')","F1.load(loader,'cc/f1/h201_l2.json')"),
  ("F1.load(loader,'f1/h201_l2.json')","F1.load(loader,'cc/f1/h201_l2.json')"),
- ("fetch('f1/h201_scalp.json')","fetch('cc/f1/h201_scalp.json')"),
+ # 頭皮遮罩 h201_scalp.json 原本就沒有（創角頁也是 404 後當 null）：地圖直接當沒有，不發請求
+ ("fetch('f1/h201_scalp.json')","Promise.resolve({ok:false})"),
+ # 髮型載入失敗：清掉快取的失敗結果，再點一次可以重試（Astra 審查 #106）
+ ("const src=await hairCache[id];","let src;try{src=await hairCache[id]}catch(e){delete hairCache[id];toast('髮型載入失敗，請再點一次');throw e}"),
  ("fetch('f1/f1_eartuck.json')","fetch('cc/f1/f1_eartuck.json')"),
  # 素材路徑：五官圖合成一包、底模與髮型在 cc/
  ("im.src=`f/${F.pre}${i+1}.png`","im.src=CCX.face[F.pre+(i+1)]||'data:,'"),
