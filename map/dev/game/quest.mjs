@@ -1,0 +1,193 @@
+// 只處理任務狀態。時間、移動、戰鬥和實體背包由遊戲負責。
+export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, onEvent } = {}) {
+  const listeners = new Set(onEvent ? [onEvent] : [])
+  const emit = (type, fields = {}) => {
+    for (const fn of listeners) fn({ type, ...fields })
+  }
+  const fresh = () => ({ version: 1, quest: data.start, step: 0, count: 0, flags: {}, completed: [] })
+  let s = fresh(),
+    dialog = null,
+    water = null,
+    error = null
+  const current = () => data.quests[s.quest]?.steps[s.step]
+  const total = (step) => step.count ?? 1
+  try {
+    if (storage === undefined) storage = globalThis.localStorage
+    const raw = storage?.getItem(key)
+    if (raw) {
+      const saved = JSON.parse(raw)
+      // 已完成清單必須從第一個任務一路接到當前任務，避免殘缺存檔跳關。
+      let expected = data.start
+      for (const id of saved.completed) {
+        if (expected === null || id !== expected) throw Error('任務順序不符')
+        expected = data.quests[id].next
+      }
+      const step = data.quests[saved.quest]?.steps?.[saved.step]
+      if (
+        saved.version !== 1 ||
+        !Array.isArray(saved.completed) ||
+        expected !== saved.quest ||
+        Array.isArray(saved.flags) ||
+        !saved.flags ||
+        typeof saved.flags !== 'object' ||
+        !Number.isInteger(saved.step) ||
+        !Number.isInteger(saved.count) ||
+        saved.count < 0 ||
+        !(saved.quest === null ? saved.step === 0 && saved.count === 0 : step && saved.count < total(step))
+      )
+        throw Error('任務紀錄格式不符')
+      s = saved
+    }
+  } catch (e) {
+    error = String(e)
+  }
+  function save() {
+    try {
+      storage?.setItem(key, JSON.stringify(s))
+    } catch (e) {
+      error = String(e)
+      emit('saveError', { error })
+    }
+  }
+  function marker() {
+    const step = current()
+    if (!step) return null
+    return {
+      ...data.targets[step.target],
+      target: step.target,
+      on: step.on,
+      id: step.id ?? step.target,
+      icon: s.step === 0 ? '！' : '？',
+      radius: data.targets[step.target].radius ?? 3,
+    }
+  }
+  function view() {
+    const step = current()
+    return {
+      ...s,
+      flags: { ...s.flags },
+      completed: [...s.completed],
+      title: data.quests[s.quest]?.title,
+      objective: step?.text,
+      total: step ? total(step) : 0,
+      marker: marker(),
+      dialog,
+      tide: water,
+      hint: step?.tide && step.tide !== water ? step.hint : null,
+      error,
+    }
+  }
+  function show(step) {
+    const lines = [...step.lines],
+      v = step.variant
+    if (v) {
+      const line = s.flags[v.flag] === v.equals ? v.line : v.otherwise
+      if (line) lines.unshift(line)
+    }
+    dialog = {
+      speaker: step.speaker ?? data.targets[step.target].name,
+      lines,
+      choices: step.choices?.map((c) => c.label) ?? [],
+      required: step.on === 'choice',
+      accept: s.step === 0,
+    }
+  }
+  function publish() {
+    if (current()?.on === 'choice' && !dialog) show(current())
+    emit('setMarker', { marker: marker() })
+    emit('change')
+  }
+  function advance(choice) {
+    const quest = s.quest,
+      q = data.quests[quest],
+      step = current()
+    const payload = { quest, step: s.step, target: step.target }
+    const count = ++s.count,
+      done = count === total(step)
+    const accepted = done && s.step === 0
+    let completed = false
+    if (done) {
+      if (choice) s.flags[step.flag] = choice.value
+      Object.assign(s.flags, step.set, choice?.set)
+      s.count = 0
+      if (++s.step === q.steps.length) {
+        completed = true
+        s.completed.push(quest)
+        s.quest = q.next
+        s.step = 0
+      }
+    }
+    dialog = null
+    save()
+    if (accepted) emit('accepted', { quest, title: q.title })
+    if (step.each) emit('playEvent', { ...payload, id: step.each, count })
+    if (done) for (const id of step.events ?? []) emit('playEvent', { ...payload, id, flags: { ...s.flags } })
+    if (completed) {
+      emit('giveXP', { quest, amount: q.xp })
+      emit('completed', { quest, title: q.title, amount: q.xp })
+    }
+    publish()
+    return true
+  }
+  function send(on, id) {
+    const step = current()
+    if (!step || dialog || step.on !== on || id !== (step.id ?? step.target)) return false
+    if (step.tide && water !== step.tide) {
+      emit('hint', { text: step.hint })
+      return false
+    }
+    if (!step.lines) return advance()
+    show(step)
+    emit('change')
+    return true
+  }
+  function confirm(index) {
+    if (!dialog) return false
+    const step = current()
+    if (step.tide && water !== step.tide) {
+      dialog = null
+      emit('hint', { text: step.hint })
+      emit('change')
+      return false
+    }
+    if (step.choices && (!Number.isInteger(index) || !step.choices[index])) return false
+    return advance(step.choices?.[index])
+  }
+  function cancel() {
+    if (!dialog || dialog.required) return false
+    dialog = null
+    emit('change')
+    return true
+  }
+  function enter(x, y) {
+    const step = current()
+    if (step?.on !== 'enter') return false
+    const p = data.targets[step.target]
+    return Math.hypot(x - p.x, y - p.y) <= p.radius && send('enter', step.target)
+  }
+  function tide(value) {
+    if (!['low', 'mid', 'high'].includes(value) || water === value) return false
+    water = value
+    emit('change')
+    return true
+  }
+  // 讀檔時只還原當前互動，不重發獎勵或一次性演出。
+  if (current()?.on === 'choice') show(current())
+  return {
+    data,
+    view,
+    confirm,
+    cancel,
+    enter,
+    tide,
+    sync: publish,
+    subscribe(fn) {
+      listeners.add(fn)
+      return () => listeners.delete(fn)
+    },
+    talk: (id) => send('talk', id),
+    interact: (id) => send('interact', id),
+    item: (id) => send('item', id),
+    kill: (id) => send('kill', id),
+  }
+}
