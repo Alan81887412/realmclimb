@@ -30,6 +30,7 @@ const server = http.createServer((req, res) => {
   });
 });
 const wss = new WebSocketServer({ noServer: true });
+const delay = Math.max(0, Number(process.env.MP_DELAY_MS) || 0);
 const rooms = new Map();
 server.on('upgrade', (req, sock, head) => {
   const m = /^\/room\/([A-Za-z0-9_-]{1,40})\/?$/.exec(req.url || ''); if (!m) { sock.destroy(); return; }
@@ -47,7 +48,10 @@ server.on('upgrade', (req, sock, head) => {
         console.log('JOIN', name, msg.peer); return; }
       if (msg.t !== 'm' || typeof msg.e !== 'string') return;
       const out = JSON.stringify({ t: 'm', from: ws.a.peer, e: msg.e, d: msg.d });
-      for (const x of others()) if (!msg.to || msg.to === '*' || msg.to === x.a.peer) x.send(out);
+      for (const x of others()) if (!msg.to || msg.to === '*' || msg.to === x.a.peer) {
+        if (delay) setTimeout(() => { if (x.readyState === 1) x.send(out); }, delay);
+        else x.send(out);
+      }
     });
     ws.on('close', () => { R.delete(ws); if (ws.a.hello && !ws.a.left) { ws.a.left = true; const lv = JSON.stringify({ t: 'leave', peer: ws.a.peer }); for (const x of R) if (x.a.hello) x.send(lv); console.log('LEAVE', name, ws.a.peer); } });
   });
