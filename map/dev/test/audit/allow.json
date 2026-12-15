@@ -1,0 +1,10 @@
+[
+  {"kind":"float","key":"BR1","reason":"跨河橋面由端部或鄰段承重，橋跨中央設計留空"},
+  {"kind":"float","key":"DK1","reason":"碼頭板由木樁與相鄰板支承，保留甲板下方空間"},
+  {"kind":"buried","key":"rock","reason":"buildRocks 的坡地散石屬地形裝飾，埋進坡面不當作小道具"},
+  {"kind":"embed","key":"rock × rock","reason":"散石可組成岩堆，保留岩堆對行走的碰撞檢查"},
+  {"kind":"embed","key":"BoxGeometry × BoxGeometry","center":[561,246],"radius":106,"reason":"城內牆段與角塔用石砌基礎相接，僅豁免地基高度","maxZ":6.1},
+  {"kind":"float","key":"BoxGeometry","center":[512.3,293.5],"radius":2.8,"maxZ":15,"reason":"A13 地圖屋外梯短托架側接牆身，底下留空"},
+  {"kind":"embed","key":"CylinderGeometry × BufferGeometry","center":[420,700],"radius":1,"reason":"法倫谷巨倒木另鋪可走薄板"},
+  {"kind":"embed","key":"CylinderGeometry × BufferGeometry","center":[410,770],"radius":1,"reason":"法倫谷巨倒木另鋪可走薄板"}
+]
