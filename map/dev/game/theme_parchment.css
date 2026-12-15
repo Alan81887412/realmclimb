@@ -11,7 +11,9 @@
   --pm-wood2: #8a5a2c;
   --pm-brass: #c9a35a;
   --pm-brass2: #8c6a2c;
-  --pm-serif: 'Noto Serif TC', 'Songti TC', 'PMingLiU', 'MingLiU', serif;
+  /* 12-15 晚 製作人選定字體 A：中文霞鶩文楷（LXGW WenKai TC）、英文與數字 Cinzel（Cinzel 沒有中文字，中文自動落到文楷） */
+  --pm-font: 'Cinzel', 'LXGW WenKai TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  --pm-serif: 'Cinzel', 'LXGW WenKai TC', 'Noto Serif TC', 'PMingLiU', serif;
 }
 /* 羊皮紙底：淡色紙紋＋邊緣焦黃（只用漸層，不載圖） */
 .rc-tut,
@@ -201,6 +203,9 @@ body #mm:not(.big) #mmT {
 }
 #mm.big canvas {
   border-radius: 3px;
+  /* 12-15 晚：手繪大地圖 1200×1100，依視窗縮放、保持比例 */
+  width: min(1000px, 92vw, calc(86vh * 1200 / 1100)) !important;
+  height: auto !important;
 }
 /* 左下按鍵說明：試玩版不常駐（Esc 選單有操作說明），測試版 ?dev 照舊 */
 body:not(.dev) #help {
@@ -414,4 +419,9 @@ body #rcPanel .cell u {
 }
 #rcCast b {
   background: linear-gradient(90deg, var(--pm-brass2), var(--pm-brass)) !important;
+}
+
+/* 12-15 晚：全介面統一字體（各面板原本各自寫 Noto Sans TC，這裡一次蓋過） */
+body, body *:not(canvas) {
+  font-family: var(--pm-font) !important;
 }

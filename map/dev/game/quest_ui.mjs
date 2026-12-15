@@ -116,7 +116,8 @@ export function mountQuestUI(
             make(
               'small',
               '',
-              marker.name + '　(' + marker.x + ', ' + marker.y + ')　獎勵 ' + quest.xp + ' XP',
+              // 12-15 QA：座標只在 ?dev 顯示，試玩版只寫地點名
+              marker.name + (globalThis.RC_DEV ? '　(' + marker.x + ', ' + marker.y + ')' : '') + '　獎勵 ' + quest.xp + ' XP',
             ),
           )
         }
