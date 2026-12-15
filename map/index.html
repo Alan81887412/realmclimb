@@ -3101,19 +3101,19 @@ function buildMinimap(){const W=480*MMK,H=440*MMK,c=document.createElement('canv
 const mmEl=document.getElementById('mm');let mmBig=false;const MMR=110;   /* 圓形小地圖半徑＝主角周圍 110 m */
 function mmSize(big){mmBig=big;const w=big?480:424,h=big?440:424;if(mmc.width!==w)mmc.width=w;if(mmc.height!==h)mmc.height=h}
 function drawMinimap(){
- if(mmBig){mx.setTransform(1,0,0,1,0,0);mx.drawImage(mmBase,0,0,480,440);const[px,py]=toMM(P.X,P.Y);
-  mx.fillStyle='#8e2a1a';for(const m of MOBS){const[a,b]=toMM(m.X,m.Y);mx.fillRect(a-1,b-1,2,2)}
-  if(qMX===qMX){const[a,b]=toMM(qMX,qMY);mmQuest(a,b,1)}mmArrow(px,py,1);return}
- const[px,py]=toMM(P.X,P.Y),k=212/(MMR*MS);   /* 480 座標 → 畫布（424 寬、顯示 212 px） */
+ if(mmBig){mx.setTransform(1,0,0,1,0,0);mx.drawImage(mmBase,0,0,480,440);
+  mx.fillStyle='#8e2a1a';for(const m of MOBS){if(m.hide||m.dead)continue;mx.fillRect(m.X*MS-1,(1100-m.Y)*MS-1,2,2)}
+  if(qMX===qMX)mmQuest(qMX*MS,(1100-qMY)*MS,1);mmArrow(P.X*MS,(1100-P.Y)*MS,1);return}
+ const px=P.X*MS,py=(1100-P.Y)*MS,k=212/(MMR*MS);   /* 480 座標 → 畫布（424 寬、顯示 212 px） */
  mx.setTransform(1,0,0,1,0,0);mx.fillStyle='#d9c393';mx.fillRect(0,0,424,424);
  mx.setTransform(k,0,0,k,212-px*k,212-py*k);mx.drawImage(mmBaseNL||mmBase,0,0,480,440);
- mx.fillStyle='#8e2a1a';const r2=(MMR+6)*(MMR+6);for(const m of MOBS){const dx=m.X-P.X,dy=m.Y-P.Y;if(dx*dx+dy*dy>r2)continue;const[a,b]=toMM(m.X,m.Y);mx.beginPath();mx.arc(a,b,2.4/k*2,0,7);mx.fill()}
+ mx.fillStyle='#8e2a1a';const r2=(MMR+6)*(MMR+6);for(const m of MOBS){if(m.hide||m.dead)continue;const dx=m.X-P.X,dy=m.Y-P.Y;if(dx*dx+dy*dy>r2)continue;mx.beginPath();mx.arc(m.X*MS,(1100-m.Y)*MS,2.4/k*2,0,7);mx.fill()}
  mx.setTransform(1,0,0,1,0,0);
  /* 地名：固定字級，只畫圓內的 */
  mx.font='700 24px "Noto Serif TC","Songti TC","PMingLiU",serif';mx.textAlign='center';mx.lineWidth=5;mx.strokeStyle='rgba(240,226,190,.92)';mx.fillStyle='#3b2614';
- for(const r of REG){const[a,b]=toMM(r.cx,r.cy),sx=212+(a-px)*k,sy=212+(b-py)*k,dx=sx-212,dy=sy-212;if(dx*dx+dy*dy>180*180)continue;const t=r.n.split('・')[0];mx.strokeText(t,sx,sy);mx.fillText(t,sx,sy)}
+ for(const r of REG){const sx=212+(r.cx*MS-px)*k,sy=212+((1100-r.cy)*MS-py)*k,dx=sx-212,dy=sy-212;if(dx*dx+dy*dy>180*180)continue;const t=r.mmN||(r.mmN=r.n.split('・')[0]);mx.strokeText(t,sx,sy);mx.fillText(t,sx,sy)}
  /* 任務目標：圓內畫在原位，圓外貼在圓邊、指向目標方向 */
- if(qMX===qMX){const[a,b]=toMM(qMX,qMY);let sx=(a-px)*k,sy=(b-py)*k;const d=Math.hypot(sx,sy),R0=186;if(d>R0){sx*=R0/d;sy*=R0/d}mmQuest(212+sx,212+sy,3)}
+ if(qMX===qMX){let sx=(qMX*MS-px)*k,sy=((1100-qMY)*MS-py)*k;const d=Math.hypot(sx,sy),R0=186;if(d>R0){sx*=R0/d;sy*=R0/d}mmQuest(212+sx,212+sy,3)}
  mmArrow(212,212,2.2)}
 /* 任務目標標記：黃銅圓牌＋「!」（s＝放大倍數） */
 function mmQuest(x0,y0,s){mx.save();mx.translate(x0,y0);mx.scale(s,s);mx.fillStyle='#c9a35a';mx.strokeStyle='#4a2d12';mx.lineWidth=1.4;mx.beginPath();mx.arc(0,0,6.5,0,7);mx.fill();mx.stroke();
