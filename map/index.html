@@ -249,7 +249,7 @@ body.dev #tideNow{display:none}.lb.qmk{border-left-color:#ffd24a!important;color
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script src="cc/meshopt_decoder.js"></script><!-- 12-13 模型無損壓縮的解碼器（meshoptimizer，MIT） -->
-<script src="cc/cc.js?v=985141cf4c"></script><!-- 12-15 cc.js 改過就換版本（md5 前 10 碼），避免瀏覽器快取舊檔配新頁面 -->
+<script src="cc/cc.js?v=cdd1e877da"></script><!-- 12-15 cc.js 改過就換版本（md5 前 10 碼），避免瀏覽器快取舊檔配新頁面 -->
 <script>
 {
 // ===================== 工具 =====================
@@ -3069,8 +3069,8 @@ function ccmStart(){const ui=ccEl('ccUI');
  ccEl('ccName').addEventListener('keydown',e=>{if(e.key==='Enter')ccmEnter()});
  ccEl('ccGo').onclick=ccmEnter}
 function ccmEnter(){if(!CCM||CCM.go)return;if(!ccmNameOK(true)){ccEl('ccName').focus();return}
- /* 換性別還在載入新身體（創角頁 setSex 期間會顯示「載入角色模型中…」）或新身體還沒接成主角：先不進遊戲，不然存的是新性別、畫面是舊身體（Codex PR#94） */
- if(ccEl('cc_load').style.display==='grid'||CCH.root()!==heroRoot){const t=ccEl('cc_toast');t.textContent='角色模型載入中，請稍候再按一次';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);return}
+ /* 換性別還沒完成（CCH.busy＝創角頁還在跑的 setSex 數；連續切換時載入提示可能被較快的那次提早關掉）或新身體還沒接成主角：先不進遊戲，不然存的是新性別、畫面是舊身體（Codex PR#94） */
+ if(CCH.busy>0||ccEl('cc_load').style.display==='grid'||CCH.root()!==heroRoot){const t=ccEl('cc_toast');t.textContent='角色模型載入中，請稍候再按一次';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);return}
  const name=ccmName(),look=CCH.code(),cid='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
  /* 創角＝新角色：新的角色編號 rc_cid（任務進度鍵 rc_quest_act1_<rc_cid>，舊角色的任務鍵留著不刪）、清掉等級經驗 rc_grow */
  try{localStorage.setItem(LOOKK,look);localStorage.setItem('rc_name',name);localStorage.setItem('rc_cid',cid);localStorage.removeItem('rc_grow')}catch(e){console.log('save fail',e)}

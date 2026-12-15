@@ -36,6 +36,11 @@ P=[
   "CCX.setCode=async code=>{const j=code?JSON.parse(decodeURIComponent(escape(atob(code.trim())))):{};const sex=S.sex;S=Object.assign({},DEF,j);fixFace();if(S.sex!==sex)await setSex(S.sex);else apply(true);return M.cur.root};"
   "CCX.boot=(async()=>{try{await loadFace()"),
  ("loop();window.done=1;window.__cc=","CCX.api="),
+ # 12-15 換性別重疊（男→女還在載入又切回男）：用序號讓舊的請求不覆寫最新選擇；CCX.busy＝還沒完成的換性別數，地圖據此擋「進入遊戲」（Codex PR#94）
+ ("async function setSex(sex){document.getElementById('load').style.display='grid';",
+  "let SEXQ=0;const PREP={};async function setSex(sex){CCX.busy=(CCX.busy||0)+1;try{return await setSex0(sex,++SEXQ)}finally{CCX.busy--}}\nasync function setSex0(sex,sq){document.getElementById('load').style.display='grid';"),
+ ("if(!cache[sex])cache[sex]=await prepare(sex);const C=cache[sex];M.cur=C;",
+  "if(!cache[sex]){if(!PREP[sex])PREP[sex]=prepare(sex).catch(e=>{delete PREP[sex];throw e});const c=await PREP[sex];cache[sex]=cache[sex]||c}if(sq!==SEXQ)return;const C=cache[sex];M.cur=C;"),
  # 12-15 地圖內創角：切「全身／看臉」時通知地圖的鏡頭；髮型縮圖在 cc/hair/
  ("function setView(v){view=v;","function setView(v){view=v;CCX.onView&&CCX.onView(v);"),
  ('<img src="f/hair${id}.png"','<img src="cc/hair/hair${id}.png"'),

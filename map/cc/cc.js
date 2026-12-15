@@ -469,9 +469,10 @@ function deform(C){const D=C.defData,H=C.H,P=C.sk.geometry.attributes.position,N
   {const tw=TW&&TW.get(n),k=tw?Math.min(1,Math.hypot(tw[0],tw[1],tw[2])/.002):0;/* 收耳的點：不再加回原本耳朵的法線細節（原法線−原算法線），否則平掉的耳朵還看得到耳廓明暗 */nv.set((D.n[n*3]-D.n0[n*3])*(1-k)+n1[n*3],(D.n[n*3+1]-D.n0[n*3+1])*(1-k)+n1[n*3+1],(D.n[n*3+2]-D.n0[n*3+2])*(1-k)+n1[n*3+2]).normalize();const tn=D.tuckNW&&D.tuckNW.get(n);if(tn){const q=tn[3];nv.multiplyScalar(1-q).add(new THREE.Vector3(tn[0]*q,tn[1]*q,tn[2]*q)).normalize()}/* 收耳盒內：法線用平滑頭殼的，盒邊 2.5 cm 漸變回原法線 */nv.applyMatrix3(D.nmw).normalize()}NA.setXYZ(D.idx[n],nv.x,nv.y,nv.z)}
  P.needsUpdate=NA.needsUpdate=true;C.sk.geometry.computeBoundingSphere()}
 let dTimer=0;const applySoon=()=>{apply(false);clearTimeout(dTimer);dTimer=setTimeout(()=>apply(true),120)};
-async function setSex(sex){document.getElementById('load').style.display='grid';
+let SEXQ=0;const PREP={};async function setSex(sex){CCX.busy=(CCX.busy||0)+1;try{return await setSex0(sex,++SEXQ)}finally{CCX.busy--}}
+async function setSex0(sex,sq){document.getElementById('load').style.display='grid';
  if(M.cur)scene.remove(M.cur.root);
- if(!cache[sex])cache[sex]=await prepare(sex);const C=cache[sex];M.cur=C;scene.add(C.root);
+ if(!cache[sex]){if(!PREP[sex])PREP[sex]=prepare(sex).catch(e=>{delete PREP[sex];throw e});const c=await PREP[sex];cache[sex]=cache[sex]||c}if(sq!==SEXQ)return;const C=cache[sex];M.cur=C;scene.add(C.root);
  // 男女頭寬統一（以女生為準）
  if(!cache.f&&sex==='m')C.headN=C.headN||1;
  C.headN=HEADK*(C.H.r>0?RF/C.H.r:1);
