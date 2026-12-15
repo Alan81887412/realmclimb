@@ -2,12 +2,13 @@
 // 兩端各留 4 m，涵蓋 updTrees 在同方向下跳過更新的最大位移。
 // r128 不替 Lambert 上傳 cameraPosition。兩層都從 viewMatrix 還原鏡頭座標。
 const fade = `
+uniform vec2 treeBand;
 float treeFade(mat4 m, float dead) {
   float h = mix((length(m[0].xyz)+length(m[2].xyz))*.5, length(m[1].xyz)*1.15,dead);
   vec3 delta=(-viewMatrix[3].xyz)*mat3(viewMatrix)-m[3].xyz;
   delta.y-=mix(.04*h,.3,dead);
   delta.y-=clamp(delta.y,0.,h);
-  return smoothstep(144.,156.,length(delta));
+  return smoothstep(treeBand.x,treeBand.y,length(delta));
 }
 `
 const mask = `
@@ -63,13 +64,14 @@ void main(){
 `
 
 // 只修改傳入的遠景材質，沿用 s1Fade。以相同的像素門檻交替顯示兩層，不需透明排序。
-function transition(material, dead) {
+function transition(material, dead, band) {
   const hook = material.onBeforeCompile,
     key = material.customProgramCacheKey
   const cache = key.call(material)
   material.customProgramCacheKey = () => cache + '-trees-' + dead
   material.onBeforeCompile = function (sh, r) {
     hook.call(this, sh, r)
+    sh.uniforms.treeBand = band
     sh.vertexShader =
       'varying float vTree;\n' +
       fade +
@@ -93,12 +95,7 @@ function transition(material, dead) {
   }
 }
 
-export async function createTreeCards(
-  T,
-  scene,
-  capacity,
-  url = new URL('./trees.png', import.meta.url).href,
-) {
+export async function createTreeCards(T, scene, capacity, url = new URL('./trees.png', import.meta.url).href) {
   const texture = await new T.TextureLoader().loadAsync(url)
   if (texture.image.width !== 1024 || texture.image.height !== 1024) {
     texture.dispose()
@@ -109,6 +106,8 @@ export async function createTreeCards(
   const kind = new T.InstancedBufferAttribute(new Float32Array(capacity), 1)
   geo.setAttribute('kind', kind)
   const uniforms = T.UniformsUtils.clone(T.UniformsLib.fog)
+  const band = { value: new T.Vector2(144, 156) }
+  uniforms.treeBand = band
   uniforms.atlas = { value: texture }
   const material = new T.ShaderMaterial({ vertexShader, fragmentShader, uniforms, fog: true })
   const mesh = new T.InstancedMesh(geo, material, capacity)
@@ -122,10 +121,13 @@ export async function createTreeCards(
     white = new T.Color(0xffffff)
   return {
     mesh,
+    range(high) {
+      band.value.set(high ? 192 : 144, high ? 212 : 156)
+    },
     bind(type, key, source) {
       const id = key === 'TA' ? 0 : key === 'FR' ? 1 : key === 'dead' ? 2 : -1
       if (!source || id < 0) return false
-      if (!restore.has(source.material)) restore.set(source.material, transition(source.material, id === 2))
+      if (!restore.has(source.material)) restore.set(source.material, transition(source.material, id === 2, band))
       types[type] = id
       return true
     },
@@ -134,18 +136,17 @@ export async function createTreeCards(
     },
     add(type, matrix, d, color = white) {
       const id = types[type]
-      if (d < 140 || id === undefined) return false
+      if (d < band.value.x - 4 || id === undefined) return false
       const i = mesh.count++
       if (i >= capacity) throw RangeError('樹看板容量小於樹數')
       mesh.setMatrixAt(i, matrix)
       mesh.setColorAt(i, color)
       kind.setX(i, id)
-      return d >= 160
+      return d >= band.value.y + 4
     },
     end() {
       mesh.visible = mesh.count > 0
-      if (mesh.visible)
-        kind.needsUpdate = mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
+      if (mesh.visible) kind.needsUpdate = mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
     },
     dispose() {
       for (const undo of restore.values()) undo()
