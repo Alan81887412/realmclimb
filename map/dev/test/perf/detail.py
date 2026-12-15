@@ -1,4 +1,4 @@
-"""四站畫質對照。安裝 smoke.py 的相依套件後，執行 python3 map/dev/test/perf/detail.py 目錄。"""
+"""四站與全景畫質對照。安裝 smoke.py 的相依套件後，執行 python3 map/dev/test/perf/detail.py 目錄。"""
 import argparse
 import json
 import os
@@ -13,7 +13,7 @@ from statistics import median
 from audit import INIT, ROOT, Local, scripts, sync_playwright
 
 SITES = [('plaza', 560, 236, 210), ('bridge', 470, 243, -67.62),
-         ('meadow', 407, 239, -42), ('dock', 635, 224, 70)]
+         ('meadow', 407, 239, -42), ('dock', 635, 224, 70), ('vista', 558, 242, 42)]
 # 固定步長清掉鏡頭平滑，前 16 格不計時也不繪製。正式取樣保留陰影、readPixels 同步。
 SETUP = INIT.replace('for (let i = 0; i < 14; i++) frame()',
                      'const draw=r.render;r.render=()=>{};try{d.frame(16)}finally{r.render=draw}')
@@ -22,9 +22,11 @@ PROBE = r"""
 performance.setResourceTimingBufferSize(12000)
 localStorage.rc_name='測試'
 let timer=setInterval(()=>{if(window.__dbg?.manual){__dbg.manual(true);clearInterval(timer)}},10)
+window.hqEvents=[]
+window.addEventListener('rc:hq-progress',e=>hqEvents.push(e.detail))
 const contexts=new WeakMap()
 for(const P of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]){
-  for(const k of ['bindTexture','activeTexture','texImage2D','deleteTexture','generateMipmap']){
+  for(const k of ['bindTexture','activeTexture','texImage2D','compressedTexImage2D','deleteTexture','generateMipmap']){
     const prev=P[k]
     P[k]=function(...a){
       const result=prev.apply(this,a)
@@ -35,6 +37,11 @@ for(const P of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototyp
       if(k==='deleteTexture')c.live.delete(a[0])
       const t=c.bound[c.unit]
       if(a[0]===this.TEXTURE_2D&&t){
+        if(k==='compressedTexImage2D'){
+          if(!a[1])c.live.set(t,{bytes:0,mips:false,packed:true})
+          const rec=c.live.get(t)
+          if(rec)rec.bytes+=a[6].byteLength
+        }
         if(k==='texImage2D'&&!a[1]){
           const bpp=a.at(-2)===this.FLOAT?16:a[2]===this.R8?1:4
           const bytes=(a.length>=9?a[3]*a[4]:a[5].width*a[5].height)*bpp
@@ -46,8 +53,8 @@ for(const P of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototyp
     }
   }
 }
-window.textureMiB=()=>Math.round([...contexts.get(__dbg.renderer.getContext()).live.values()]
-  .reduce((sum,x)=>sum+x.bytes*(x.mips?4/3:1),0)/1048576)
+window.textureMiB=(onlyPacked=false)=>Math.round([...contexts.get(__dbg.renderer.getContext()).live.values()]
+  .filter(x=>!onlyPacked||x.packed).reduce((sum,x)=>sum+x.bytes*(x.mips?4/3:1),0)/1048576)
 window.requests=()=>performance.getEntriesByType('resource').filter(x=>x.name.includes('/map/m/'))
   .map(x=>[x.name.split('/map/m/')[1],x.startTime,x.responseEnd,x.encodedBodySize])
 """
@@ -72,9 +79,11 @@ def measure(args):
         for src in files:
             page.route(src, lambda r: r.fulfill(path=files[r.request.url], content_type='application/javascript'))
         page.route('https://fonts.googleapis.com/**', lambda r:r.fulfill(body='',content_type='text/css'))
+        if args.corrupt:
+            page.route('**/map/m/ktx/*.ktx2',lambda r:r.fulfill(body=b'invalid'),times=1)
         if args.before:
-            for name in ['index.html','dev/render/impostor.mjs']:
-                data=subprocess.check_output(['git','show','61e2ce0:map/'+name], cwd=ROOT)
+            for name in ['index.html','dev/render/look.mjs','dev/render/landscape.mjs','dev/render/detail.mjs']:
+                data=subprocess.check_output(['git','show','0824810:map/'+name], cwd=ROOT)
                 mime='text/html; charset=utf-8' if name.endswith('html') else 'application/javascript'
                 page.route('**/map/'+name+'*',lambda r,req,b=data,m=mime:r.fulfill(body=b,content_type=m))
         page.add_init_script(PROBE)
@@ -83,13 +92,23 @@ def measure(args):
         page.wait_for_function('''()=>{const d=window.__dbg;if(!d)return false;d.manual(true)
           return d.heroActs?.Idle && d.creaturesReady && d.sceneryReady &&
             (!window.RC_HQ||RC_HQ.ready)&&!__gate().LN&&!__gate().LQ}''',polling=100, timeout=240000)
+        counts=page.evaluate('[__v6.NPCMIX.length,Array.from(new Set(__dbg.MOBS.map(m=>m.sp))).sort()]')
+        if not counts[0] or counts[1]!=['boar','croc','deer','lynx','wolf']:
+            raise RuntimeError(f'角色或生物未就緒 {counts}')
+        if args.q=='high' and not args.before:
+            events=page.evaluate('hqEvents')
+            assert events[-1]['ready'] and events[-1]['done']==events[-1]['total'] and not events[-1]['failed']
+            assert all(not event['ready'] for event in events[:-1])
+            print('NPC 與生物',counts,'載入事件',len(events),flush=True)
         start=page.evaluate('[performance.now(),window.RC_HQ]')
+        if args.corrupt:
+            assert start[1]['fallback']==1 and start[1]['packed']>0
         print('進場及背景佇列完成',start,flush=True)
         page.wait_for_timeout(3500)
         page.evaluate(SETUP)
         for site in SITES:
             name=site[0]
-            page.evaluate('()=>{__dbg.cam.pitch=.19;__dbg.cam.dist=6.5}')
+            page.evaluate('wide=>{__dbg.cam.pitch=wide?.41:.19;__dbg.cam.dist=wide?125:6.5}',name=='vista')
             xy=page.evaluate('s=>audit.place(s)',site)
             page.wait_for_function('()=>Object.values(__v6.LAZY).every(x=>x.st!==1)', timeout=180000)
             page.wait_for_timeout(700)
@@ -97,12 +116,12 @@ def measure(args):
             for i in range(0,args.frames,10):
                 page.evaluate('n=>audit.batch(n)',min(10,args.frames-i))
             data=page.evaluate('audit.finish()')
-            data.update(xy=xy, site=site, start=start, textures=page.evaluate('textureMiB()'),
+            data.update(xy=xy, site=site, start=start, packed=page.evaluate("textureMiB(true)"), textures=page.evaluate('textureMiB()'),
                         requests=page.evaluate('requests()'), errors=errors)
             rows=data['rows']
             ms=median(sum(r[6:9]) for r in rows)
             print(name,data['device'],median(r[0] for r in rows),median(r[1] for r in rows),
-                  round(ms,1),'ms',data['textures'],'MiB',errors[:1],flush=True)
+                  round(ms,1),'ms',data['textures'],'MiB',data['packed'],'MiB packed',errors[:1],flush=True)
             page.screenshot(path=str(args.folder/f'{name}.jpg'), quality=95)
             if args.fps:
                 # 獨立跑螢幕更新率。每幀不讀回像素，最後一格才等待 GPU 完成。
@@ -128,7 +147,8 @@ def measure(args):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder',type=Path)
-    parser.add_argument('--before',action='store_true',help='使用 61e2ce0 的頁面及樹看板')
+    parser.add_argument('--corrupt',action='store_true',help='刻意破壞第一張 KTX2，驗證 JPEG 回退')
+    parser.add_argument('--before',action='store_true',help='使用 0824810 的頁面及樹看板')
     parser.add_argument('--q',choices=['high','mid','low'],default='high')
     parser.add_argument('--frames',type=int,default=60)
     parser.add_argument('--fps',type=int,default=0,help='另跑指定格數的 requestAnimationFrame 測試')
