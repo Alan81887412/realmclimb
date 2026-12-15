@@ -623,3 +623,19 @@ body[data-ui] #rcPanel .grid.slots .cell u {
   text-decoration: none;
   text-shadow: 0 1px 2px #000;
 }
+/* 窄螢幕保留六欄，避免第六格超出可視寬度。 */
+@media (max-width: 480px) {
+  body[data-ui] #rcPanel .bag > div {
+    min-width: 0;
+  }
+  body[data-ui] #rcPanel .grid.slots {
+    width: min(100%, 372px);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+  }
+  body[data-ui] #rcPanel .grid.slots .cell {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 1;
+  }
+}
