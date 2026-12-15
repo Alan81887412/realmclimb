@@ -519,6 +519,14 @@ function regW(ri,X,Y){const r=REG[ri];const d=polyEdgeD(r.poly,X,Y);if(d>15)retu
 function buildTerrain(){
  const pos=new Float32Array(NX*NY*3);
  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const X=i*R,Y=j*R,k=j*NX+i;const h=H(X,Y);G[k]=h;RG[k]=regionIdx(X,Y);pos[k*3]=X-600;pos[k*3+1]=h;pos[k*3+2]=550-Y}
+ // T80 先決定橋面，再整平兩岸。渲染、碰撞、法線與地表坡度共用同一份格點。
+ planBridge(626,262,692,262,7,1.2);planBridge(540,130,540,172,6,1.5);planBridge(552,852,604,852,5,5.4);
+ {const A=ROUTES.ring.P,C=RIV[2].P;for(let i=0;i<A.length-1;i++)for(let k=0;k<C.length-1;k++){const a=A[i],b=A[i+1],c=C[k],d=C[k+1];const den=(b[0]-a[0])*(d[1]-c[1])-(b[1]-a[1])*(d[0]-c[0]);if(Math.abs(den)<1e-9)continue;
+  const t=((c[0]-a[0])*(d[1]-c[1])-(c[1]-a[1])*(d[0]-c[0]))/den,u=((c[0]-a[0])*(b[1]-a[1])-(c[1]-a[1])*(b[0]-a[0]))/den;if(t<0||t>1||u<0||u>1)continue;
+  const X=a[0]+(b[0]-a[0])*t,Y=a[1]+(b[1]-a[1])*t,l=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/l,uy=(b[1]-a[1])/l;XR.push([X,Y]);planBridge(X-ux*14,Y-uy*14,X+ux*14,Y+uy*14,6,L(c[2],d[2],u)+1.2)}}
+ autoBridges(ROUTES.ring.P);autoBridges(ROUTES.fall.P);
+ for(const b of bridgePlans)gradeBanks(...b);
+ for(let k=0;k<G.length;k++)pos[k*3+1]=G[k];
  const idx=new Uint32Array((NX-1)*(NY-1)*6);let p=0;
  for(let j=0;j<NY-1;j++)for(let i=0;i<NX-1;i++){const a=j*NX+i,b=a+1,c=a+NX,d=c+1;idx[p++]=a;idx[p++]=b;idx[p++]=c;idx[p++]=b;idx[p++]=d;idx[p++]=c}
  colNat=new Float32Array(NX*NY*3);colZone=new Float32Array(NX*NY*3);
@@ -699,11 +707,11 @@ function mcolTop(c,X,Y,cur,g){const o=mcolAt(c,X,Y);if(o===null)return g;const d
  for(let q=0;q<c.g.K;q++){const lo=d[o+q*2],hi=d[o+q*2+1];if(hi<=lo)continue;const b=c.base+hi*f;if(b>g&&b<=cur+STEP)g=b}return g}
 const MCOFF=[[.28,0],[-.28,0],[0,.28],[0,-.28]];   // 12-14 Codex #12：常數，不每次呼叫新建
 // noMob：野獸自己查碰撞時不看其他野獸（野獸之間由 mobFree／mobSep 用體型半徑處理）
-function blocked(X,Y,y,noMob){for(const w of WALKERS)if(Math.hypot(X-w.X,Y-w.Y)<.45+PR&&y<w.y+1.5)return true;const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL));if(a)for(const c of a){if(c.mesh){if(mcolBlocks(c,X,Y,y))return true;for(const[ox,oy]of MCOFF)if(mcolBlocks(c,X+ox,Y+oy,y))return true;continue}if(c.tree){if(treeHit(c,X,Y,y))return true;continue}if(y>=c.top-.3||(c.bot!==undefined&&y+1.7<c.bot))continue;
+function blocked(X,Y,y,noMob,stepTop){for(const w of WALKERS)if((X-w.X)**2+(Y-w.Y)**2<(.45+PR)**2&&y<w.y+1.5)return true;const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL));if(a)for(const c of a){if(c.mesh){if(mcolBlocks(c,X,Y,y))return true;for(const[ox,oy]of MCOFF)if(mcolBlocks(c,X+ox,Y+oy,y))return true;continue}if(c.tree){if(treeHit(c,X,Y,y))return true;continue}if(y>=c.top-.3||stepTop>=c.top&&!c.circle&&c.bot===undefined||(c.bot!==undefined&&y+1.7<c.bot))continue;
   if(c.circle){if(Math.hypot(X-c.x,Y-c.y)<c.r+PR)return true}else{const dx=X-c.x,dy=Y-c.y,u=dx*c.c+dy*c.s,v=-dx*c.s+dy*c.c;if(Math.abs(u)<c.hl+PR&&Math.abs(v)<c.hw+PR)return true}}
  if(!noMob&&mobBlockHero(X,Y,y))return true;return false}   /* 12-15 body-col：生物身體改用膠囊（戰鬥區塊 mobBlockHero；沒量過骨架的照舊用圓 r+PR） */
 function walkNear(X,Y,R,o={pl:[],wk:[]}){o.pl.length=0;o.wk.length=0;for(const q of PLAZA)if((X-q.x)**2+(Y-q.y)**2<(q.r+R)**2)o.pl.push(q);for(const w of WALK){const dx=X-w.x,dy=Y-w.y,u=dx*w.c+dy*w.s,v=-dx*w.s+dy*w.c;if(Math.abs(u)<=w.hl+R&&Math.abs(v)<=w.hw+R)o.wk.push(w)}return o}   /* 傳入 o 重複使用陣列，每格不新建（AGENTS.md） */   /* 12-14 灰狼近景每格查數百次地面高度：先挑出半徑 R 內的廣場與步道，結果與 walkTop 完全相同（Codex PR#10：不可量化快取） */
-function walkTop(X,Y,cur,nb){let g=gridH(X,Y);for(const q of nb?nb.pl:PLAZA)if((X-q.x)**2+(Y-q.y)**2<q.r*q.r)g+=.06;const ca=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL));if(ca)for(const c of ca)if(c.mesh)g=mcolTop(c,X,Y,cur,g);for(const w of nb?nb.wk:WALK){const dx=X-w.x,dy=Y-w.y;const u=dx*w.c+dy*w.s,v=-dx*w.s+dy*w.c;if(Math.abs(u)<=w.hl&&Math.abs(v)<=w.hw){const top=w.ta===undefined?w.top:L(w.ta,w.tb,(u+w.hl)/(2*w.hl));if(top>g&&cur>=top-1.0)g=top}}return g}
+function walkTop(X,Y,cur,nb){let g=gridH(X,Y);for(const q of nb?nb.pl:PLAZA)if((X-q.x)**2+(Y-q.y)**2<q.r*q.r)g+=.06;const ca=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL));if(ca)for(const c of ca)if(c.mesh)g=mcolTop(c,X,Y,cur,g);for(const w of nb?nb.wk:WALK){const dx=X-w.x,dy=Y-w.y;const u=dx*w.c+dy*w.s,v=-dx*w.s+dy*w.c;if(Math.abs(u)<=w.hl+1e-6&&Math.abs(v)<=w.hw){const top=w.ta===undefined?w.top:L(w.ta,w.tb,(u+w.hl)/(2*w.hl));if(top>g&&cur>=top-1.0)g=top}}return g}
 
 // ===================== 物件 =====================
 // v6：石材（城牆、塔、水門、運河牆、散石）改用手繪貼圖、世界座標三向投影：長牆不再把一張圖拉長，石塊大小一致
@@ -725,7 +733,24 @@ function deck(ax,ay,bx,by,width,ta,tb,mat,walk=true,th=.5){const l=Math.hypot(bx
  const m=sh(new THREE.Mesh(!mat||mat===mats.wood?plankGeo(Math.hypot(l,dh)):boxG,mat||mats.wood));m.scale.set(Math.hypot(l,dh),th,width);m.position.copy(E((ax+bx)/2,(ay+by)/2,(ta+tb)/2-th/2));m.rotation.set(0,ang,Math.atan2(dh,l),'YZX');scene.add(m);
  if(walk)WALK.push({x:(ax+bx)/2,y:(ay+by)/2,c:Math.cos(ang),s:Math.sin(ang),hl:l/2,hw:width/2+.2,ta,tb});return m}
 const bridgeParts=new WeakSet(),BRSEG=[];let BRM=[];const PH={tide:[],obs:[],lamp:[],sig:[]};   // 12-14 第一幕物件的程式佔位，模型載好後藏起來
-function bridge(ax,ay,bx,by,width=5,minTop=-99){const ta=Math.max(gridH(ax,ay),minTop)+.25,tb=Math.max(gridH(bx,by),minTop)+.25;const pr=[deck(ax,ay,bx,by,width,ta,tb)];BRSEG.push([ax,ay,bx,by,width,ta,tb,pr]);
+const bridgePlans=[],XR=[];
+function planBridge(ax,ay,bx,by,width,minTop){
+ bridgePlans.push([ax,ay,bx,by,width,Math.max(gridH(ax,ay),minTop)+.25,Math.max(gridH(bx,by),minTop)+.25])
+}
+function gradeBanks(ax,ay,bx,by,width,ta,tb){
+ const len=Math.hypot(bx-ax,by-ay),u=(bx-ax)/len,v=(by-ay)/len;
+ for(let end=0;end<2;end++){
+  const x=end?bx:ax,y=end?by:ay,h=end?tb:ta,sign=end?1:-1;
+  // 削掉穿出橋面的岸坡。保留河床與低岸，由石砌引道補足低處，外緣平滑接回原地形。
+  for(let j=Math.floor((y-22)/R);j<=(y+22)/R;j++)for(let i=Math.floor((x-22)/R);i<=(x+22)/R;i++){
+   const dx=i*R-x,dy=j*R-y,t=sign*(dx*u+dy*v),side=Math.abs(dy*u-dx*v);
+   if(t< -6||t>18||side>width/2+7)continue;
+   const k=j*NX+i,w=(1-SS(width/2+2,width/2+7,side))*SS(-6,-3,t)*(1-SS(10,18,t));
+   G[k]=L(G[k],Math.min(G[k],h-.16+.235*Math.max(0,t-1.5)),w)
+  }
+ }
+}
+function bridge(ax,ay,bx,by,width,ta,tb){const pr=[deck(ax,ay,bx,by,width,ta,tb)];BRSEG.push([ax,ay,bx,by,width,ta,tb,pr]);
  const l=Math.hypot(bx-ax,by-ay),nx=-(by-ay)/l,ny=(bx-ax)/l;for(const s of[-1,1]){const ox=nx*s*(width/2-.15),oy=ny*s*(width/2-.15);pr.push(deck(ax+ox,ay+oy,bx+ox,by+oy,.25,ta+1,tb+1,mats.dark,false,.18));
   const ang=Math.atan2(by-ay,bx-ax);colBox((ax+bx)/2+ox,(ay+by)/2+oy,ang,l/2-1.6,.12,Math.max(ta,tb)+1.1,Math.min(ta,tb)-.6);
   for(let t=0;t<=1.001;t+=1/Math.max(1,Math.round(l/4)))pr.push(cyl(L(ax,bx,t)+ox,L(ay,by,t)+oy,L(ta,tb,t)-.1,.08,1.1,mats.dark))}
@@ -764,7 +789,7 @@ function bridgeBase(ax,ay,bx,by,width,ta,tb){const l=Math.hypot(bx-ax,by-ay);if(
   // 2. 引道（橋端高出地面時）
   const ex=e?bx:ax,ey=e?by:ay,ox=-s*ux,oy=-s*uy,SL=.32;   // 往橋外的方向
   //   岸坡常常是斜的（橋寬一側高、一側低）：用橋寬範圍內最低的地面判斷，靠低的那一側走過來也接得上
-  if(te-gAt(ex,ey,-1)>.3){let Lr=1;while(Lr<16&&gAt(ex+ox*Lr,ey+oy*Lr,-1)<te-Lr*SL-.05)Lr+=.5;
+  if(te-gAt(ex,ey,-1)>.1){let Lr=2;while(Lr<24&&gAt(ex+ox*Lr,ey+oy*Lr,-1)<te-Lr*SL-.05)Lr+=.5;
    const rx=ex+ox*Lr,ry=ey+oy*Lr,t1=Math.min(te,Math.max(gAt(rx,ry,-1),te-Lr*SL)+.05);let g0=1e9;for(let d=0;d<=Lr;d+=.5)g0=Math.min(g0,gAt(ex+ox*d,ey+oy*d,-1));
    bridgeParts.add(deck(rx,ry,ex,ey,width,t1,te,mats.stone,true,te-g0+.6));bridgeEntries.push(WALK[WALK.length-1]);
    for(let d=0;d<Lr-.01;d+=1.5){const d1=Math.min(Lr,d+1.5),tl=L(te,t1,d1/Lr);if(tl-gAt(ex+ox*d1,ey+oy*d1,-1)<.3)continue;colBox(ex+ox*(d+d1)/2,ey+oy*(d+d1)/2,ang,(d1-d)/2,hw+.2,tl)}}}
@@ -784,7 +809,7 @@ function autoBridges(P){for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],SP=[
   const l=Math.hypot(b[0]-a[0],b[1]-a[1]);SP.push([t*l-w/2,t*l+w/2,s+.8])}}
  const l=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/l,uy=(b[1]-a[1])/l;SP.sort((p,q)=>p[0]-q[0]);
  for(let k=0;k<SP.length;k++){const c=SP[k];while(k+1<SP.length&&SP[k+1][0]<=c[1]){const q=SP[++k];c[1]=Math.max(c[1],q[1]);c[2]=Math.max(c[2],q[2])}
-  bridge(a[0]+ux*c[0],a[1]+uy*c[0],a[0]+ux*c[1],a[1]+uy*c[1],5,c[2])}}}
+  planBridge(a[0]+ux*c[0],a[1]+uy*c[0],a[0]+ux*c[1],a[1]+uy*c[1],5,c[2])}}}
 function cyl(X,Y,y,r,h,mat,r2,seg=10){const m=sh(new THREE.Mesh(new THREE.CylinderGeometry(r2??r,r,h,seg),mat));m.position.copy(E(X,Y,y+h/2));scene.add(m);return m}
 // 12-15 營火火焰（製作人：原本那顆發光球「很假，像程式算出來的光球」）。
 //   三層火焰片（外焰大、內焰小、焰心最亮），永遠側面朝鏡頭但保持直立；形狀、上竄、抖動全在著色器裡用噪聲算，不用貼圖。
@@ -895,7 +920,7 @@ function buildObjects(){
  {const y=gridH(565,255);plazaDisk(565,255,13);PLACE.push({k:'A-08',fb:()=>{box(565,255,y-.5,9,9,26,mats.stone);const top=sh(new THREE.Mesh(new THREE.ConeGeometry(7.5,10,4),mats.roof2));top.position.copy(E(565,255,y+30.5));top.rotation.y=Math.PI/4;scene.add(top);
   box(565,255,y+19,10,10,3,mats.white);glow(565,255,y+21,7,0x9fe0ff);colBox(565,255,0,4.5,4.5,99);}})}
  // 城東橋、南橋、貝洛池北橋、碼頭
- bridge(626,262,692,262,7,1.2);bridge(540,130,540,172,6,1.5);bridge(552,852,604,852,5,5.4);
+ for(const b of bridgePlans)bridge(...b);
  {const t=gridH(626,228)+.2;DKSEG.push([632,212,650,212,8,t,deck(632,212,650,212,8,t,t)]);DKSEG.push([632,236,650,236,8,t,deck(632,236,650,236,8,t,t)]);for(let y=208;y<=240;y+=8)for(const x of[634,642,650])if(!(x===634&&y===224))PLSEG.push([x,y,-2.5,t,cyl(x,y,-2.5,.25,t+2.5,mats.pole)])
   /* 12-15 Astra T28 巡檢：兩座碼頭都從城牆外側開始，城牆門洞（Y 220～236）底下是陡岸直落水裡，從岸上走不上甲板（甲板 2.05 m、岸邊水底 −1.5 m）。
      補一段同高的上岸平台：從門洞內岸坡（地面約等於甲板高）伸到南碼頭北緣，再用一小段接北碼頭；不重疊既有碼頭（避免木板閃爍）。原本 (634,224) 的木樁會從新平台中間冒出來，拿掉；木樁改立在新平台邊緣。
@@ -910,9 +935,6 @@ function buildObjects(){
   deck(622,592,682,592,4.5,top,top,mats.stone);rampUp(604,592,622,592,top,4);rampUp(700,592,682,592,top,4);
   box(626,598,top,6,6,5,mats.white);const r=gable(6,6,3,mats.roof);r.position.copy(E(626,598,top+5));scene.add(r)}
  // 諾德水道兩側石牆（牆頂＝SC4 縴道），入口兩端有階梯
- const XR=[];{const A=ROUTES.ring.P,C=RIV[2].P;for(let i=0;i<A.length-1;i++)for(let k=0;k<C.length-1;k++){const a=A[i],b=A[i+1],c=C[k],d=C[k+1];const den=(b[0]-a[0])*(d[1]-c[1])-(b[1]-a[1])*(d[0]-c[0]);if(Math.abs(den)<1e-9)continue;
-  const t=((c[0]-a[0])*(d[1]-c[1])-(c[1]-a[1])*(d[0]-c[0]))/den,u=((c[0]-a[0])*(b[1]-a[1])-(c[1]-a[1])*(b[0]-a[0]))/den;if(t<0||t>1||u<0||u>1)continue;
-  const X=a[0]+(b[0]-a[0])*t,Y=a[1]+(b[1]-a[1])*t,l=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/l,uy=(b[1]-a[1])/l;XR.push([X,Y]);bridge(X-ux*14,Y-uy*14,X+ux*14,Y+uy*14,6,L(c[2],d[2],u)+1.2)}}
  {const S=resample(RIV[2].P,6);for(let k=0;k<S.length-1;k++){const p=S[k],q=S[k+1];const nx=-p[p.length-1],ny=p[p.length-2];if(XR.some(x=>Math.hypot(x[0]-(p[0]+q[0])/2,x[1]-(p[1]+q[1])/2)<11))continue;
   for(const sg of[-1,1]){const o=p[3]/2+1.4;const ax=p[0]+nx*o*sg,ay=p[1]+ny*o*sg,bx=q[0]+nx*o*sg,by=q[1]+ny*o*sg;const top=Math.max(p[2]+3.4,gridH(ax,ay)+.4);const lo=Math.min(gridH(ax,ay),p[2]-1.5)-.5;
    const l=Math.hypot(bx-ax,by-ay),ang=Math.atan2(by-ay,bx-ax);box((ax+bx)/2,(ay+by)/2,lo,l+.5,2.6,top-lo,mats.stone,ang);WALK.push({x:(ax+bx)/2,y:(ay+by)/2,c:(bx-ax)/l,s:(by-ay)/l,hl:l/2+1.4,hw:2.0,top});colBox((ax+bx)/2,(ay+by)/2,ang,l/2,1.3,top)}}
@@ -2038,6 +2060,7 @@ function takePack(m,a){
  else PACK=m
 }
 function freePack(m){
+ if(m.cb){m.cb.via=0;m.cb.aimKey=null}
  const a=m.net?.packBy;
  if(a){if(a.pack===m){a.pack=null;a.next=performance.now()+AI.packGap*1000}m.net.packBy=null}
  if(PACK===m){PACK=null;PACK_T=AI.packGap}}
@@ -2132,7 +2155,73 @@ function mobPose(m,dt){const h=m.head,fx=Math.sin(h),fy=Math.cos(h),L=m.cb?Math.
  const pit=Math.atan2(gridH(m.X+fx*L,m.Y+fy*L)-gridH(m.X-fx*L,m.Y-fy*L),2*L);const yr=ang(h-(m.ph===undefined?h:m.ph))/Math.max(dt,1e-3);m.ph=h;
  const tp=CL(pit,-.35,.35)+(m.cb&&m.cb.lp||0),tl=m.cb?CL(-yr*(m.va||0)*.035,-.22,.22):0,k=1-Math.exp(-dt*10);
  m.pp=(m.pp||0)+(tp-(m.pp||0))*k;m.pl=(m.pl||0)+(tl-(m.pl||0))*k;m.g.rotation.order='YXZ';m.g.rotation.x=-m.pp;m.g.rotation.z=-m.pl;   /* 12-14 Codex PR#10：局部 +Z 朝前時 rotation.x 正值＝低頭、rotation.z 正值＝向右傾；pp（坡度、起跳 lp）正值要抬頭，pl 依右轉為負要改成向內傾，兩者取負 */m.g.position.y-=mobSnap(m)}
-function chooseMove(m,d,A=P){const c=m.cb;if(c.force&&c.force.length)return c.force.shift();const L=[];const back=Math.abs(ang(Math.atan2(A.X-m.X,A.Y-m.Y)-m.head))>Math.PI/2;for(const k in c.moves){const M=c.moves[k];if(d>=M.min&&d<=M.max&&!(c.mcd[k]>0)&&(!M.behind||back)&&!(M.shape==='cone'&&!M.behind&&back&&c.moves.boar_kick))L.push(k)}return L.length?L[Math.floor(Math.random()*L.length)]:null}
+// 只探前方一小段，接近障礙才選繞行點。樹和石頭要提早繞，等鼻尖貼上去才轉已經太遲。
+function chaseClear(x,y,tx,ty){
+ const d=Math.hypot(tx-x,ty-y),n=Math.ceil(d/.3)
+ for(let i=1;i<=n;i++){
+  const X=L(x,tx,i/n),Y=L(y,ty,i/n),g=gridH(X,Y)
+  if(blocked(X,Y,g,true)||slopeAt(X,Y)>.75||waterAt(X,Y)-g>.5)return false
+ }
+ return true
+}
+function detour(m,A,d,dt){
+ const c=m.cb,x=m.X,y=m.Y
+ if(c.via>0&&Math.hypot(A.X-c.goalX,A.Y-c.goalY)<2){
+  c.via-=dt
+  if(Math.hypot(x-c.vx1,y-c.vy1)>.55&&c.via>0)return true
+ }
+ if(d<.01)return false
+ const u=(A.X-x)/d,v=(A.Y-y)/d,len=Math.min(d,11)
+ if(chaseClear(x,y,x+u*len,y+v*len)){c.side=0;return false}
+ // 左右試走，優先能接回追擊線的短路。需沿牆繼續時保持同一邊，避免每幀反向。
+ let best=-Infinity
+ for(let i=1;i<=8;i++)for(let s=-1;s<=1;s+=2){
+  const a=i*Math.PI/12*s,co=Math.cos(a),si=Math.sin(a),dx=u*co+v*si,dy=v*co-u*si
+  const r=Math.min(5,Math.max(2,d*.65))
+  if(!chaseClear(x,y,x+dx*r,y+dy*r))continue
+  const tx=x+dx*(r-.55),ty=y+dy*(r-.55)
+  const score=co+(s===c.side ? .3 : 0)+(chaseClear(tx,ty,x+u*len,y+v*len)?3:0)
+  if(score>best){best=score;c.vx1=tx;c.vy1=ty}
+ }
+ if(best===-Infinity){
+  c.vx1=x+v*(c.side||1)-u*.6;c.vy1=y-u*(c.side||1)-v*.6
+ }
+ c.side=Math.sign((c.vx1-x)*v-(c.vy1-y)*u);c.via=.85;c.goalX=A.X;c.goalY=A.Y
+ return true
+}
+// 在預警亮起前完成轉身。後蹬對準的是後腿；預警亮起後仍照原本追蹤截止時間，玩家能閃躲。
+function aimMove(m,M,face,dt){
+ const delta=ang(face-(M.dir||0)-m.head),turn=CL(delta,-dt*7,dt*7),h=m.head+turn
+ if(mobFree(m.X,m.Y,m,h)){
+  const prev=m.head
+  m.head=h
+  if(!capOn(m)||capGap(m,m.X,m.Y)>=-.01){
+   if(Math.abs(delta)<=dt*7+1e-6)return true
+   m.v1=0;locoAnim(m);return false
+  }
+  m.head=prev
+ }
+ // 貼身、貼牆轉不開時先退一步，仍走膠囊掃掠。
+ const a=face+Math.PI
+ mobSweep(m,m.X+Math.sin(a)*dt*2,m.Y+Math.cos(a)*dt*2)
+ m.v1=0;locoAnim(m);return false
+}
+// 準備轉身時保留同一招，避免野豬在後蹬與旋身之間反覆換向。超出招式距離才重選。
+const moveOptions=[]
+function chooseMove(m,d,A=P){
+ const c=m.cb
+ if(c.force?.length)return c.force[0]
+ const back=Math.abs(ang(Math.atan2(A.X-m.X,A.Y-m.Y)-m.head))>Math.PI/2
+ let n=0
+ for(const k in c.moves){
+  const M=c.moves[k]
+  if(d<M.min||d>M.max||c.mcd[k]>0||M.behind&&!back||M.shape==='cone'&&!M.behind&&back&&c.moves.boar_kick)continue
+  if(k===c.aimKey)return k
+  moveOptions[n++]=k
+ }
+ c.aimKey=n?moveOptions[Math.floor(Math.random()*n)]:null
+ return c.aimKey
+}
 function placeTel(m,k){const c=m.cb,M=c.moves[k],T=c.tel[k];T.visible=true;if(T.userData.warn){fitWarning(m,T,M);return}if(M.shape==='leap'){T.position.copy(E(c.lx,c.ly,gridH(c.lx,c.ly)))}else{T.position.copy(E(m.X,m.Y,gridH(m.X,m.Y)));T.rotation.y=Math.PI-m.head-(M.dir||0)}}
 // 回傳 true＝這隻在戰鬥中（一般遊走邏輯跳過）
 function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&(!m.net||m.net.solo()))return true;   /* 對話期間交戰中的野獸停手 */
@@ -2168,7 +2257,13 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
  if(c.st==='stag'){m.v1=0;if(c.t>=c.stagD){c.st='chase';c.t=0;c.cd=Math.max(c.cd,.25)}return true}
  if(c.st==='chase'){if(m===PACK&&PACK.cb.st==='chase')PACK=null;
   const mine=focus?.remote?!focus.pack&&!(focus.next>performance.now()):!PACK&&PACK_T<=0;
-  if(mine&&c.cd<=0){const k=chooseMove(m,d,A);if(k){const M=c.moves[k];takePack(m,focus);if(m.net)m.net.attack++;c.mv=k;c.st='wind';c.t=0;c.hitDone=false;mobAnim(m,M.clip,.1,true,enr?1/.72:1,M.off||0);
+  if(!mine){c.aimKey=null;c.via=0}
+  if(mine&&detour(m,A,d,dt)){mobMoveTo(m,dt,c.vx1,c.vy1,c.speed*(d>AI.far?AI.rush:1));locoAnim(m);return true}
+  if(mine&&c.cd<=0){const k=chooseMove(m,d,A);if(k){const M=c.moves[k];
+    if(!aimMove(m,M,face,dt))return true
+    c.aimKey=null
+    if(c.force?.length)c.force.shift()
+    takePack(m,focus);if(m.net)m.net.attack++;c.mv=k;c.st='wind';c.t=0;c.hitDone=false;mobAnim(m,M.clip,.1,true,enr?1/.72:1,M.off||0);
     c.wind=Math.max(.4,M.wind*(enr?.72:1));   /* 12-14 共同決議：敵人預備時間（含狂暴）下限 0.4 秒 */if(M.shape==='leap'){const L=mobReach(m.X,m.Y,face,leapLen(c,M,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L}placeTel(m,k);c.tel[k].material.uniforms.uF.value=0;c.tel[k].material.uniforms.uA.value=0;if(!m.net||Math.hypot(P.X-m.X,P.Y-m.Y)<28)sfx('growl',.45);return true}}
   if(mine||PACK===m||focus?.pack===m){c.orbitDir=c.orbitDir||(Math.random()<.5?1:-1);const mm=c.mmin!==undefined?c.mmin:(c.mmin=Math.min(...Object.values(c.moves).filter(M=>!M.behind).map(M=>M.min||0))+.3),want=Math.max(mm,c.capW?Math.min(2.2,c.capF+c.capW+HERO_R):2.2);   /* 12-15 小體型（夜鉤猞）追到身體快碰到才停，爪擊不會隔空 1.5 m 揮 */   /* 12-15 Codex PR#41：最近的招也要 2.8 m（夜鉤猞）時，太近就退開到出招距離，不會貼著主角永遠不出招 */
    if(d>want+.3)mobMoveTo(m,dt,A.X,A.Y,c.speed*(d>AI.far?AI.rush:1)*(d<5?.6:1));else if(d<want-.4&&d>1e-3)mobMoveTo(m,dt,m.X-dx/d*2,m.Y-dy/d*2,c.speed*.5);else{mobAccel(m,dt,0);if(m.v1<1)mobTurn(m,CL(ang(face-m.head),-dt*5,dt*5))}locoAnim(m)}
@@ -3556,12 +3651,22 @@ function prepareWalk(clip,sex){
   tr.times=times;tr.values=values;
  }
 }
-// 原片向斜前方滾；只調顯示用髖位移，讓直線翻滾的起落腳少往側面掃。
+// 原片髖部朝斜前約 45° 翻過肩膀。將翻轉軸轉正，起身時消掉原片殘留的左轉。
+// 只在建立動作時改顯示軌，男女及遠端玩家共用，位移仍由 rollTravel 決定。
 function alignRoll(clip){
+ const rot=clip.tracks.find(t=>t.name==='mixamorigHips.quaternion')
+ if(rot){
+  const q=new THREE.Quaternion(),turn=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0)
+  for(let i=0;i<rot.times.length;i++){
+   const u=rot.times[i]/clip.duration
+   turn.setFromAxisAngle(up,-.81*SS(.03,.32,u)-.17*SS(.48,.7,u)+1.78*SS(.73,.98,u))
+   q.fromArray(rot.values,4*i).premultiply(turn).toArray(rot.values,4*i)
+  }
+ }
  const tr=clip.tracks.find(t=>t.name==='mixamorigHips.position');if(!tr)return;
  for(let i=0;i<tr.times.length;i++){
   const u=tr.times[i]/clip.duration;
-  tr.values[i*3]+=.36*SS(0,.28,u)-.76*SS(.28,.765,u)+.56*SS(.818,.97,u);
+  tr.values[i*3]*=.12;
   // 收腳外掃期間輕提髖，落定時回到片段本身的高度。
   tr.values[i*3+1]+=.029*SS(.71,.79,u)*(1-SS(.825,.9,u));
  }
@@ -3749,30 +3854,122 @@ function stepFx(dt){for(const k of FXR){if(!k.m.visible)continue;k.t+=dt;const u
 // 12-15 Astra T28 巡檢：下坡走到石頭旁，原本用「目前腳高」判斷能不能走，下一格腳落到地面後反而陷在石頭碰撞裡、四面都走不動。
 //   改成：在地上往下走、而且下一格會直接貼地（落差 ≤ 0.35 m，跟 step() 貼地條件相同）時，用「落地後的腳高」判斷；從高處走下去會先懸空的照舊用目前腳高（Codex #74）；萬一已經陷在固定碰撞裡（不含野獸），只允許往「陷得比較淺」的方向走出來
 // 陷入固定碰撞的深度（圓、方塊用離邊界的距離；模型碰撞、樹、走動 NPC 算 1）。只在被擋住時才算，不影響每格成本
-function stuckPen(X,Y,y){let p=0;for(const w of WALKERS)if(Math.hypot(X-w.X,Y-w.Y)<.45+PR&&y<w.y+1.5)p+=1;const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL));if(a)for(const c of a){
-  if(c.mesh){if(mcolBlocks(c,X,Y,y))p+=1;continue}if(c.tree){if(treeHit(c,X,Y,y))p+=1;continue}if(y>=c.top-.3||(c.bot!==undefined&&y+1.7<c.bot))continue;
+function stuckPen(X,Y,y){let p=0;for(const w of WALKERS)if((X-w.X)**2+(Y-w.Y)**2<(.45+PR)**2&&y<w.y+1.5)p+=.45+PR-Math.hypot(X-w.X,Y-w.Y);const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL));if(a)for(const c of a){
+  if(c.mesh){if(mcolBlocks(c,X,Y,y))p+=1;for(const o of MCOFF)if(mcolBlocks(c,X+o[0],Y+o[1],y))p+=1;continue}if(c.tree){if(treeHit(c,X,Y,y))p+=1;continue}if(y>=c.top-.3||(c.bot!==undefined&&y+1.7<c.bot))continue;
   if(c.circle){const q=c.r+PR-Math.hypot(X-c.x,Y-c.y);if(q>0)p+=q}else{const dx=X-c.x,dy=Y-c.y,u=dx*c.c+dy*c.s,v=-dx*c.s+dy*c.c,qu=c.hl+PR-Math.abs(u),qv=c.hw+PR-Math.abs(v);if(qu>0&&qv>0)p+=Math.min(qu,qv)}}return p}
-function tryMove(nx,ny){if(nx<3||ny<3||nx>1197||ny>1097)return false;const g=walkTop(nx,ny,P.y),d=Math.hypot(nx-P.X,ny-P.Y);
- if(blocked(nx,ny,P.onG&&!P.swim&&g<P.y&&P.y-g<=.35?g:P.y)){const p0=stuckPen(P.X,P.Y,P.y);if(!(p0>0)||stuckPen(nx,ny,P.y)>=p0-1e-5)return false;for(const m of MOBS)if(m.o&&!m.hide&&Math.hypot(nx-m.X,ny-m.Y)<m.r+PR&&P.y<m.y+m.r)return false}   /* 只放行「陷得比較淺」的方向（Codex #74：不能一路穿過去） */
- if(!P.swim){if(P.onG&&g-P.y>(g>gridH(nx,ny)+.05?STEP:.35+d*MAXRISE))return false;if(!P.onG&&g>P.y+.25)return false}else if(g-P.y>1.3)return false;P.X=nx;P.Y=ny;return true}
+// 格網與步道已有可踩的頂面。為低矮實心方階補上相同支撐，從腳尖碰到階緣就抬腳。
+// 不把樹、圓形立柱、懸空欄杆或超過地面一階的高牆當成樓梯。
+function heroFloor(x,y,h,near){
+ let g=walkTop(x,y,h,near)
+ const list=COLS.get(Math.floor(x/CELL)*1000+Math.floor(y/CELL))
+ if(list)for(const c of list){
+  if(c.mesh||c.tree||c.circle||c.bot!==undefined||c.top<=g||c.top>h+STEP||c.top>gridH(x,y)+STEP)continue
+  const dx=x-c.x,dy=y-c.y
+  if(Math.abs(dx*c.c+dy*c.s)<c.hl+PR&&Math.abs(dy*c.c-dx*c.s)<c.hw+PR)g=c.top
+ }
+ return g
+}
+// 一次只試一個小步，落腳和抬腳都要有空間。已經被行人擠到時只准減少重疊。
+function tryMove(nx,ny,near){
+ if(nx<3||ny<3||nx>1197||ny>1097)return false
+ const g=heroFloor(nx,ny,P.y+.05,near),d=Math.hypot(nx-P.X,ny-P.Y)
+ if(!P.swim){
+  if(P.onG&&g-P.y>(g>gridH(nx,ny)+.05?STEP:.35+d*MAXRISE))return false
+  if(!P.onG&&g>P.y+.25)return false
+ }else if(g-P.y>1.3)return false
+ const foot=!P.swim&&(P.onG||P.vy<=0&&P.y-g<1.2)?g:P.y
+ if(blocked(nx,ny,Math.min(foot,P.y),true,foot)||foot!==P.y&&blocked(nx,ny,Math.max(foot,P.y),true)){
+  const p0=stuckPen(P.X,P.Y,P.y)
+  if(!(p0>0)||stuckPen(nx,ny,Math.min(foot,P.y))>=p0-1e-5)return false
+ }
+ if(mobBlockHero(nx,ny,Math.min(foot,P.y)))return false
+ P.X=nx;P.Y=ny;return true
+}
+// 格網、樹幹、膠囊共用接觸取樣。先試原方向，碰壁才估法線，把剩餘速度投影到切線。
+const fanX=new Float64Array(24),fanY=new Float64Array(24)
+for(let i=0;i<24;i++){fanX[i]=Math.sin(i*Math.PI/12);fanY[i]=Math.cos(i*Math.PI/12)}
+const slideNear={pl:[],wk:[]}
+const jam={x:0,y:0,t:0,side:1,glide:0,u:0,v:0,dx:0,dy:0}
+function slideStep(dx,dy){
+ const x=P.X,y=P.Y
+ if(tryMove(x+dx,y+dy))return
+ walkNear(x,y,.3,slideNear)
+ const dist=Math.hypot(dx,dy),r=Math.max(.08,dist)
+ let nx=0,ny=0
+ for(let i=0;i<24;i+=2){
+  if(!tryMove(x+r*fanX[i],y+r*fanY[i],slideNear)){nx+=fanX[i];ny+=fanY[i]}
+  P.X=x;P.Y=y
+ }
+ const n=Math.hypot(nx,ny)
+ if(n<.01)return
+ nx/=n;ny/=n
+ const t=dx*ny-dy*nx
+ if(Math.abs(t)<.08*dist)return
+ if(tryMove(x+ny*t,y-nx*t,slideNear)||tryMove(x+ny*t-nx*.25*dist,y-nx*t-ny*.25*dist,slideNear))jam.side=Math.sign(t)
+}
+// 從近處找有落腳空間的可站點，沿途每 2 公分都要能走。找不到路就不跳牆，也不把人送下懸崖。
+function escapeStep(dx,dy){
+ const x=P.X,y=P.Y,h=P.y,d=Math.hypot(dx,dy)
+ walkNear(x,y,.6,slideNear)
+ for(let k=6;k>=2;k--)for(let i=0;i<24;i++){
+  const j=(24+jam.side*(i%2?1:-1)*((i+1)>>1))%24
+  const u=(dx*fanY[j]+dy*fanX[j])/d,v=(dy*fanY[j]-dx*fanX[j])/d
+  let ok=true
+  for(let a=1;a<=k*3;a++){
+   if(!tryMove(x+u*a*.02,y+v*a*.02,slideNear)){ok=false;break}
+   const g=heroFloor(P.X,P.Y,h+.05,slideNear)
+   if(g<h-.35||g>h+STEP||waterAt(P.X,P.Y)>g+SW_IN){ok=false;break}
+  }
+  if(ok&&!blocked(P.X,P.Y,heroFloor(P.X,P.Y,h+.05,slideNear))){
+   if(Math.abs(fanX[j])>.1)jam.side=Math.sign(fanX[j])
+   // 只要玩家還在推同一個方向，短暫沿可走路徑離開凹角，不讓下一格立刻走回原點。
+   jam.u=u;jam.v=v;jam.dx=dx/d;jam.dy=dy/d;jam.glide=.38
+   P.X=x;P.Y=y;return
+  }
+  P.X=x;P.Y=y
+ }
+}
+function walkSlide(dx,dy,dt){
+ const distance=Math.hypot(dx,dy),n=Math.ceil(distance/.12)
+ if(!n)return
+ if(!jam.t){jam.x=P.X;jam.y=P.Y}
+ if(jam.glide>0){
+  if(dx*jam.dx+dy*jam.dy<distance*.96)jam.glide=0
+  else{
+   jam.glide=Math.max(0,jam.glide-dt)
+   const len=Math.min(distance,dt*2.6)
+   dx=jam.u*len;dy=jam.v*len
+  }
+ }
+ for(let i=0;i<n;i++)slideStep(dx/n,dy/n)
+ if(!P.onG||P.swim||Math.hypot(P.X-jam.x,P.Y-jam.y)>.1)jam.t=0
+ else if((jam.t+=dt)>=.4-1e-6){escapeStep(dx,dy);jam.t=0}
+}
 let lastZone=null,sw=null,stTxt='',camTZ=1.45;   /* camTZ：鏡頭看的高度（腳底往上），12-15 創角時會變 */
 function step(dt){
  let f=0,r=0;if(actionDown('forward'))f+=1;if(actionDown('back'))f-=1;if(actionDown('right'))r+=1;if(actionDown('left'))r-=1;f-=jv.y;r+=jv.x;
  const cbs=cbMove(dt);if(cbs&&cbs.lock){f=0;r=0}   // 12-13 戰鬥：出招、閃避、格擋、受擊時由戰鬥決定位置與動作
  const l=Math.hypot(f,r),sprint=actionDown('sprint');let v=0,mul=1;
+ if(!l||P.climb){jam.t=jam.glide=0;jam.side=1}
  if(P.climb){const c=P.climb;c.t+=dt;const u=CL(c.t/c.dur,0,1);P.X=L(c.sx,c.ex,SS(.7,1,u)*0+u);P.Y=L(c.sy,c.ey,u);P.y=L(c.sh,c.eh,u);heroPlay('Idle');stTxt='攀繩';if(u>=1){P.climb=null;P.vy=0;P.onG=true}}
  else{
- const g0=walkTop(P.X,P.Y,P.y),ws=waterAt(P.X,P.Y),dep=ws-g0;
+ const g0=heroFloor(P.X,P.Y,P.y),ws=waterAt(P.X,P.Y),dep=ws-g0;
  if(P.swim){mul=SWV/speed;stTxt=l>0?'游泳（蛙式）':'游泳（踩水）'}else if(dep>.3){mul=.7;stTxt='涉水（減速 30%）'}else stTxt=dep>0?'淺水':'陸地';
- if(l>0){f/=Math.max(1,l);r/=Math.max(1,l);v=speed*(sprint?1.38:1)*mul*(cbs&&cbs.mul||1)*(D.speedMul||1);   /* 12-15 敏捷／耐力的移動速度（遊戲 derive().speedMul） */
+ if(l>0){f/=Math.max(1,l);r/=Math.max(1,l);v=speed*(sprint?1.38:1)*(f<0&&!P.swim ? .6 : 1)*mul*(cbs&&cbs.mul||1)*(D.speedMul||1);   /* 12-15 敏捷／耐力的移動速度（遊戲 derive().speedMul） */
   const fx=Math.sin(cam.yaw),fy=Math.cos(cam.yaw),rx=Math.cos(cam.yaw),ry=-Math.sin(cam.yaw);
   const dx=(fx*f+rx*r)*v*dt,dy=(fy*f+ry*r)*v*dt;const ox=P.X,oy=P.Y;
-  if(!tryMove(P.X+dx,P.Y+dy)){if(!tryMove(P.X+dx,P.Y)&&!tryMove(P.X,P.Y+dy)){v=0;if(P.onG&&!P.swim)stTxt='太陡／有東西擋住'}}
-  const moved=Math.hypot(P.X-ox,P.Y-oy);if(sw)sw.d+=moved;if(moved<1e-4)v=0;else if(dt>0)v=moved/dt;
-  const tgt=Math.atan2(dx,dy);let dh=tgt-P.head;dh=Math.atan2(Math.sin(dh),Math.cos(dh));if(!(cbs&&cbs.face))P.head+=dh*Math.min(1,dt*12)}
+  walkSlide(dx,dy,dt)
+  const moved=Math.hypot(P.X-ox,P.Y-oy);if(sw)sw.d+=moved;if(moved<1e-4)v=0;else if(dt>0)v=Math.min(v,moved/dt)
+ }
+ // 後斜走用後退步，身體偏向移動反方向。純側移已有專用片段。
+ if(!CCMODE&&!window.RC_MODAL&&!cbs?.face&&!cbs?.lock&&!CB.lock&&!first){
+  const offset=f?Math.atan2(r*Math.sign(f),Math.abs(f))*Math.min(1,Math.abs(f)*2):0
+  const aim=P.swim&&l?Math.atan2(r,f):CL(offset,-Math.PI/4,Math.PI/4)
+  P.head+=ang(cam.yaw+aim-P.head)*Math.min(1,dt*16)
+ }
  if(SPL&&SPL.cur)splitSpeed(v);
  // 重力、落地、陡坡下滑
- const g=walkTop(P.X,P.Y,P.y+.05),ws2=waterAt(P.X,P.Y),dep2=ws2-g;
+ const g=heroFloor(P.X,P.Y,P.y+.05),ws2=waterAt(P.X,P.Y),dep2=ws2-g;
  // 12-11 游泳：水深超過 1.108 m 進入、低於 1.028 m 離開（中間不切換，避免在邊界來回跳）；根節點放在水面下 1.078 m
  const wasSw=P.swim;if(!P.swim&&dep2>SW_IN&&!P.climb)P.swim=true;else if(P.swim&&dep2<SW_OUT)P.swim=false;
  if(P.swim&&!wasSw)splash(P.X,P.Y,ws2,Math.min(1,.35+Math.max(0,-P.vy)/8));
@@ -3783,7 +3980,9 @@ function step(dt){
  if(first&&!CB.lock&&!CB.atk&&!CB.cast&&!CB.dodge&&!P.climb&&!CB.dead)P.head=cam.yaw
  if(heroMix){if((cbs&&cbs.anim)||P.swim||P.climb)JMP=null;else if(JMP&&JMP.st==='land'&&(JMP.t>=.35||(v>.1&&JMP.t>.1)))JMP=null;   /* 落地 0.35 秒或 0.1 秒後開始移動就交回走跑待機 */
  if(cbs&&cbs.locked)lockMove(v);else if(cbs&&cbs.anim){}else if(P.swim&&heroActs.Swim_Idle){if(v>.1)heroPlay('Swim_Forward',CL(v/1.4,.8,1.5));else heroPlay('Swim_Idle')}else if(JMP&&!P.climb&&!(P.onG&&v>.1&&JMP.st==='land'&&JMP.t>.1)&&jumpPose(dt)){}else if(!P.onG&&P.vy!==0&&heroCur==='Jump_Full_Short'){}else if(v>.1){
-  if(heroActs.MH_WALK&&heroActs.MH_RUN)heroPlay(sprint?'MH_RUN':'MH_WALK',v/(sprint?RUN_RATE:WALK_RATE));
+  if(f<0&&heroActs.Walking_Backwards)heroPlay('Walking_Backwards',v/BACK_RATE)
+  else if(!f&&r&&heroActs.Running_Strafe_Left)heroPlay(r<0?'Running_Strafe_Left':'Running_Strafe_Right',v/SIDE_RATE)
+  else if(heroActs.MH_WALK&&heroActs.MH_RUN)heroPlay(sprint?'MH_RUN':'MH_WALK',v/(sprint?RUN_RATE:WALK_RATE));
   else heroPlay('Running_A',CL(v/7.2,.45,1.4))
  }else heroPlay(CB.engagedT>0&&heroActs.Sword_Idle?'Sword_Idle':'Idle')}}
  if(heroMix)heroMix.update(dt);gripTick();ccTick(dt);wallLOD();stepFx(dt);stepWalkers(dt);for(const n of NPCMIX){const d=Math.hypot(n.X-P.X,n.Y-P.Y);n.g.visible=d<160;if(d<90)n.mx.update(dt);if(n.lod&&n.g.visible){const far=n.g.position.distanceTo(camera.position)>Q.npcNear;n.lod[0].visible=!far;n.lod[1].visible=far}}
@@ -4039,7 +4238,7 @@ function toggleMm(){
  document.getElementById('mmT').textContent=big?(window.RC_DEV?'大地圖（點一下傳送）':'大地圖'):'小地圖';
  document.getElementById('bMm').textContent=big?'縮小':'放大'
 }
-function teleport(X,Y){if(heroContact)heroContact.reset();P.X=CL(X,5,1195);P.Y=CL(Y,5,1095);P.y=walkTop(P.X,P.Y,999);P.vy=0;P.onG=true;P.climb=null;
+function teleport(X,Y){jam.t=jam.glide=0;jam.side=1;if(heroContact)heroContact.reset();P.X=CL(X,5,1195);P.Y=CL(Y,5,1095);P.y=walkTop(P.X,P.Y,999);P.vy=0;P.onG=true;P.climb=null;
  for(let k=0;k<40&&blocked(P.X,P.Y,P.y);k++){P.X+=Math.cos(k)*k*.5;P.Y+=Math.sin(k)*k*.5;P.y=walkTop(P.X,P.Y,999)}}
 
 // ===================== UI =====================
@@ -4260,7 +4459,7 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  msg('準備地表與角色…',5);await wait();buildTextures();
  glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,230,160,1)');g.addColorStop(.3,'rgba(255,190,80,.6)');g.addColorStop(1,'rgba(255,170,60,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
  msg('載入地表貼圖…',10);await loadGroundTex();msg('計算地形高度與地表…',18);await wait();buildTerrain();buildFarMountains();
- msg('鋪水面、蓋城鎮與橋…',25);await wait();buildWater();buildObjects();buildLilies();autoBridges(ROUTES.ring.P);autoBridges(ROUTES.fall.P);
+ msg('鋪水面、蓋城鎮與橋…',25);await wait();buildWater();buildObjects();buildLilies();
  msg('讀取建築尺寸與碰撞…',30);wallModels();towerModels();bridgeModels();dockModels();pileModels();
  await act1Models();await placeModels();   // 描述檔已並行下載，依原順序登記佔地
  msg('鋪城鎮地面、種花草…',40);await wait();try{buildTown();buildPlants()}catch(e){console.log('town fail',e.message)}for(const f of LATE)f();
