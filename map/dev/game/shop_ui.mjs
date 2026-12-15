@@ -234,11 +234,13 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     render()
     if (!was) onModal(true)
   }
-  function close() {
+  function close(later) {
     if (panel.hidden) return
     panel.hidden = true
     mode = ''
-    onModal(false)
+    // 用按鍵關的：等這個按鍵事件跑完才放開遊戲輸入（免得同一下 Esc 又打開遊戲選單）
+    if (later) setTimeout(() => panel.hidden && onModal(false), 0)
+    else onModal(false)
   }
   function toggleBag() {
     if (!panel.hidden && mode === 'bag') return close()
@@ -284,7 +286,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     if (e.code === 'Escape' || (mode === 'bag' && isBagKey(e.code))) {
       e.preventDefault()
       e.stopImmediatePropagation()
-      close()
+      close(true)
     }
   }
   window.addEventListener('keydown', keydown, true)
