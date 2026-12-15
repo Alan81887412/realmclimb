@@ -44,11 +44,12 @@ select{width:100%}
 #mm canvas{display:block;width:240px;height:220px;border-radius:6px;cursor:crosshair}
 #mm.big canvas{width:min(560px,90vw);height:min(513px,82vw)}
 #mm .t{display:flex;justify-content:space-between;align-items:center;color:var(--mut);font-size:12px;padding:2px 2px 4px}
+@media(max-width:1100px){body:not(.dev) #help{display:none}}
 #help{left:10px;bottom:10px;width:270px;color:var(--mut);font-size:12.5px}
 #help b{color:var(--ink);font-weight:400;background:rgba(255,255,255,.1);border-radius:4px;padding:0 5px}
 #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:rgba(15,27,38,.92);border:1px solid var(--tide);border-radius:8px;padding:8px 14px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
 #toast.show{opacity:1}
-#prompt{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);background:rgba(15,27,38,.9);border:1px solid var(--amb);border-radius:8px;padding:8px 16px;display:none;font-size:15px}
+#prompt{position:fixed;left:50%;bottom:max(22%,190px);z-index:6;transform:translateX(-50%);background:rgba(15,27,38,.9);border:1px solid var(--amb);border-radius:8px;padding:8px 16px;display:none;font-size:15px}
 #prompt b{color:var(--amb)}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .lb{position:absolute;transform:translate(-50%,-100%);font-size:12px;white-space:nowrap;padding:1px 6px;border-radius:4px;background:rgba(15,27,38,.72);border-left:3px solid #fff;display:none}
@@ -104,7 +105,7 @@ body:not(.dev) #skBar .tier{display:none}
 #cbHud .hpb b{position:absolute;inset:0;font:600 10px/12px system-ui,sans-serif;text-align:center;color:#fff;text-shadow:0 0 2px #000}
 #cbTgt{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(320px,60vw);text-align:center;font-size:13px;text-shadow:0 0 3px #000;display:none;z-index:5}
 #cbTgt .hpb{position:relative;height:8px;margin-top:3px;border-radius:4px;background:rgba(10,18,26,.75);border:1px solid rgba(255,255,255,.25);overflow:hidden}#cbTgt .hpb i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#f0a040,#b8641c)}
-#cbHud .cbtip{margin-top:6px;text-align:center;font-size:12px;opacity:.75;text-shadow:0 0 3px #000}
+body:not(.dev) #cbHud .cbtip{display:none}#cbHud .cbtip{margin-top:6px;text-align:center;font-size:12px;opacity:.75;text-shadow:0 0 3px #000}
 #skBar{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);display:flex;gap:6px;opacity:0;pointer-events:none;transition:opacity .4s;z-index:5}
 #skBar.on{opacity:1;pointer-events:auto}
 #skBar .sk{position:relative;width:46px;height:46px;border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.3);background:rgba(10,18,26,.7);cursor:pointer}
@@ -1414,7 +1415,7 @@ function cbMove(dt){if(!heroMix)return null;
  CB.mp=Math.min(D.maxMp,CB.mp+D.maxMp/75*dt);if(CB.engagedT<=0&&!CB.dead&&CB.hp<D.maxHp)CB.hp=Math.min(D.maxHp,CB.hp+6*dt);
  if(Math.abs(CB.kx)+Math.abs(CB.ky)>.02){tryMoveSwept(P.X+CB.kx*dt,P.Y+CB.ky*dt);const f=Math.exp(-9*dt);CB.kx*=f;CB.ky*=f}else CB.kx=CB.ky=0;
  if(sprinting()&&!CB.atk&&!CB.guard)CB.sprintT+=dt;else if(!sprinting())CB.sprintT=0;
- if(CB.dead){CB.deadT+=dt;if(CB.deadT>3.6){CB.dead=false;CB.hp=D.maxHp;CB.st=D.maxSt;if(window.RC_DEV){teleport(P.X-6,P.Y-6);toast('倒下了：在附近重新站起來（測試版不扣東西）')}else{const lost=growDeath();teleport(GROW.home[0],GROW.home[1]);toast('倒下了：回到西門外'+(lost?'（失去 '+lost+' 經驗）':''))}hPlay('Idle',.2,1,true)}return{lock:true,anim:true}}
+ if(CB.dead){CB.deadT+=dt;if(CB.deadT>3.6){CB.dead=false;CB.hp=D.maxHp;CB.st=D.maxSt;CB.guard=false;CB.guardHeld=false;if(window.RC_DEV){teleport(P.X-6,P.Y-6);toast('倒下了：在附近重新站起來（測試版不扣東西）')}else{const lost=growDeath();teleport(GROW.home[0],GROW.home[1]);toast('倒下了：回到西門外'+(lost?'（失去 '+lost+' 經驗）':''))}hPlay('Idle',.2,1,true)}return{lock:true,anim:true}}
  if(CB.stun>0)return{lock:true,anim:true};
  if(CB.hurt){CB.hurt.t+=dt;if(CB.hurt.t<CB.hurt.lock)return{lock:true,anim:true};CB.hurt=null;afterAction()}
  if(CB.cast)return stepCast(dt);
@@ -1513,7 +1514,7 @@ function perfectDodge(m){CB.dodgeI=Math.max(CB.dodgeI,.12);CB.counter=PERFECT.co
 function parry(m,bp){CB.counter=PERFECT.counter;CB.st=Math.min(D.maxSt,CB.st+12);CB.mp=Math.min(D.maxMp,CB.mp+PERFECT.mp);CB.iframe=.3;CB.stats.parry++;CB.hs=Math.max(CB.hs,.1);CB.shake=Math.max(CB.shake,.25*.12);
  dmgNum(headPos(2.5),'精準格擋','pf');vignette(.55,'255,225,150');punch(1.6);if(skillFX)skillFX.feedback('parry',bp);else{ringFx(bp,3,0xffe9a8);burst(bp,22,0xffe9a8,7,.35);flash(bp,1.0,0xfff2c0,.14);}sfx('parry');
  feelHit(m,FEEL.parry,m.X-P.X,m.Y-P.Y,false);if(m.cb){mobStagger(m,m.cb.elite?.7:1.3)}CB.cwin=COUNTER.win;hPlay('Sword_BlockHit',.03,1,false);CB.blkT=.3;CB.log.push(['parry'])}
-function heroDie(){CB.hp=0;CB.dead=true;CB.deadT=0;CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;hPlay('Death_A',.08,1,false);sfx('down')}
+function heroDie(){CB.hp=0;CB.dead=true;CB.deadT=0;CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;CB.guardHeld=false;hPlay('Death_A',.08,1,false);sfx('down')}
 // ---------- 敵人 AI（照遊戲：預備→出招→收招、狼群輪流出手、撲空踉蹌、狂暴） ----------
 let PACK=null,PACK_T=0;
 function mobInit(m){const C=MOBCB[m.sp];if(!C||m.cb)return;m.cb={...C,st:'roam',t:0,hp:C.hp,max:C.hp,flash:0,ftone:0,vx:0,vy:0,cd:.5+Math.random()*.5,mcd:{},orbit:Math.random()<.5?1:-1,immune:0,rcV:0,rcP:0,rcX:0,rcY:0};
@@ -2895,14 +2896,14 @@ function checkRoute(Pts){const bad=[];const S=resample(Pts,1);let py=walkTop(S[0
 const TIDE_CYC=[['low',120],['mid',120],['high',120],['mid',120]];
 function tideNow(){let u=(Date.now()/1000)%480;for(const[t,d]of TIDE_CYC){if(u<d)return t;u-=d}return'mid'}
 function tideLeft(){let u=(Date.now()/1000)%480;for(const[t,d]of TIDE_CYC){if(u<d)return d-u;u-=d}return 0}
-let QST=null,QUI=null,qMk=null,qT=0,qTT=0,QLYNX=false;
+let QST=null,QUI=null,qMk=null,qT=0,qTT=0,QLYNX=false,qMX=NaN,qMY=NaN,qWasCb=false,TUT=null,SMALL=null;
 const qPin=new THREE.Mesh(new THREE.OctahedronGeometry(.42),new THREE.MeshBasicMaterial({color:0xffd24a}));qPin.visible=false;scene.add(qPin);
 const qLab={X:0,Y:0,y:-999,d:Object.assign(document.createElement('div'),{className:'lb qmk'}),cat:'quest',maxD:600};
 const tideEl=document.createElement('div');tideEl.id='tideNow';document.body.appendChild(tideEl);
 function qIsNpc(id){for(const n of NPCS)if(n[0]===id)return true;return false}
 const QPOS=[0,0];function qNpcPos(id){for(const w of WALKERS)if(w.n===id){QPOS[0]=w.X;QPOS[1]=w.Y;return QPOS}for(const n of NPCS)if(n[0]===id){QPOS[0]=n[1];QPOS[1]=n[2];return QPOS}return null}
 const TIDE_NM={low:'低潮',mid:'中潮',high:'高潮'};let qTideTx='';
-function qMarker(m){if(qMk&&qMk.reg)window.__demo.removeInteract(qMk.reg);qMk=m?{...m}:null;if(!qMk){qPin.visible=false;qLab.y=-999;return}
+function qMarker(m){if(qMk&&qMk.reg)window.__demo.removeInteract(qMk.reg);qMk=m?{...m}:null;qMX=qMk?qMk.x:NaN;qMY=qMk?qMk.y:NaN;if(!qMk){qPin.visible=false;qLab.y=-999;return}
  // 對話目標是地圖上的 NPC → 走近按互動鍵（rc:talk）；不是 NPC 的對話點（巡守哨）和調查目標 → 登記成互動點
  if(qMk.on==='interact'||(qMk.on==='talk'&&!qIsNpc(qMk.target))){qMk.reg='q:'+qMk.target;window.__demo.addInteract(qMk.reg,qMk.x,qMk.y,(qMk.on==='talk'?'對話（':'調查（')+qMk.name+'）',Math.max(2.6,Math.min(qMk.radius||3,6)))}
  qLab.d.textContent=(qMk.on==='talk'?qMk.icon+' ':'◆ ')+qMk.name;qPin.visible=qMk.on!=='talk'||!qIsNpc(qMk.target)}
@@ -2931,15 +2932,18 @@ async function questInit(){try{
  QST=createQuestEngine(data,{key:'rc_quest_act1_'+cid,onEvent:qEvent});
  QUI=mountQuestUI(QST,{journalCode:()=>gameInput?gameInput.code('journal',0):'KeyJ',onModal(open){window.RC_MODAL=open;window.RC_SAFE=open;if(open){if(gameInput)gameInput.reset();jv.x=jv.y=0;knob.style.transform='';drag=null}}});   /* 開窗：清鍵盤、滑鼠拖曳與觸控搖桿 */
  lbBox.appendChild(qLab.d);LB.push(qLab);
- window.__quest=QST;window.__questUI=QUI;QST.tide(tide);QST.sync();qRestore();QUI.update(P.X,P.Y);console.log('quest ok')}catch(e){console.log('quest init fail',e.message)}}
-addEventListener('rc:talk',e=>{const id=e.detail.id;if(QST&&QST.talk(id))return;toast(NPCNAME[id]+'：「今天風有點大，路上小心。」')});
+ window.__quest=QST;window.__questUI=QUI;QST.tide(tide);QST.sync();qRestore();QUI.update(P.X,P.Y);console.log('quest ok');
+ import('./dev/game/npc_talk.mjs').then(m=>{SMALL=m}).catch(e=>console.log('npc talk fail',e.message));
+ try{const{mountTutorial}=await import('./dev/game/tutorial.mjs');TUT=mountTutorial({quest:QST,input:gameInput,canvas:cv});window.__tut=TUT;const h=document.querySelector('#rcHelp');if(h&&!document.getElementById('rcTutReset')){const b=document.createElement('button');b.type='button';b.id='rcTutReset';b.textContent='重設新手引導';b.onclick=()=>{TUT.reset();toast('已重設新手引導')};h.after(b)}}catch(e){console.log('tutorial fail',e.message)}}catch(e){console.log('quest init fail',e.message)}}
+addEventListener('rc:talk',e=>{const id=e.detail.id;if(QST&&QST.talk(id))return;const line=SMALL&&QST?SMALL.pick(id,QST.view()):null;toast(NPCNAME[id]+'　'+(line||'「今天風有點大，路上小心。」'))});
 addEventListener('rc:interact',e=>{const id=e.detail.id;if(!QST||!qMk||id!==qMk.reg)return;if(qMk.on==='talk')QST.talk(qMk.id);else QST.interact(qMk.id)});
 addEventListener('rc:kill',e=>{if(QST&&QLYNX&&e.detail.sp==='lynx'){QST.kill('lynx')}});
 function questTick(dt,t){
  if(!window.RC_DEV){qTT+=dt;if(qTT>1){qTT=0;const tn=tideNow();if(tn!==tide)setTide(tn);const tx=TIDE_NM[tide]+'　'+Math.ceil(tideLeft()/60)+' 分後轉潮';if(tx!==qTideTx){qTideTx=tx;tideEl.textContent=tx}}}   /* 每秒檢查一次（不在每幀建字串） */
  if(!QST)return;if(qMk){let x=qMk.x,y=qMk.y;if(qMk.on==='talk'&&qIsNpc(qMk.target)){const p=qNpcPos(qMk.target);if(p){x=p[0];y=p[1]}}
-  const g=walkTop(x,y,999);qLab.X=x;qLab.Y=y;qLab.y=g+(qMk.on==='talk'&&qIsNpc(qMk.target)?2.9:3.4);if(qPin.visible){qPin.position.set(x-600,g+2.6+Math.sin(t/400)*.18,550-y);qPin.rotation.y=t/700}}
- qT+=dt;if(qT<.25||window.RC_MODAL)return;qT=0;QST.enter(P.X,P.Y);QUI.update(P.X,P.Y)}
+  const g=walkTop(x,y,999);qLab.X=x;qLab.Y=y;qMX=x;qMY=y;qLab.y=g+(qMk.on==='talk'&&qIsNpc(qMk.target)?2.9:qMk.target==='post'?9:3.4);if(qPin.visible){qPin.position.set(x-600,g+(qMk.target==='post'?8.2:2.6)+Math.sin(t/400)*.18,550-y);qPin.rotation.y=t/700}}
+ qT+=dt;if(qT<.25||window.RC_MODAL)return;qT=0;QST.enter(P.X,P.Y);QUI.update(P.X,P.Y,qMX,qMY);
+ if(!qWasCb&&inCombat()){qWasCb=true;window.dispatchEvent(new CustomEvent('rc:combat'))}else if(qWasCb&&!inCombat())qWasCb=false}
 
 // ===================== 啟動 =====================
 const wait=()=>new Promise(r=>setTimeout(r,20));

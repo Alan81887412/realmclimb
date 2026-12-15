@@ -325,7 +325,7 @@ function cbMove(dt){if(!heroMix)return null;
  CB.mp=Math.min(D.maxMp,CB.mp+D.maxMp/75*dt);if(CB.engagedT<=0&&!CB.dead&&CB.hp<D.maxHp)CB.hp=Math.min(D.maxHp,CB.hp+6*dt);
  if(Math.abs(CB.kx)+Math.abs(CB.ky)>.02){tryMoveSwept(P.X+CB.kx*dt,P.Y+CB.ky*dt);const f=Math.exp(-9*dt);CB.kx*=f;CB.ky*=f}else CB.kx=CB.ky=0;
  if(sprinting()&&!CB.atk&&!CB.guard)CB.sprintT+=dt;else if(!sprinting())CB.sprintT=0;
- if(CB.dead){CB.deadT+=dt;if(CB.deadT>3.6){CB.dead=false;CB.hp=D.maxHp;CB.st=D.maxSt;if(window.RC_DEV){teleport(P.X-6,P.Y-6);toast('倒下了：在附近重新站起來（測試版不扣東西）')}else{const lost=growDeath();teleport(GROW.home[0],GROW.home[1]);toast('倒下了：回到西門外'+(lost?'（失去 '+lost+' 經驗）':''))}hPlay('Idle',.2,1,true)}return{lock:true,anim:true}}
+ if(CB.dead){CB.deadT+=dt;if(CB.deadT>3.6){CB.dead=false;CB.hp=D.maxHp;CB.st=D.maxSt;CB.guard=false;CB.guardHeld=false;if(window.RC_DEV){teleport(P.X-6,P.Y-6);toast('倒下了：在附近重新站起來（測試版不扣東西）')}else{const lost=growDeath();teleport(GROW.home[0],GROW.home[1]);toast('倒下了：回到西門外'+(lost?'（失去 '+lost+' 經驗）':''))}hPlay('Idle',.2,1,true)}return{lock:true,anim:true}}
  if(CB.stun>0)return{lock:true,anim:true};
  if(CB.hurt){CB.hurt.t+=dt;if(CB.hurt.t<CB.hurt.lock)return{lock:true,anim:true};CB.hurt=null;afterAction()}
  if(CB.cast)return stepCast(dt);
@@ -424,7 +424,7 @@ function perfectDodge(m){CB.dodgeI=Math.max(CB.dodgeI,.12);CB.counter=PERFECT.co
 function parry(m,bp){CB.counter=PERFECT.counter;CB.st=Math.min(D.maxSt,CB.st+12);CB.mp=Math.min(D.maxMp,CB.mp+PERFECT.mp);CB.iframe=.3;CB.stats.parry++;CB.hs=Math.max(CB.hs,.1);CB.shake=Math.max(CB.shake,.25*.12);
  dmgNum(headPos(2.5),'精準格擋','pf');vignette(.55,'255,225,150');punch(1.6);if(skillFX)skillFX.feedback('parry',bp);else{ringFx(bp,3,0xffe9a8);burst(bp,22,0xffe9a8,7,.35);flash(bp,1.0,0xfff2c0,.14);}sfx('parry');
  feelHit(m,FEEL.parry,m.X-P.X,m.Y-P.Y,false);if(m.cb){mobStagger(m,m.cb.elite?.7:1.3)}CB.cwin=COUNTER.win;hPlay('Sword_BlockHit',.03,1,false);CB.blkT=.3;CB.log.push(['parry'])}
-function heroDie(){CB.hp=0;CB.dead=true;CB.deadT=0;CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;hPlay('Death_A',.08,1,false);sfx('down')}
+function heroDie(){CB.hp=0;CB.dead=true;CB.deadT=0;CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;CB.guardHeld=false;hPlay('Death_A',.08,1,false);sfx('down')}
 // ---------- 敵人 AI（照遊戲：預備→出招→收招、狼群輪流出手、撲空踉蹌、狂暴） ----------
 let PACK=null,PACK_T=0;
 function mobInit(m){const C=MOBCB[m.sp];if(!C||m.cb)return;m.cb={...C,st:'roam',t:0,hp:C.hp,max:C.hp,flash:0,ftone:0,vx:0,vy:0,cd:.5+Math.random()*.5,mcd:{},orbit:Math.random()<.5?1:-1,immune:0,rcV:0,rcP:0,rcX:0,rcY:0};

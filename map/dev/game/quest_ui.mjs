@@ -44,12 +44,15 @@ export function mountQuestUI(
     clearTimeout(timer)
     timer = setTimeout(() => (toast.hidden = true), 3600)
   }
-  function update(X, Y) {
+  function update(X, Y, TX, TY) {
     x = X
     y = Y
+    // 12-15：巡走的 NPC 會離開任務資料的座標，遊戲可傳入目前實際位置 TX、TY
+    const mx = marker && Number.isFinite(TX) ? TX : marker?.x,
+      my = marker && Number.isFinite(TY) ? TY : marker?.y
     const label =
       marker && Number.isFinite(X) && Number.isFinite(Y)
-        ? marker.name + ' · ' + Math.round(Math.hypot(X - marker.x, Y - marker.y)) + ' m'
+        ? marker.name + ' · ' + Math.round(Math.hypot(X - mx, Y - my)) + ' m'
         : ''
     if (distance.textContent !== label) distance.textContent = label
   }
