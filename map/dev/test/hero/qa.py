@@ -56,6 +56,8 @@ def load(browser, url, sex):
     page.route(url, lambda r: r.fulfill(body=html, content_type="text/html; charset=utf-8"))
     # 正式頁的 hero_contact 接線由攝影棚自己的 contactModule 取代（含原始基準模式），避免二次修正
     page.add_init_script("window.qaNoHeroContact=true")
+    if args.skills:
+        page.add_init_script("window.qaSkills=true")
     if args.original:
         page.add_init_script("window.qaOriginal=true")
     if args.source:
@@ -68,7 +70,7 @@ def load(browser, url, sex):
     page.evaluate('()=>document.body.style.display="none"')
     page.add_script_tag(path=str(bvh / "build/index.umd.cjs"))
     info = page.evaluate("()=>qa()")
-    assert info["sex"] == sex and info["clips"] == 30, info
+    assert info["sex"] == sex and info["clips"] in ((32,) if args.skills else (30, 32)), info
     print(info, flush=True)
     return page
 
@@ -88,6 +90,9 @@ NAMES = dict(
         ],
     )
 )
+
+
+NAMES["I"] = "審判之劍與收割揮擊"
 
 
 def record(page, sex, key, logs):
@@ -153,6 +158,7 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     parser.add_argument("--sex", default="mf", choices=["m", "f", "mf"])
     parser.add_argument("--film", default="", help="影片代號，可連寫 ABCDEFGH。空白只量測。")
+    parser.add_argument("--skills", action="store_true", help="只驗收審判之劍與收割揮擊")
     parser.add_argument("--source", type=Path)
     parser.add_argument("--original", action="store_true", help="關閉混合後足底修正與步態對相")
     mode = parser.add_mutually_exclusive_group()
@@ -161,8 +167,8 @@ if __name__ == "__main__":
     mode.add_argument("--raw", action="store_true")
     mode.add_argument("--wrist", action="store_true")
     args = parser.parse_args()
-    if set(args.film) - set(NAMES):
-        parser.error("影片代號應為 A～H")
+    if set(args.film) - set("I" if args.skills else "ABCDEFGH"):
+        parser.error("影片代號應為 A～H，--skills 時為 I")
     args.folder.mkdir(parents=True, exist_ok=True)
     with ThreadingHTTPServer(
         ("127.0.0.1", 0), partial(Local, directory=str(ROOT))
