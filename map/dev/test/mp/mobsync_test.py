@@ -1,4 +1,5 @@
 """T44 兩個獨立遊戲頁面與 bot。依賴同 mp_test.py，MP_DELAY_MS 預設單向 200。
+加 --mixed 以 Git 內的 7836838 舊頁面與新版同房，需本機有該提交。
 """
 import json, os, subprocess, sys, threading, time
 from functools import partial
@@ -14,6 +15,20 @@ DELAY = int(os.getenv('MP_DELAY_MS', '200'))
 URL = f'ws://127.0.0.1:{PORT}/room/realmclimb-08'
 errors, packets = [], []
 files = smoke.scripts()
+
+class LegacyPage(smoke.Local):
+    # 用獨立的本機 HTTP 來源供應舊版差異檔，維持舊頁與本機假中繼的正常連線。
+    def do_GET(self):
+        path = self.path.partition('?')[0]
+        if path not in ('/map/index.html', '/map/mp/mobsync.mjs', '/map/dev/game/loot.mjs', '/map/dev/game/shop_ui.mjs'):
+            return super().do_GET()
+        body = subprocess.check_output(['git', 'show', '7836838:' + path[1:]], cwd=HERE)
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/html; charset=utf-8' if path.endswith('.html') else 'application/javascript')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
 
 def open_game(browser, port, name):
     page = browser.new_page(viewport={'width':640,'height':360})
@@ -33,38 +48,85 @@ def open_game(browser, port, name):
       d.renderer.render=()=>{}
       window.boar=d.MOBS.find(m=>m.net?.id===0)
       window.wolf=d.MOBS.find(m=>m.net?.id===100)
-      window.kills=[];window.piles=__inv.LOOT
+      window.kills=[];window.piles=__inv.LOOT;window.g0=__inv.INV.P.gold
       addEventListener('rc:kill',e=>kills.push({...e.detail,t:Date.now()}))
       window.hp=()=>[boar.cb.hp,boar.cb.st,boar.net.mine,__mobSync.hits,__mobSync.skills]
       window.attack=()=>{d.P.head=Math.atan2(boar.X-d.P.X,boar.Y-d.P.Y);d.CB.target=boar;return d.trySkill('quake')}
       if(d.MOBS.some(m=>m.sp==='lynx'&&m.net))throw Error('夜鉤猞不得共享')
     }""")
-    print('頁面就緒',name,page.evaluate('__mobSync.me'))
+    print('頁面就緒',name,page.evaluate('__mobSync.me'),page.evaluate('__dbg.MOBS.filter(m=>m.net).length'))
     return page
 
 def watch():
     for line in bot.stdout:
         if line.startswith('RX '):
             data=json.loads(line[3:]).get('d') or {}
-            if data.get('w44'): packets.append(data['w44'])
+            if data.get('w72'): packets.append(data['w72'])
 
 def send(**fields):
     bot.stdin.write(json.dumps(fields)+'\n')
     bot.stdin.flush()
+
+def groups(page, count):
+    page.wait_for_function("n => __dbg.MOBS.filter(m=>m.net).length===n", arg=count)
+    return page.evaluate("""Object.fromEntries(__dbg.MOBS.filter(m=>m.net)
+        .map(m=>[m.net.id,[m.sp,m.hx,m.hy,m.rad]]))""")
+
+
+def mixed(b, port):
+    with ThreadingHTTPServer(('127.0.0.1',0), partial(LegacyPage,directory=str(smoke.ROOT))) as legacy:
+        threading.Thread(target=legacy.serve_forever, daemon=True).start()
+        try:
+            mixed_room(b, port, legacy.server_port)
+        finally:
+            legacy.shutdown()
+
+
+def mixed_room(b, port, legacy_port):
+    old = open_game(b, legacy_port, '舊版')
+    new = open_game(b, port, '新版')
+    before, after = groups(old, 17), groups(new, 27)
+    assert all(after.get(k)==v for k,v in before.items())
+    assert set(map(int,after.keys()-before.keys())) == set(range(8,14)) | set(range(109,113))
+    # 等兩端真的收到彼此心跳且角色已顯示，再檢查雙向選主與傷害隔離。
+    for page, peer, hb in [(old,new,'b72'),(new,old,'b44')]:
+        pid=peer.evaluate('__mobSync.me')
+        page.wait_for_function("""([id,k])=>RCMP.remotes.get(id)?.g.visible && RCMP.remotes.get(id).mix &&
+            __mpRoom.peers().some(p=>p.peer===id && p.presence[k]?.[1])""",arg=[pid,hb],timeout=30000)
+        assert page.evaluate('__mobSync.host===__mobSync.me && __dbg.MOBS.every(m=>!m.net?.follow)')
+    print('兩端角色互見、各自選主、舊 17 個編號和新增 10 個編號通過')
+    # bot 先只說舊協定，再送相同格式但不同版本的新版傷害，最後才加入新版。
+    send(s=[470,243,6,0,'Idle',0,1,0,0], b44=[1,0,0,1], d44=[[0,1,11]])
+    old.wait_for_function('boar.cb.hp===149')
+    send(mv=3,b72=[1,0,0,1],d72=[[0,1,21]])
+    new.wait_for_function("document.getElementById('toast').textContent.includes('遊戲已更新')")
+    assert new.evaluate('boar.cb.hp===160 && __mobSync.host===__mobSync.me')
+    send(mv=2,b72=[2,0,0,1],d72=[[0,1,31]])
+    new.wait_for_function('boar.cb.hp===129')
+    time.sleep(1)
+    assert old.evaluate('boar.cb.hp===149 && __mobSync.host===__mobSync.me')
+    assert new.evaluate('boar.cb.hp===129 && __mobSync.host===__mobSync.me')
+    assert not errors,errors[:2]
+    print('舊版剩 149，新版剩 129，異版傷害隔離與更新通知通過')
+
 
 def run(b, port):
     a=open_game(b,port,'主控')
     z=open_game(b,port,'隊友')
     aid=a.evaluate('__mobSync.me')
     z.wait_for_function('id=>__mobSync.host===id&&boar.net.seen&&wolf.net.seen',arg=aid)
-    send(s=[470,243,6,0,'Idle',0,1,0,0],b44=[1,0,0,1],e44=[],d44=[])
+    assert groups(a,27)==groups(z,27)
+    z.wait_for_function('__dbg.MOBS.filter(m=>m.net).every(m=>m.net.follow&&m.net.seen)')
+    send(mv=2,s=[470,243,6,0,'Idle',0,1,0,0],b72=[1,0,0,1],e72=[],d72=[])
     a.evaluate("""()=>{
        __dbg.teleport(250,385)
        const {P}=__dbg
        Object.assign(boar,{X:P.X,Y:P.Y-3.7,y:P.y,v1:0})
        Object.assign(boar.cb,{st:'stag',t:0,stagD:60,immune:60,agg:true})
     }""")
-    z.evaluate('__dbg.teleport(250,385)')
+    # 重疊時暫用安全狀態，避免主控收到重疊座標後移動野豬，干擾跟隨端的漂移量測。
+    z.evaluate('window.RC_SAFE=true;__dbg.teleport(250,385)')
+    a.wait_for_function("id=>__mpRoom.peers().some(p=>p.peer===id&&p.presence.b72?.[3])", arg=z.evaluate('__mobSync.me'))
     z.wait_for_function("boar.cb.st==='stag'&&boar.net.left<=0.1&&Math.abs(boar.Y-__dbg.P.Y)<5")
     # 主控身旁的野豬保持靜止，非主控端故意重疊，不能透過分離或轉向修正移動野豬。
     z.wait_for_function('boar.net.follow && boar.cb.capW && Math.hypot(boar.X-boar.net.goalX,boar.Y-boar.net.goalY)<.001')
@@ -82,7 +144,7 @@ def run(b, port):
     }""")
     print('非主控端分離後主角間距、野獸漂移',gap,drift)
     assert gap>=-.021 and drift<.001
-    z.evaluate('__dbg.teleport(250,385)')
+    z.evaluate('__dbg.teleport(250,385);window.RC_SAFE=false')
     print('初始',a.evaluate('hp()'),z.evaluate('hp()'))
     for p in (a,z): assert p.evaluate('attack()')
     time.sleep(2)
@@ -90,10 +152,12 @@ def run(b, port):
     h=a.evaluate('hp()')
     print('雙人命中',h,z.evaluate('hp()'))
     assert h[0]==z.evaluate('boar.cb.hp')==160-h[2]-z.evaluate('boar.net.mine')
-    assert packets and len(packets[-1])==17
+    # 每隻共享野獸一列（野豬＋灰狼數量隨 SPAWN 調整，12-15 加怪後 27 隻）
+    shared=a.evaluate('__dbg.MOBS.filter(m=>m.net).length')
+    assert packets and len(packets[-1])==shared==z.evaluate('__dbg.MOBS.filter(m=>m.net).length'),(len(packets[-1]),shared)
     # bot 只有施法事件，沒有傷害帳；重播不得再對野豬扣血。
     names='cleave dash quake flurry pierce kick judge reap wall blade fire heal warcry blink missile'.split()
-    send(b44=[2,0,0,1],e44=[[i+1,'s',k,250,385,3.14,250,385] for i,k in enumerate(names)])
+    send(b72=[2,0,0,1],e72=[[i+1,'s',k,250,385,3.14,250,385] for i,k in enumerate(names)])
     for p in (a,z):
         p.wait_for_function('__mobSync.skills>=16',timeout=6000)
     time.sleep(.8)
@@ -108,8 +172,8 @@ def run(b, port):
         print('結算',p.evaluate('[hp(),kills,piles.count(),localStorage.rc_grow]'))
         p.wait_for_function("boar.cb.st==='dead'&&kills.length===1", timeout=8000)
         assert p.evaluate("""()=>{const g=JSON.parse(localStorage.rc_grow)
-        if(boar.cb.hp!==0||!g.exp||g.kc.boar!==1||piles.count()!==1)return false
-        const before=__inv.INV.P.gold; piles.tick(.02,kills[0].x,kills[0].y);return __inv.INV.P.gold>before&&piles.count()===0}""")
+        // 12-15 擊殺直接入袋：不生成地上的掉落物，金幣已在背包（兩個參戰者各自拿到自己的一份）
+        return boar.cb.hp===0&&!!g.exp&&g.kc.boar===1&&piles.count()===0&&__inv.INV.P.gold>g0}""")
     pos='[kills[0].x,kills[0].y]'
     assert a.evaluate(pos)==z.evaluate(pos)
     skew=abs(a.evaluate('kills[0].t')-z.evaluate('kills[0].t'))
@@ -130,7 +194,7 @@ def run(b, port):
     print('遠端預警、自己判受擊、重生清帳通過')
     # bot 模擬累計傷害重送與倒序，主控消失後保留這筆未擊殺的帳。
     def damage(v):
-        send(b44=[v,0,0,1],d44=[[100,1,v],[0,1,160]])
+        send(b72=[v,0,0,1],d72=[[100,1,v],[0,1,160]])
         time.sleep(.7)
     damage(17)
     z.wait_for_function('wolf.cb.hp===78', timeout=5000)
@@ -154,9 +218,12 @@ def run(b, port):
     assert z.evaluate('wolf.cb.hp')==78
     damage(25)
     z.wait_for_function('wolf.cb.hp===70',timeout=5000)
+    gz=z.evaluate('__inv.INV.P.gold')
     damage(95)
     z.wait_for_function('wolf.cb.st==="dead"',timeout=5000)
+    time.sleep(.3)
     assert z.evaluate('kills.length===1 && piles.count()===0')
+    assert z.evaluate('__inv.INV.P.gold')==gz, '沒出傷害的旁觀者不能拿到戰利品'
     print('換手、重送、未出傷不領獎通過')
     assert not errors,errors[:2]
 
@@ -169,7 +236,7 @@ try:
         b=pw.chromium.launch(executable_path=which('chromium'), env=dict(os.environ,EGL_PLATFORM='surfaceless',LIBGL_ALWAYS_SOFTWARE='1'),args=['--use-gl=angle','--use-angle=gl-egl','--ignore-gpu-blocklist','--enable-gpu','--disable-background-timer-throttling','--disable-renderer-backgrounding'])
         bot=subprocess.Popen(['node',str(HERE/'bot.mjs'),URL,'觀測員',''],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
         threading.Thread(target=watch,daemon=True).start()
-        run(b,hs.server_port)
+        (mixed if '--mixed' in sys.argv else run)(b,hs.server_port)
         b.close()
 finally:
     if bot: bot.terminate()

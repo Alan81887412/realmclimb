@@ -2,7 +2,10 @@
 // 掉什麼照遊戲本體 js/game.js 的擊殺結算（updateMonViews 的「擊殺結算」）：
 //   金幣＝round((MON.gold[0]＋隨機×(gold[1]−gold[0]))×(1＋(等級−1)×0.15)×(菁英 6 倍)×幸運)
 //   素材＝MON.drops 每一項各自擲（機率×幸運）；幸運＝core.js derive 的 luck
-// 本體是直接進背包；試玩版依製作人要求先掉在地上（發光圖示），走到 1.8 公尺內自動撿（距離照本體撿回錢袋）。
+// 12-15 22:10 製作人：「打死怪物後不要掉金光讓玩家去觸碰才能撿，直接給玩家就好」
+//   → 擊殺當下直接放進擊殺者背包（同本體），在怪物位置飄出「＋3 金幣」「＋野豬肉」並在拾取提示列寫一行。
+//   只有擊殺者（rc:kill 只在本機有參戰資格時發出，見 combat.js mobDie 的 m.net.credit()）會拿到，旁觀者不會。
+//   背包放不下的素材才掉在地上（發光圖示），走到 1.8 公尺內自動撿（舊撿拾邏輯保留當退路，距離照本體撿回錢袋）。
 // 地上的掉落物 15 分鐘後消失（照本體錢袋的時間），存在 localStorage rc_loot。
 import { MON, ITEMS } from '../../../js/core.js'
 
@@ -25,6 +28,17 @@ export function rollKill(sp, lv, elite, luck = 1, rand = Math.random) {
   return { gold, items }
 }
 
+// 把一次擊殺的戰利品直接放進背包：回傳 { got＝實際放進去的 [[id,n]], left＝放不下的 [[id,n]] }。金幣沒有上限，一定進得去
+export function grant(inv, gold, items) {
+  const got = inv.gain(gold, items)
+  const left = []
+  for (const [id, n] of items) {
+    const k = got.filter((g) => g[0] === id).reduce((a, g) => a + g[1], 0)
+    if (k < n) left.push([id, n - k])
+  }
+  return { got, left }
+}
+
 export function describe(gold, items) {
   const a = []
   if (gold > 0) a.push(gold + ' 金幣')
@@ -33,7 +47,8 @@ export function describe(gold, items) {
 }
 
 // opts：THREE、scene、ground(X,Y)＝地面高度、world(v,X,Y,y)＝把地圖座標放進 three 座標、inv＝createInventory 的結果、
-//       luck()＝目前幸運、onPick(text, gold, items)、store、now
+//       luck()＝目前幸運、onPick(text, gold, items, kind, at)、store、now
+//       at＝擊殺直接入袋時才有：{ x, y, gold, items:[[名稱, 數量]] }（怪物倒下的地圖座標，給畫面在那裡飄字）
 export function mountLoot({ THREE, scene, ground, world, inv, luck = () => 1, onPick = () => {}, store = globalThis.localStorage, key = 'rc_loot', now = () => Date.now() }) {
   const tex = (() => {
     const c = document.createElement('canvas')
@@ -100,9 +115,16 @@ export function mountLoot({ THREE, scene, ground, world, inv, luck = () => 1, on
     const d = e.detail || {}
     if (!(typeof d.x === 'number' && typeof d.y === 'number')) return
     const r = rollKill(d.sp, d.lv, d.elite, luck())
-    if (!r) return
-    // 掉在屍體旁邊一點（不疊在野獸身體中心）
-    add(d.x + (Math.random() - 0.5) * 0.8, d.y + (Math.random() - 0.5) * 0.8, r.gold, r.items, d.elite || d.sp === 'lynx')
+    if (!r || (!(r.gold > 0) && !r.items.length)) return
+    // 直接入袋（不再生成地上的金光）
+    const { got, left } = grant(inv, r.gold, r.items)
+    if (r.gold > 0 || got.length) onPick('獲得：' + describe(r.gold, got), r.gold, got, '', { x: d.x, y: d.y, gold: r.gold, items: got.map(([id, n]) => [ITEMS[id].name, n]) })
+    if (left.length) {
+      // 背包滿了：放不下的掉在屍體旁邊一點（不疊在野獸身體中心），走過去撿（舊撿拾邏輯）
+      const p = add(d.x + (Math.random() - 0.5) * 0.8, d.y + (Math.random() - 0.5) * 0.8, 0, left, d.elite || d.sp === 'lynx')
+      if (p) p.wait = true // 玩家通常就站在屍體旁：先等他走開再回來才撿，不會同一格又跳「帶不下」
+      onPick('背包已滿：' + describe(0, left) + '留在地上（整理背包後回來撿）', 0, null, 'warn')
+    }
   }
   function onDeath(e) {
     const d = e.detail || {}
