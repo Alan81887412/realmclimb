@@ -5,7 +5,7 @@ const FLOW = 'realm.map.oauth'
 const OWNER = 'realm.map.owner'
 const SWITCH = 'realm.map.switch'
 const BACKUP = 'realm.map.local.'
-const syncKeys = ['mp_pos','mp_post','mp_saveT','mp_sv','mp_svc','mp_svh','mp_svt','mp_yield']
+const syncKeys = ['mp_uid','mp_pos','mp_post','mp_saveT','mp_sv','mp_svc','mp_svh','mp_svt','mp_yield']
 const ownKey = k => k.startsWith('rc_') || syncKeys.includes(k)
 const conflict = e => /identity_already_exists|identity_already_linked|email_exists|already (?:exists|linked|registered)/i.test([e?.code,e?.message].join(' '))
 const data = r => { if (r?.error) throw r.error; return r.data }
@@ -53,7 +53,7 @@ export function activate(store, uid, row) {
   const m = row?.map1
   if (m != null && (![1,2].includes(m.v) || !m.ls || typeof m.ls !== 'object' || Array.isArray(m.ls)))
     throw new Error('無法辨識的地圖存檔')
-  const old = store.getItem(OWNER)
+  const old = store.getItem(OWNER) || store.getItem('mp_uid')
   const prev = localCopy(store)
   if (!store.getItem(SWITCH)) {
     if (Object.keys(prev).length) store.setItem(BACKUP+(old || 'guest'), JSON.stringify(prev))
@@ -171,7 +171,7 @@ export async function startAccount() {
     }
   }
   const user = await session()
-  const owner = localStorage.getItem(OWNER)
+  const owner = localStorage.getItem(OWNER) || localStorage.getItem('mp_uid')
   // 換碼後才建立共用模組的身分快取，存檔器與對戰連線都從同一個 client 取 UID。
   if (user && (await wait(ensureSession())).id !== user.id) throw new Error('登入身分已變更')
   if (cb.returned && flow?.kind === 'link' && user?.id !== flow.uid) throw new Error('綁定身分不符')

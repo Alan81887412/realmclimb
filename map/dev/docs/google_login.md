@@ -17,4 +17,4 @@
 - 原分頁以 sessionStorage 記下操作種類、起始 UID 與時間。地圖自行清理網址並以 PKCE 換碼，保留畫質等原有參數。超過 30 分鐘或在其他分頁開啟的回跳需重試。不要複製回跳連結。
 - 綁定前等待 `RCMP.save()`，同 UID 保留本機進度。換 UID 時先以登入後的 client 呼叫 `player_get`，備份並切換地圖資料，完成後才讓成長、創角與 mp.js 啟動。讀取 map1 v1、v2 與 map1pos，其他遊戲欄位不動。備份不收 Supabase session，不在 rc_ 或 mp_ 快照內。
 - #109 的 save-now 仍負責版本比對與寫入。回跳本身會重新載入地圖。已開啟分頁若收到不同 UID，暫停 saver 並重載。合併有 importmap 衝突時，保留雙方功能並重跑 `python3 map/dev/build/stamp.py`。
-- 本機在儲存庫根目錄執行 `python3 map/dev/test/mp/account_test.py`，環境同 smoke.py。使用專案 SDK 與瀏覽器、假 Google／Supabase 回應，核對 S256 驗證、UID、角色切換與錯誤處理。測試替換多人連線入口，另以 mp_test.py 驗證原本的訪客連線。實際授權頁、測試名單及正式資料庫仍需按上面步驟驗收。
+- 本機在儲存庫根目錄執行 `python3 map/dev/test/mp/account_test.py`，環境同 smoke.py。使用專案 SDK 與瀏覽器、假 Google／Supabase 回應，核對 S256 驗證、UID、角色切換與錯誤處理。測試保留正式 mp.js 存檔器，在地圖場景建立前完成驗證。另以 mp_test.py 驗證原本的訪客連線。實際授權頁、測試名單及正式資料庫仍需按上面步驟驗收。

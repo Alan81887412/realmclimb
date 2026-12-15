@@ -52,11 +52,16 @@ class Backend:
                 return r.fulfill(content_type='text/html; charset=utf-8', body=html.replace(
                     'const accountReady=', 'const accountReady=window.accountReady='))
             if u.path == '/map/mp/mp.js':
-                # 只替換連線與存檔寫入，保留正式身分取得方式；不連到任何中繼。
-                return r.fulfill(content_type='application/javascript', body="""
-                    import {ensureSession,sessionUserId} from '../../js/sb/client.js'
-                    const {id}=await ensureSession()
-                    window.RCMP={save:async()=>true,id,uid:sessionUserId(),cid:localStorage.rc_cid}
+                # 保留正式存檔器，記下啟動當下的角色與共用 client 身分。
+                mp = (smoke.ROOT/'map/mp/mp.js').read_text()
+                return r.fulfill(content_type='application/javascript', body=mp+"""
+                    import {sessionUserId as testUID} from '../../js/sb/client.js'
+                    const testCID=localStorage.rc_cid
+                    const probe=setInterval(()=>{
+                      if (!RCMP.dbg().sv.ready) return
+                      clearInterval(probe)
+                      Object.assign(RCMP,{id:SV.uid,uid:testUID(),cid:testCID})
+                    },20)
                 """)
             return r.continue_()
         if not u.hostname.endswith('.supabase.co'):
@@ -90,7 +95,15 @@ class Backend:
             assert u.query == 'grant_type=pkce'
             assert enc(sha256(body['code_verifier'].encode()).digest()) == self.challenge
             return reply(self.session(guest if body['auth_code'] == 'bind' else other, True))
+        if u.path.endswith(('/rpc/player_update','/rpc/player_set','/rpc/player_save_v')):
+            body = req.post_data_json
+            snap = (body.get('p_patch') or body.get('p_data') or {}).get('map1')
+            if uid == other and snap:
+                assert snap.get('cid') != 'local' and 'rc_inv_local' not in snap['ls']
+            return reply(dict(ok=True))
         if u.path.endswith('/rpc/player_get'):
+            if uid == guest:
+                return reply({})
             self.reads.append(uid)
             if self.fail:
                 return reply(dict(message='暫停讀取'), 403)
@@ -118,10 +131,12 @@ def play(b, mode):
         assert p.evaluate('RCMP.uid') == guest
         if mode == 'empty':
             p.evaluate("Object.assign(localStorage,{rc_cid:'old',rc_name:'旅人',rc_look:'e30=',mp_sv:'90'})")
+            p.evaluate('id=>localStorage.mp_uid=id', guest)
             p.click('#googleLogin')
             p.click('#accountChoice [value=switch]')
             p.wait_for_function("!window.RCMP?.cid && window.RCMP?.id===" + json.dumps(other))
-            assert p.evaluate("!localStorage.rc_name && !localStorage.mp_sv && !localStorage.rc_cid")
+            assert p.evaluate("!localStorage.rc_name && localStorage.mp_sv!=='90' && !localStorage.rc_cid")
+            assert p.evaluate('id=>localStorage.mp_uid!==id', guest)
             assert p.inner_text('#bStart') == '開始冒險'
         elif mode in ('deny','login'):
             p.click('#googleLogin')
@@ -133,20 +148,20 @@ def play(b, mode):
                 document.querySelector('#rcSettings').showModal()
             }""")
             if mode == 'link':
-                p.evaluate('RCMP.save=async()=>false')
+                p.evaluate('window.realSave=RCMP.save;RCMP.save=async()=>false')
                 p.click('#linkGoogle')
                 p.wait_for_function("accountMenu.textContent.includes('尚未存好')")
-                p.evaluate('RCMP.save=async()=>true')
+                p.evaluate('RCMP.save=window.realSave')
             p.click('#linkGoogle')
         if mode == 'link':
-            p.wait_for_function("accountStatus.textContent.includes('綁定完成') && window.RCMP")
+            p.wait_for_function("accountStatus.textContent.includes('綁定完成') && window.RCMP?.id")
             assert p.evaluate('[RCMP.uid,RCMP.cid]') == [guest,'local'] and not api.reads
         if mode == 'deny':
-            p.wait_for_function("accountStatus.textContent.includes('未完成') && window.RCMP")
+            p.wait_for_function("accountStatus.textContent.includes('未完成') && window.RCMP?.id")
             assert p.evaluate('RCMP.uid') == guest and not api.reads
         if mode == 'conflict':
             p.click('#accountChoice [value=cancel]')
-            p.wait_for_function("accountStatus.textContent.includes('已取消') && window.RCMP")
+            p.wait_for_function("accountStatus.textContent.includes('已取消') && window.RCMP?.id")
             assert p.evaluate('[RCMP.uid,RCMP.cid]') == [guest,'local'] and not api.reads
             p.evaluate("""async()=>{
                 const {settingsUI}=await import('./dev/game/settings_ui.mjs')
@@ -167,6 +182,8 @@ def play(b, mode):
             assert p.evaluate('!localStorage.rc_inv_local && JSON.parse(localStorage.mp_pos).X===520')
             if mode == 'conflict':
                 assert p.evaluate("id=>JSON.parse(localStorage['realm.map.local.'+id]).rc_inv_local", guest) == '背包'
+        if mode in ('login','conflict'):
+            assert p.evaluate("RCMP.save()")
         if mode != 'deny':
             status = p.inner_text('#accountStatus')
             assert p.locator('#googleLogin').is_hidden()
