@@ -64,10 +64,21 @@ const hostP = new Promise(ok => { const t = () => { if (window.__mpHost) { H = w
 function deviceId() { let v = ls.get('dengjie-device'); if (!v) { v = 'd' + Math.random().toString(36).slice(2, 12); ls.set('dengjie-device', v); } return v; }
 const DEV = deviceId();
 const SV = { uid: null, db: null, doc: null, client: null, tok: '', base: '', key: '', err: '', passive: '' };
+/* 雲端快照收哪些鍵：所有 rc_ 鍵，但「每個角色一份」的鍵（rc_<名稱>_<角色 id>）只收目前角色（rc_cid）的，
+   舊角色（重新創角前）的任務、背包、掉落、商店…不收，免得重新創角幾次就把 40000 字元上限吃光。
+   新增每角色的鍵請照 rc_<名稱>_<rc_cid> 命名並把名稱加進 PERCHAR。總量超過上限時，先收角色核心資料。 */
+const PERCHAR = /^rc_(?:quest_act\d+|inv|loot|shop|forge|equip|bag|gold|item)_(.+)$/;
+const CORE = /^rc_(?:cid|name|look|grow)$/, SKIPPED = new Set();
 function collectLS() {
   const o = {}; let total = 0; const cid = ls.get('rc_cid') || '';
+  const keys = [];
   try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || k.slice(0, 3) !== 'rc_') continue;
-    const qm = /^rc_quest_act\d+_(.+)$/.exec(k); if (qm && cid && qm[1] !== cid) continue;   /* 舊角色（重新創角前）的任務進度不存 */ const v = localStorage.getItem(k); if (v == null || v.length > 16000) continue; if (total + v.length + k.length > 40000) continue; o[k] = v; total += v.length + k.length; } } catch (e) {}
+    const m = PERCHAR.exec(k); if (m && m[1] !== cid) continue;   /* 別的角色的資料 */
+    keys.push(k); } } catch (e) {}
+  /* 角色核心 → 目前角色的每角色資料 → 其他（設定等）；同一類依名稱排序（每次結果一樣，版本比對才穩定） */
+  const rank = k => (CORE.test(k) ? 0 : PERCHAR.test(k) ? 1 : 2);
+  keys.sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0));
+  for (const k of keys) { const v = ls.get(k); if (v == null || v.length > 16000) continue; if (total + v.length + k.length > 40000) { if (!SKIPPED.has(k)) { SKIPPED.add(k); LOG('雲端快照超過上限，略過', k); } continue; } o[k] = v; total += v.length + k.length; }
   return o;
 }
 function curPos() {
