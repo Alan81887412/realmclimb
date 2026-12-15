@@ -1,5 +1,5 @@
 // r128 GLTFLoader 的自訂 handler。僅改清單內的 JPEG，模型及 UV 不變。
-export async function install(T, renderer, loader, report) {
+export async function install(T, renderer, loader, report, request = fetch) {
   const has = (name) => renderer.extensions.has('WEBGL_compressed_texture_' + name)
   const format = has('s3tc')
     ? T.RGB_S3TC_DXT1_Format
@@ -10,7 +10,7 @@ export async function install(T, renderer, loader, report) {
         : null
   if (!format || !window.Worker) return null
   const base = new URL('../../m/ktx/', import.meta.url)
-  const res = await fetch(new URL('index.json', base), { signal: AbortSignal.timeout(12000) })
+  const res = await request(new URL('index.json', base), { signal: AbortSignal.timeout(12000) })
   if (!res.ok) throw Error('KTX2 index ' + res.status)
   const files = await res.json(),
     pending = new Map(),
@@ -34,7 +34,7 @@ export async function install(T, renderer, loader, report) {
   }
   async function load(key) {
     if (broken) throw Error('worker unavailable')
-    const response = await fetch(new URL(key + '.ktx2', base), { signal: AbortSignal.timeout(20000) })
+    const response = await request(new URL(key + '.ktx2', base), { signal: AbortSignal.timeout(20000) })
     if (!response.ok) throw Error('KTX2 ' + response.status)
     const buffer = await response.arrayBuffer()
     if (broken) throw Error('worker unavailable')
@@ -66,8 +66,25 @@ export async function install(T, renderer, loader, report) {
           ok(t)
         },
         () => {
-          report(false)
-          jpeg.load(url.replace(suffix, ''), ok, progress, error)
+          request(url.replace(suffix, ''))
+            .then((r) => r.blob())
+            .then((blob) => {
+              const src = URL.createObjectURL(blob)
+              jpeg.load(
+                src,
+                (t) => {
+                  URL.revokeObjectURL(src)
+                  report(false, t.image.width * t.image.height)
+                  ok(t)
+                },
+                progress,
+                (e) => {
+                  URL.revokeObjectURL(src)
+                  error(e)
+                },
+              )
+            })
+            .catch(error)
         },
       )
     },

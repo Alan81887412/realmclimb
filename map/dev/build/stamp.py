@@ -7,6 +7,16 @@ from pathlib import Path
 MAP = Path(__file__).resolve().parents[2]; IDX = MAP / 'index.html'
 s = IDX.read_text(encoding='utf-8')
 h = lambda p: hashlib.md5(p.read_bytes()).hexdigest()[:10]
+# 模型各自蓋章。只改一張圖時，其他資產保留原本的 Cache Storage 鍵。
+table=MAP/'dev/render/model_versions.json'
+assets={p.relative_to(MAP).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+        for p in sorted((MAP/'m').rglob('*')) if p.suffix.lower() in {'.bin','.json','.jpg','.png','.ktx2','.webp'}}
+manifest=json.dumps(assets,indent=1)+'\n'
+if '--check' in sys.argv:
+    if not table.exists() or table.read_text()!=manifest:
+        sys.exit('模型清單需要重新蓋章')
+elif not table.exists() or table.read_text()!=manifest:
+    table.write_text(manifest)
 mods, seen = [], set()
 def walk(p):
     p = p.resolve()
