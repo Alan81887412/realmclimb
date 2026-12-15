@@ -3210,7 +3210,7 @@ function tpLand(w){for(let k=0;k<60;k++){const a=k*2.4,r=k?1+k*.5:0,X=w.lx+Math.
 function tpTick(dt){if(!WPT)return;tpT+=dt;if(tpT>=.5){tpT=0;if(!CCMODE&&!CB.dead&&!window.RC_MODAL)WPT.enter(P.X,P.Y)}
  if(!TPC.on)return;
  if(CB.dead)return tpStop('倒下了，傳送中斷');if(CB.hp<TPC.hp||CB.hurt||CB.stun>0)return tpStop('被打中，傳送中斷（卷軸沒有用掉）');if(CB.dodge)return tpStop('翻滾了，傳送中斷（卷軸沒有用掉）');
- if(CB.atk||CB.charge||CB.cast)return tpStop('出招了，傳送中斷（卷軸沒有用掉）');if(Math.hypot(P.X-TPC.x,P.Y-TPC.y)>.25||!P.onG)return tpStop('移動了，傳送中斷（卷軸沒有用掉）');if(window.RC_MODAL)return tpStop('');
+ if(CB.atk||CB.charge||CB.cast)return tpStop('出招了，傳送中斷（卷軸沒有用掉）');if(CB.engagedT>0||tpHunted())return tpStop('野獸逼近，傳送中斷（卷軸沒有用掉）');   /* Codex #123：施放中才進入交戰也要中斷 */if(Math.hypot(P.X-TPC.x,P.Y-TPC.y)>.25||!P.onG)return tpStop('移動了，傳送中斷（卷軸沒有用掉）');if(window.RC_MODAL)return tpStop('');
  TPC.t+=dt;const w=TPM.byId(TPC.id);if(SHOP)SHOP.castBar('傳送：'+w.name+'　'+Math.max(0,TPM.CAST-TPC.t).toFixed(1)+' 秒',TPC.t/TPM.CAST);if(TPC.t<TPM.CAST)return;
  tpStop('');if(!INV.useScroll())return;const[X,Y]=tpLand(w);teleport(X,Y);cam.yaw=w.yaw*Math.PI/180;P.head=cam.yaw;CB.target=null;CB.lock=null;flash(E(P.X,P.Y,P.y+1),4,0xbfe0ff,.6);sfx('perfect',.5);toast('傳送到：'+w.name);if(window.__save&&window.__save.now)window.__save.now('tp')}
 let QST=null,QUI=null,qMk=null,qT=0,qTT=0,QLYNX=false,qMX=NaN,qMY=NaN,qWasCb=false,TUT=null,SMALL=null;
