@@ -289,7 +289,7 @@ def collect():
         )
         page.wait_for_function(
             """()=>{const d=window.__dbg;if(!d)return false;d.manual(true)
-          return d.heroActs?.Idle && d.MOBS.some(m=>m.sp==='ibex')}""",
+          return d.heroActs?.Idle && d.creaturesReady && d.sceneryReady}""",
             polling=200,
             timeout=180000,
         )
