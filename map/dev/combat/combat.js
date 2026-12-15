@@ -99,6 +99,10 @@ function acx(){if(!ACX){try{ACX=new (window.AudioContext||window.webkitAudioCont
 let NOISE=null;function noiseBuf(a){if(NOISE)return NOISE;const b=a.createBuffer(1,a.sampleRate*.6,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return NOISE=b}
 /* 12-16 真的錄音（萬獸原野音效庫，dev/game/audio.mjs）：對得到的就播錄音，沒有才用下面的合成音；區域音樂與戰鬥音樂也在那邊 */
 const SFX_EV={swing:'swing',swingH:'swing/strong',hit:'hit',slam:'ground-slam',armor:'block/weapon',hitL:'hit',hitH:'hit/strong',hurt:'hurt',dodge:'dodge/roll',perfect:'perfect',parry:'parry',block:'block/weapon',break:'break',growl:'growl',ding:'quest/found',down:'kill'};
+/* 12-16 高畫質模型背景下載進度（Astra T79 的 rc:hq-progress）：載入畫面還在就寫在進度訊息下方；進遊戲後在右下角小字顯示，下載完自動消失 */
+{const hq=document.createElement('div');hq.id='rcHQ';document.body.appendChild(hq);addEventListener('rc:hq-progress',e=>{const d=e.detail||{};if(!d.total)return;const t='高畫質模型 '+(d.done||0)+' / '+d.total+(d.failed?'（'+d.failed+' 個改用一般模型）':'');const L=document.getElementById('load'),m=document.getElementById('lmsg');
+ if(L&&!L.classList.contains('out')&&m){let s=m.querySelector('.hq');if(!s){s=document.createElement('small');s.className='hq';s.style.cssText='display:block;opacity:.8;font-size:12px;margin-top:4px';m.appendChild(s)}s.textContent=t}
+ hq.textContent=t;hq.classList.toggle('on',!d.ready&&(d.done||0)<d.total)})}
 import('./dev/game/chat_ui.mjs').then(m=>m.mountChat({
  blocked:code=>!gameInput||CCMODE||window.RC_MODAL||mmBig||!chP.hidden||gameInput.action(code)||document.querySelector('#rcPanel:not([hidden])'),
  sync:()=>pointer?.sync()

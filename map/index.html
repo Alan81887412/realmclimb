@@ -193,7 +193,7 @@ body.ccm #toast{opacity:0!important;visibility:hidden}
 <style>#tideNow{position:fixed;right:14px;bottom:262px;z-index:5;padding:3px 9px;border-radius:5px;background:rgba(20,22,18,.78);border:1px solid rgba(244,236,217,.16);color:#cfe6f5;font:12px "Noto Sans TC",sans-serif;pointer-events:none}
 body.dev #tideNow{display:none}.lb.qmk{border-left-color:#ffd24a!important;color:#ffe9a8;font-weight:700;font-size:14px}</style>
 <link rel="stylesheet" href="./dev/game/theme_parchment.css?v=f95da1ef69"><!-- 12-15 製作人選定：奇幻羊皮紙＋木框介面（放在各模組 CSS 之後覆蓋外觀） -->
-<link rel="stylesheet" href="./dev/game/hud2.css?v=374ef62d79"><!-- 12-16 介面改版：三種風格 ?ui=a/b/c，新 HUD（血魔球、經驗條） -->
+<link rel="stylesheet" href="./dev/game/hud2.css?v=e5546dced2"><!-- 12-16 介面改版：三種風格 ?ui=a/b/c，新 HUD（血魔球、經驗條） -->
 </head>
 <body>
 <script>/* 12-15 試玩版：測試工具（潮汐、叫出生物、傳送、座標面板）只在網址加 ?dev 才出現 */window.RC_DEV=/[?&]dev\b/.test(location.search);if(RC_DEV)document.body.classList.add('dev')</script>
@@ -1601,6 +1601,10 @@ function acx(){if(!ACX){try{ACX=new (window.AudioContext||window.webkitAudioCont
 let NOISE=null;function noiseBuf(a){if(NOISE)return NOISE;const b=a.createBuffer(1,a.sampleRate*.6,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return NOISE=b}
 /* 12-16 真的錄音（萬獸原野音效庫，dev/game/audio.mjs）：對得到的就播錄音，沒有才用下面的合成音；區域音樂與戰鬥音樂也在那邊 */
 const SFX_EV={swing:'swing',swingH:'swing/strong',hit:'hit',slam:'ground-slam',armor:'block/weapon',hitL:'hit',hitH:'hit/strong',hurt:'hurt',dodge:'dodge/roll',perfect:'perfect',parry:'parry',block:'block/weapon',break:'break',growl:'growl',ding:'quest/found',down:'kill'};
+/* 12-16 高畫質模型背景下載進度（Astra T79 的 rc:hq-progress）：載入畫面還在就寫在進度訊息下方；進遊戲後在右下角小字顯示，下載完自動消失 */
+{const hq=document.createElement('div');hq.id='rcHQ';document.body.appendChild(hq);addEventListener('rc:hq-progress',e=>{const d=e.detail||{};if(!d.total)return;const t='高畫質模型 '+(d.done||0)+' / '+d.total+(d.failed?'（'+d.failed+' 個改用一般模型）':'');const L=document.getElementById('load'),m=document.getElementById('lmsg');
+ if(L&&!L.classList.contains('out')&&m){let s=m.querySelector('.hq');if(!s){s=document.createElement('small');s.className='hq';s.style.cssText='display:block;opacity:.8;font-size:12px;margin-top:4px';m.appendChild(s)}s.textContent=t}
+ hq.textContent=t;hq.classList.toggle('on',!d.ready&&(d.done||0)<d.total)})}
 import('./dev/game/chat_ui.mjs').then(m=>m.mountChat({
  blocked:code=>!gameInput||CCMODE||window.RC_MODAL||mmBig||!chP.hidden||gameInput.action(code)||document.querySelector('#rcPanel:not([hidden])'),
  sync:()=>pointer?.sync()
