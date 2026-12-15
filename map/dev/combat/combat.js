@@ -94,6 +94,7 @@ function acx(){if(!ACX){try{ACX=new (window.AudioContext||window.webkitAudioCont
 let NOISE=null;function noiseBuf(a){if(NOISE)return NOISE;const b=a.createBuffer(1,a.sampleRate*.6,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return NOISE=b}
 /* 12-16 真的錄音（萬獸原野音效庫，dev/game/audio.mjs）：對得到的就播錄音，沒有才用下面的合成音；區域音樂與戰鬥音樂也在那邊 */
 const SFX_EV={swing:'swing',swingH:'swing/strong',hitL:'hit',hitH:'hit/strong',hurt:'hurt',dodge:'dodge/roll',perfect:'perfect',parry:'parry',block:'block/weapon',break:'break',growl:'growl',ding:'quest/found',down:'kill'};
+import('./dev/game/chat_ui.mjs').then(m=>m.mountChat()).catch(()=>{});   /* 12-16 聊天（Enter 開輸入框） */
 let RCA=null;import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:()=>CB.engagedT>0,zone:()=>window.__rcZone});window.RC_AUDIO=RCA;return RCA.init()}).catch(()=>{});
 {const iv=setInterval(()=>{const L=document.getElementById('load');if(!RCA||!RCA.ready||!L||!L.classList.contains('out')||document.body.classList.contains('ccm'))return;clearInterval(iv);window.RC_INGAME_MUSIC=true;const b=document.getElementById('bgmA');if(b)b.pause();RCA.startMusic()},1000)}
 function sfx(kind,vol=1){if(!sfxOn())return;if(RCA&&RCA.ready&&SFX_EV[kind]&&RCA.play(SFX_EV[kind],vol))return;const a=acx();if(!a)return;const t0=a.currentTime,out=a.createGain();out.gain.value=.55*vol;out.connect(a.destination);

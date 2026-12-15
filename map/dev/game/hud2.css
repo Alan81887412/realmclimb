@@ -484,3 +484,80 @@ body[data-ui] #skBar {
 body[data-ui] .rc-tut strong {
   color: var(--ui-accent) !important;
 }
+
+/* ---------- 聊天：左下，經驗條上方 ---------- */
+#rcChat {
+  position: fixed;
+  left: 14px;
+  bottom: 22px;
+  width: min(380px, 40vw);
+  z-index: 25;
+  pointer-events: none;
+}
+#rcChat .log {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+#rcChat.awake .log {
+  opacity: 1;
+}
+#rcChat .log p {
+  margin: 0;
+  padding: 3px 8px;
+  font-size: 14px;
+  line-height: 19px;
+  color: #f4ecd8;
+  background: rgba(10, 8, 6, 0.55);
+  border-radius: 6px;
+  text-shadow: 0 1px 2px #000;
+  width: fit-content;
+  max-width: 100%;
+}
+#rcChat .log p b {
+  color: var(--ui-accent, #f0c46a);
+}
+#rcChat .log p.me b {
+  color: #9fd3ff;
+}
+#rcChat .log p.sys {
+  color: #bdb6a6;
+  font-size: 12px;
+}
+#rcChat .in {
+  pointer-events: auto;
+  margin-top: 4px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  font: 15px var(--pm-font, sans-serif);
+  color: var(--ui-text, #f1e6cc);
+  background: var(--ui-panel-solid, rgba(20, 16, 12, 0.9));
+  border: 1px solid var(--ui-edge, #c9a35a);
+  border-radius: 8px;
+  outline: none;
+}
+/* 其他玩家頭上的對話泡泡 */
+.rcSay {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  max-width: 220px;
+  padding: 5px 9px;
+  font-size: 13px;
+  line-height: 17px;
+  color: #2b1d0e;
+  background: #fbf3df;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  white-space: normal;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.rcSay.on {
+  opacity: 1;
+}
