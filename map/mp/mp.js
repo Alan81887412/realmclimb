@@ -95,7 +95,7 @@ function restore(m) {
   if (m.pos && Number.isFinite(m.pos.X)) {
     ls.set(POS_KEY, JSON.stringify(m.pos));
     /* 地圖已經就緒、已經套用過本機位置：直接移過去（不然之後每 5 秒的本機位置會蓋掉讀回的位置） */
-    if (H && posDone && !Q.has('nopos')) try { H.teleport(m.pos.X, m.pos.Y); if (Number.isFinite(m.pos.f)) H.P.head = m.pos.f; } catch (e) {}
+    if (H && posDone && !Q.has('nopos')) try { placeAt(m.pos); } catch (e) {}
   }
   ls.set(T_KEY, String(m.t));
   LOG('雲端存檔比本機新，已讀回', Object.keys(m.ls).length, '個欄位');
@@ -133,6 +133,17 @@ function saveOnLeave() {
 addEventListener('pagehide', saveOnLeave);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveOnLeave(); });
 
+/* 移到存檔位置：teleport 會選最高的可站表面（橋面、屋頂）並在被擋住時往外找空地；
+   存檔有高度時，改用「存檔高度」選所在樓層（橋下、屋簷下），而且那裡沒被擋住才用 */
+function placeAt(p) {
+  H.teleport(p.X, p.Y);
+  const P = H.P;
+  if (Number.isFinite(p.y) && Math.abs(P.X - p.X) < 1e-3 && Math.abs(P.Y - p.Y) < 1e-3) {
+    const y = H.walkTop(p.X, p.Y, p.y + .3);
+    if (Math.abs(y - p.y) < 1 && !(H.blocked && H.blocked(p.X, p.Y, y))) { P.y = y; P.vy = 0; P.onG = true; }
+  }
+  if (Number.isFinite(p.f)) P.head = p.f;
+}
 /* 進遊戲回到上次位置（本機或雲端讀回的）；位置被擋住時 teleport 自己會往外找空地 */
 let posDone = false;
 function applyPos() {
@@ -140,7 +151,7 @@ function applyPos() {
   if (Q.has('nopos')) return;
   let p = null; try { p = JSON.parse(ls.get(POS_KEY) || 'null'); } catch (e) {}
   if (!p || !Number.isFinite(p.X) || !Number.isFinite(p.Y)) return;
-  try { H.teleport(p.X, p.Y); if (Number.isFinite(p.f)) H.P.head = p.f; LOG('回到上次位置', p.X, p.Y); } catch (e) {}
+  try { placeAt(p); LOG('回到上次位置', p.X, p.Y); } catch (e) {}
 }
 
 /* ============================== 連線 ============================== */
