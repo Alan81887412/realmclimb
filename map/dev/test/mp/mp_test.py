@@ -127,7 +127,7 @@ try:
         check(len(ss) >= 15, f'A 跑步時每秒送出約 8～10 次（3 秒 {len(ss)} 則）')
         check(bool(ss) and any(x[4] in ('MH_RUN', 'MH_WALK') for x in ss), 'B 收到 A 的跑步片段')
         check(bool(ss) and abs(ss[-1][0] - ap[0]) < .1 and abs(ss[-1][1] - ap[1]) < .1 and abs(ss[-1][2] - ap[2]) < .1, 'B 收到 A 停下後的位置')
-        idn = [m['d'] for m in msgs if m.get('d') and ('n' in m['d'] or 'k' in m['d'])]
+        idn = [m['d'] for m in msgs if m.get('e') == 'p' and m.get('d') and ('n' in m['d'] or 'k' in m['d'])]   # 'f' 是 room.js 每 15 秒的保險快照（本來就含全部欄位）
         check(not idn, '名字、外觀沒有在移動時重複送')
         # B 離開
         bot.terminate(); bot.wait()

@@ -208,6 +208,7 @@ function sendTick(dt) {
 
 /* ============================== 其他玩家 ============================== */
 const NS = 8;   /* 每人保留最近 8 筆位置（環狀） */
+const AQ = 8;   /* 每人最多排 8 個待套用的動作變化 */
 function onPeers(list) {
   if (!H) return;
   const seen = new Set(); let n = 0;
@@ -229,7 +230,8 @@ function addRemote(peer) {
   const THREE = H.THREE;
   const r = { peer, name: '', look: null, lastS: null, seenAt: 0, g: new THREE.Group(), body: null, cc: null, root: null, mix: null, acts: null, cur: null, grip: null, sword: null, building: false, gen: 0,
     tx: new Float64Array(NS), ty: new Float64Array(NS), th: new Float64Array(NS), tf: new Float64Array(NS), tt: new Float64Array(NS), ns: 0, hd: 0,
-    x: 0, y: 0, h: 0, f: 0, anim: { n: 'Idle', t: 0, ts: 1, once: 0, rs: -1 }, skip: 0, acc: 0, srgbT: 0, lab: null, vis: true };
+    x: 0, y: 0, h: 0, f: 0, anim: { n: 'Idle', t: 0, ts: 1, once: 0, rs: -1 },
+    aq: { n: new Array(AQ).fill(''), t: new Float64Array(AQ), ts: new Float64Array(AQ), once: new Uint8Array(AQ), rs: new Int32Array(AQ), at: new Float64Array(AQ), h: 0, cnt: 0, ln: '', lrs: -1, lts: 1, lt: 0 }, skip: 0, acc: 0, srgbT: 0, lab: null, vis: true };
   r.body = simpleBody(); r.g.add(r.body); H.scene.add(r.g);
   H.addLabel(0, 0, '旅人', 'pl', '#7fd4ff', 80, { abs: 0 }); r.lab = H.LB[H.LB.length - 1]; r.lab.d.classList.add('mpName');
   return r;
@@ -259,11 +261,22 @@ function ingest(r, s) {
     if (Math.abs(X - r.tx[li]) + Math.abs(Y - r.ty[li]) > 15) { r.ns = 0; r.x = X; r.y = Y; r.h = h; r.f = f; }
   }
   push(r, X, Y, h, f, now);
-  const a = r.anim, n = String(s[4] || 'Idle'), rs = s[8] | 0, ts = +s[6], t = +s[5];
-  const changed = n !== a.n || rs !== a.rs || ts !== a.ts || (ts === 0 && t !== a.t);
-  a.n = n; a.t = Number.isFinite(t) ? t : 0; a.ts = Number.isFinite(ts) ? ts : 1; a.once = s[7] ? 1 : 0;
-  const restart = rs !== a.rs; a.rs = rs;
-  if (changed) playAnim(r, restart);
+  /* 動作也跟位置一樣延後 0.15 秒才換（放進小佇列，tick 到時間才套用），起手、落地才會跟位置對得上 */
+  const q = r.aq, n = String(s[4] || 'Idle'), rs = s[8] | 0, ts0 = +s[6], t0 = +s[5], ts = Number.isFinite(ts0) ? ts0 : 1, t = Number.isFinite(t0) ? t0 : 0;
+  if (!(n !== q.ln || rs !== q.lrs || ts !== q.lts || (ts === 0 && t !== q.lt))) return;
+  q.ln = n; q.lrs = rs; q.lts = ts; q.lt = t;
+  if (q.cnt === AQ) { q.h = (q.h + 1) % AQ; q.cnt--; }   /* 滿了丟最舊的 */
+  const i = (q.h + q.cnt) % AQ; q.n[i] = n; q.t[i] = t; q.ts[i] = ts; q.once[i] = s[7] ? 1 : 0; q.rs[i] = rs; q.at[i] = now; q.cnt++;
+}
+/* 每格：把畫面時間已到的動作變化套用上去 */
+function animTick(r, now) {
+  const q = r.aq, rt = now - INTERP_MS;
+  while (q.cnt && q.at[q.h] <= rt) {
+    const i = q.h, a = r.anim, restart = q.rs[i] !== a.rs;
+    a.n = q.n[i]; a.t = q.t[i]; a.ts = q.ts[i]; a.once = q.once[i]; a.rs = q.rs[i];
+    q.h = (q.h + 1) % AQ; q.cnt--;
+    playAnim(r, restart);
+  }
 }
 function push(r, X, Y, h, f, t) { const i = r.hd; r.tx[i] = X; r.ty[i] = Y; r.th[i] = h; r.tf[i] = f; r.tt[i] = t; r.hd = (i + 1) % NS; if (r.ns < NS) r.ns++; }
 const angLerp = (a, b, k) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
@@ -287,12 +300,11 @@ function playAnim(r, restart) {
   const THREE = H.THREE, A = r.anim;
   const act = r.acts[A.n] || r.acts.Idle; if (!act) return;
   const dur = act.getClip().duration;
-  const lat = INTERP_MS / 1000 * (A.ts || 0);
   if (r.cur !== act || restart) {
     if (r.cur && r.cur !== act) r.cur.fadeOut(.15);
     act.reset(); act.setLoop(A.once ? THREE.LoopOnce : THREE.LoopRepeat); act.clampWhenFinished = !!A.once;
     act.fadeIn(r.cur && r.cur !== act ? .15 : 0).play(); r.cur = act;
-    act.time = A.once ? Math.max(0, Math.min(A.t + lat, dur - 1e-3)) : (dur > 0 ? (A.t + lat) % dur : 0);   /* 補上畫面延遲，跟位置對齊 */
+    act.time = A.once ? Math.max(0, Math.min(A.t, dur - 1e-3)) : (dur > 0 ? A.t % dur : 0);   /* 已經延後到跟位置同一個畫面時間，直接用對方的片段時間 */
   }
   act.timeScale = A.ts;
   if (A.ts === 0) act.time = Math.max(0, Math.min(A.t, dur - 1e-3));
@@ -424,7 +436,7 @@ function tick(dt) {
   const now = performance.now(), P = H.P, sun = H.sun;
   for (let ri = 0; ri < RL.length; ri++) {
     const r = RL[ri];
-    interp(r, now);
+    interp(r, now); animTick(r, now);
     const d = Math.hypot(r.x - P.X, r.y - P.Y), vis = d < FAR;
     if (vis !== r.vis) { r.vis = vis; r.g.visible = vis; }
     if (r.lab) { r.lab.X = r.x; r.lab.Y = r.y; r.lab.y = r.h + (r.root ? 2.15 : 2.0); }
