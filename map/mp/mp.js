@@ -52,7 +52,9 @@ let H = null;
 const hostP = new Promise(ok => { const t = () => { if (window.__mpHost) { H = window.__mpHost; ok(H); } else setTimeout(t, 200); }; t(); });
 
 /* ============================== 雲端存檔 ============================== */
-const SV = { uid: null, db: null, doc: null, ready: false, saving: false, lastJson: '', tok: '', base: '', key: '', err: '', okAt: 0 };
+const SV = { uid: null, db: null, doc: null, ready: false, saving: false, lastJson: '', tok: '', base: '', key: '', err: '', okAt: 0, kaT: 0 };   /* kaT：最後一次離頁 keepalive 送出的快照時間 */
+/* 本機「已同步到雲端的時間」只往前不倒退（較慢的舊請求晚完成也不會把它改回去） */
+const markT = t => { if (t > (+ls.get(T_KEY) || 0)) ls.set(T_KEY, String(t)); };
 function collectLS() {
   const o = {}; let total = 0; const cid = ls.get('rc_cid') || '';
   try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || k.slice(0, 3) !== 'rc_') continue;
@@ -112,11 +114,13 @@ async function save(why) {
     if (SV.needRow) { await SV.doc.set({ [SAVE_KEY]: snap }); SV.needRow = false; }
     else try { await SV.doc.update({ [SAVE_KEY]: snap }); }
     catch (e) { if (e && e.code === 'not_found') await SV.doc.set({ [SAVE_KEY]: snap }); else throw e; }
-    SV.lastJson = j; ls.set(T_KEY, String(snap.t)); SV.okAt = Date.now(); SV.err = '';
+    SV.okAt = Date.now(); SV.err = '';
+    if (SV.kaT > snap.t) { SV.again = true; }   /* 這次寫入途中又送過較新的離頁快照：這份舊的可能晚到蓋掉它，結束後馬上再存一次最新的 */
+    else { SV.lastJson = j; markT(snap.t); }
     refreshTok();
     return true;
   } catch (e) { SV.err = (e && (e.code || e.message)) || 'error'; LOG('雲端存檔失敗', SV.err); return false; }
-  finally { SV.saving = false; }
+  finally { SV.saving = false; if (SV.again) { SV.again = false; setTimeout(() => save('force'), 0); } }
 }
 let saveT = 0; function saveSoon() { if (!SV.ready) return; clearTimeout(saveT); saveT = setTimeout(() => save('soon'), 1500); }
 /* 離開頁面：頁面關閉時一般的請求會被中斷，改用 keepalive 直接呼叫同一支 RPC（player_update，同一個登入身分） */
@@ -127,7 +131,7 @@ function saveOnLeave() {
   const body = JSON.stringify({ p_patch: { [SAVE_KEY]: snap } }); if (body.length > 60000) return;
   if (SV.needRow) return;   /* 存檔列還沒建好（第一次存檔失敗）：交給定時存檔 */
   /* 成功才標記已同步；失敗（斷網、token 過期）就保留，下次定時存檔或離頁再送 */
-  try { fetch(SV.base + '/rest/v1/rpc/player_update', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', apikey: SV.key || '', Authorization: 'Bearer ' + SV.tok }, body }).then(r => { if (r.ok) { SV.lastJson = j; ls.set(T_KEY, String(snap.t)); } }, () => {}); } catch (e) {}
+  try { fetch(SV.base + '/rest/v1/rpc/player_update', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', apikey: SV.key || '', Authorization: 'Bearer ' + SV.tok }, body }).then(r => { if (r.ok) { SV.lastJson = j; markT(snap.t); } }, () => {}); SV.kaT = snap.t; if (SV.saving) SV.again = true; } catch (e) {}
 }
 addEventListener('pagehide', saveOnLeave);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveOnLeave(); });
