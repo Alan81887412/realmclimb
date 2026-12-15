@@ -125,7 +125,7 @@ for(int k=0;k<${NCAP};k++){vec3 a=uCa[k].xyz,b=uCb[k];float r=uCa[k].w;if(r<=0.)
     const SW = F1.SW, steps = SW.sub, h_ = Math.min(dt, 1 / 20) / steps, sc = V().setFromMatrixScale(sk.matrixWorld).x;
     const ground = (C.groundY !== undefined ? C.groundY : 0);
     // 12-15 地圖（Astra 審查 #106：前滾時長髮穿地）：除了鏈的關節，每個頂點也不低於地面（GPU 端；平面換到頭髮座標）。創角頁沒給 groundY 就不夾
-    if (C.groundY !== undefined) { const nL = V(0, 1, 0).transformDirection(_Mhi), hp = V().setFromMatrixPosition(h.matrixWorld); hp.y = ground + .012; hp.applyMatrix4(_Mhi); u.uGp.value.set(nL.x, nL.y, nL.z, nL.dot(hp)) } else u.uGp.value.set(0, 1, 0, -1e4);
+    if (C.groundY !== undefined) { const nL = V().set(0, 1, 0).transformDirection(_Mhi), hp = V().setFromMatrixPosition(h.matrixWorld); hp.y = ground + .012; hp.applyMatrix4(_Mhi); u.uGp.value.set(nL.x, nL.y, nL.z, nL.dot(hp)) } else u.uGp.value.set(0, 1, 0, -1e4);
     for (const c of S_.chains) {
       const A = S_.A[S_.chains.indexOf(c)].set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); for (const [k, w] of c.anchorW) { const e = S_.T[k].elements, o = A.elements; for (let q = 0; q < 16; q++) o[q] += w * e[q] }  // 錨點＝根關節處皮膚權重混合的剛性變換
       const Aw = c.J.map(j => V().copy(j).applyMatrix4(A)); // 錨定姿勢下各關節世界位置

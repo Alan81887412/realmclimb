@@ -22,7 +22,7 @@ P=[
  # 頭皮遮罩 h201_scalp.json 原本就沒有（創角頁也是 404 後當 null）：地圖直接當沒有，不發請求
  ("fetch('f1/h201_scalp.json')","Promise.resolve({ok:false})"),
  # 髮型載入失敗：清掉快取的失敗結果，再點一次可以重試（Astra 審查 #106）
- ("const src=await hairCache[id];","let src;try{src=await hairCache[id]}catch(e){delete hairCache[id];toast('髮型載入失敗，請再點一次');throw e}"),
+ ("const src=await hairCache[id];","let src;try{src=await hairCache[id]}catch(e){delete hairCache[id];if(C.hairId===id)C.hairId=null;toast('髮型載入失敗，請再點一次');throw e}"),
  ("fetch('f1/f1_eartuck.json')","fetch('cc/f1/f1_eartuck.json')"),
  # 素材路徑：五官圖合成一包、底模與髮型在 cc/
  ("im.src=`f/${F.pre}${i+1}.png`","im.src=CCX.face[F.pre+(i+1)]||'data:,'"),
