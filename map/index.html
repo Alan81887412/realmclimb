@@ -195,7 +195,7 @@ body.ccm #toast{opacity:0!important;visibility:hidden}
 <link rel="stylesheet" href="./dev/game/quest_ui.css">
 <style>#tideNow{position:fixed;right:14px;bottom:262px;z-index:5;padding:3px 9px;border-radius:5px;background:rgba(20,22,18,.78);border:1px solid rgba(244,236,217,.16);color:#cfe6f5;font:12px "Noto Sans TC",sans-serif;pointer-events:none}
 body.dev #tideNow{display:none}.lb.qmk{border-left-color:#ffd24a!important;color:#ffe9a8;font-weight:700;font-size:14px}</style>
-<link rel="stylesheet" href="./dev/game/theme_parchment.css?v=d88abe3d36"><!-- 12-15 製作人選定：奇幻羊皮紙＋木框介面（放在各模組 CSS 之後覆蓋外觀） -->
+<link rel="stylesheet" href="./dev/game/theme_parchment.css?v=1442958944"><!-- 12-15 製作人選定：奇幻羊皮紙＋木框介面（放在各模組 CSS 之後覆蓋外觀） -->
 </head>
 <body>
 <script>/* 12-15 試玩版：測試工具（潮汐、叫出生物、傳送、座標面板）只在網址加 ?dev 才出現 */window.RC_DEV=/[?&]dev\b/.test(location.search);if(RC_DEV)document.body.classList.add('dev')</script>
@@ -3654,7 +3654,12 @@ function step(dt){
  if(lastZone!==null&&lastZone!==rg.n)toast(window.RC_DEV?`跨區：${lastZone} → ${rg.n}　（換房間，改收這一區玩家的訊息）`:`進入　${rg.n}`);lastZone=rg.n;   /* 12-15 QA：試玩版不顯示伺服器分區的說明 */
  if(sw){sw.t+=dt;document.getElementById('sw').textContent=`${sw.t.toFixed(1)} 秒　${sw.d.toFixed(0)} m　（照 6 m/s 約 ${(sw.d/6).toFixed(0)} 秒）`}
 }
-let toastT;function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),2600)}
+/* 12-15 晚 Claude：toast 排隊（原本後來的訊息會直接蓋掉前一則，傳送點「已記下」常被潮汐、戰鬥提示蓋掉）。
+   每則至少顯示 1.1 秒，期間新訊息排隊（最多 3 則、同字不重複），之後依序顯示。 */
+let toastT,toastN,toastQ=[],toastUntil=0,toastNow='';
+function toastShow(t){const e=document.getElementById('toast');e.textContent=t;toastNow=t;e.classList.add('show');toastUntil=performance.now()+1100;clearTimeout(toastT);clearTimeout(toastN);
+ toastT=setTimeout(()=>{e.classList.remove('show');toastNow=''},2600);toastN=setTimeout(()=>{if(toastQ.length)toastShow(toastQ.shift())},1100)}
+function toast(t){if(performance.now()<toastUntil){if(t!==toastNow&&!toastQ.includes(t)&&toastQ.length<3)toastQ.push(t);return}toastShow(t)}
 function toggleSw(){const b=document.getElementById('bSw');if(sw){sw=null;b.textContent='開始計時';b.classList.remove('on')}else{sw={t:0,d:0};b.textContent='停止';b.classList.add('on')}}
 let overSave=null;function toggleOver(){const b=document.getElementById('bOver');if(overSave){Object.assign(cam,overSave);overSave=null;b.classList.remove('on');if(document.getElementById('bFog').classList.contains('on'))scene.fog=FOG}else{overSave={dist:cam.dist,pitch:cam.pitch};cam.dist=420;cam.pitch=1.05;b.classList.add('on');scene.fog=null}}
 
