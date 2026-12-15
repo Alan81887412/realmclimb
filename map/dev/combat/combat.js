@@ -777,7 +777,7 @@ function refreshSkillKeys(){
   el.title=el.textContent
  }
 }
-function stepSkBar(){skBar.classList.toggle('on',inCombat());{const t=skBar.querySelector('.tier strong'),v=TIER_TX[tierOf('cleave')];if(t&&t.textContent!==v)t.textContent=v}for(const e of skEls){const u=e.querySelector('u'),v=tierOf(e.dataset.k)>1?TIER_TX[tierOf(e.dataset.k)]:'';if(u&&u.textContent!==v)u.textContent=v}for(const e of skEls){const k=e.dataset.k,S=SK[k],cd=CB.skCd[k]||0;e.querySelector('i').style.background=cd>0?`conic-gradient(rgba(0,0,0,.65) ${cd/S.cd*360}deg,transparent 0)`:'';e.classList.toggle('nomp',CB.mp<S.mp)}}
+function stepSkBar(){skBar.classList.toggle('on',!window.RC_DEV||inCombat());   /* 12-15 試玩版：血條與技能列常駐（MMORPG 慣例） */{const t=skBar.querySelector('.tier strong'),v=TIER_TX[tierOf('cleave')];if(t&&t.textContent!==v)t.textContent=v}for(const e of skEls){const u=e.querySelector('u'),v=tierOf(e.dataset.k)>1?TIER_TX[tierOf(e.dataset.k)]:'';if(u&&u.textContent!==v)u.textContent=v}for(const e of skEls){const k=e.dataset.k,S=SK[k],cd=CB.skCd[k]||0;e.querySelector('i').style.background=cd>0?`conic-gradient(rgba(0,0,0,.65) ${cd/S.cd*360}deg,transparent 0)`:'';e.classList.toggle('nomp',CB.mp<S.mp)}}
 // ---------- 其餘技能（照遊戲 SKILLS；主角拿單手劍能用的七招：鐵壁、飛刃、火球術、治癒之光、戰吼、影步、魔法飛彈） ----------
 Object.assign(SK,{
  wall:{name:'鐵壁',col:0xe8c25c,mp:18,cd:14,cast:.3,at:.1,dur:4,cut:.7,r:10,clip:'Sword_Block'},
@@ -860,5 +860,5 @@ const tgE=document.createElement('div');tgE.id='cbTgt';tgE.innerHTML='<span></sp
 const hpI=hud.querySelector('.hp i'),hpB=hud.querySelector('.hp b'),stI=hud.querySelector('.st i'),mpI=hud.querySelector('.mp i'),tgN=tgE.querySelector('span'),tgI=tgE.querySelector('.t i');
 function stepHud(){hpI.style.width=(100*CB.hp/D.maxHp)+'%';hpB.textContent=Math.ceil(CB.hp)+' / '+D.maxHp;stI.style.width=(100*Math.max(0,CB.st)/D.maxSt)+'%';mpI.style.width=(100*CB.mp/D.maxMp)+'%';
  const t=CB.target;if(t&&t.cb&&t.cb.st!=='dead'&&Math.hypot(t.X-P.X,t.Y-P.Y)<25){tgE.style.display='block';tgN.textContent=t.cb.name+' Lv.'+t.cb.lv;tgI.style.width=(100*Math.max(0,t.cb.hp)/t.cb.max)+'%'}else tgE.style.display='none';
- hud.classList.toggle('on',inCombat()||CB.hp<D.maxHp||CB.st<D.maxSt)}
+ hud.classList.toggle('on',!window.RC_DEV||inCombat()||CB.hp<D.maxHp||CB.st<D.maxSt)}
 // ===== COMBAT END =====
