@@ -19,8 +19,7 @@ const GAME = 'm1', SAVE_KEY = 'map1', T_KEY = 'mp_saveT', POS_KEY = 'mp_pos', GU
 const SEND_MS = 100;            /* 自己狀態最多每秒 10 次（只在有變化時送） */
 const INTERP_MS = 150;          /* 其他玩家：畫面落後 0.15 秒做內插，網路抖動也平順 */
 const SAVE_MS = 30000;          /* 雲端存檔：每 30 秒（有變化才寫）＋離開頁面 */
-const NEAR = 60, FAR = 150;     /* 60 m 內每格更新動作、手指、頭髮；60～150 m 每 3 格更新一次；150 m 外不畫 */
-const MAX_FULL = 4;             /* 同時最多幾個完整外觀（創角引擎實例，每個約多 150～200 MB 記憶體，筆電偏重：預設 4 人）；超過的人先用簡易身體，有人離開再補建 */
+const NEAR = 35, MID = 80, FAR = 150;
 const LOG = (...a) => { try { console.log('[mp]', ...a); } catch (e) {} };
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 const withTimeout = (p, ms, what) => new Promise((ok, no) => { const t = setTimeout(() => no(Object.assign(new Error((what || 'op') + ' timeout'), { code: 'timeout' })), ms); Promise.resolve(p).then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); no(e); }); });
@@ -219,20 +218,19 @@ function onPeers(list) {
     let r = remotes.get(p.peer); if (!r) { r = addRemote(p.peer); remotes.set(p.peer, r); RL.push(r); }
     r.seenAt = performance.now();
     if (pr.n !== r.name) { r.name = String(pr.n || '旅人').slice(0, 16); if (r.lab) r.lab.d.textContent = r.name; }
-    if ((pr.k || '') !== r.look) { r.look = pr.k || ''; r.err = ''; queueBuild(r); }
+    if ((pr.k || '') !== r.look) { r.look = pr.k || ''; r.err = ''; r.gen++; r.retry = 0; }
     if (pr.s !== r.lastS) { r.lastS = pr.s; ingest(r, pr.s); }
   }
-  let gone = false; for (const [id, r] of remotes) if (!seen.has(id)) { removeRemote(r); remotes.delete(id); const i = RL.indexOf(r); if (i >= 0) RL.splice(i, 1); gone = true; }
-  if (gone) for (const r of remotes.values()) if (!r.cc && !r.err) queueBuild(r);   /* 有人離開、完整外觀名額空出來：補建 */
+  for (const [id, r] of remotes) if (!seen.has(id)) { removeRemote(r); remotes.delete(id); const i = RL.indexOf(r); if (i >= 0) RL.splice(i, 1); }
   nOnline = n; hudUpd();
 }
 function addRemote(peer) {
   const THREE = H.THREE;
-  const r = { peer, name: '', look: null, lastS: null, seenAt: 0, g: new THREE.Group(), body: null, cc: null, root: null, mix: null, acts: null, cur: null, grip: null, sword: null, building: false, gen: 0,
+  const r = { peer, name: '', look: null, lastS: null, seenAt: 0, g: new THREE.Group(), cc: null, root: null, mix: null, acts: null, cur: null, grip: null, sword: null, building: false, gen: 0,
     tx: new Float64Array(NS), ty: new Float64Array(NS), th: new Float64Array(NS), tf: new Float64Array(NS), tt: new Float64Array(NS), ns: 0, hd: 0,
     x: 0, y: 0, h: 0, f: 0, anim: { n: 'Idle', t: 0, ts: 1, once: 0, rs: -1 },
-    aq: { n: new Array(AQ).fill(''), t: new Float64Array(AQ), ts: new Float64Array(AQ), once: new Uint8Array(AQ), rs: new Int32Array(AQ), at: new Float64Array(AQ), h: 0, cnt: 0, ln: '', lrs: -1, lts: 1, lt: 0 }, skip: 0, acc: 0, srgbT: 0, lab: null, vis: true };
-  r.body = simpleBody(); r.g.add(r.body); H.scene.add(r.g);
+    aq: { n: new Array(AQ).fill(''), t: new Float64Array(AQ), ts: new Float64Array(AQ), once: new Uint8Array(AQ), rs: new Int32Array(AQ), at: new Float64Array(AQ), h: 0, cnt: 0, ln: '', lrs: -1, lts: 1, lt: 0 }, skip: 0, acc: 0, size: 0, retry: 0, lab: null, vis: true };
+  H.scene.add(r.g);
   H.addLabel(0, 0, '旅人', 'pl', '#7fd4ff', 80, { abs: 0 }); r.lab = H.LB[H.LB.length - 1]; r.lab.d.classList.add('mpName');
   return r;
 }
@@ -240,14 +238,6 @@ function removeRemote(r) {
   r.gen++;
   if (r.lab) { const i = H.LB.indexOf(r.lab); if (i >= 0) H.LB.splice(i, 1); r.lab.d.remove(); r.lab = null; }
   H.scene.remove(r.g); disposeCC(r);
-}
-/* 簡易身體（外觀還在建、或同時人數超過上限時）：跟主角載不到模型時的測試身體一樣，所有人共用幾何與材質 */
-let SB_GEO = null;
-function simpleBody() {
-  const THREE = H.THREE;
-  if (!SB_GEO) SB_GEO = { b: new THREE.CylinderGeometry(.3, .34, 1.0, 12), h: new THREE.SphereGeometry(.3, 14, 10), mb: new THREE.MeshLambertMaterial({ color: 0x5f86b8 }), mh: new THREE.MeshLambertMaterial({ color: 0xf3d2b0 }) };
-  const g = new THREE.Group(); const b = new THREE.Mesh(SB_GEO.b, SB_GEO.mb); b.position.y = .75; b.castShadow = true; g.add(b); const hd = new THREE.Mesh(SB_GEO.h, SB_GEO.mh); hd.position.y = 1.45; hd.castShadow = true; g.add(hd);
-  return g;
 }
 function ingest(r, s) {
   const X = +s[0], Y = +s[1], h = +s[2], f = +s[3]; if (!Number.isFinite(X) || !Number.isFinite(Y) || !Number.isFinite(h) || !Number.isFinite(f)) return;
@@ -264,6 +254,7 @@ function ingest(r, s) {
   /* 動作也跟位置一樣延後 0.15 秒才換（放進小佇列，tick 到時間才套用），起手、落地才會跟位置對得上 */
   const q = r.aq, n = String(s[4] || 'Idle'), rs = s[8] | 0, ts0 = +s[6], t0 = +s[5], ts = Number.isFinite(ts0) ? ts0 : 1, t = Number.isFinite(t0) ? t0 : 0;
   if (!(n !== q.ln || rs !== q.lrs || ts !== q.lts || (ts === 0 && t !== q.lt))) return;
+  if (r.mix) prepareAction(r, n);
   q.ln = n; q.lrs = rs; q.lts = ts; q.lt = t;
   if (q.cnt === AQ) { q.h = (q.h + 1) % AQ; q.cnt--; }   /* 滿了丟最舊的 */
   const i = (q.h + q.cnt) % AQ; q.n[i] = n; q.t[i] = t; q.ts[i] = ts; q.once[i] = s[7] ? 1 : 0; q.rs[i] = rs; q.at[i] = now; q.cnt++;
@@ -310,65 +301,50 @@ function playAnim(r, restart) {
   if (A.ts === 0) act.time = Math.max(0, Math.min(A.t, dur - 1e-3));
 }
 
-/* ---------- 完整外觀：每人一個創角引擎實例（cc/cc.js 的 CCEMBED，跟主角 ccLoad 同做法） ---------- */
-let FACE = null; const JC = {}, DET = {};
-const queue = []; let building = false;
-function queueBuild(r) { if (!queue.includes(r)) queue.push(r); pump(); }
+/* ---------- 遠端外觀：單一烘焙工作區，逐人排程，切換時保留舊外觀 ---------- */
+const queue = [];
+let building = false, runtime = null;
+function queueBuild(r) {
+  if (r.building) return;
+  r.building = true;
+  queue.push(r);
+  if (!building) { building = true; setTimeout(pump, 0); }
+}
 async function pump() {
-  if (building || !queue.length || !H) return;
-  const r = queue.shift(); if (!remotes.has(r.peer) || (r.cc && r.ccLook === r.look)) { pump(); return; }   /* 已離開、或已經是這個外觀 */
-  let full = 0; for (const o of remotes.values()) if (o.cc) full++;
-  if (!r.cc && full >= MAX_FULL) { pump(); return; }   /* 超過上限：留簡易身體 */
-  building = true; const gen = ++r.gen, look = r.look;
-  try { await buildCC(r, look, gen); }
-  catch (e) { r.err = (e && e.message) || 'error'; LOG('其他玩家外觀建立失敗，用簡易身體', r.err); }
-  finally { building = false; setTimeout(pump, 50); }
-}
-function parseLook(code) { if (!code) return null; try { return JSON.parse(decodeURIComponent(escape(atob(String(code).trim())))); } catch (e) { return null; } }
-async function buildCC(r, code, gen) {
-  if (!window.CCEMBED) return;
-  const THREE = H.THREE;
-  if (!FACE) FACE = fetch('cc/face.json').then(x => { if (!x.ok) throw new Error('face'); return x.json(); });
-  let face; try { face = await withTimeout(FACE, 30000, 'face'); } catch (e) { FACE = null; throw e; }
-  const EL = {};
-  const X = { R3: H.renderer, face, det: DET, look: parseLook(code),
-    json(f) { return JC[f] || (JC[f] = withTimeout(fetch(f).then(x => { if (!x.ok) throw new Error(f); return x.json(); }), 30000, f).then(j => { const m = /h\/h(\d+)\.json$/.exec(f); if (m && j.extras && j.extras.det) DET[m[1]] = j.extras.det; return j; }, e => { delete JC[f]; throw e; })); },
-    el: id => EL[id] || (EL[id] = document.createElement(id === 'c' ? 'canvas' : 'div')) };
-  /* 創角程式開頭會讀 localStorage 的 rc_cc3（創角頁自己的暫存，那是「這台電腦的玩家」的外觀），會蓋掉別人的設定碼：建立的那一瞬間讓它讀不到 */
-  const SP = Storage.prototype, gi = SP.getItem;
-  SP.getItem = function (k) { return k === 'rc_cc3' ? null : gi.call(this, k); };
-  try { window.CCEMBED(X, { getElementById: X.el, createElement: t => document.createElement(t), querySelectorAll: () => [] }); }
-  finally { SP.getItem = gi; }
-  await withTimeout(X.boot, 60000, 'cc boot');
-  /* 等頭髮（最多 15 秒），不然會先看到光頭 */
-  const t0 = performance.now();
-  while (performance.now() - t0 < 15000) { const C = X.api && X.api.C, S = X.api && X.api.S; if (!C || C.hairObj || !S || (window.HAIRS && (window.HAIRS[S.sex][S.hair] || [1])[0] === 0)) break; await new Promise(ok => setTimeout(ok, 150)); }
-  /* 等主角動作資料載完（主角 heroSet 跑完＝片段、Meshy、女性轉接都已就緒），不然片段會是空的 */
-  const t1 = performance.now(); while (!(H.heroActs && H.heroActs.Idle) && performance.now() - t1 < 90000) await new Promise(ok => setTimeout(ok, 300));
-  if (gen !== r.gen || !remotes.has(r.peer)) { disposeRoot(X.root && X.root()); return; }
-  const root = X.root(); if (!root) return;
-  const sex = X.api && X.api.S && X.api.S.sex === 'f' ? 'f' : 'm';
-  disposeCC(r);
-  root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
-  if (root.parent) root.parent.remove(root);
-  r.cc = X; r.root = root; r.sex = sex; r.ccLook = code;
-  if (r.body) { r.g.remove(r.body); r.body = null; }
-  r.g.add(root);
-  buildActs(r);
-  setupGrip(r); attachSword(r);
-  try { H.ccSRGB(root); } catch (e) {}
-  r.cur = null; playAnim(r, true);
-}
-function disposeRoot(root) {
-  if (!root) return;
-  if (root.parent) root.parent.remove(root);
-  root.traverse(o => { if (o.geometry && o.geometry !== (SB_GEO && SB_GEO.b) && o.geometry !== (SB_GEO && SB_GEO.h)) o.geometry.dispose(); if (o.material && o.userData.mpShared !== 1) for (const m of [].concat(o.material)) { if (!m || m.userData.mpShared) continue; for (const k of ['map', 'normalMap', 'roughnessMap', 'alphaMap', 'emissiveMap']) if (m[k] && m[k].dispose) m[k].dispose(); m.dispose(); } });
+  if (!queue.length) { building = false; return; }
+  const r = queue.shift(), gen = r.gen, code = r.look;
+  try {
+    if (!r.vis || remotes.get(r.peer) !== r) return;
+    if (!runtime) {
+      const { createAvatarRuntime } = await import('./avatar_runtime.mjs');
+      runtime = await createAvatarRuntime(H);
+    }
+    if (gen !== r.gen) return;
+    if (r.cc && r.ccLook === code) {
+      if (r.cc.size !== r.size) runtime.resize(r.cc, r.size);
+    } else {
+      const cc = await runtime.build(code, r.size);
+      if (gen !== r.gen || !r.vis) { runtime.dispose(cc); return; }
+      disposeCC(r);
+      r.cc = cc; r.root = cc.root; r.sex = cc.look.sex; r.ccLook = code;
+      r.g.add(r.root);
+      buildActs(r); setupGrip(r); attachSword(r);
+      playAnim(r, true);
+      r.mix.update(0); gripTick(r);
+    }
+    r.err = '';
+  } catch (e) {
+    if (gen === r.gen) { r.err = e.message || 'error'; r.retry = performance.now() + 10000; LOG('其他玩家外觀重試', e.stack); }
+  } finally {
+    r.building = false;
+    setTimeout(pump, 0);
+  }
 }
 function disposeCC(r) {
-  if (r.sword && r.sword.parent) r.sword.parent.remove(r.sword); r.sword = null;
-  if (r.mix) { r.mix.stopAllAction(); r.mix = null; } r.acts = null; r.cur = null; r.grip = null;
-  if (r.root) { disposeRoot(r.root); r.root = null; } r.cc = null;
-  if (!r.body && r.g) { r.body = simpleBody(); r.g.add(r.body); }
+  if (r.sword && r.sword.parent) r.sword.parent.remove(r.sword);
+  if (r.mix) r.mix.stopAllAction();
+  if (r.cc) { r.g.remove(r.root); runtime.dispose(r.cc); }
+  r.root = r.cc = r.sword = r.hand = r.mix = r.clips = r.acts = r.cur = r.grip = null;
 }
 
 /* 動作：跟主角 heroSet 同一套片段與轉接（舊測試身體片段＋骨頭方向修正、Meshy 片段、女性轉接、髖高換算）。
@@ -394,14 +370,20 @@ function buildActs(r) {
   const THREE = H.THREE, root = r.root;
   if (root.userData.hipK == null) { let hb = null; root.traverse(o => { if (o.isBone && /Hips$/.test(o.name) && !hb) hb = o; }); root.userData.hipK = hb ? hb.position.y / .71327 : 1; }
   const NN = new Set(); root.traverse(o => NN.add(o.name));
-  const clips = clipSet(r.sex, Math.round(root.userData.hipK * 100) / 100, NN);
-  r.mix = new THREE.AnimationMixer(root); r.acts = {};
-  const byClip = new Map();
-  for (const n in clips) { const c = clips[n]; let a = byClip.get(c); if (!a) { a = r.mix.clipAction(c); byClip.set(c, a); } r.acts[n] = a; }
+  r.clips = clipSet(r.sex, Math.round(root.userData.hipK * 100) / 100, NN);
+  r.mix = new THREE.AnimationMixer(root); r.acts = Object.create(null);
+  prepareAction(r, 'Idle'); prepareAction(r, r.anim.n);
+  const q = r.aq;
+  for (let i = 0; i < q.cnt; i++) prepareAction(r, q.n[(q.h + i) % AQ]);
+}
+/* 只為播過的片段建綁定，在收訊或外觀完成時處理，避開每格更新。 */
+function prepareAction(r, n) {
+  if (!r.acts[n] && Object.hasOwn(r.clips, n)) r.acts[n] = r.mix.clipAction(r.clips[n]);
 }
 /* 右手握劍（同主角 gripSetup：四指繞劍柄方向彎、拇指扣過來） */
 const GRIPA = [1.25, 1.45, .95], GRIPT = [.35, .45, .35];
 function setupGrip(r) {
+  if (!GQ) GQ = new H.THREE.Quaternion();
   const THREE = H.THREE, root = r.root; r.grip = null;
   const RT = H.RTC[r.sex]; r.handc = RT && RT.mixamorigRightHand ? new THREE.Quaternion().fromArray(RT.mixamorigRightHand) : new THREE.Quaternion();
   let h = null; const by = {}; root.traverse(o => { if (o.isBone) { by[o.name] = o; if (/RightHand$/.test(o.name) && !h) h = o; } }); if (!h) return; r.hand = h;
@@ -418,7 +400,7 @@ function gripTick(r) { if (!r.grip) return; for (let i = 0; i < r.grip.length; i
 /* 劍：複製主角手上那把（同模型、共用材質），照 cbHeroReady 的方法掛到右手 */
 function attachSword(r) {
   const THREE = H.THREE, src = H.CB && H.CB.sword, h = r.hand; if (!src || !h) return;
-  const sw = src.clone(true); sw.traverse(o => { o.userData.mpShared = 1; if (o.material) for (const m of [].concat(o.material)) if (m) m.userData.mpShared = 1; });
+  const sw = src.clone(true);
   sw.position.set(0, 0, 0); sw.quaternion.identity(); sw.rotation.set(Math.PI / 2, 0, 0);
   r.g.updateMatrixWorld(true); const ws = h.getWorldScale(new THREE.Vector3()), hs = r.g.getWorldScale(new THREE.Vector3());
   sw.scale.set(hs.x / ws.x, hs.y / ws.y, hs.z / ws.z); sw.position.set(0, .08 * hs.y / ws.y, .02 * hs.z / ws.z);
@@ -430,10 +412,9 @@ function attachSword(r) {
 let tAcc = 0;
 function tick(dt) {
   if (!H) return;
-  if (!GQ) GQ = new H.THREE.Quaternion();
   sendTick(dt);
   if (!RL.length) return;
-  const now = performance.now(), P = H.P, sun = H.sun;
+  const now = performance.now(), P = H.P;
   for (let ri = 0; ri < RL.length; ri++) {
     const r = RL[ri];
     interp(r, now); animTick(r, now);
@@ -441,11 +422,14 @@ function tick(dt) {
     if (vis !== r.vis) { r.vis = vis; r.g.visible = vis; }
     if (r.lab) { r.lab.X = r.x; r.lab.Y = r.y; r.lab.y = r.h + (r.root ? 2.15 : 2.0); }
     if (!vis) continue;
+    r.size = d < NEAR ? 512 : d < MID ? 256 : 64;
+    if ((!r.cc || r.ccLook !== r.look || r.cc.size !== r.size) && now >= r.retry && H.heroActs && H.heroActs.Idle) queueBuild(r);
     r.g.position.set(r.x - 600, r.h, 550 - r.y); r.g.rotation.y = r.f;
     if (r.mix) {
       r.acc += dt;
-      if (d < NEAR || ++r.skip >= 3) { r.skip = 0; r.mix.update(r.acc); r.acc = 0; if (d < NEAR) { gripTick(r); if (r.cc) { if (r.cc.key && sun) r.cc.key.position.copy(sun.position).sub(sun.target.position); try { r.cc.tick(dt); } catch (e) {} } } }
-      if ((r.srgbT -= dt) <= 0) { r.srgbT = .5; if (r.root && !r.srgbDone) { try { H.ccSRGB(r.root); } catch (e) {} const C = r.cc && r.cc.api && r.cc.api.C; if (C && C.hairObj) r.srgbN = (r.srgbN || 0) + 1; if (r.srgbN > 2) r.srgbDone = true; } }
+      if (d < NEAR || ++r.skip >= (d < MID ? 3 : 6)) {
+        r.skip = 0; r.mix.update(r.acc); r.acc = 0; gripTick(r);
+      }
     }
   }
 }
