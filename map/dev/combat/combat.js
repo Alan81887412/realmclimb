@@ -269,7 +269,7 @@ function cbPress(k){if(CB.dead)return;acx();
 const inCombat=()=>CB.mode||CB.engagedT>0||!!nearest(8);
 function cbKey(e,down){if(e.code==='Tab'&&inCombat()){e.preventDefault();if(down&&!e.repeat)lockToggle();return true}
  if(e.code==='KeyR'&&inCombat()&&CB.lock){if(down&&!e.repeat)lockNext();return true}
- if(/^Digit[1-7]$/.test(e.code)&&inCombat()){const L=CB.skPage?SK_B:SK_KEYS,k=L[+e.code.slice(5)-1];if(down&&!e.repeat&&k)trySkill(k);return true}
+ if(/^Digit[1-8]$/.test(e.code)&&inCombat()){const L=CB.skPage?SK_B:SK_KEYS,k=L[+e.code.slice(5)-1];if(down&&!e.repeat&&k)trySkill(k);return true}
  if(e.code==='Backquote'&&inCombat()){if(down&&!e.repeat)skPageSet(1-CB.skPage);return true}
  if(e.code==='KeyF'){if(down&&!e.repeat)cbPress('heavy');else if(!down)cbPress('heavyUp');return true}
  if(e.code==='Space'&&inCombat()){if(down&&!e.repeat){e.preventDefault();cbPress('dodge')}return true}
@@ -550,9 +550,17 @@ const SK={
  flurry:{name:'連斬',col:0xe88a6a,mp:12,cd:6,cast:.68,at:.1,dmg:12,n:4,gap:.14,range:3.6,arc:1.15},
  pierce:{name:'穿刺',col:0xd9a45f,mp:8,cd:4,cast:.46,at:.22,dmg:32,len:6.2,w:1.9,lunge:2.6,clip:'1H_Melee_Attack_Stab'},
  kick:{name:'破勢踢',col:0xc9b072,mp:6,cd:6,cast:.46,at:.2,dmg:8,range:2.9,arc:1.0,clip:'Unarmed_Melee_Attack_Kick'}};
-const SK_KEYS=['cleave','dash','quake','flurry','pierce','kick'];
-// 技能圖示合成一張（ui/skills.png，13 格；網頁成品檔案數有上限）
-const SK_ICONS=['cleave','dash','quake','flurry','pierce','kick','wall','blade','fire','heal','warcry','blink','missile'],SKICON=k=>(SK_ICONS.indexOf(k)/(SK_ICONS.length-1)*100).toFixed(3);const GCD=1;
+const SK_KEYS=['cleave','dash','quake','flurry','pierce','kick','judge','reap'];
+// 12-15 製作人新增兩招（數值照 Claude 12-15 提案表，製作人核可）：動作暫用現有段落（審判之劍＝躍斬 MH_JUMP、收割揮擊＝迴旋斬 MH_SPIN），Astra T31 切完整原片後換；
+//   特效先用現有零件拼（光柱、金環、裂地、新月刃光），T29 特效工作台第二階段做正式版（天上落下的金色光劍＋落地光柱、大範圍新月刃光）
+//   遊戲本體 js/core.js 的 SKILLS 還沒加（不在 map/ 推送範圍），地圖接回本體時照這裡的數值補：judge 稀有天賦球（菁英掉落）、reap 一般天賦球
+Object.assign(SK,{
+ judge:{name:'審判之劍',glyph:'審',col:0xf2d36b,mp:18,cd:10,cast:1.0,at:.45,dmg:60,leap:6,r:3.5,clip:'MH_JUMP',fb:'Jump_Full_Short',req:{str:22,end:14},rare:1},
+ reap:{name:'收割揮擊',glyph:'割',col:0xbfe0ea,mp:14,cd:7,cast:.9,at:.35,dmg:38,range:4,arc:2.356,clip:'MH_SPIN',fb:'1H_Melee_Attack_Slice_Horizontal',req:{str:16,agi:10}}});
+// 技能圖示合成一張（ui/skills.png，15 格；網頁成品檔案數有上限）
+const SK_ICONS=['cleave','dash','quake','flurry','pierce','kick','wall','blade','fire','heal','warcry','blink','missile','judge','reap'],SKICON=k=>(SK_ICONS.indexOf(k)/(SK_ICONS.length-1)*100).toFixed(3);
+// 沒有圖示的技能先用「字＋技能顏色」頂著；圖示進 ui/skills.png 後加進 SK_ICONS 就自動換（審判之劍、收割揮擊已於 12-15 補上）
+const skIc=k=>SK_ICONS.indexOf(k)>=0?`<s class="ic" style="background-position:${SKICON(k)}% 0"></s>`:`<s class="ic" style="background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.55),transparent 55%),#${SK[k].col.toString(16).padStart(6,'0')};display:flex;align-items:center;justify-content:center;font:900 22px serif;color:#3a2a10;text-decoration:none;text-shadow:0 1px 0 rgba(255,255,255,.5)">${SK[k].glyph||''}</s>`;const GCD=1;
 CB.skCd={};CB.gcd=0;CB.cast=null;
 // 12-13 製作人決定：學會後再用「相同的天賦球」升段（第 2、3 段），畫面和數值一起升（基礎技能等級到就會，第 1 顆同名球升到第 2 段）
 //   數值提案（可再調）：傷害／治療 ×1.15、×1.30；鐵壁減傷 70→75→80%、時間 4→4.5→5 秒；戰吼 ×1.25→1.30→1.35、8→9→10 秒；影步必暴擊 3→3.5→4 秒；第 3 段冷卻 ×0.9。範圍、時間點不變
@@ -607,8 +615,10 @@ function trySkill(id){const S=SK[id];if(!S||!canAct()||CB.cast)return false;
  CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;CB.queued=null;CB.visYaw=0;CB.hop=0;const TT=tierOf(id),S2=tiered(S,TT);
  P.head=aimAt(S.len||S.range||5.5);CB.mp-=S.mp;CB.skCd[id]=S2.cd;CB.gcd=GCD;CB.engagedT=6;
  CB.cast={id,S:S2,T:TT,t:0,x0:P.X,y0:P.Y,dir:P.head,hitN:0,done:false};showMove(S.name);
- if(S.clip)hHold(S.clip,0,.06);if(id==='dash'){CB.dodgeI=Math.max(CB.dodgeI,S.at+.05)}
- if(id==='quake')sfx('swingH',.6);return true}
+ {const ck=heroActs[S.clip]?S.clip:S.fb;if(ck)hHold(ck,0,.06)}   /* Codex：沒有 Meshy 片段的身體（?oldmh、舊測試身體、載入失敗）改用備援動作 */if(id==='dash'){CB.dodgeI=Math.max(CB.dodgeI,S.at+.05)}
+ if(id==='quake')sfx('swingH',.6);
+ if(id==='judge'){const ct=CB.target,ok=ct&&ct.cb&&ct.cb.st!=='dead'&&(lockOk(CB.lock)&&ct===CB.lock||Math.hypot(ct.X-P.X,ct.Y-P.Y)<=S.leap+4),tg=ok?ct:nearest(S.leap+4);   /* Codex：舊目標走遠了就不用，重新找 10 m 內最近的 */let L=S.leap;if(tg){const d=tgSurf(tg,Math.hypot(tg.X-P.X,tg.Y-P.Y));L=CL(d-.3,1.2,S.leap);P.head=CB.cast.dir=Math.atan2(tg.X-P.X,tg.Y-P.Y);CB.target=tg}CB.cast.L=L;CB.cast.mv=0;sfx('swingH',.7)}
+ if(id==='reap')sfx('swingH',.8);return true}
 function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;const col=S.col;
  if(SK_B.indexOf(id)>=0){castB(c,dt);if(t>=S.cast){CB.cast=null;CB.trailOn=false;CB.hop=0;afterAction()}return{lock:id!=='wall'&&id!=='warcry',anim:true}}
  const pose=(clip,hit)=>{const imp=HCLIP[clip]||hit;const cd=heroActs[clip]?heroActs[clip].getClip().duration:S.cast;hHold(clip,t<=hit?t/hit*imp:imp+Math.min(1,(t-hit)/(S.cast-hit))*(cd-imp)*.8)};
@@ -645,13 +655,32 @@ function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;co
    spear(x,y,P.y+1.0,c.dir,S.len,T>=2?col:0xf4f0e8,T);if(any)CB.hs=Math.max(CB.hs,.06);CB.shake=Math.max(CB.shake,.3*.12);sfx('swingH',1)}}
  else if(id==='kick'){pose(S.clip,S.at);if(!c.done&&t>=S.at){c.done=true;let any=0;for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy),b=bodyR(m);if(d<=S.range+b&&(d<=1+b||Math.abs(ang(P.head-Math.atan2(dx,dy)))<=S.arc)){skillHit(m,S.dmg,{kick:1,G:FEEL.brk});any=1}}
    const fx=Math.sin(P.head),fy=Math.cos(P.head);dust(E(P.X+fx*1.2,P.Y+fy*1.2,P.y+.6),T>=2?4:2,.3,1.3,.5,0xe8e0d0,2,.5);if(any)CB.hs=Math.max(CB.hs,.07);sfx(any?'hitH':'dodge',1)}}
+ else if(id==='judge'){pose(heroActs[S.clip]?S.clip:S.fb,S.at);
+  if(t<S.at){const e=u=>u*u*(3-2*u),u0=Math.max(0,(t-dt)/S.at),u1=Math.min(1,t/S.at),st=(e(u1)-e(u0))*c.L;if(st>0)tryMoveSwept(P.X+Math.sin(c.dir)*st,P.Y+Math.cos(c.dir)*st);CB.trailOn=t>S.at*.55}
+  else CB.trailOn=t<S.at+.08;
+  if(!c.done&&t>=S.at){c.done=true;const g=gridH(P.X,P.Y),gc=T>=2?col:0xffe6a0;pillar(P.X,P.Y,g,gc,T);ringFx(E(P.X,P.Y,g+.08),3,gc,true);if(T>=2)setTimeout(()=>ringFx(E(P.X,P.Y,g+.1),3,0xfff4d0,true),70);
+   for(let k=0;k<6;k++){const a=k/6*6.283+Math.random()*.5;crack(P.X+Math.sin(a)*.3,P.Y+Math.cos(a)*.3,a,S.r*(.6+Math.random()*.4),.5,gc,1)}
+   rocks(P.X,P.Y,T>=3?30:20,4.5,4,1);burst(E(P.X,P.Y,g+.6),T>=2?26:16,gc,7,.4,1.5);flash(E(P.X,P.Y,g+1.2),2.2,0xfff0c0,.22);if(T>=3)screenFlash(.55);
+   let any=0;for(const m of cbEnemies())if(Math.hypot(m.X-P.X,m.Y-P.Y)<S.r+bodyR(m)){skillHit(m,S.dmg,{strong:1,G:FEEL.brk,up:1});any=1}
+   CB.shake=Math.max(CB.shake,.7*.12);CB.hs=Math.max(CB.hs,any?.12:.06);sfx('down',1.3);sfx('hitH',1.1)}}
+ else if(id==='reap'){pose(heroActs[S.clip]?S.clip:S.fb,S.at);CB.trailOn=t>S.at*.5&&t<S.at+.12;
+  if(!c.done&&t>=S.at){c.done=true;let any=0;for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy),b=bodyR(m);if(d<=S.range+b&&(d<=1+b||Math.abs(ang(P.head-Math.atan2(dx,dy)))<=S.arc)){skillHit(m,S.dmg,{strong:1,kick:1,G:FEEL.heavy});any=1}}
+   const rc=T>=2?col:0xf2f8ff;for(let k=0;k<3;k++)later(k*.035,()=>cresc(P.X,P.Y,P.y+.95-k*.12,P.head+(k-1)*.9,.15,4.2-k*.4,rc,.26));
+   if(T>=3)ringFx(E(P.X,P.Y,P.y+.95),3,col);for(let k=0;k<8;k++){const a=P.head+(k/7-.5)*S.arc*2,X=P.X+Math.sin(a)*2.6,Y=P.Y+Math.cos(a)*2.6;dust(E(X,Y,gridH(X,Y)+.15),1,.35,1.4,.6,0xd8d0c0,1)}
+   if(any)CB.hs=Math.max(CB.hs,.08);CB.shake=Math.max(CB.shake,.35*.12);sfx('swingH',1.1)}}
  if(t>=S.cast){CB.cast=null;CB.trailOn=false;CB.hop=0;afterAction()}
  return{lock:true,anim:true}}
+// 12-15 審判之劍落地光柱（暫用；正式版由 T29 特效工作台做）：開口圓柱、加法混合，0.45 秒內往上拉長後淡出
+const PILLARS=[];const pillarG=(()=>{const g=new THREE.CylinderGeometry(.55,.85,1,20,1,true);g.translate(0,.5,0);return g})();
+function pillar(x,y,g,col,T){const m=new THREE.Mesh(pillarG,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+ m.position.copy(E(x,y,g));m.renderOrder=6;scene.add(m);PILLARS.push({m,t:0,L:T>=2?.55:.45,H:T>=2?9:7})}
 // 穿刺的氣流：一條往前衝出去的錐形光，第二段加螺旋
 const SPEARS=[];const spearG=(()=>{const g=new THREE.CylinderGeometry(.02,.32,1,14,1,true);g.rotateX(Math.PI/2);g.translate(0,0,.5);return g})();
 function spear(x,y,h,dir,len,col,T){const m=new THREE.Mesh(spearG,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
  m.position.copy(E(x,y,h));m.rotation.y=Math.PI-dir;m.scale.set(1,1,.1);m.renderOrder=6;scene.add(m);SPEARS.push({m,t:0,L:.28,len,T})}
-function stepSpears(dt){for(let i=SPEARS.length-1;i>=0;i--){const s=SPEARS[i];s.t+=dt;const u=s.t/s.L;if(u>=1){scene.remove(s.m);s.m.material.dispose();SPEARS.splice(i,1);continue}
+function stepPillars(dt){for(let i=PILLARS.length-1;i>=0;i--){const q=PILLARS[i];q.t+=dt;const u=q.t/q.L;if(u>=1){scene.remove(q.m);q.m.material.dispose();PILLARS.splice(i,1);continue}
+ const w=1-u*.5;q.m.scale.set(w,q.H*Math.min(1,u*5),w);q.m.material.opacity=(u<.15?u/.15:1-(u-.15)/.85)*.8}}
+function stepSpears(dt){stepPillars(dt);for(let i=SPEARS.length-1;i>=0;i--){const s=SPEARS[i];s.t+=dt;const u=s.t/s.L;if(u>=1){scene.remove(s.m);s.m.material.dispose();SPEARS.splice(i,1);continue}
  s.m.scale.set(1+u*.6,1+u*.6,s.len*Math.min(1,u*4));s.m.material.opacity=(1-u)*.75;s.m.rotation.z+=dt*(s.T>=2?18:0)}}
 // 技能命中（遊戲 hitMon 的 skill 版：strong＝能打斷預備）
 function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter||Math.random()<D.crit*(o.crit2?2:1);const d=Math.max(1,Math.round(dmg*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));
@@ -665,9 +694,9 @@ function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter|
  if(res==='kill'){mobDie(m,Math.atan2(dx,dy));return}if(res==='brk'){mobStagger(m,o.kick?.5:.6);dmgNum(hp.clone().add(new THREE.Vector3(0,1,0)),'打斷','stag');return}if(res==='armor')return;
  if(c.immune<=0)mobStagger(m,o.strong||o.kick?.4:.18)}
 // 技能列（畫面下方）
-const skBar=document.createElement('div');skBar.id='skBar';skBar.innerHTML=SK_KEYS.map((k,i)=>`<div class="sk" data-k="${k}"><s class="ic" style="background-position:${SKICON(k)}% 0"></s><i></i><b>${i+1}</b><u></u><span>${SK[k].name}</span></div>`).join('')+'<div class="sk tier"><em>段數</em><strong>Ⅰ</strong></div>';document.body.appendChild(skBar);
+const skBar=document.createElement('div');skBar.id='skBar';skBar.innerHTML=SK_KEYS.map((k,i)=>`<div class="sk" data-k="${k}">${skIc(k)}<i></i><b>${i+1}</b><u></u><span>${SK[k].name}</span></div>`).join('')+'<div class="sk tier"><em>段數</em><strong>Ⅰ</strong></div>';document.body.appendChild(skBar);
 const skEls=[...skBar.querySelectorAll('.sk[data-k]')];skEls.forEach(e=>e.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();trySkill(e.dataset.k)}));
-skBar.querySelector('.tier').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();const n=tierOf('cleave')%3+1;for(const k of SK_ICONS)CB.skTier[k]=n});
+skBar.querySelector('.tier').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();const n=tierOf('cleave')%3+1;for(const k in SK)CB.skTier[k]=n});
 function stepSkBar(){skBar.classList.toggle('on',inCombat());{const t=skBar.querySelector('.tier strong'),v=TIER_TX[tierOf('cleave')];if(t&&t.textContent!==v)t.textContent=v}for(const e of skEls){const u=e.querySelector('u'),v=tierOf(e.dataset.k)>1?TIER_TX[tierOf(e.dataset.k)]:'';if(u&&u.textContent!==v)u.textContent=v}for(const e of skEls){const k=e.dataset.k,S=SK[k],cd=CB.skCd[k]||0;e.querySelector('i').style.background=cd>0?`conic-gradient(rgba(0,0,0,.65) ${cd/S.cd*360}deg,transparent 0)`:'';e.classList.toggle('nomp',CB.mp<S.mp)}}
 // ---------- 其餘技能（照遊戲 SKILLS；主角拿單手劍能用的七招：鐵壁、飛刃、火球術、治癒之光、戰吼、影步、魔法飛彈） ----------
 Object.assign(SK,{
@@ -727,9 +756,9 @@ function castB(c,dt){const S=c.S,id=c.id,t=c.t,T=c.T;const imp=HCLIP[S.clip]||S.
   else{teleport(P.X+fx*6,P.Y+fy*6)}CB.counter=Math.max(CB.counter,S.dur);CB.kx=CB.ky=0;crack(ox,oy,Math.atan2(P.X-ox,P.Y-oy),Math.hypot(P.X-ox,P.Y-oy),.3,S.col,.35);
   dust(E(P.X,P.Y,gridH(P.X,P.Y)+.6),T>=2?6:3,.4,1.6,.6,0x4a3a6a,1.5,.7);burst(headPos(1),16,S.col,3,.35);sfx('perfect',.6)}}
 // 技能列換頁（A 近戰六招／B 其他七招）
-function skPageSet(p){CB.skPage=p;const list=p?SK_B:SK_KEYS;skBar.innerHTML=list.map((k,i)=>`<div class="sk" data-k="${k}"><s class="ic" style="background-position:${SKICON(k)}% 0"></s><i></i><b>${i+1}</b><u></u><span>${SK[k].name}</span></div>`).join('')+`<div class="sk tier"><em>段數</em><strong>${TIER_TX[tierOf('cleave')]}</strong></div><div class="sk pg"><em>技能組</em><strong>${p?'B':'A'}</strong></div>`;
+function skPageSet(p){CB.skPage=p;const list=p?SK_B:SK_KEYS;skBar.innerHTML=list.map((k,i)=>`<div class="sk" data-k="${k}">${skIc(k)}<i></i><b>${i+1}</b><u></u><span>${SK[k].name}</span></div>`).join('')+`<div class="sk tier"><em>段數</em><strong>${TIER_TX[tierOf('cleave')]}</strong></div><div class="sk pg"><em>技能組</em><strong>${p?'B':'A'}</strong></div>`;
  skEls.length=0;skBar.querySelectorAll('.sk[data-k]').forEach(e=>{skEls.push(e);e.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();trySkill(e.dataset.k)})});
- skBar.querySelector('.tier').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();const n=tierOf('cleave')%3+1;for(const k of SK_ICONS)CB.skTier[k]=n});
+ skBar.querySelector('.tier').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();const n=tierOf('cleave')%3+1;for(const k in SK)CB.skTier[k]=n});
  skBar.querySelector('.pg').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();skPageSet(1-CB.skPage)})}
 skPageSet(0);
 // ---------- 畫面上的條：生命／體力／魔力、目標生命 ----------
