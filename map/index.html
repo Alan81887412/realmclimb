@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=a8cf0b9aa3","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=fa9b9022a3","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=6bbf28dab0","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=5ed649cc7e","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=06d67843be","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=45b2e472de","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=38e82e258b","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=91c9fe35f3","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/input.mjs":"./dev/game/input.mjs?v=91270ffee7","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=c16a27db38","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=a17cd65604","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=72912b9f1b","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=4141114021","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=f921ef27c1","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=97d6528a9c","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=a5e5f649a6","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=c7503d4951","./mp/mp.js":"./mp/mp.js?v=93131afffb","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=40cdfdbea2","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=96241671f7","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=bf2282fdb9","./dev/render/look.mjs":"./dev/render/look.mjs?v=6bb9bdde9e"}}</script>
+<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=a8cf0b9aa3","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=fa9b9022a3","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=6bbf28dab0","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=5ed649cc7e","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=06d67843be","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=45b2e472de","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=38e82e258b","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=91c9fe35f3","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/input.mjs":"./dev/game/input.mjs?v=91270ffee7","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=c16a27db38","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=a17cd65604","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=72912b9f1b","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=4141114021","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=434b15ba45","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=3ee1f61d05","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=a5e5f649a6","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=c7503d4951","./mp/mp.js":"./mp/mp.js?v=c64508f471","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=40cdfdbea2","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=96241671f7","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=bf2282fdb9","./dev/render/look.mjs":"./dev/render/look.mjs?v=6bb9bdde9e"}}</script>
 
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>登界 地圖試走版 v6</title>
+<title>登界 REALMCLIMB　第一幕試玩版</title>
 <meta name="claude:search" content="網頁版 3D MMORPG 試玩地圖，第三人稱操控 Q 版角色在艾柏原野與艾柏城走動。城裡是手繪風格的 3D 建築、民居、營火廣場、碼頭吊貨臂與 14 位原地待機的 NPC，可以跑跳、爬樓梯、攀繩、傳送、看小地圖與標記。畫面明亮卡通，類似日式奇幻 RPG 的城鎮。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
@@ -134,6 +134,18 @@ body:not(.dev) #cbHud .cbtip{display:none}#cbHud .cbtip{margin-top:6px;text-alig
 #accountChoice button:first-of-type{background:#44394b;color:white}
 body.ccm #info,body.ccm #tools,body.ccm #mm,body.ccm #help,body.ccm #labels,body.ccm #cbHud,body.ccm #skBar,body.ccm #cbTgt,body.ccm #prompt,body.ccm #joy,body.ccm #tbtn,body.ccm #dmgL,body.ccm #rcLauncher,body.ccm #tideNow,body.ccm #chPanel,body.ccm .rcq-track,body.ccm .rcq-toast,body.ccm .rc-tut{opacity:0!important;visibility:hidden;pointer-events:none!important}
 #info,#tools,#mm,#help,#labels{transition:opacity .8s}
+/* 12-15 QA：960 寬時新手引導框（420 px 置中）和右上任務欄重疊 5 px：中等寬度把引導框縮窄 */
+@media(min-width:700px) and (max-width:1300px){body .rc-tut{width:min(420px,calc(100vw - 600px))}}
+/* 12-15 QA：右下角「選單」「音樂」兩顆圓鈕原本壓在小地圖右下角（蓋住河口一帶）：桌面版小地圖整組往上讓 50 px；放大的小地圖不超出畫面高 */
+@media(min-width:701px){#mm{bottom:60px}body #tideNow{bottom:312px}#mm.big canvas{width:min(560px,90vw,calc((100vh - 120px)*1.09));height:min(513px,82vw,calc(100vh - 120px))}}
+@media(min-width:701px) and (max-height:639px){#mm canvas{width:200px;height:183px}body #tideNow{bottom:275px}}   /* 矮螢幕：小地圖縮小，上移後才不會頂到任務欄（任務欄有潮汐提示時約 135 px 高） */
+/* 12-15 QA：矮螢幕（540～720 高）新手引導框蓋住頂端的目標血條（#cbTgt 58～88 px）和任務完成通知（9vh 起約 40 px）：引導框至少從兩者下緣開始；
+   任務完成通知也讓開最上面的區域提示（#toast 14～52 px） */
+@media(min-width:951px){body .rcq-toast{top:max(9vh,58px)}body .rc-tut{top:max(var(--tutorial-top,clamp(82px,15vh,155px)),calc(max(9vh,58px) + 46px),96px)}}
+/* 12-15 QA：創角畫面頂端會跳出潮汐通知（中潮：踏石要跳…），和捏臉無關：創角時不顯示 */
+body.ccm #toast{opacity:0!important;visibility:hidden}
+/* 12-15 QA：寬 1040 以下技能列（462 px）右端壓到小地圖：縮成和血條同寬 */
+@media(min-width:701px) and (max-width:1040px){#skBar{transform:translateX(-50%) scale(.88);transform-origin:50% 100%}}
 #heroTag{position:absolute;left:0;top:0;font:700 14px/1.2 "Noto Sans TC",system-ui,sans-serif;color:#fff;white-space:nowrap;text-shadow:0 0 3px #000,0 1px 3px #000;display:none;will-change:transform}
 #ccUI{position:fixed;inset:0;z-index:8;pointer-events:none;font-size:14px;line-height:1.5}
 #ccUI[hidden]{display:none}
@@ -192,7 +204,7 @@ body.dev #tideNow{display:none}.lb.qmk{border-left-color:#ffd24a!important;color
  <img class="bg on" id="lbgT" src="ui/title.jpg" alt="">
  <img class="bg" id="lbgL" alt="">
  <div class="shade"></div>
- <div id="ttl"><div class="en">REALMCLIMB</div><h2>登界</h2><div class="sub">第一層　艾柏原野　試走版</div>
+ <div id="ttl"><div class="en">REALMCLIMB</div><h2>登界</h2><div class="sub">第一層　艾柏原野</div>
   <div class="actions"><button id="bStart" type="button" disabled>開始試玩（訪客）</button><button id="googleLogin" type="button" hidden>用 Google 登入</button><button id="bNew" class="alt" type="button" hidden disabled>重新創角</button><button id="accountRetry" type="button" hidden>重試讀取</button></div><small id="accountStatus" role="status"></small><small id="ttlS">第一幕〈信落艾柏〉試玩版</small></div>
  <div id="credit">音樂：0 A.D.〈The Road Ahead〉© Wildfire Games，CC BY-SA 3.0（截取片段）</div>
  <div id="lbar"><div class="nm">艾柏原野</div><div class="tr"><i id="lprog"></i></div>
@@ -261,7 +273,7 @@ body.dev #tideNow{display:none}.lb.qmk{border-left-color:#ffd24a!important;color
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script src="cc/meshopt_decoder.js"></script><!-- 12-13 模型無損壓縮的解碼器（meshoptimizer，MIT） -->
 <script src="cc/f1/f1sway.js?v=a53fcc8744"></script><!-- 12-15 高級髮型冠編長髮（h201）的骨頭擺動、碰撞、臉型跟隨；要在 cc.js 之前載入 -->
-<script src="cc/cc.js?v=d7844ddf9a"></script><!-- 12-15 cc.js 改過就換版本（md5 前 10 碼），避免瀏覽器快取舊檔配新頁面 -->
+<script src="cc/cc.js?v=fad134004e"></script><!-- 12-15 cc.js 改過就換版本（md5 前 10 碼），避免瀏覽器快取舊檔配新頁面 -->
 <script>
 {
 // ===================== 工具 =====================
@@ -284,7 +296,8 @@ function bgm(on){const a=document.getElementById('bgmA'),b=document.getElementBy
  b.classList.toggle('off',off);if(off){a.pause();return}a.volume=.45;a.play().catch(()=>{})}
 document.getElementById('bMus').onclick=()=>bgm('toggle');
 // 標題畫面：主視覺；按「進入」後換成隨機一張載入圖再開始建地圖（網址加 ?go 直接開始）
-const TIPS='ontouchstart' in window?['左下搖桿移動，拖曳畫面轉鏡頭','右上「傳送」可以直接跳到任務地點','右上「低潮／中潮／高潮」看水位變化','點小地圖可以傳送到那個位置']:['選單可以調整按鍵與滑鼠配置','按住攻擊蓄力，放開劈斬','拖曳畫面轉鏡頭，滾輪拉近拉遠','陡坡和崖壁要找坡道或攀繩點'];
+/* 12-15 QA：觸控提示原本叫玩家用 ?dev 才有的傳送、潮汐按鈕 */
+const TIPS='ontouchstart' in window?['左下搖桿移動，拖曳畫面轉鏡頭','靠近人物或發光的地方，按「互動」對話、調查','右上任務欄寫著下一步要去哪裡','潮水每幾分鐘漲退一次，有些路只在低潮露出來']:['選單可以調整按鍵與滑鼠配置','按住攻擊蓄力，放開劈斬','拖曳畫面轉鏡頭，滾輪拉近拉遠','陡坡和崖壁要找坡道或攀繩點'];
 // 12-15 開場：沒存過角色 → 「開始冒險」進創角；存過（外觀 rc_look＋名字 rc_name 都有）→ 「繼續冒險」直接進遊戲、「重新創角」進創角
 //   ?go 照舊直接進遊戲（用存的外觀，不進創角）；?cc 跳過標題直接進創角（測試用）
 let CCMODE=false;
@@ -966,13 +979,15 @@ mvPosition=viewMatrix*wq;gl_Position=projectionMatrix*mvPosition;`);
    sh.vertexShader=sh.vertexShader.replace('varying vec3 vCw;','varying vec3 vCw;varying float vHy;').replace('vec4 wq=modelMatrix*mvPosition;','vHy=transformed.y;vec4 wq=modelMatrix*mvPosition;');
    sh.fragmentShader=sh.fragmentShader.replace('varying vec3 vCw;','varying vec3 vCw;varying float vHy;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=mix('+ol+',diffuseColor.rgb,smoothstep(.03,.24,vHy));')}};
  if(base)m.customProgramCacheKey=()=>'cvBase';m.needsUpdate=true}
+// 12-15 出生點 (470,243) 周圍 9 m 不長地被、草矮一點：創角與進遊戲第一眼，鏡頭就在主角東側 3～7 m，原本 3.5 m 處一叢石楠擋住半個畫面
+const HOME0=[470,243];
 function placeCover(){let sd=4242;const rr=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};const t0=performance.now();
  const W={1:.3,2:.25,3:.8,4:.5,5:.35,6:.7,7:.2,8:.3,9:1,10:.45,11:1,12:.45};   // 各區灌木多寡（城裡 0；葛雷之後放石楠、迷斯林之後放蕨）
  const TG=new Map();for(const e of TREES){const k=Math.floor(e.x/8)*1000+Math.floor(e.y/8);let a=TG.get(k);if(!a)TG.set(k,a=[]);a.push(e)}
  const nearTree=(x,y)=>{let m=99;const i0=Math.floor(x/8),j0=Math.floor(y/8);for(let i=i0-2;i<=i0+2;i++)for(let j=j0-2;j<=j0+2;j++){const a=TG.get(i*1000+j);if(a)for(const e of a){const d=Math.hypot(e.x-x,e.y-y);if(d<m)m=d}}return m};
  const PG=new Map();for(const[x,y,r]of PROPXY){const k=Math.floor(x/8)*1000+Math.floor(y/8);let a=PG.get(k);if(!a)PG.set(k,a=[]);a.push([x,y,r])}
  const nearProp=(x,y)=>{const i0=Math.floor(x/8),j0=Math.floor(y/8);for(let i=i0-2;i<=i0+2;i++)for(let j=j0-2;j<=j0+2;j++){const a=PG.get(i*1000+j);if(a)for(const[px,py,pr]of a)if(Math.hypot(px-x,py-y)<pr+1.6)return true}return false};
- const ok=(x,y)=>{const h=okSpot(x,y,4.6);if(h===null||slopeAt(x,y)>.45||nearTree(x,y)<1.8||nearProp(x,y)||blocked(x,y,h))return null;return h};
+ const ok=(x,y)=>{const h=okSpot(x,y,4.6);if(h===null||Math.hypot(x-HOME0[0],y-HOME0[1])<9||slopeAt(x,y)>.45||nearTree(x,y)<1.8||nearProp(x,y)||blocked(x,y,h))return null;return h};
  // 一叢＝2–5 株擠在一起（灌木帶、樹叢），加少數單株；成片的地方由低頻雜訊決定
  const st=6.5;for(let gx=0;gx<1250/st;gx++)for(let gy=0;gy<1150/st;gy++){const x=gx*st+rr()*st,y=gy*st+rr()*st,r1=rr(),r2=rr();const w=W[regionIdx(x,y)];if(!w)continue;
   const pn=vn(x/34,y/34,4096)*.7+vn(x/11,y/11,4096)*.3,nt=nearTree(x,y),edge=nt>3&&nt<12?.1:0;
@@ -1067,7 +1082,7 @@ function updGrass(){if(!grass)return;footGrid();if(lastGrass&&Math.hypot(P.X-las
  for(let j=y0;j<=y1&&n<GN;j++)for(let i=x0;i<=x1&&n<GN;i++){const hx=hash(i,j),hy=hash(j*1.7,i*.3);const x=(i+hx)*st,y=(j+hy)*st;if(Math.hypot(x-P.X,y-P.Y)>RAD||x<0||y<0||x>1200||y>1100)continue;
   const k=gk(x,y),ri=RG[k];if(ri===1||ri===12)continue;if(ri===0){if(!TOWNS||townQ(x,y,1)<235||townQ(x,y,0)>8||townQ(x,y,2)>8||hash(i*.37,j*.91)>.3||blocked(x,y,gridH(x,y)+.05))continue}else{const aw=AW[k*4]+AW[k*4+1]+AW[k*4+2]+AW[k*4+3];if(aw>.35||G[k]>86)continue;
   const dens=ri===11?.9:ri===10||ri===9?.7:ri===5?.25:ri===2?.35:.5;if(hash(i*.37,j*.91)>dens||inFootG(x,y,.05))continue}const h=gridH(x,y);if(h<waterAt(x,y)+.1)continue;
-  o3.position.set(x-600,h-.03,550-y);o3.rotation.set(0,hx*6.28,0);const s=.7+hy*.6;o3.scale.set(s,s*(ri===11?1.25:1),s);o3.updateMatrix();grass.setMatrixAt(n,o3.matrix);
+  o3.position.set(x-600,h-.03,550-y);o3.rotation.set(0,hx*6.28,0);const sd=Math.hypot(x-HOME0[0],y-HOME0[1]),s=(.7+hy*.6)*(sd<14?L(.3,1,SS(5,14,sd)):1);o3.scale.set(s,s*(ri===11?1.25:1),s);o3.updateMatrix();grass.setMatrixAt(n,o3.matrix);
   gcol.setRGB(colNat[k*3],colNat[k*3+1],colNat[k*3+2]).multiplyScalar(1.6);grass.setColorAt(n,gcol);n++}
  grass.count=n;grass.instanceMatrix.needsUpdate=true;grass.instanceColor.needsUpdate=true}
 
@@ -1082,7 +1097,7 @@ function buildRoutes(){Object.values(ROUTES).forEach(r=>{const S=resample(r.P,3)
 const CATS=[['main','主線 01–24','#3a7fd0',1],['side','支線 S01–S12','#2fa36a',0],['lore','秘聞 M1–M8','#9a5bd0',0],['elite','菁英 E1–E10','#d23b3b',1],['daily','日常 D01–D12','#25a5a5',0],['hid','稀有／隱藏','#bbbbbb',0],['lamp','七盞燈・信號柱','#f2b33d',1],['mark','地標','#ffffff',1],['bld','城內建築','#d9b98a',1],['rg','區域名（俯瞰）','#ffffff',1]];
 const catOn={};CATS.forEach(c=>catOn[c[0]]=!!c[3]);catOn.quest=true;if(!window.RC_DEV)for(const k of['main','side','lore','elite','daily','hid','lamp','mark'])catOn[k]=false;
 const LB=[];const lbBox=document.getElementById('labels');
-function addLabel(X,Y,txt,cat,color,maxD,lift=3){const d=document.createElement('div');d.className='lb'+(cat==='rg'?' rg':'');d.textContent=txt;d.style.borderLeftColor=color;lbBox.appendChild(d);LB.push({X,Y,y:typeof lift==='object'?lift.abs:walkTop(X,Y,999)+lift,d,cat,maxD})}
+function addLabel(X,Y,txt,cat,color,maxD,lift=3){if(!window.RC_DEV)txt=String(txt).replace(/^[A-Z]{1,3}-?\d+[a-z]?\s+/,'').replace('（簡單版）','');   /* 12-15 QA：試玩版標籤拿掉設計編號（N06、A-23）與「（簡單版）」 */const d=document.createElement('div');d.className='lb'+(cat==='rg'?' rg':'');d.textContent=txt;d.style.borderLeftColor=color;lbBox.appendChild(d);LB.push({X,Y,y:typeof lift==='object'?lift.abs:walkTop(X,Y,999)+lift,d,cat,maxD})}
 const pinMat={};
 function pin(X,Y,color){if(!window.RC_DEV)return;pinMat[color]=pinMat[color]||new THREE.MeshBasicMaterial({color});const b=walkTop(X,Y,999);const s=new THREE.Mesh(new THREE.OctahedronGeometry(.4),pinMat[color]);s.position.copy(E(X,Y,b+2.6));s.userData.bob=b+2.6;scene.add(s);PINS.push(s)}
 const PINS=[];
@@ -3066,7 +3081,7 @@ function step(dt){
  document.getElementById('xy').textContent=`X ${P.X.toFixed(0)}　Y ${P.Y.toFixed(0)}`;document.getElementById('hh').textContent=`${P.y.toFixed(1)} m`;
  document.getElementById('wt').textContent=stTxt;document.getElementById('spd').textContent=`${v.toFixed(1)} m/s`;
  document.getElementById('zn').textContent=zi<0?'邊界（不屬任何房間）':`房間 zone-${String(zi+1).padStart(2,'0')}　${rg.n}`;
- if(lastZone!==null&&lastZone!==rg.n)toast(`跨區：${lastZone} → ${rg.n}　（換房間，改收這一區玩家的訊息）`);lastZone=rg.n;
+ if(lastZone!==null&&lastZone!==rg.n)toast(window.RC_DEV?`跨區：${lastZone} → ${rg.n}　（換房間，改收這一區玩家的訊息）`:`進入　${rg.n}`);lastZone=rg.n;   /* 12-15 QA：試玩版不顯示伺服器分區的說明 */
  if(sw){sw.t+=dt;document.getElementById('sw').textContent=`${sw.t.toFixed(1)} 秒　${sw.d.toFixed(0)} m　（照 6 m/s 約 ${(sw.d/6).toFixed(0)} 秒）`}
 }
 let toastT;function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),2600)}
@@ -3152,7 +3167,7 @@ const QPOS=[0,0];function qNpcPos(id){for(const w of WALKERS)if(w.n===id){QPOS[0
 const TIDE_NM={low:'低潮',mid:'中潮',high:'高潮'};let qTideTx='';
 function qMarker(m){if(qMk&&qMk.reg)window.__demo.removeInteract(qMk.reg);qMk=m?{...m}:null;qMX=qMk?qMk.x:NaN;qMY=qMk?qMk.y:NaN;if(!qMk){qPin.visible=false;qLab.y=-999;return}
  // 對話目標是地圖上的 NPC → 走近按互動鍵（rc:talk）；不是 NPC 的對話點（巡守哨）和調查目標 → 登記成互動點
- if(qMk.on==='interact'||(qMk.on==='talk'&&!qIsNpc(qMk.target))){qMk.reg='q:'+qMk.target;window.__demo.addInteract(qMk.reg,qMk.x,qMk.y,(qMk.on==='talk'?'對話（':'調查（')+qMk.name+'）',Math.max(2.6,Math.min(qMk.radius||3,6)))}
+ if(qMk.on==='interact'||(qMk.on==='talk'&&!qIsNpc(qMk.target))){qMk.reg='q:'+qMk.target;window.__demo.addInteract(qMk.reg,qMk.x,qMk.y,(qMk.on==='talk'||qMk.speaker?'對話（':'調查（')+qMk.name+'）',Math.max(2.6,Math.min(qMk.radius||3,6)))}
  qLab.d.textContent=(qMk.on==='talk'?qMk.icon+' ':'◆ ')+qMk.name;qPin.visible=qMk.on!=='talk'||!qIsNpc(qMk.target)}
 function qEvent(e){try{
  if(e.type==='setMarker')qMarker(e.marker);
@@ -3197,7 +3212,7 @@ function questTick(dt,t){
 // 創角中：HUD 隱藏、不接收移動與戰鬥輸入（attachInput 的 ready）、window.RC_MODAL／RC_SAFE＝true、主角無敵（每格把 CB.iframe 補到 0.5 秒，不動戰鬥程式）。
 const YAWOUT=Math.atan2(MAIN[0][0]-470,MAIN[0][1]-243);   /* 出城方向：從出生點 (470,243) 往任務 01（梅朵原）看，約正西 */
 const CCV={full:{d:3.2,tz:.9,p:.1},face:{d:1.5,tz:1.36,p:.04}};   /* 全身／看臉：鏡頭距離、看的高度（身高 100% 時，m）、俯角 */
-let CCM=null,qStarted=false;
+let CCM=null,qStarted=false,CCNEW=false;   /* CCNEW：這次開頁已確認新角色（給 mp.js：新角色從出生點起步，不還原舊角色的離線位置） */
 // 任務引擎用 rc_cid 當存檔鍵：創角時等「進入遊戲」換好新 rc_cid 之後才啟動
 function questStart(){if(qStarted)return;qStarted=true;invInit();questInit()}   /* 背包先記下角色 id（同步），任務初始化的 await 之後才補 id */
 const ccEl=id=>document.getElementById(id);
@@ -3226,14 +3241,15 @@ function ccmStart(){const ui=ccEl('ccUI');
  ccEl('cc_tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b&&(b.dataset.tab==='body'||b.dataset.tab==='skin'))CCH.api.setView('full')});
  ccEl('ccSpin').onclick=e=>{CCM&&(CCM.spin=!CCM.spin,e.currentTarget.classList.toggle('on',CCM.spin))};
  ccEl('ccName').addEventListener('input',()=>ccmNameOK(false));
- ccEl('ccName').addEventListener('keydown',e=>{if(e.key==='Enter')ccmEnter()});
+ ccEl('ccName').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229)ccmEnter()});   /* 12-15 Astra #94 審查 P1：注音／倉頡選字按的 Enter 不算提交 */
  ccEl('ccGo').onclick=ccmEnter}
 function ccmEnter(){if(!CCM||CCM.go)return;if(!ccmNameOK(true)){ccEl('ccName').focus();return}
  /* 換性別還沒完成（CCH.busy＝創角頁還在跑的 setSex 數；連續切換時載入提示可能被較快的那次提早關掉）或新身體還沒接成主角：先不進遊戲，不然存的是新性別、畫面是舊身體（Codex PR#94） */
  if(CCH.busy>0||ccEl('cc_load').style.display==='grid'||CCH.root()!==heroRoot||heroRoot.parent!==hero){const t=ccEl('cc_toast');t.textContent='角色模型載入中，請稍候再按一次';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);return}
  const name=ccmName(),look=CCH.code(),cid='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
  /* 創角＝新角色：新的角色編號 rc_cid（任務進度鍵 rc_quest_act1_<rc_cid>，舊角色的任務鍵留著不刪）、清掉等級經驗 rc_grow */
- try{localStorage.setItem(LOOKK,look);localStorage.setItem('rc_name',name);localStorage.setItem('rc_cid',cid);localStorage.removeItem('rc_grow')}catch(e){console.log('save fail',e)}
+ try{localStorage.setItem(LOOKK,look);localStorage.setItem('rc_name',name);localStorage.setItem('rc_cid',cid);localStorage.removeItem('rc_grow');localStorage.setItem('mp_pos',JSON.stringify({X:P.X,Y:P.Y,y:P.y,f:YAWOUT,cid}))}catch(e){console.log('save fail',e)}
+ CCNEW=true;   /* 12-15 Astra #94 審查 P1：位置綁新角色編號；確認前（取消、中途重整）mp_pos 還是舊角色的 */
  try{GROW.lv=1;GROW.exp=0;GROW.pts=0;for(const k in GROW.st)GROW.st[k]=5;for(const k in GROW.kc)delete GROW.kc[k];growApply();CB.hp=D.maxHp;CB.mp=D.maxMp;CB.st=D.maxSt;growHud()}catch(e){console.log('grow reset fail',e)}   /* 頁面開啟時已讀過舊角色的 rc_grow：記憶體裡也換回 1 級 */
  ccEl('ccName').blur();ccEl('ccUI').classList.add('out');CCM.spin=false;
  CCM.go={t:0,y0:cam.yaw,d0:cam.dist,p0:cam.pitch,tz0:camTZ,h0:P.head};rcPlayer(name,look,cid);questStart()}
@@ -3272,7 +3288,7 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
 {const k=(new URLSearchParams(location.search).get('look')||'C').toUpperCase();if(k&&'BCD'.includes(k))lookSet(k)}   /* 12-15 製作人選 C 柔和陰影為預設；?look=A 看原版 */
  window.__ok=true;window.__dbg={lookSet,get CCH(){return CCH},get CCM(){return CCM},ccmEnter,get camTZ(){return camTZ},get heroRoot(){return heroRoot},heroSet,lookSet,tryMove,PLACE,whoBlocks:(X,Y)=>{const y=walkTop(X,Y,999);const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL))||[];return {y,g:gridH(X,Y),c:a.filter(c=>!(y>=c.top-.3)&&(c.circle?Math.hypot(X-c.x,Y-c.y)<c.r+PR:Math.abs((X-c.x)*c.c+(Y-c.y)*c.s)<c.hl+PR&&Math.abs(-(X-c.x)*c.s+(Y-c.y)*c.c)<c.hw+PR)).map(c=>({x:c.x|0,y:c.y|0,r:c.r,hl:c.hl,hw:c.hw,top:c.top,bot:c.bot}))}},P,cam,renderer,scene,camera,setTide,teleport,walkTop,waterAt,gridH,ROUTES,plen,toggleOver,checkRoute,MOBS,blocked,keys,ROPES,useRope,hero,s1M,TREES,COLS,CELL,treeGeo,treeHit,treeBlocked,scene,COVER,cvM,CB,M1H,MOBCB,SK,cbPress,cbSpawnWolves,tryAttack,tryHeavy,tryDodge,releaseHeavy,trySkill,lockToggle,get heroActs(){return heroActs},get heroCur(){return heroCur},get hero(){return hero},pickTarget,heroPlayCB};
  /* 12-15 多人連線＋雲端存檔（mp/mp.js）用的接口：只讀主角狀態與動作資料、畫其他玩家，不碰戰鬥、生物 AI、碰撞 */
- window.__mpHost={THREE,scene,camera,renderer,sun,P,CB,walkTop,blocked,teleport,addLabel,LB,catOn,ccSRGB,rtClip,RTC,MHMAP,get HCJ(){return HCJ},get MHJ(){return MHJ},get MHF(){return MHF},get hero(){return hero},get heroActs(){return heroActs},get heroCur(){return heroCur},get splitN(){return SPL&&SPL.cur?(SPL.cur==='U_Chop'?SPL.hc:'Sword_Block'):''},get splitA(){return SPL&&SPL.cur?SPL[SPL.cur]:null}};   /* 上下半身分開播時：上半身的原始片段名稱與動作 */
+ window.__mpHost={get ccMode(){return CCMODE},get ccNew(){return CCNEW},THREE,scene,camera,renderer,sun,P,CB,walkTop,blocked,teleport,addLabel,LB,catOn,ccSRGB,rtClip,RTC,MHMAP,get HCJ(){return HCJ},get MHJ(){return MHJ},get MHF(){return MHF},get hero(){return hero},get heroActs(){return heroActs},get heroCur(){return heroCur},get splitN(){return SPL&&SPL.cur?(SPL.cur==='U_Chop'?SPL.hc:'Sword_Block'):''},get splitA(){return SPL&&SPL.cur?SPL[SPL.cur]:null}};   /* 上下半身分開播時：上半身的原始片段名稱與動作 */
  let last=performance.now();const clock=()=>{};
  let MANUAL=false;
  function frame(dt,t){ccmTick(dt);const gdt=cbTime(dt);step(gdt);stepMobs(gdt);cbUpdate(dt,gdt);updLazy(dt);updLilies();updTrees();updCover();updGrass();updPlants();UVT.value=t/1000;if(grassMat.userData.sh)grassMat.userData.sh.uniforms.uT.value=t/1000;

@@ -61,11 +61,12 @@ function collectLS() {
   return o;
 }
 function curPos() {
-  if (H && H.P && Number.isFinite(H.P.X)) { const P = H.P; return { X: Math.round(P.X * 100) / 100, Y: Math.round(P.Y * 100) / 100, y: Math.round(P.y * 100) / 100, f: Math.round(P.head * 1000) / 1000 }; }
+  /* 12-15 Astra #94 審查 P1：創角中主角站在出生點，不是任何角色的位置：存檔照用本機記著的（舊角色）位置 */
+  if (H && H.P && Number.isFinite(H.P.X) && !H.ccMode) { const P = H.P; return { X: Math.round(P.X * 100) / 100, Y: Math.round(P.Y * 100) / 100, y: Math.round(P.y * 100) / 100, f: Math.round(P.head * 1000) / 1000 }; }
   try { const p = JSON.parse(ls.get(POS_KEY) || 'null'); if (p && Number.isFinite(p.X)) return p; } catch (e) {}
   return null;
 }
-function keepPosLocal() { const p = curPos(); if (p && H) ls.set(POS_KEY, JSON.stringify(p)); }
+function keepPosLocal() { if (!H || H.ccMode) return; const p = curPos(); if (p) { p.cid = ls.get('rc_cid') || ''; ls.set(POS_KEY, JSON.stringify(p)); } }   /* 位置綁角色編號；創角中不寫 */
 function snapshot() { return { v: 1, t: Date.now(), cid: ls.get('rc_cid') || '', ls: collectLS(), pos: curPos() }; }   /* cid：角色 id（重新創角會換新的） */
 /* 比對用：時間不算 */
 const sameSnap = s => JSON.stringify([s.ls, s.pos]);
@@ -149,10 +150,16 @@ function placeAt(p) {
 /* 進遊戲回到上次位置（本機或雲端讀回的）；位置被擋住時 teleport 自己會往外找空地 */
 let posDone = false;
 function applyPos() {
-  if (posDone || !H) return; posDone = true;
+  if (posDone || !H) return;
+  /* 12-15 Astra #94 審查 P1：創角中先不還原（等創角結束再決定）；確認了新角色 → 從出生點起步；位置是別的角色的（cid 不同）也不還原。
+     創角失敗改用舊外觀進入時 ccMode 會關掉、ccNew 沒設 → 照舊回到上次位置 */
+  if (H.ccMode) { setTimeout(applyPos, 500); return; }
+  posDone = true;
+  if (H.ccNew) { keepPosLocal(); return; }
   if (Q.has('nopos')) return;
   let p = null; try { p = JSON.parse(ls.get(POS_KEY) || 'null'); } catch (e) {}
   if (!p || !Number.isFinite(p.X) || !Number.isFinite(p.Y)) return;
+  if (p.cid && p.cid !== (ls.get('rc_cid') || '')) return;
   try { placeAt(p); LOG('回到上次位置', p.X, p.Y); } catch (e) {}
 }
 
