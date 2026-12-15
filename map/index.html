@@ -2891,7 +2891,7 @@ function fogCull(dt){const on=scene.fog===FOG;
   if(far){if(o.layers.mask===1){o.layers.set(2);FCULL.hid.add(o)}}else if(FCULL.hid.has(o)){o.layers.set(0);FCULL.hid.delete(o)}}}
 function updLazy(dt){lazyT-=dt;if(lazyT>0)return;lazyT=.35;camera.getWorldPosition(camW);const cX=camW.x+600,cY=550-camW.z;
  for(const n in LAZY){const z=LAZY[n];let dm=1e9;for(const sl of z.slots){const d=Math.hypot(sl.X-cX,sl.Y-cY,camW.y-sl.y);if(d<dm)dm=d}
-  if(z.st===0&&dm<nearDist(z.d)+30&&!(z.retry>performance.now())){z.st=1;mdl(n).then(t=>{z.tpl=t;z.st=2;for(const sl of z.slots){sl.g.clear();sl.g.add(sl.mk(t))}}).catch(e=>{console.log('near fail',n,e.message);delete MREG[n];z.fails=(z.fails||0)+1;z.st=z.fails>=3?-1:0;z.retry=performance.now()+30000*z.fails})}   /* 12-15 晚 Claude：精模載入失敗（網路一時中斷、60 秒逾時）原本永久放棄、整場只剩簡模；改成清掉快取，30／60 秒後重試，連續 3 次才放棄 */
+  if(z.st===0&&dm<nearDist(z.d)+30&&!(z.retry>performance.now())){z.st=1;mdl(n).then(t=>{z.tpl=t;z.st=2;for(const sl of z.slots){sl.g.clear();sl.g.add(sl.mk(t))}z.fails=0;z.retry=0}).catch(e=>{console.log('near fail',n,e.message);delete MREG[n];z.fails=(z.fails||0)+1;z.st=z.fails>=3?-1:0;z.retry=performance.now()+30000*z.fails})}   /* 12-15 晚 Claude：精模載入失敗（網路一時中斷、60 秒逾時）原本永久放棄、整場只剩簡模；改成清掉快取，30／60 秒後重試，連續 3 次才放棄 */
   else if(z.st===2&&dm>nearDist(z.d)+90){for(const sl of z.slots){sl.g.clear();sl.g.add(sl.mk(z.mid))}z.tpl.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const k of['map','normalMap'])if(o.material[k])o.material[k].dispose();o.material.dispose()}});z.tpl=null;delete MREG[n];z.st=0}}}
 let MODEL_PROPS=false;
 // 12-11 晚登記：A31 郵筒、P13 箭靶的佔地（FOOT）和碰撞等 buildTown／buildPlants 跑完才加上。
