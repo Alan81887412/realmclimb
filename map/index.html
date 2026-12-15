@@ -650,7 +650,12 @@ function buildObjects(){
   box(565,255,y+19,10,10,3,mats.white);glow(565,255,y+21,7,0x9fe0ff);colBox(565,255,0,4.5,4.5,99);}})}
  // 城東橋、南橋、貝洛池北橋、碼頭
  bridge(626,262,692,262,7,1.2);bridge(540,130,540,172,6,1.5);bridge(552,852,604,852,5,5.4);
- {const t=gridH(626,228)+.2;DKSEG.push([632,212,650,212,8,t,deck(632,212,650,212,8,t,t)]);DKSEG.push([632,236,650,236,8,t,deck(632,236,650,236,8,t,t)]);for(let y=208;y<=240;y+=8)for(const x of[634,642,650])PLSEG.push([x,y,-2.5,t,cyl(x,y,-2.5,.25,t+2.5,mats.pole)])}
+ {const t=gridH(626,228)+.2;DKSEG.push([632,212,650,212,8,t,deck(632,212,650,212,8,t,t)]);DKSEG.push([632,236,650,236,8,t,deck(632,236,650,236,8,t,t)]);for(let y=208;y<=240;y+=8)for(const x of[634,642,650])if(!(x===634&&y===224))PLSEG.push([x,y,-2.5,t,cyl(x,y,-2.5,.25,t+2.5,mats.pole)])
+  /* 12-15 Astra T28 巡檢：兩座碼頭都從城牆外側開始，城牆門洞（Y 220～236）底下是陡岸直落水裡，從岸上走不上甲板（甲板 2.05 m、岸邊水底 −1.5 m）。
+     補一段同高的上岸平台：從門洞內岸坡（地面約等於甲板高）伸到南碼頭北緣，再用一小段接北碼頭；不重疊既有碼頭（避免木板閃爍）。原本 (634,224) 的木樁會從新平台中間冒出來，拿掉；木樁改立在新平台邊緣。
+     平台避開 (632,224) 的潮位柱（任務 03 物件，不移動）：上岸段只用 Y 225.5～232，北碼頭由 X 634～640 的接道連過去。 */
+  DKSEG.push([625,228.75,640,228.75,6.5,t,deck(625,228.75,640,228.75,6.5,t,t)]);DKSEG.push([637,216,637,225.5,6,t,deck(637,216,637,225.5,6,t,t)]);
+  for(const[x,y]of[[629,225.7],[633.8,225.7],[639.8,228.5],[639.8,220.5]])PLSEG.push([x,y,-2.5,t,cyl(x,y,-2.5,.25,t+2.5,mats.pole)])}
  // 艾柏水門（牆頂＝SC1 維修通道，兩端有階梯）
  {const top=Math.max(gridH(612,592),gridH(692,592),6)+.3;for(let x=626;x<=678;x+=6.5){const b=gridH(x,592)-1.5;box(x,592,b,6,9,top-b,mats.stone);colBox(x,592,0,3,4.5,top)}
   deck(622,592,682,592,4.5,top,top,mats.stone);rampUp(604,592,622,592,top,4);rampUp(700,592,682,592,top,4);
@@ -707,6 +712,8 @@ function buildObjects(){
 }
 
 // ===================== 植被、石頭、草 =====================
+// 12-15 小樹不種在橋、碼頭、坡道（WALK）上：碼頭上岸平台起點原本有一棵橡樹擋在正中間。跳過時照樣消耗亂數、照樣登記間距，其他樹位置不變
+function onWalkway(X,Y,pad){for(const w of WALK){const dx=X-w.x,dy=Y-w.y,u=dx*w.c+dy*w.s,v=-dx*w.s+dy*w.c;if(Math.abs(u)<=w.hl+pad&&Math.abs(v)<=w.hw+pad)return true}return false}
 const TREES=[];const TREE_T={fir:{f:'tree_fir',col:0x2f5a3a},pine:{f:'tree_pine',col:0x3a6440},oak:{f:'tree_oak',col:0x6f9448},birch:{f:'tree_birch',col:0x9ab35a},dead:{f:'tree_dead',col:0x6d6052}};
 function nearRoute(x,y,m){for(const k of['ring','fall','water','sc2','sc3','sc4'])if(near(ROUTES[k].P,x,y).d<m)return true;return false}
 function okSpot(x,y,clear){const h=gridH(x,y);if(h<waterAt(x,y)+.4||slopeAt(x,y)>.7||nearRoute(x,y,clear))return null;return h}
@@ -1928,7 +1935,8 @@ function buildPlants(){if(!TOWNS)return;const T=TOWNS;let sd=77;const rr=()=>{sd
  const cell=(X,Y)=>{const i=Math.floor(X-T.X0),j=Math.floor(Y-T.Y0);return i<0||j<0||i>=T.GN||j>=T.GN?-1:j*T.GN+i};
  const okG=(X,Y)=>townQ(X,Y,1)>170&&townQ(X,Y,0)<25&&townCob(X,Y)<.05&&inPoly(REG[0].poly,X,Y);
  const hit=(X,Y,rad)=>{for(const[a,b]of[[0,0],[rad,0],[-rad,0],[0,rad],[0,-rad]])if(blocked(X+a,Y+b,gridH(X+a,Y+b)+.05))return true;return false};
- const add=(t,X,Y,sc=1)=>{const sz=SZ[t]*sc*(.86+rr()*.28);if(hit(X,Y,sz*.3)||NPCS.some(n=>Math.hypot(n[1]-X,n[2]-Y)<sz*.5+.7)||nearRouteNPC(X,Y,sz*.5+.75))return false;L[t].push([X,Y,sz,rr()*6.283,.9+rr()*.18]);return true};
+ const add=(t,X,Y,sc=1)=>{const sz=SZ[t]*sc*(.86+rr()*.28);if(hit(X,Y,sz*.3)||NPCS.some(n=>Math.hypot(n[1]-X,n[2]-Y)<sz*.5+.7)||nearRouteNPC(X,Y,sz*.5+.75))return false;if(onWalkway(X,Y,.15)){rr();rr();return false}   /* 12-15 不長在碼頭、橋面上；照樣消耗亂數，其他植物位置不變 */
+  L[t].push([X,Y,sz,rr()*6.283,.9+rr()*.18]);return true};
  // 花圃：每條種一種，兩排、間距 0.5 m
  for(const e of T.BEDS){const c=Math.cos(e.rot),s=Math.sin(e.rot);const nl=Math.max(1,Math.round(e.hl*2/.5)),nw=e.hw>.5?2:2;
   for(let a=0;a<nl;a++)for(let w=0;w<nw;w++){const lx=-e.hl+(a+.5)*(2*e.hl/nl)+(rr()-.5)*.08,lz=(w-(nw-1)/2)*(e.hw*1.05)+(rr()-.5)*.06;add(e.t,e.cx+lx*c+lz*s,e.cy+lx*s-lz*c,.72)}}
@@ -1946,7 +1954,7 @@ function buildPlants(){if(!TOWNS)return;const T=TOWNS;let sd=77;const rr=()=>{sd
  const fore=(x,y)=>FOOT.some(f=>{if(!f.shop||f.r>40)return false;const c=Math.cos(f.rot),s=Math.sin(f.rot),dx=x-f.X,dy=y-f.Y,lx=dx*c+dy*s,lz=dx*s-dy*c;return lz>f.hz-.5&&lz<f.hz+10&&Math.abs(lx)<f.hx+2.5});
  const TT=[];for(let Y=T.Y0;Y<T.Y0+T.S;Y+=6.5)for(let X=T.X0;X<T.X0+T.S;X+=6.5){const x=X+rr()*4,y=Y+rr()*4,k=cell(x,y);if(k<0||!T.free[k]||T.dist[k]<2.8||rr()>.7)continue;
   let ok=true;for(const[a,bb]of[[0,0],[2.2,0],[-2.2,0],[0,2.2],[0,-2.2]])if(!okG(x+a,y+bb)||townQ(x+a,y+bb,1)<230)ok=false;if(!ok||fore(x,y)||TT.some(t=>Math.hypot(t[0]-x,t[1]-y)<6.5)||NPCS.some(n=>Math.hypot(n[1]-x,n[2]-y)<3)||nearRouteNPC(x,y,2.5))continue;
-  const t=rr()<.6?'oak':'birch',hg=t==='oak'?4.8+rr()*1.6:5.6+rr()*1.8,h=gridH(x,y);TT.push([x,y]);TREES.push({t,x,y,h,s:hg,r:rr()*6.28});treeCol(TREES[TREES.length-1])}
+  const t=rr()<.6?'oak':'birch',hg=t==='oak'?4.8+rr()*1.6:5.6+rr()*1.8,h=gridH(x,y);TT.push([x,y]);if(onWalkway(x,y,.8)){rr();continue}TREES.push({t,x,y,h,s:hg,r:rr()*6.28});treeCol(TREES[TREES.length-1])}
  // 網格與材質
  const p=[],u=[],nn=[],ix=[];const quad=(ax,az,u0)=>{const b=p.length/3;p.push(-.5*ax,0,-.5*az,.5*ax,0,.5*az,.5*ax,1,.5*az,-.5*ax,1,-.5*az);u.push(u0,0,u0+.5,0,u0+.5,1,u0,1);for(let i=0;i<4;i++)nn.push(0,1,0);ix.push(b,b+1,b+2,b,b+2,b+3)};
  quad(1,0,0);quad(0,1,.5);const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));geo.setAttribute('normal',new THREE.Float32BufferAttribute(nn,3));geo.setIndex(ix);
