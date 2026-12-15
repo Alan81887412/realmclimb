@@ -1,0 +1,114 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createQuestEngine } from './quest.mjs'
+const data = JSON.parse(readFileSync(new URL('./quests_act1.json', import.meta.url)))
+for (const option of [0, 1])
+  test('從伊蓮到照護廊，選項 ' + option, () => {
+    const events = [],
+      store = new Map()
+    const load = () =>
+      createQuestEngine(data, {
+        storage: { getItem: (k) => store.get(k), setItem: (k, v) => store.set(k, v) },
+        onEvent: (e) => events.push(e),
+      })
+    let q = load()
+    const talk = (id) => {
+      assert.ok(q.talk(id), id)
+      assert.ok(q.confirm(option))
+    }
+    const use = (id) => {
+      assert.ok(q.interact(id), id)
+      if (q.view().dialog) assert.ok(q.confirm(option))
+    }
+    assert.equal(q.kill('lynx'), false)
+    assert.ok(q.talk('elaine'))
+    assert.ok(q.cancel())
+    assert.equal(q.view().step, 0)
+    talk('elaine')
+    talk('lumi')
+    talk('gavin')
+    use('S5')
+    talk('elaine')
+    talk('lumi')
+    use('S5')
+    assert.ok(!q.enter(0, 0))
+    assert.ok(q.enter(382, 214))
+    use('nest')
+    use('post')
+    talk('kyle')
+    talk('maud')
+    use('TP1')
+    assert.ok(q.enter(610, 365))
+    q.tide('high')
+    assert.ok(!q.interact('ST1'))
+    q.tide('low')
+    assert.ok(q.interact('ST1'))
+    q.tide('mid')
+    assert.ok(!q.confirm(option))
+    q.tide('low')
+    use('ST1')
+    talk('bort')
+    use('L2')
+    use('L2')
+    use('L2')
+    q = load()
+    assert.equal(q.view().count, 2)
+    assert.ok(q.interact('L2'))
+    q = load()
+    q.sync()
+    assert.ok(q.view().dialog.required)
+    assert.ok(!q.cancel())
+    assert.ok(!q.confirm())
+    assert.ok(q.confirm(option))
+    assert.ok(!q.kill('wolf'))
+    assert.ok(q.kill('lynx'))
+    assert.ok(!q.kill('lynx'))
+    assert.ok(q.enter(575, 320))
+    talk('selene')
+    q = load()
+    q.sync()
+    assert.ok(!q.talk('selene'))
+    assert.deepEqual(q.view().completed, ['01', '02', '03', '04'])
+    assert.equal(q.view().marker, null)
+    assert.equal(q.view().flags.reply, option ? 'partial' : 'clear')
+    assert.deepEqual(
+      events.filter((e) => e.type === 'giveXP').map((e) => e.amount),
+      [100, 400, 900, 1300],
+    )
+    assert.deepEqual(
+      events.filter((e) => e.type === 'playEvent' && e.quest === '04').map((e) => e.id),
+      [
+        'signalNorth',
+        'signalFlash',
+        'signalFlash',
+        'signalFlash',
+        'firstLightReply',
+        'lynxImpact',
+        'gavinInjured',
+        'lynxFight',
+        'escortGavin',
+        'act1Complete',
+      ],
+    )
+  })
+test('自訂資料可以用物品推進，儲存空間不足仍能玩', () => {
+  const q = createQuestEngine(
+    {
+      start: 'a',
+      targets: { x: {} },
+      quests: { a: { steps: [{ on: 'item', target: 'x', id: 'letter' }], next: null, xp: 1 } },
+    },
+    {
+      storage: {
+        getItem() {},
+        setItem() {
+          throw Error('已滿')
+        },
+      },
+    },
+  )
+  assert.ok(!q.item('other'))
+  assert.ok(q.item('letter'))
+  assert.ok(q.view().error)
+})
