@@ -145,6 +145,11 @@ try:
         c = cloud_of(uid)
         px = p2.evaluate('()=>window.__mpHost.P.X')
         check(abs((c.get('map1pos') or {}).get('X', 0) - px) < .1 and c['map1']['sv'] == before, '位移 80 m：數秒內只更新位置 map1pos，進度 map1 沒重送')
+        # 6b. 另一台電腦只移動（進度沒變）→ 這台重開要接續那邊的位置
+        yx = py.evaluate("()=>{window.__mpHost.P.X+=60;window.__mpHost.P.Y+=5;return window.__mpHost.P.X}")
+        until(lambda: abs((cloud_of(uid).get('map1pos') or {}).get('X', 0) - yx) < .1, 8)
+        p2.reload(wait_until='domcontentloaded'); wait(p2, "()=>window.RCMP&&RCMP.saver.S.ready&&RCMP.saver.state==='synced'", 20); time.sleep(0.5)
+        check(abs(p2.evaluate('()=>window.__mpHost.P.X') - yx) < .1, f'另一台電腦只移動：這台重開接續那邊的位置（{p2.evaluate("()=>window.__mpHost.P.X")} vs {yx}）')
         # 7. 新舊版共用存檔列（萬獸原野舊版）
         row = cloud_of(uid)
         check('name' not in row, '只玩新地圖：存檔列沒有舊版角色欄位（舊版 js/game.js 改看 name，首開舊版會走新角色流程，不會誤認已有角色）')

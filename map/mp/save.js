@@ -126,9 +126,14 @@ export function createSaver(E) {
       const d = await E.remote.get(); const c = d && d[KEY];
       if (c && Number.isFinite(+c.sv) && +c.sv > base()) {
         if (c.dev !== E.dev) return { conflict: { sv: +c.sv, dev: c.dev, t: +c.t || 0 } };
-        /* 同一台裝置較早的頁面（離頁 keepalive 晚到）寫的：算看過了，版本跳過它 */
+        /* 同一台裝置較早的頁面（離頁 keepalive 晚到）寫的：算看過了，版本跳過它。
+           讀取期間本機可能又有新進度：重新收集最新內容再編號（不能把舊快照改標成新版本，否則新進度會被誤認為已同步） */
         ack(+c.sv);
-        if (sn.sv <= +c.sv) { E.ls.set(K.ver, String(+c.sv + 1)); sn.sv = +c.sv + 1; if (patch[PKEY]) patch[PKEY].sv = sn.sv; }
+        if (sn.sv <= +c.sv) {
+          commit();
+          if (ver() <= +c.sv) E.ls.set(K.ver, String(+c.sv + 1));
+          Object.assign(sn, snap()); patch[KEY] = sn; if (patch[PKEY]) patch[PKEY].sv = sn.sv;
+        }
       }
     }
     await E.remote.update(patch);

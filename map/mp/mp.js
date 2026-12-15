@@ -87,7 +87,7 @@ function curPos() {
   return null;
 }
 /* 本機位置：每 5 秒＋離開頁面（另一個分頁接手後就不寫，免得蓋掉它的位置） */
-function keepPosLocal() { if (SV.passive) return; const p = curPos(); if (p && H) ls.set(POS_KEY, JSON.stringify(p)); }
+function keepPosLocal() { if (SV.passive) return; const p = curPos(); if (p && H) { const j = JSON.stringify(p); if (j !== ls.get(POS_KEY)) { ls.set(POS_KEY, j); ls.set('mp_post', String(Date.now())); } } }   /* mp_post：本機位置最後變動時間（跟雲端 map1pos 比新舊） */
 const rpcErr = async (r, j) => { let D = null; try { D = await import('../../js/sb/db.js'); } catch (e) {} return D ? D.mapError((j && j.error) || j || { message: 'error' }, r && r.status) : Object.assign(new Error('error'), { code: 'error' }); };
 const remote = {
   async get() { const g = await SV.doc.get(); return g && g.exists ? g.data() : null; },
@@ -142,6 +142,12 @@ async function cloudInit() {
   const csv = m && Number.isFinite(+m.sv) ? +m.sv : 0;
   LOG('雲端存檔：雲端版本', csv, '本機版本', L.sv, '→', dec);
   if (dec === 'restore' && restore(m, mp, csv)) return;   /* 重新載入中 */
+  /* 進度相同或本機較新時，位置另外比：另一台裝置只移動（只更新 map1pos）也要接續 */
+  if (dec !== 'restore' && mp && Number.isFinite(mp.X) && Number.isFinite(mp.Y) && mp.dev !== DEV && +mp.t > num('mp_post') && (!CID0 || !mp.cid || mp.cid === CID0) && !(Number.isFinite(+mp.sv) && +mp.sv < csv)) {
+    ls.set(POS_KEY, JSON.stringify({ X: mp.X, Y: mp.Y, y: mp.y, f: mp.f })); ls.set('mp_post', String(+mp.t));
+    if (H && posDone && !Q.has('nopos')) try { placeAt(mp); } catch (e) {}
+    LOG('雲端位置比本機新（另一台裝置），已讀回', mp.X, mp.Y);
+  }
   saver.start({ base: csv, minVer: dec === 'push' ? csv + 1 : 0 });
   LOG('雲端存檔就緒', m ? '（雲端 ' + new Date(+m.t).toLocaleString() + '）' : '（雲端還沒有存檔）');
 }
@@ -153,7 +159,7 @@ function restore(m, mp, csv) {
   /* 位置：map1pos 若比進度存檔新（而且是同一版或之後的進度）就用它 */
   const pp = mp && Number.isFinite(mp.X) && (!m.pos || +mp.t >= +m.t) && !(Number.isFinite(+mp.sv) && +mp.sv < csv) ? mp : m.pos;
   if (pp && Number.isFinite(pp.X)) {
-    ls.set(POS_KEY, JSON.stringify({ X: pp.X, Y: pp.Y, y: pp.y, f: pp.f }));
+    ls.set(POS_KEY, JSON.stringify({ X: pp.X, Y: pp.Y, y: pp.y, f: pp.f })); ls.set('mp_post', String(+pp.t || +m.t || 0));
     if (H && posDone && !Q.has('nopos')) try { placeAt(pp); } catch (e) {}
   }
   saver.adopt(csv, +m.t); ls.set(K.legacyT, String(+m.t || 0));

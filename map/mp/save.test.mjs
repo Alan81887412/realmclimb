@@ -18,7 +18,7 @@ function mk(C, dev, store = new Map()) {
     collect: () => { const o = {}; for (const [k, v] of store) if (k.startsWith('rc_')) o[k] = v; return o; },
     cid: () => ls.get('rc_cid') || '', pos: () => ({ ...pos }),
     remote: {
-      async get() { if (C.down) throw Object.assign(new Error('x'), { code: 'unavailable' }); return C.data ? JSON.parse(JSON.stringify(C.data)) : null; },
+      async get() { if (C.down) throw Object.assign(new Error('x'), { code: 'unavailable' }); if (C.getDelay) await new Promise(r => sT(r, C.getDelay)); return C.data ? JSON.parse(JSON.stringify(C.data)) : null; },
       async update(p) { if (C.down) throw Object.assign(new Error('x'), { code: 'unavailable' }); if (C.delay) await new Promise(r => sT(r, C.delay)); C.data = { ...(C.data || {}), ...JSON.parse(JSON.stringify(p)) }; C.writes.push({ at: T, keys: Object.keys(p), sv: p[KEY] && p[KEY].sv }); },
       keepalive(p) { if (C.down) return Promise.resolve(false); C.data = { ...(C.data || {}), ...JSON.parse(JSON.stringify(p)) }; C.writes.push({ at: T, keys: Object.keys(p), ka: 1, sv: p[KEY] && p[KEY].sv }); return Promise.resolve(true); },
     },
@@ -110,6 +110,16 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('通過', m)
     C.data[KEY].sv = v - 1; C.data[KEY].ls.rc_grow = '8';   /* 模擬較舊的請求晚到、雲端退回舊版 */
     const A2 = mk(C, 'dA', A.store); A2.sv.start({ base: v - 1 }); await adv(10);
     ok(C.data[KEY].sv === v && C.data[KEY].ls.rc_grow === '9', '重開頁面：雲端比本機舊 → 自動補送');
+  }
+  {
+    /* Codex #109：送出快照 A 後在讀雲端期間產生 B，同時讀到同裝置晚到的 keepalive（雲端版本＝A 的版本）→ 不能把 A 改標成 B 的版本 */
+    T = 0; timers.length = 0; const C = cloud(); const A = mk(C, 'dA'); A.store.set('rc_x', '0'); A.sv.start({}); await adv(10);
+    A.store.set('rc_x', 'A'); A.sv.request('level'); C.getDelay = 300;
+    await adv(100);   /* A 已送出、正在讀雲端 */
+    const vA = A.sv.ver(); C.data[KEY] = { ...C.data[KEY], sv: vA, dev: 'dA', ls: { rc_x: 'A' } };   /* 同裝置離頁 keepalive 晚到 */
+    A.store.set('rc_x', 'B'); A.sv.request('kill');
+    await adv(6000); C.getDelay = 0;
+    ok(C.data[KEY].ls.rc_x === 'B' && !A.sv.pending() && A.sv.state === 'synced', '讀雲端期間有新進度＋同裝置版本相同：重新收集最新內容，雲端是 B（' + C.data[KEY].ls.rc_x + '）');
   }
   ok(decide(L, { sv: 6, dev: 'b', t: 50, cid: 'c1', ls: {} }) === 'restore', '雲端版本較新 → 讀回');
   ok(decide({ ...L, sv: 7 }, { sv: 5, dev: 'a', t: 50, cid: 'c1', ls: {} }) === 'push', '本機版本較新 → 上傳');
