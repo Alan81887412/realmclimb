@@ -2968,13 +2968,15 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
  return (LOOK?Promise.resolve(LOOK):import('./dev/render/look.mjs').then(m=>LOOK=LOOK||m.createLook(THREE,renderer,scene,sun))).then(L=>{if(tok===lookTok)L.set('ABCD'.includes(k)&&k?k:'A');return L.mode}).catch(e=>{console.warn('光影方案載入失敗，沿用原版',e);return 'A'})}
 {const k=(new URLSearchParams(location.search).get('look')||'C').toUpperCase();if(k&&'BCD'.includes(k))lookSet(k)}   /* 12-15 製作人選 C 柔和陰影為預設；?look=A 看原版 */
  window.__ok=true;window.__dbg={lookSet,get CCH(){return CCH},get heroRoot(){return heroRoot},heroSet,lookSet,tryMove,PLACE,whoBlocks:(X,Y)=>{const y=walkTop(X,Y,999);const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL))||[];return {y,g:gridH(X,Y),c:a.filter(c=>!(y>=c.top-.3)&&(c.circle?Math.hypot(X-c.x,Y-c.y)<c.r+PR:Math.abs((X-c.x)*c.c+(Y-c.y)*c.s)<c.hl+PR&&Math.abs(-(X-c.x)*c.s+(Y-c.y)*c.c)<c.hw+PR)).map(c=>({x:c.x|0,y:c.y|0,r:c.r,hl:c.hl,hw:c.hw,top:c.top,bot:c.bot}))}},P,cam,renderer,scene,camera,setTide,teleport,walkTop,waterAt,gridH,ROUTES,plen,toggleOver,checkRoute,MOBS,blocked,keys,ROPES,useRope,hero,s1M,TREES,COLS,CELL,treeGeo,treeHit,treeBlocked,scene,COVER,cvM,CB,M1H,MOBCB,SK,cbPress,cbSpawnWolves,tryAttack,tryHeavy,tryDodge,releaseHeavy,trySkill,lockToggle,get heroActs(){return heroActs},get heroCur(){return heroCur},get hero(){return hero},pickTarget,heroPlayCB};
+ /* 12-15 多人連線＋雲端存檔（mp/mp.js）用的接口：只讀主角狀態與動作資料、畫其他玩家，不碰戰鬥、生物 AI、碰撞 */
+ window.__mpHost={THREE,scene,camera,renderer,sun,P,CB,walkTop,teleport,addLabel,LB,catOn,ccSRGB,rtClip,RTC,MHMAP,get HCJ(){return HCJ},get MHJ(){return MHJ},get MHF(){return MHF},get hero(){return hero},get heroActs(){return heroActs},get heroCur(){return heroCur},get split(){return SPL&&SPL.cur||''}};
  let last=performance.now();const clock=()=>{};
  let MANUAL=false;
  function frame(dt,t){const gdt=cbTime(dt);step(gdt);stepMobs(gdt);cbUpdate(dt,gdt);updLazy(dt);updLilies();updTrees();updCover();updGrass();updPlants();UVT.value=t/1000;if(grassMat.userData.sh)grassMat.userData.sh.uniforms.uT.value=t/1000;
   if(window.RC_DEV)for(const p of PINS)p.position.y=p.userData.bob+Math.sin(t/500)*.2,p.rotation.y=t/800;questTick(dt,t);
   WU.uT.value=t/1000;
   {const k=scene.fog?Math.min(.9,.42+.48*SS(60,600,cam.dist)):0;for(const m of ringMats)m.uniforms.fogK.value=k}   // 霧開著時鏡頭拉越遠，遠山越淡（不能比前景清楚）
-  cbShake(dt);camera.updateMatrixWorld();fogCull(dt);OCC.value.copy(E(P.X,P.Y,P.y+1.0)).applyMatrix4(camera.matrixWorldInverse);updLabels();drawMinimap();renderer.render(scene,camera);fpsTick(t);gameInput.endFrame()}
+  cbShake(dt);camera.updateMatrixWorld();fogCull(dt);OCC.value.copy(E(P.X,P.Y,P.y+1.0)).applyMatrix4(camera.matrixWorldInverse);if(window.__mpTick)window.__mpTick(dt);updLabels();drawMinimap();renderer.render(scene,camera);fpsTick(t);gameInput.endFrame()}
  (function loop(t){if(!MANUAL){const raw=t-last,dt=Math.min(.05,raw/1000);last=t;drsTick(raw);frame(dt,t)}requestAnimationFrame(loop)})(last);
  // 錄影／自我檢查用：停掉即時迴圈、用固定時間一格一格算（每格可插入按鍵）
  window.__dbg.manual=on=>{MANUAL=on};let fT=0;window.__dbg.frame=(n=1,dt=1/30)=>{for(let i=0;i<n;i++){fT+=dt*1000;frame(dt,fT)}};
@@ -2984,5 +2986,6 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
 })();
 }
 </script>
+<script type="module" src="mp/mp.js"></script><!-- 12-15 多人連線＋雲端存檔（連不上＝單機照玩） -->
 </body>
 </html>

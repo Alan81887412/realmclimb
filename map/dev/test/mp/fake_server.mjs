@@ -1,0 +1,55 @@
+/* 多人連線＋雲端存檔的本機測試伺服器（只給測試用）：
+   - WebSocket /room/<名稱>：照 relay/src/index.js 的協定（hello → welcome／join／leave；m 轉發並加 from；ping → pong）
+   - HTTP：假 Supabase（POST /auth/anon 匿名登入；POST /rest/v1/rpc/player_get|player_set|player_update，Authorization: Bearer <token>）
+   - GET /debug/players：看存了什麼
+   用法：NODE_PATH=<含 ws 套件的 node_modules> node fake_server.mjs <埠號>
+   註解只用區塊註解。 */
+import http from 'node:http';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { WebSocketServer } = require(process.env.WS_PATH || 'ws');
+
+const port = +process.argv[2] || 8787;
+const players = new Map(), tokens = new Map(); let nUser = 0;
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', ...cors }); res.end(JSON.stringify(obj)); };
+const server = http.createServer((req, res) => {
+  if (req.method === 'OPTIONS') { res.writeHead(204, cors); res.end(); return; }
+  if (req.method === 'GET' && req.url === '/debug/players') return json(res, 200, Object.fromEntries(players));
+  let body = ''; req.on('data', c => body += c); req.on('end', () => {
+    let a = {}; try { a = body ? JSON.parse(body) : {}; } catch (e) {}
+    if (req.url === '/auth/anon') { const id = '00000000-0000-4000-8000-' + String(++nUser).padStart(12, '0'); const tok = 'tok-' + id; tokens.set(tok, id); return json(res, 200, { user: { id }, access_token: tok }); }
+    const m = /^\/rest\/v1\/rpc\/(\w+)$/.exec(req.url || ''); if (!m) return json(res, 404, { message: 'nf' });
+    const uid = tokens.get(String(req.headers.authorization || '').replace(/^Bearer /, ''));
+    if (!uid) return json(res, 401, { message: 'JWT invalid' });
+    const fn = m[1];
+    if (fn === 'player_get') { const p = players.get(uid); return json(res, 200, p ? p.data : null); }
+    if (fn === 'player_set') { players.set(uid, { data: a.p_data, at: Date.now() }); console.log('SET', uid, JSON.stringify(a.p_data).length); return json(res, 200, null); }
+    if (fn === 'player_update') { const p = players.get(uid); if (!p) return json(res, 400, { code: 'P0001', message: 'not_found' }); Object.assign(p.data, a.p_patch); p.at = Date.now(); console.log('UPDATE', uid, JSON.stringify(a.p_patch).length, req.headers['sec-fetch-mode'] || ''); return json(res, 200, null); }
+    return json(res, 404, { code: 'PGRST202', message: 'no fn' });
+  });
+});
+const wss = new WebSocketServer({ noServer: true });
+const rooms = new Map();
+server.on('upgrade', (req, sock, head) => {
+  const m = /^\/room\/([A-Za-z0-9_-]{1,40})\/?$/.exec(req.url || ''); if (!m) { sock.destroy(); return; }
+  wss.handleUpgrade(req, sock, head, ws => {
+    const name = m[1]; if (!rooms.has(name)) rooms.set(name, new Set()); const R = rooms.get(name); ws.a = { hello: false }; R.add(ws);
+    const others = () => [...R].filter(w => w !== ws && w.a.hello && !w.a.left);
+    ws.on('message', raw => {
+      const s = String(raw); if (s === 'ping') { ws.send('pong'); return; }
+      let msg; try { msg = JSON.parse(s); } catch (e) { return; }
+      if (!ws.a.hello) { if (msg.t !== 'hello' || typeof msg.peer !== 'string' || typeof msg.uid !== 'string') { ws.close(4005, 'bad_hello'); return; }
+        const dup = others().find(x => x.a.peer === msg.peer); if (dup) { dup.a.left = true; dup.close(4002, 'replaced'); for (const x of others()) x.send(JSON.stringify({ t: 'leave', peer: msg.peer })); }
+        ws.a = { hello: true, peer: msg.peer, uid: msg.uid };
+        ws.send(JSON.stringify({ t: 'welcome', peer: msg.peer, members: others().map(x => ({ peer: x.a.peer, uid: x.a.uid, guest: false, kind: 'viewer' })), now: Date.now() }));
+        const jn = JSON.stringify({ t: 'join', member: { peer: msg.peer, uid: msg.uid, guest: false, kind: 'viewer' } }); for (const x of others()) x.send(jn);
+        console.log('JOIN', name, msg.peer); return; }
+      if (msg.t !== 'm' || typeof msg.e !== 'string') return;
+      const out = JSON.stringify({ t: 'm', from: ws.a.peer, e: msg.e, d: msg.d });
+      for (const x of others()) if (!msg.to || msg.to === '*' || msg.to === x.a.peer) x.send(out);
+    });
+    ws.on('close', () => { R.delete(ws); if (ws.a.hello && !ws.a.left) { ws.a.left = true; const lv = JSON.stringify({ t: 'leave', peer: ws.a.peer }); for (const x of R) if (x.a.hello) x.send(lv); console.log('LEAVE', name, ws.a.peer); } });
+  });
+});
+server.listen(port, '127.0.0.1', () => console.log('fake server on', port));
