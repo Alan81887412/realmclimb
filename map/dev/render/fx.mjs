@@ -44,6 +44,20 @@ void main(){
 }`
 const CAP = 256,
   HISTORY = 36
+// 正式戰鬥專用設定。沿用技能表的主色，展示用的工作台預設不受影響。
+export function combatPresets(defs, skills) {
+  const blade = { color: 0xffda94, accent: 0xfff8df, life: 0.115, width: 0.64,
+    glow: 0.38, lead: 0.1, tail: 0.085, sparks: 12, spread: 4, embers: 0 }
+  const melee = { ...blade, glow: 0.98, width: 0.84, sparks: 21, spread: 5.2 }
+  return { ...defs, light: blade,
+    heavy: { ...blade, glow: 0.62, life: 0.16, lead: 0.14, tail: 0.11, width: 0.8 },
+    dash: { ...melee, color: skills.dash.col, lead: 0.3, life: 0.22, accent: 0xceffca },
+    pierce: { ...melee, color: skills.pierce.col, accent: 0xffe4ae },
+    kick: { ...melee, color: skills.kick.col, accent: 0xffe4a1 },
+    flurry: { ...melee, color: skills.flurry.col, accent: 0xffb592, tail: 0.5, life: 0.085, sparks: 12 },
+  }
+}
+
 export function createFX(T, scene, definitions, { low = false, height = null } = {}) {
   const group = new T.Group(),
     sheet = atlas(T)
@@ -116,8 +130,10 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
     b: 0,
     k: 0,
     angle: 0,
+    glow: 1,
   }))
-  let carry = 0,
+  let live = false,
+    carry = 0,
     move = '',
     def = null,
     time = 0,
@@ -142,17 +158,24 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
   }
   function reset() {
     for (let i = 0; i < CAP; i++) particles[i].l = 0
+    next = 0
+    live = false
+    clearBlade()
+    light.m.visible = solid.m.visible = false
+  }
+  function clearBlade() {
     def = null
-    carry = head = count = next = time = charge = 0
+    carry = head = count = time = charge = 0
     lastClip = impact = -1
     paused = cancelled = missed = false
-    light.m.visible = solid.m.visible = surface.visible = false
+    surface.visible = false
   }
   function start(id, duration, hitTime, rank = 1, sex = 'm', randomSeed = 29) {
     if (!Object.hasOwn(definitions, id) || !(duration >= hitTime && hitTime > 0))
       throw Error('未知特效或時間錯誤')
-    reset()
+    clearBlade()
     move = id
+    if (id === 'flurry') cutTimes.fill(-1)
     def = definitions[id]
     seed = randomSeed >>> 0
     cast = duration
@@ -162,9 +185,11 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
     accent.set(def.accent)
   }
   // 固定環形池。滿載時覆寫最早粒子，命中點直接抄世界座標，不保留目標物件。
-  function emit(k, x, y, z, speed, life, size, col, bearing, up) {
+  function emit(k, x, y, z, speed, life, size, col, bearing, up, glow = def?.glow ?? 1) {
+    live = true
     const p = particles[next]
     next = (next + 1) % CAP
+    p.glow = glow
     p.x = x
     p.y = y
     p.z = z
@@ -201,6 +226,80 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
         TAU * rand(),
         s * (rand() - 0.18),
       )
+    }
+  }
+  // 防禦、受擊、倒地可在沒有出招時發生，也可能和其他人的尾效重疊。
+  const ice = new T.Color(0x84caff), white = new T.Color(0xfff9ea),
+    gold = new T.Color(0xffc14e), red = new T.Color(0xff3426), dirt = new T.Color(0xc9ac88)
+  function puff(p, radius, total) {
+    const num = low ? Math.ceil(total * 0.5) : total
+    for (let i = 0; i < num; i++) {
+      const a = TAU * (i + rand() * 0.48) / num
+      emit(3, p.x + Math.sin(a) * radius, p.y + 0.09, p.z + Math.cos(a) * radius,
+        0.65 + rand() * 1.45, 0.34 + rand() * 0.33, 0.49 + rand() * 0.48, dirt, a, 0.2 + rand() * 0.52)
+    }
+  }
+  function feedback(kind, p, grade = 1, feet = null) {
+    if (kind === 'fall') {
+      puff(p, 0.56, 28)
+      return
+    }
+    const parry = kind === 'parry', hurt = kind === 'hurt', cold = kind === 'block' || grade === 0
+    const tint = hurt ? red : cold ? ice : gold
+    const total = parry ? 36 : hurt ? 13 : cold ? 15 : 6 + grade * grade * 3
+    const size = parry ? 1.95 : hurt ? 0.92 : cold ? 0.64 : 0.3 + 0.28 * grade
+    emit(1, p.x, p.y, p.z, 0, parry ? 0.19 : 0.105, size, hurt || cold ? tint : white, 0, 0, 1.12)
+    if (parry) emit(1, p.x, p.y, p.z, 0, 0.28, 2.7, gold, 0, 0, 0.57)
+    const num = low ? Math.ceil(total * 0.5) : total
+    for (let i = 0; i < num; i++) {
+      const speed = (0.36 + rand() * 0.64) * (hurt ? 3.2 : parry ? 8 : cold ? 5 : 2.4 + 1.7 * grade)
+      emit(0, p.x, p.y, p.z, speed, 0.14 + rand() * 0.21, 0.11 + rand() * size * 0.21,
+        !hurt && i % 4 === 0 ? white : tint, rand() * TAU, speed * (rand() - 0.21), 1.05)
+    }
+    if (hurt) puff(feet, 0.19, 12)
+  }
+
+  // 以出手方向為局部 +Z 軸。穿刺沿直線收尖，踢擊是向前推開的垂直氣環。
+  function local(out, x, y, z) {
+    const s = Math.sin(angle), c = Math.cos(angle)
+    out.set(origin.x + x*c + z*s, origin.y + y, origin.z + z*c - x*s)
+  }
+  function thrust(age) {
+    const u = age / 0.3
+    if (u >= 1) return
+    const steps = low ? 18 : 36, kick = move === 'kick'
+    for (let j = 0; j < 2; j++) {
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps, a = TAU * (kick ? f : 1.6*f + j*0.5 + u)
+        const r = kick ? (0.32 + u*0.88) * (1-j*0.24) : (1-f)*(0.29+u*0.18)
+        const z = kick ? 1.18 + u*1.72 - j*0.26 : 0.52 + f*5.68
+        const x = r*Math.cos(a), y = r*Math.sin(a)
+        local(cc, x*0.48, 1+y*0.48, z-0.18)
+        local(dd, x, 1+y, z)
+        if (i) edge(aa, bb, cc, dd, (1-u)*(j ? 0.68 : 1), j ? accent : color)
+        aa.copy(cc)
+        bb.copy(dd)
+      }
+    }
+  }
+  // 每段只在 stepCast 判定完成後起筆。被打斷時只留已揮出的弧光。
+  const cutTimes = new Float64Array(4)
+  function cuts(hits) {
+    const steps = low ? 16 : 30
+    for (let j = 0; j < hits && j < cutTimes.length; j++) {
+      if (cutTimes[j] < 0) cutTimes[j] = time
+      const u = (time - cutTimes[j]) / (j === 3 ? 0.28 : 0.17)
+      if (u < 0 || u >= 1) continue
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps, a = (f-0.5)*2.3, h = Math.sin(f*Math.PI)
+        const d = (j === 3 ? 3.6 : 2.72) * (0.91 + 0.09*u)
+        const y = 1 + Math.sin(a)*(j%2 ? -0.68 : 0.52)
+        local(dd, d*Math.sin(a), y, d*Math.cos(a))
+        cc.copy(dd).lerp(origin, h*0.27)
+        if (i) edge(aa, bb, cc, dd, (1-u)*h, j === 3 ? accent : color)
+        aa.copy(cc)
+        bb.copy(dd)
+      }
     }
   }
   function ground(x, z) {
@@ -302,7 +401,12 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
         b = path[(head - j - 1 + HISTORY) % HISTORY]
       const f = 1 - (time - a.time) / def.life
       if (f <= 0) break
-      edge(a.a, a.b, b.a, b.b, f * f, def.embers ? color : accent)
+      edge(a.a, a.b, b.a, b.b, f * f, def.embers || move === 'dash' || move === 'flurry' ? color : accent)
+      if (move === 'dash') {
+        aa.copy(a.a).lerp(a.b, 0.14)
+        cc.copy(b.a).lerp(b.b, 0.14)
+        edge(aa, a.a, cc, b.a, f, accent)
+      }
       aa.copy(a.b).lerp(a.a, 0.08)
       cc.copy(b.b).lerp(b.a, 0.08)
       edge(aa, a.b, cc, b.b, f, accent)
@@ -431,8 +535,9 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
         k === 4 ? 0.24 * Math.sin(p.angle) : p.angle + u * (k === 2 ? 7 : 0.3),
         k === 4 ? 4 + Math.floor(u * 12) : k,
       )
-      b.c.setXYZW(j, p.r, p.g, p.b, clamp((1 - u) * (k === 3 ? 0.78 : k === 2 ? 2 : def.glow)))
+      b.c.setXYZW(j, p.r, p.g, p.b, clamp((1 - u) * (k === 3 ? 0.78 : k === 2 ? 2 : p.glow)))
     }
+    live = !!(light.n || solid.n)
     flush(light)
     flush(solid)
   }
@@ -444,8 +549,12 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
     }
   }
   // elapsed 判斷出招窗，clipTime 只識別新姿勢。收招以後仍按 dt 推進殘影。
-  function update(dt, elapsed, clipTime, root, yaw, sword) {
-    if (!def || paused || dt <= 0) return
+  function update(dt, elapsed, clipTime, root, yaw, sword, hits = 0) {
+    if (paused || dt <= 0) return
+    if (!def) {
+      if (live) updateParticles(dt)
+      return
+    }
     time += dt
     n = 0
     if (!cancelled && impact < 0 && elapsed >= at) {
@@ -453,10 +562,11 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
       origin.copy(root)
       angle = yaw
       if (def.radius) stomp()
+      if (move === 'kick') puff(root, 0.24, 9)
     }
     if (
       !cancelled &&
-      !def.radius &&
+      !def.radius && move !== 'kick' &&
       sword &&
       elapsed >= at - def.lead &&
       elapsed <= Math.min(cast, at + def.tail) &&
@@ -475,6 +585,12 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
         a.b.set(root.x + k * dx, tip.y, root.z + k * dz)
       }
       a.a.copy(tip).lerp(base, def.width)
+      if (move === 'dash') {
+        // 依實際推進留下兩側收束的綠色氣流，撞牆即停止延伸。
+        const dx = Math.cos(yaw), dz = -Math.sin(yaw)
+        a.a.set(root.x - dx*0.55, root.y+0.43, root.z - dz*0.55)
+        a.b.set(root.x + dx*0.55, root.y+1.16, root.z + dz*0.55)
+      }
       head = (head + 1) % HISTORY
       count = Math.min(count + 1, HISTORY)
       carry += amount(def.embers) * Math.min(dt, 0.1) * 60
@@ -510,7 +626,9 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
       if (impact >= 0) {
         if (move === 'cleave') lane(time - impact)
         if (move === 'reap') harvest(time - impact)
-        else crescent(time - impact)
+        else if (move === 'pierce' || move === 'kick') thrust(time - impact)
+        else if (move === 'flurry') cuts(hits)
+        else if (def.arc) crescent(time - impact)
       }
     }
     surface.visible = n > 0
@@ -533,7 +651,9 @@ export function createFX(T, scene, definitions, { low = false, height = null } =
   }
   return {
     group,
-    get active() { return !!def },
+    get active() { return !!def || live },
+    supports(id) { return Object.hasOwn(definitions, id) },
+    feedback,
     start,
     hit,
     update,
