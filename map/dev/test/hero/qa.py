@@ -70,7 +70,7 @@ def load(browser, url, sex):
     page.evaluate('()=>document.body.style.display="none"')
     page.add_script_tag(path=str(bvh / "build/index.umd.cjs"))
     info = page.evaluate("()=>qa()")
-    assert info["sex"] == sex and info["clips"] in ((32,) if args.skills else (30, 32)), info
+    assert info["sex"] == sex and info["clips"] in ((32, 34) if args.skills else (30, 32, 34)), info
     print(info, flush=True)
     return page
 

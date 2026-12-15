@@ -208,7 +208,14 @@ TEST = r"""({old, female}) => {
   const chop = '1H_Melee_Attack_Chop'
   function attack(move, mh, legacy, input = 'atk') {
     const name = expected(mh, legacy)
+    const cold = !old && CB.blade.p === 0
     press(input)
+    if (cold) {
+      check(!CB.atk && CB.blade.request === input, '背劍時沒有先拔劍')
+      until(() => CB.blade.p >= 24/54, '拔劍握柄', 10)
+      check(!CB.atk && CB.sword.parent.name.endsWith('RightHand'), '換手格錯誤')
+      until(() => !!CB.atk, '拔劍後出招', 12)
+    }
     frames(4)
     check(CB.atk?.A === move && move.clip === name, '招式不符 ' + name)
     clip(name, name)
@@ -253,6 +260,20 @@ TEST = r"""({old, female}) => {
   }
   try {
     rest()
+    if (!old) {
+      check(heroActs.MH_DRAW && heroActs.MH_SHEATHE && CB.sword.parent.name.endsWith('Spine2'), '初始背劍')
+      press('atk'); frames(3)
+      keys.KeyW = true; press('dodge'); keys.KeyW = false
+      check(CB.dodge?.kind === 'roll' && !CB.blade.request && !CB.atk, '翻滾未取消拔劍')
+      until(() => !CB.dodge && !CB.engagedT, '翻滾後脫戰', 120)
+      check(!CB.atk && CB.blade.p === 1, '取消後誤出招或未進入持劍')
+      frames(117)
+      check(CB.blade.p === 1, '提早收劍')
+      until(() => CB.blade.dir < 0, '四秒自動收劍', 6)
+      until(() => CB.blade.p === 0, '收劍完畢', 24)
+      check(CB.sword.parent.name.endsWith('Spine2'), '收劍沒有掛回背部')
+      rest()
+    }
     light(1); light(2); light(3)
     rest()
     press('heavy')

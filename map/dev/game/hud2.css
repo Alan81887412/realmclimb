@@ -638,6 +638,7 @@ body[data-ui] #rcPanel .grid.slots .cell u {
     height: auto !important;
     aspect-ratio: 1;
   }
+}
 /* 任務對話框貼近畫面下緣、不留大片空白，讓上半畫面給說話的 NPC */
 body[data-ui] .rcq-modal:has(.rcq-go, .rcq-choice) {
   margin: auto auto 26px !important;
