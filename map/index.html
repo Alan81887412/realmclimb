@@ -98,7 +98,7 @@ select{width:100%}
 #skBar{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);display:flex;gap:6px;opacity:0;pointer-events:none;transition:opacity .4s;z-index:5}
 #skBar.on{opacity:1;pointer-events:auto}
 #skBar .sk{position:relative;width:46px;height:46px;border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.3);background:rgba(10,18,26,.7);cursor:pointer}
-#skBar .sk .ic{position:absolute;inset:0;background:url(ui/skills.png) no-repeat;background-size:1300% 100%}#skBar .sk i{position:absolute;inset:0;border-radius:8px}
+#skBar .sk .ic{position:absolute;inset:0;background:url(ui/skills.png) no-repeat;background-size:1500% 100%}#skBar .sk i{position:absolute;inset:0;border-radius:8px}
 #skBar .sk u{position:absolute;right:3px;top:1px;font:700 11px system-ui;color:#ffd870;text-decoration:none;text-shadow:0 0 3px #000}
 #skBar .sk b{position:absolute;left:3px;top:1px;font:700 11px system-ui;color:#fff;text-shadow:0 0 3px #000}
 #skBar .sk span{position:absolute;left:0;right:0;bottom:1px;text-align:center;font:600 9px system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
@@ -1615,9 +1615,9 @@ const SK_KEYS=['cleave','dash','quake','flurry','pierce','kick','judge','reap'];
 Object.assign(SK,{
  judge:{name:'審判之劍',glyph:'審',col:0xf2d36b,mp:18,cd:10,cast:1.0,at:.45,dmg:60,leap:6,r:3.5,clip:'MH_JUMP',req:{str:22,end:14},rare:1},
  reap:{name:'收割揮擊',glyph:'割',col:0xbfe0ea,mp:14,cd:7,cast:.9,at:.35,dmg:38,range:4,arc:2.356,clip:'MH_SPIN',req:{str:16,agi:10}}});
-// 技能圖示合成一張（ui/skills.png，13 格；網頁成品檔案數有上限）
-const SK_ICONS=['cleave','dash','quake','flurry','pierce','kick','wall','blade','fire','heal','warcry','blink','missile'],SKICON=k=>(SK_ICONS.indexOf(k)/(SK_ICONS.length-1)*100).toFixed(3);
-// 12-15 新技能的圖示還在畫（GPT），先用「字＋技能顏色」頂著；圖示進 ui/skills.png 後加進 SK_ICONS 就自動換
+// 技能圖示合成一張（ui/skills.png，15 格；網頁成品檔案數有上限）
+const SK_ICONS=['cleave','dash','quake','flurry','pierce','kick','wall','blade','fire','heal','warcry','blink','missile','judge','reap'],SKICON=k=>(SK_ICONS.indexOf(k)/(SK_ICONS.length-1)*100).toFixed(3);
+// 沒有圖示的技能先用「字＋技能顏色」頂著；圖示進 ui/skills.png 後加進 SK_ICONS 就自動換（審判之劍、收割揮擊已於 12-15 補上）
 const skIc=k=>SK_ICONS.indexOf(k)>=0?`<s class="ic" style="background-position:${SKICON(k)}% 0"></s>`:`<s class="ic" style="background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.55),transparent 55%),#${SK[k].col.toString(16).padStart(6,'0')};display:flex;align-items:center;justify-content:center;font:900 22px serif;color:#3a2a10;text-decoration:none;text-shadow:0 1px 0 rgba(255,255,255,.5)">${SK[k].glyph||''}</s>`;const GCD=1;
 CB.skCd={};CB.gcd=0;CB.cast=null;
 // 12-13 製作人決定：學會後再用「相同的天賦球」升段（第 2、3 段），畫面和數值一起升（基礎技能等級到就會，第 1 顆同名球升到第 2 段）
@@ -1675,7 +1675,7 @@ function trySkill(id){const S=SK[id];if(!S||!canAct()||CB.cast)return false;
  CB.cast={id,S:S2,T:TT,t:0,x0:P.X,y0:P.Y,dir:P.head,hitN:0,done:false};showMove(S.name);
  if(S.clip)hHold(S.clip,0,.06);if(id==='dash'){CB.dodgeI=Math.max(CB.dodgeI,S.at+.05)}
  if(id==='quake')sfx('swingH',.6);
- if(id==='judge'){const tg=CB.target&&CB.target.cb&&CB.target.cb.st!=='dead'?CB.target:nearest(S.leap+4);let L=S.leap;if(tg){const d=tgSurf(tg,Math.hypot(tg.X-P.X,tg.Y-P.Y));L=CL(d-.3,1.2,S.leap)}CB.cast.L=L;CB.cast.mv=0;sfx('swingH',.7)}
+ if(id==='judge'){const tg=CB.target&&CB.target.cb&&CB.target.cb.st!=='dead'?CB.target:nearest(S.leap+4);let L=S.leap;if(tg){const d=tgSurf(tg,Math.hypot(tg.X-P.X,tg.Y-P.Y));L=CL(d-.3,1.2,S.leap);P.head=CB.cast.dir=Math.atan2(tg.X-P.X,tg.Y-P.Y);CB.target=tg}CB.cast.L=L;CB.cast.mv=0;sfx('swingH',.7)}
  if(id==='reap')sfx('swingH',.8);return true}
 function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;const col=S.col;
  if(SK_B.indexOf(id)>=0){castB(c,dt);if(t>=S.cast){CB.cast=null;CB.trailOn=false;CB.hop=0;afterAction()}return{lock:id!=='wall'&&id!=='warcry',anim:true}}
@@ -1754,7 +1754,7 @@ function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter|
 // 技能列（畫面下方）
 const skBar=document.createElement('div');skBar.id='skBar';skBar.innerHTML=SK_KEYS.map((k,i)=>`<div class="sk" data-k="${k}">${skIc(k)}<i></i><b>${i+1}</b><u></u><span>${SK[k].name}</span></div>`).join('')+'<div class="sk tier"><em>段數</em><strong>Ⅰ</strong></div>';document.body.appendChild(skBar);
 const skEls=[...skBar.querySelectorAll('.sk[data-k]')];skEls.forEach(e=>e.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();trySkill(e.dataset.k)}));
-skBar.querySelector('.tier').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();const n=tierOf('cleave')%3+1;for(const k of SK_ICONS)CB.skTier[k]=n});
+skBar.querySelector('.tier').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();const n=tierOf('cleave')%3+1;for(const k in SK)CB.skTier[k]=n});
 function stepSkBar(){skBar.classList.toggle('on',inCombat());{const t=skBar.querySelector('.tier strong'),v=TIER_TX[tierOf('cleave')];if(t&&t.textContent!==v)t.textContent=v}for(const e of skEls){const u=e.querySelector('u'),v=tierOf(e.dataset.k)>1?TIER_TX[tierOf(e.dataset.k)]:'';if(u&&u.textContent!==v)u.textContent=v}for(const e of skEls){const k=e.dataset.k,S=SK[k],cd=CB.skCd[k]||0;e.querySelector('i').style.background=cd>0?`conic-gradient(rgba(0,0,0,.65) ${cd/S.cd*360}deg,transparent 0)`:'';e.classList.toggle('nomp',CB.mp<S.mp)}}
 // ---------- 其餘技能（照遊戲 SKILLS；主角拿單手劍能用的七招：鐵壁、飛刃、火球術、治癒之光、戰吼、影步、魔法飛彈） ----------
 Object.assign(SK,{
@@ -1816,7 +1816,7 @@ function castB(c,dt){const S=c.S,id=c.id,t=c.t,T=c.T;const imp=HCLIP[S.clip]||S.
 // 技能列換頁（A 近戰六招／B 其他七招）
 function skPageSet(p){CB.skPage=p;const list=p?SK_B:SK_KEYS;skBar.innerHTML=list.map((k,i)=>`<div class="sk" data-k="${k}">${skIc(k)}<i></i><b>${i+1}</b><u></u><span>${SK[k].name}</span></div>`).join('')+`<div class="sk tier"><em>段數</em><strong>${TIER_TX[tierOf('cleave')]}</strong></div><div class="sk pg"><em>技能組</em><strong>${p?'B':'A'}</strong></div>`;
  skEls.length=0;skBar.querySelectorAll('.sk[data-k]').forEach(e=>{skEls.push(e);e.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();trySkill(e.dataset.k)})});
- skBar.querySelector('.tier').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();const n=tierOf('cleave')%3+1;for(const k of SK_ICONS)CB.skTier[k]=n});
+ skBar.querySelector('.tier').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();const n=tierOf('cleave')%3+1;for(const k in SK)CB.skTier[k]=n});
  skBar.querySelector('.pg').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();skPageSet(1-CB.skPage)})}
 skPageSet(0);
 // ---------- 畫面上的條：生命／體力／魔力、目標生命 ----------
