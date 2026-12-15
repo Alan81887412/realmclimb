@@ -1583,8 +1583,7 @@ const flashTex=(()=>{const c=document.createElement('canvas');c.width=c.height=1
  g.globalCompositeOperation='lighter';g.fillStyle='rgba(255,255,255,.9)';for(let k=0;k<4;k++){g.save();g.translate(64,64);g.rotate(k*Math.PI/4);g.beginPath();g.moveTo(-64,0);g.lineTo(0,-5);g.lineTo(64,0);g.lineTo(0,5);g.fill();g.restore()}return new THREE.CanvasTexture(c)})();
 const FL=[];for(let i=0;i<6;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:flashTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,color:0xffffff}));s.visible=false;s.renderOrder=7;scene.add(s);FL.push({s,t:1,L:.12,sz:1})}
 function flash(pos,sz,col,L=.12){const f=FL.find(q=>q.t>=q.L)||FL[0];f.t=0;f.L=L;f.sz=sz;f.s.position.copy(pos);f.s.material.color.setHex(col);f.s.visible=true;f.s.material.rotation=Math.random()*3}
-let glowT=0;function stepGlow(dt){glowT+=dt;for(const g of GLOWS){if(!g.s.visible)continue;const f=.92+.05*Math.sin(glowT*7.3+g.ph)+.03*Math.sin(glowT*17+g.ph*2);g.s.scale.set(g.k*f,g.k*f,1);g.b.scale.set(.55*f,.75*f,1)}}
-function stepFlash(dt){stepGlow(dt);for(const f of FL){if(f.t>=f.L){f.s.visible=false;continue}f.t+=dt;const u=Math.min(1,f.t/f.L);f.s.scale.setScalar(f.sz*(.7+.6*u));f.s.material.opacity=.85*(1-u*u)}}
+function stepFlash(dt){for(const f of FL){if(f.t>=f.L){f.s.visible=false;continue}f.t+=dt;const u=Math.min(1,f.t/f.L);f.s.scale.setScalar(f.sz*(.7+.6*u));f.s.material.opacity=.85*(1-u*u)}}
 // 地面提示（敵人出招範圍）：扇形或長方形，預備期間由內往外填滿，出手瞬間變亮
 const telMat=()=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uF:{value:0},uA:{value:0}},polygonOffset:true,polygonOffsetFactor:-4,
  vertexShader:'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
