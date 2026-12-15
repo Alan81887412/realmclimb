@@ -3540,8 +3540,15 @@ async function questInit(){try{
  window.__quest=QST;window.__questUI=QUI;QST.tide(tide);QST.sync();qRestore();QUI.update(P.X,P.Y);console.log('quest ok');
  import('./dev/game/npc_talk.mjs').then(m=>{SMALL=m}).catch(e=>console.log('npc talk fail',e.message));
  try{const{mountTutorial}=await import('./dev/game/tutorial.mjs');TUT=mountTutorial({quest:QST,input:gameInput,canvas:cv});window.__tut=TUT;const h=document.querySelector('#rcHelp');if(h&&!document.getElementById('rcTutReset')){const b=document.createElement('button');b.type='button';b.id='rcTutReset';b.textContent='重設新手引導';b.onclick=()=>{TUT.reset();toast('已重設新手引導')};h.after(b)}}catch(e){console.log('tutorial fail',e.message)}}catch(e){console.log('quest init fail',e.message)}}
-addEventListener('rc:talk',e=>{const id=e.detail.id;if(QST&&QST.talk(id))return;if(id==='gavin'&&QST&&qMk&&qMk.target==='post'&&qMk.on==='interact'){QST.interact(qMk.id);return}   /* 12-15 QA：巡守哨有蓋文本人，找他說話＝交郵袋 */if(SHOP&&SHOP.talk(id))return;const line=SMALL&&QST?SMALL.pick(id,QST.view()):null;toast(NPCNAME[id]+'　'+(line||'「今天風有點大，路上小心。」'))});
-addEventListener('rc:interact',e=>{const id=e.detail.id;if(!QST||!qMk||id!==qMk.reg)return;if(qMk.on==='talk')QST.talk(qMk.id);else QST.interact(qMk.id)});
+addEventListener('rc:talk',e=>{const id=e.detail.id;if(QST&&QST.talk(id))return;
+ // 讀檔時蓋文可能還在城門，交郵袋只認巡守哨的本人，距離與 findNear 一致。
+ if(id==='gavin'&&QST&&qMk&&qMk.target==='post'&&qMk.on==='interact'&&gavAt==='post'){
+  const g=qNpcPos(id);if(g&&Math.hypot(P.X-g[0],P.Y-g[1])<2.6){QST.interact(qMk.id);return}}
+ if(SHOP&&SHOP.talk(id))return;const line=SMALL&&QST?SMALL.pick(id,QST.view()):null;toast(NPCNAME[id]+'　'+(line||'「今天風有點大，路上小心。」'))});
+addEventListener('rc:interact',e=>{const id=e.detail.id;if(!QST||!qMk||id!==qMk.reg)return;
+ // 原巡守哨互動點可在 NPC 載入前交件，按下時重新確認仍在圈內。
+ if(qMk.target==='post'&&Math.hypot(P.X-qMk.x,P.Y-qMk.y)>=qMk.radius)return;
+ if(qMk.on==='talk')QST.talk(qMk.id);else QST.interact(qMk.id)});
 addEventListener('rc:kill',e=>{if(QST&&QLYNX&&e.detail.sp==='lynx'){QST.kill('lynx')}});
 // 12-15 QA：任務 02「到梅朵原巡守哨，把郵袋交給蓋文」時，蓋文本人站在巡守哨營火旁（原本只有哨台）；交完、玩家走遠看不到了才回西門照原路線走動。
 //   只在玩家離兩處都超過 45 m 時搬，不會在眼前瞬移；任務 04 受傷、扶回北門那段照任務資料，不動
