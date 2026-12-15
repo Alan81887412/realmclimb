@@ -410,7 +410,7 @@ let gameInput=null
 const actionDown=id=>!window.RC_MODAL&&(gameInput?.isDown(id)||!!keys[id])   /* 12-15 任務對話開著時不移動、不出招 */
 function moveDir(){let f=0,r=0;if(actionDown('forward'))f+=1;if(actionDown('back'))f-=1;if(actionDown('right'))r+=1;if(actionDown('left'))r-=1;f-=jv.y;r+=jv.x;
  const l=Math.hypot(f,r);if(l<.2)return null;f/=l;r/=l;const fx=Math.sin(cam.yaw),fy=Math.cos(cam.yaw),rx=Math.cos(cam.yaw),ry=-Math.sin(cam.yaw);return Math.atan2(fx*f+rx*r,fy*f+ry*r)}
-let HERO_RUN=false;const RUN_ST=9,JUMP_ST=10,ST_REGEN=11;   /* 12-16 體力：奔跑／跳躍消耗、恢復速度（見 cbMove） */
+let HERO_RUN=false;const RUN_ST=6,JUMP_ST=10,ST_REGEN=11;   /* 12-16 體力：奔跑／跳躍消耗、恢復速度（見 cbMove） */
 const sprinting=()=>actionDown('sprint')&&!CB.tired;
 // 12-14 Codex #2：主角一格位移很長時（突進、翻滾、擊退、技能衝刺），切成 0.2 m 小步逐步檢查，撞到就停在最後安全位置（原本只檢查終點，薄牆會被跳過）
 function tryMoveSwept(nx,ny){const dx=nx-P.X,dy=ny-P.Y,d=Math.hypot(dx,dy);if(d<=.2)return tryMove(nx,ny);const n=Math.ceil(d/.2);const sx=dx/n,sy=dy/n;for(let i=0;i<n;i++)if(!tryMove(P.X+sx,P.Y+sy))return false;return true}
@@ -544,7 +544,7 @@ function cbMove(dt){if(!heroMix)return null;
  for(const k of['iframe','dodgeI','comboT','dashWin','counter','stun','stDelay','cwin','blkT','gcd'])CB[k]=Math.max(0,(CB[k]||0)-dt);for(const k in CB.skCd)CB.skCd[k]=Math.max(0,CB.skCd[k]-dt);
  CB.engagedT=Math.max(0,CB.engagedT-dt);CB.flash=Math.max(0,(CB.flash||0)-dt*4);
  /* 12-16 製作人：「體力恢復太快，快到消耗沒意義」「跳躍與奔跑要消耗體力」。
-    恢復 27 → 11／秒（滿條約 10 秒）、停止消耗後 1 秒才開始回；奔跑每秒 9、跳躍每次 10；耗盡進入「喘氣」，回到 30% 才能再跑 */
+    恢復 27 → 11／秒（滿條約 10 秒）、停止消耗後 1 秒才開始回；奔跑每秒 6（滿條約可跑 16 秒）、跳躍每次 10；耗盡進入「喘氣」，回到 30% 才能再跑 */
  if(HERO_RUN){CB.st-=RUN_ST*(D.stCost||1)*dt;CB.stDelay=Math.max(CB.stDelay,1);if(CB.st<=0){CB.st=0;CB.tired=true;dmgNum(headPos(),'喘不過氣','warn')}}
  if(CB.tired&&CB.st>=D.maxSt*.3)CB.tired=false;
  if(CB.stDelay<=0&&!CB.guard)CB.st=Math.min(D.maxSt,CB.st+ST_REGEN*dt);
