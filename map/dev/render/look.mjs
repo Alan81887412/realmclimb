@@ -1,3 +1,4 @@
+import { surfaces } from './surfaces.mjs'
 import { landscape } from './landscape.mjs'
 // three r128。A 完整沿用原版，其他方案直接在既有材質輸出，不另建畫面緩衝。
 const tone = '#include <tonemapping_fragment>'
@@ -146,11 +147,18 @@ function finish(sh, m, land, level, style, hero, world) {
   // 山脊隨高程保留一點冷色；海平線仍和天空同色。
   if (u.tGr || s.includes('varying vec2 vXZ;')) {
     const height = u.tGr ? 'vWp.y' : 'max(0.,length(vXZ)-620.)*.14'
+    const ridge =
+      level !== 2
+        ? 'vec3(.235,.36,.47)'
+        : u.tGr
+          ? `vec3(.145,.255,.366)*(1.+.38*dot(normalize(vWn),normalize(vec3(-.45,.06,.35)))+.36*smoothstep(400.,850.,length(cameraPosition-vWp))+.16*(nLo-.62))`
+          : 'vec3(.23,.36,.47)'
     s = s.replace(
       'sRGBToLinear(vec4(fogColor,1.)).rgb,',
-      `mix(sRGBToLinear(vec4(fogColor,1.)).rgb,vec3(.235,.36,.47),.8*smoothstep(22.,100.,${height})),`,
+      `mix(sRGBToLinear(vec4(fogColor,1.)).rgb,${ridge},${level === 2 ? '.89*smoothstep(7.,65.,' : '.8*smoothstep(22.,100.,'}${height})),`,
     )
   }
+  if (level === 2) s = surfaces(sh, s)
   const color =
     style === 'b'
       ? 'mix(vec3(y),c,.81)*vec3(.942,1.,1.05)+vec3(.017,.018,.022)*(1.-y)'
@@ -199,7 +207,7 @@ export function createLook(
   const maxA = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   function filter(t) {
     if (
-      !t?.generateMipmaps ||
+      (!t?.generateMipmaps && !t?.isCompressedTexture) ||
       t.isDataTexture ||
       t.isCanvasTexture ||
       !t.image ||
@@ -236,7 +244,7 @@ export function createLook(
       sun.intensity = !level ? 0.78 : soft ? 0.73 : rich ? 1.08 : 1.02
       renderer.toneMappingExposure = !level ? 0.89 : soft ? 0.9 : 0.93
     }
-    world.fog.density = level === 2 ? (style === 'b' ? 0.00485 : 0.00425) : 0.005
+    world.fog.density = level === 2 ? (style === 'b' ? 0.00465 : 0.00376) : 0.005
     if (level !== 2) for (const t of filters.keys()) restore.call(t)
     for (const m of mats.keys()) {
       if (level === 2) {
