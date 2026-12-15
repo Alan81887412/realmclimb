@@ -4757,7 +4757,7 @@ function qEvent(e){try{
  if(e.type==='setMarker')qMarker(e.marker);
  else if(e.type==='giveXP')window.__grow&&window.__grow.exp(e.amount,'quest');
  else if(e.type==='completed')toast('任務完成：'+(e.title||''));
- else if(e.type==='accepted')toast('接受任務：'+(e.title||''));
+ else if(e.type==='accepted'){toast('接受任務：'+(e.title||''));if(e.title==='遠岸的第一盞燈')setTimeout(()=>toast('這一趟可能會遇上危險：出發前到藥草屋向瑟琳買治療藥水，到鐵匠鋪找布洛克整備武器。'),2800)}   /* 12-16 Astra T84 P2：Lv.3 沒整備沒藥挑戰夜鉤猞倒下四次 → 出發前提示整備與補給 */
  else if(e.type==='saveError')toast('任務進度存檔失敗（瀏覽器空間不足），這次仍可繼續');
  else if(e.type==='playEvent')qPlay(e)}catch(err){console.log('quest event fail',err.message)}}
 function qPlay(e){const id=e.id;
@@ -4777,7 +4777,7 @@ function qPlay(e){const id=e.id;
    }
    break
   }
-  toast('菁英「夜鉤猞」現身！');setTimeout(()=>toast('提示：地面出現預警時翻滾閃開；牠撲空後有破綻。魔力不夠時，技能組 B（`）有治療。'),2500)}   /* T36 建議：打菁英前提示閃避與治療 */
+  toast('菁英「夜鉤猞」現身！');setTimeout(()=>{const lv=(window.__grow&&window.__grow.get&&window.__grow.get().lv)||1;toast('提示：地面出現預警時翻滾閃開；牠撲空後有破綻。'+(lv>=4?'魔力不夠時，技能組 B（`）有治療。':'血量低時按 '+(gameInput?gameInput.label('heal'):'R')+' 喝治療藥水。'))},2500)   /* 12-16 Astra T84 P2：治療要 Lv.4 才學會，依等級提示 */}   /* T36 建議：打菁英前提示閃避與治療 */
  else if(id==='escortGavin')toast('扶蓋文回北門。')
  else if(id==='act1Complete'){QLYNX=false;setTimeout(()=>toast('第一幕〈信落艾柏〉完成，感謝試玩！'),1500)}}
 // 讀檔還原：觀測台撞壞、任務菁英
