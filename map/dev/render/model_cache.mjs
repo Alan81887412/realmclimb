@@ -1,0 +1,73 @@
+// 只處理 stamp 明列的同源模型檔。共用網路中的請求，解碼後不另留記憶體副本。
+export async function modelCache(versions) {
+  const base = new URL('../../', import.meta.url)
+  const name = 'rc-models:' + base.pathname
+  const pending = new Map()
+  let cache
+  try {
+    cache = await Promise.race([caches.open(name), new Promise((resolve) => setTimeout(resolve, 1800))])
+  } catch {}
+  function key(path) {
+    const url = new URL(path, base)
+    url.search = '?v=' + versions[path]
+    return url.href
+  }
+  if (cache)
+    cache
+      .keys()
+      .then((keys) => {
+        for (const req of keys) {
+          const path = new URL(req.url).pathname.slice(base.pathname.length)
+          if (!versions[path] || req.url !== key(path)) cache.delete(req).catch(() => {})
+        }
+      })
+      .catch(() => {})
+  async function read(path, opts) {
+    const url = key(path)
+    if (cache)
+      try {
+        const hit = await cache.match(url)
+        if (hit) return await hit.blob()
+      } catch {}
+    const response = await fetch(url, { signal: opts?.signal ?? AbortSignal.timeout?.(45000) })
+    if (!response.ok) throw Error(path + ' ' + response.status)
+    const blob = await response.blob()
+    if (cache)
+      try {
+        // 不要把壞檔、代理錯誤頁或舊版 CDN 回應留在新版本的鍵上。
+        const bytes = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
+        const digest = Array.from(new Uint8Array(bytes, 0, 8), (x) => x.toString(16).padStart(2, '0')).join('')
+        if (digest === versions[path]) await cache.put(url, new Response(blob))
+      } catch {}
+    return blob
+  }
+  async function request(file, opts) {
+    const url = new URL(file, base)
+    const path = url.pathname.slice(base.pathname.length)
+    if (!url.href.startsWith(base.href) || !versions[path]) return fetch(file, opts)
+    if (!pending.has(path))
+      pending.set(
+        path,
+        read(path, opts).finally(() => pending.delete(path)),
+      )
+    return new Response(await pending.get(path))
+  }
+  // 轉成短命 blob URL 給 r128 的 FileLoader 和 ImageBitmapLoader。
+  // 帶 rc83 的圖由專用 handler 讀 KTX2，不預先下載對應的原圖。
+  async function parse(loader, text, path) {
+    const j = JSON.parse(text),
+      urls = []
+    const refs = [...(j.buffers || []), ...(j.images || [])].filter((x) => x.uri && versions[path + x.uri])
+    const blobs = await Promise.all(refs.map(async (x) => (await request(path + x.uri)).blob()))
+    try {
+      refs.forEach((x, i) => {
+        x.uri = URL.createObjectURL(blobs[i])
+        urls.push(x.uri)
+      })
+      return await new Promise((ok, no) => loader.parse(JSON.stringify(j), path, ok, no))
+    } finally {
+      for (const url of urls) URL.revokeObjectURL(url)
+    }
+  }
+  return { request, parse }
+}
