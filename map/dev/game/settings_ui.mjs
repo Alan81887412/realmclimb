@@ -16,7 +16,7 @@ export function settingsUI({ account, skillName, quality, setQuality, refresh, c
  <button id="linkGoogle" hidden>綁定 Google（保留目前角色）</button>
  <small id="accountMenu" role="status"></small>
  <button id="rcKeys">按鍵設定 <span>›</span></button>
- <div class="rcRow">畫質<div><button data-quality="low">低</button><button data-quality="mid">中</button><button data-quality="high">高</button></div></div>
+ <div class="rcRow">畫質<div><button data-quality="auto">自動</button><button data-quality="low">低</button><button data-quality="mid">中</button><button data-quality="high">高</button></div></div>
  <label class="rcRow">滑鼠靈敏度<input type="range" id="rcSensitivity" min="20" max="300" step="5"><output id="rcPercent"></output></label>
  <label class="rcRow">反轉 Y 軸<input id="rcInvert" type="checkbox"></label>
  <label class="rcRow">音樂音量<input type="range" id="rcVolume" min="0" max="100"><output></output></label>

@@ -80,7 +80,7 @@ def measure(args):
             page.route(src, lambda r: r.fulfill(path=files[r.request.url], content_type='application/javascript'))
         page.route('https://fonts.googleapis.com/**', lambda r:r.fulfill(body='',content_type='text/css'))
         if args.corrupt:
-            page.route('**/map/m/ktx/*.ktx2',lambda r:r.fulfill(body=b'invalid'),times=1)
+            page.route('**/map/m/ktx/*.ktx2*',lambda r:r.fulfill(body=b'invalid'),times=1)
         if args.before:
             for name in ['index.html','dev/render/look.mjs','dev/render/landscape.mjs','dev/render/detail.mjs']:
                 data=subprocess.check_output(['git','show','0824810:map/'+name], cwd=ROOT)
