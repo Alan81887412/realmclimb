@@ -335,7 +335,7 @@ async function pump() {
       r.g.add(r.root);
       buildActs(r); setupGrip(r); attachSword(r);
       playAnim(r, true);
-      r.mix.update(0); gripTick(r);
+      r.mix.update(0); gripTick(r); syncHair(r, 0);
     }
     if (r.sword) for (const o of r.sword.children) o.castShadow = r.cc.size === 512;
     r.err = '';
@@ -346,6 +346,17 @@ async function pump() {
     setTimeout(pump, 0);
   }
 }
+/* 取遠端腳下的地面，不跟著跳躍中的角色高度抬升。跨區或重現時清除慣性。 */
+function syncHair(r, dt) {
+  const c = r.cc, h = c.hairObj;
+  if (!h?.userData.f1) return;
+  if (!dt || Math.abs(c.lastX - r.x) + Math.abs(c.lastY - r.y) > 3) window.F1.resetSim(h);
+  c.lastX = r.x; c.lastY = r.y;
+  c.groundY = H.walkTop(r.x, r.y, r.h + .3);
+  r.g.updateWorldMatrix(true, false);
+  window.F1.update(c, h, dt || 1 / 60);
+}
+
 function disposeCC(r) {
   if (r.sword && r.sword.parent) r.sword.parent.remove(r.sword);
   if (r.mix) r.mix.stopAllAction();
@@ -441,7 +452,10 @@ function tick(dt) {
     const r = RL[ri];
     interp(r, now); animTick(r, now);
     const d = Math.hypot(r.x - P.X, r.y - P.Y), vis = d < FAR;
-    if (vis !== r.vis) { r.vis = vis; r.g.visible = vis; r.hiddenAt = now; }
+    if (vis !== r.vis) {
+      if (vis && r.cc?.hairObj?.userData.f1) { window.F1.resetSim(r.cc.hairObj); r.skip = 6; }
+      r.vis = vis; r.g.visible = vis; r.hiddenAt = now;
+    }
     if (r.lab) { r.lab.X = r.x; r.lab.Y = r.y; r.lab.y = r.h + (r.root ? 2.15 : 2.0); }
     if (!vis) {
       /* 保留短暫跨界的角色。離開視野十秒才釋放個人資源，原型仍可再次使用。 */
@@ -454,7 +468,7 @@ function tick(dt) {
     if (r.mix) {
       r.acc += dt;
       if (d < NEAR || ++r.skip >= (d < MID ? 3 : 6)) {
-        r.skip = 0; r.mix.update(r.acc); r.acc = 0; gripTick(r);
+        r.skip = 0; r.mix.update(r.acc); gripTick(r); syncHair(r, r.acc); r.acc = 0;
       }
     }
   }
