@@ -1,0 +1,197 @@
+/* 12-15 製作人選定介面風格：奇幻羊皮紙＋木框（黃銅角飾、深褐字、襯線標題）。
+   只覆蓋外觀（顏色、邊框、字型），不改各模組的位置與行為；載入順序在各模組 CSS 之後。
+   範圍：左上金幣、上方新手引導、右上任務追蹤與任務通知、右下小地圖（圓形手繪地圖＋黃銅框＋N）、潮汐提示。
+   左下按鍵說明：試玩版不常駐（Esc 選單裡有「操作說明」）。 */
+:root {
+  --pm-paper: #efe0bc;
+  --pm-paper2: #dcc394;
+  --pm-ink: #3b2614;
+  --pm-ink2: #6b4a2b;
+  --pm-wood: #5a361a;
+  --pm-wood2: #8a5a2c;
+  --pm-brass: #c9a35a;
+  --pm-brass2: #8c6a2c;
+  --pm-serif: 'Noto Serif TC', 'Songti TC', 'PMingLiU', 'MingLiU', serif;
+}
+/* 羊皮紙底：淡色紙紋＋邊緣焦黃（只用漸層，不載圖） */
+.rc-tut,
+.rcq .rcq-track,
+.rcq-toast,
+#rcGold,
+#tideNow {
+  color: var(--pm-ink) !important;
+  background:
+    radial-gradient(120% 140% at 50% 45%, transparent 55%, rgba(120, 78, 30, 0.28) 100%),
+    repeating-linear-gradient(8deg, rgba(120, 90, 40, 0.035) 0 2px, transparent 2px 5px),
+    linear-gradient(170deg, var(--pm-paper), var(--pm-paper2)) !important;
+  border: 3px solid var(--pm-wood) !important;
+  border-radius: 6px !important;
+  box-shadow:
+    inset 0 0 0 1px var(--pm-brass),
+    inset 0 0 14px rgba(110, 70, 25, 0.35),
+    0 4px 14px rgba(20, 10, 0, 0.45) !important;
+}
+/* 黃銅角飾 */
+.rc-tut::before,
+.rc-tut::after,
+.rcq .rcq-track::before,
+.rcq .rcq-track::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: radial-gradient(circle at 35% 35%, #fff2c4, var(--pm-brass) 45%, var(--pm-brass2));
+  border: 1px solid #4a2d12;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.rc-tut::before,
+.rcq .rcq-track::before {
+  left: -8px;
+  top: -8px;
+}
+.rc-tut::after,
+.rcq .rcq-track::after {
+  right: -8px;
+  top: -8px;
+}
+.rcq .rcq-track {
+  border-left-width: 3px !important;
+}
+/* 標題：襯線、深紅褐 */
+.rc-tut strong,
+.rcq strong,
+.rcq-track strong {
+  color: #7a2e12 !important;
+  font-family: var(--pm-serif);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.rc-tut strong::before {
+  color: var(--pm-brass2) !important;
+}
+.rc-tut p,
+.rcq-track,
+.rcq-track span,
+.rcq-track div {
+  color: var(--pm-ink) !important;
+}
+.rcq small,
+.rcq-track small {
+  color: #5a4a2c !important;
+}
+.rc-tut kbd {
+  color: #3b2614 !important;
+  background: linear-gradient(#f6e7c2, #d9bd83) !important;
+  border: 1px solid var(--pm-brass2) !important;
+  box-shadow: 0 1px 0 #8c6a2c;
+}
+.rc-tut button,
+.rcq .rcq-track button {
+  color: #6b4a2b !important;
+}
+.rc-tut button:hover,
+.rc-tut button:focus-visible {
+  color: #7a2e12 !important;
+}
+/* 左上金幣 */
+#rcGold b {
+  color: #7a4a10 !important;
+  font-family: var(--pm-serif);
+}
+#rcGold span,
+#rcGold small {
+  color: var(--pm-ink2) !important;
+}
+/* 潮汐提示：放在小地圖上方 */
+#tideNow {
+  font-family: var(--pm-serif) !important;
+  font-size: 12.5px !important;
+  padding: 3px 10px !important;
+  bottom: 250px !important;
+  right: 32px !important;
+}
+/* 小地圖：圓形、手繪地圖、木框＋黃銅環、上方 N */
+body #mm:not(.big) {
+  right: 18px;
+  bottom: 18px;
+  width: 224px;
+  height: 224px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--pm-wood);
+  border: 0;
+  box-shadow:
+    0 0 0 3px var(--pm-wood),
+    0 0 0 6px var(--pm-brass),
+    0 0 0 8px var(--pm-brass2),
+    0 6px 18px rgba(20, 10, 0, 0.55);
+}
+body #mm:not(.big) canvas {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 212px;
+  height: 212px;
+  border-radius: 50%;
+  cursor: default;
+  box-shadow: inset 0 0 12px rgba(60, 35, 10, 0.6);
+}
+body #mm:not(.big)::after {
+  content: 'N';
+  position: absolute;
+  left: 50%;
+  top: -14px;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 22px;
+  line-height: 20px;
+  text-align: center;
+  border-radius: 50%;
+  font: 700 13px var(--pm-serif);
+  color: #4a2d12;
+  background: radial-gradient(circle at 35% 35%, #fff2c4, var(--pm-brass) 50%, var(--pm-brass2));
+  border: 1px solid #4a2d12;
+  pointer-events: none;
+}
+body #mm:not(.big) .t {
+  position: absolute;
+  left: 50%;
+  bottom: -13px;
+  transform: translateX(-50%);
+  padding: 0;
+  z-index: 1;
+}
+body #mm:not(.big) #mmT {
+  display: none;
+}
+#mm #bMm {
+  font: 700 12px var(--pm-serif) !important;
+  color: var(--pm-ink) !important;
+  background: linear-gradient(#f6e7c2, #d9bd83) !important;
+  border: 2px solid var(--pm-wood) !important;
+  border-radius: 12px !important;
+  min-height: 22px !important;
+  padding: 0 10px !important;
+}
+/* 放大地圖：羊皮紙大地圖＋木框 */
+#mm.big {
+  background: var(--pm-wood);
+  border: 0;
+  padding: 8px;
+  box-shadow:
+    inset 0 0 0 2px var(--pm-brass),
+    0 0 0 3px var(--pm-brass2),
+    0 10px 30px rgba(20, 10, 0, 0.6);
+}
+#mm.big .t {
+  color: #f1dfb6;
+  font-family: var(--pm-serif);
+}
+#mm.big canvas {
+  border-radius: 3px;
+}
+/* 左下按鍵說明：試玩版不常駐（Esc 選單有操作說明），測試版 ?dev 照舊 */
+body:not(.dev) #help {
+  display: none !important;
+}
