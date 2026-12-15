@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createInventory, sellable } from './inventory.mjs'
-import { rollKill } from './loot.mjs'
+import { rollKill, grant } from './loot.mjs'
 
 const mem = () => ({ d: {}, getItem(k) { return this.d[k] ?? null }, setItem(k, v) { this.d[k] = v } })
 
@@ -15,6 +15,20 @@ test('擊殺掉落照本體公式：金幣範圍、菁英 6 倍、等級加成�
   assert.equal(rollKill('boar', 3, false, 1, () => 0).gold, Math.round(2 * 1.3))
   assert.equal(rollKill('lynx', 1, true, 1, () => 0).gold, 60) // 夜鉤猞＝本體 tiger 菁英：10×6
   assert.equal(rollKill('digger', 1, false), null) // 掘獸沒驗收，不掉
+})
+
+test('擊殺直接入袋：金幣與素材進背包，放不下的回傳留在地上', () => {
+  const inv = createInventory({ store: mem() })
+  const r = grant(inv, 5, [['pelt_wolf', 1], ['meat', 1]])
+  assert.equal(inv.P.gold, 5)
+  assert.equal(inv.count('pelt_wolf'), 1)
+  assert.equal(inv.count('meat'), 1)
+  assert.deepEqual(r.left, [])
+  inv.P.inv.meat = 9999 // 塞滿（攜帶上限 9999）
+  const f = grant(inv, 3, [['pelt_wolf', 1], ['meat', 1]])
+  assert.equal(inv.P.gold, 8)
+  assert.deepEqual(f.got, [['pelt_wolf', 1]])
+  assert.deepEqual(f.left, [['meat', 1]])
 })
 
 test('整備一階、獸飾、買賣與存讀檔', () => {

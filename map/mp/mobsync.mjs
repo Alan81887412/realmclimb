@@ -2,6 +2,8 @@ import { createMobView } from './mobview.mjs'
 
 // T44。房間只搬運 presence。主控送世界快照，其他人只送自己每一世的累計傷害。
 // 切主控時連同各 peer 已入帳的高水位接手，漏包、重送與傷害先於快照都不會重扣。
+// 野獸協定獨立於玩家外觀。舊端不檢查版本，只看 b44，所以連心跳也換欄位。
+const MOB_VERSION = 2
 const round = (x) => Math.round((x || 0) * 100) / 100
 const states = ['roam', 'chase', 'wind', 'strike', 'recover', 'stag', 'dead']
 const valid = (v, max) => Number.isSafeInteger(v) && v >= 0 && v <= max
@@ -31,6 +33,7 @@ export function createMobSync(room, world) {
       return !!(CB.dead || window.RC_SAFE || window.RC_MODAL)
     },
   }
+  let notified = false
   let host = '',
     connected = false,
     size = 0,
@@ -47,7 +50,7 @@ export function createMobSync(room, world) {
       const m = MOBS[size]
       if (!shared(m) || !m.cb) continue
       // 物種內出生順序固定，載入其他物種失敗也不會錯位。
-      let id = m.sp === 'wolf' ? 100 : 0
+      let id = m.extraId ?? (m.sp === 'wolf' ? 100 : 0)
       while (mobs[id]) id++
       mobs[id] = m
       lastFrame = null
@@ -160,7 +163,7 @@ export function createMobSync(room, world) {
   function readEvents(a, list) {
     if (!Array.isArray(list)) return
     const first = a.last === null
-    const mask = valid(a.pr.crit68, 65535) ? a.pr.crit68 : 0
+    const mask = valid(a.pr.crit72, 65535) ? a.pr.crit72 : 0
     if (first) a.last = 0
     for (let i = Math.max(0, list.length - 16); i < list.length; i++) {
       const e = list[i]
@@ -364,9 +367,18 @@ export function createMobSync(room, world) {
       ready = now - joined >= 3000 ? me : ''
     for (const p of room.peers()) {
       const pr = p.presence,
-        b = pr?.b44,
+        b = pr?.b72,
         s = pr?.s
-      if (p.sameTab || pr?.g !== 'm1' || !Array.isArray(b) || !Array.isArray(s) || !coord(s[0]) || !coord(s[1])) continue
+      if (p.sameTab || pr?.g !== 'm1') continue
+      // 先篩出同版玩家，選主、狀態、命中事件、累計傷害與仇恨都只讀這份名單。
+      if (pr.mv !== MOB_VERSION) {
+        if (!notified && Number.isInteger(pr.mv) && pr.mv > MOB_VERSION) {
+          notified = true
+          world.toast?.('遊戲已更新，請重新整理')
+        }
+        continue
+      }
+      if (!Array.isArray(b) || !Array.isArray(s) || !coord(s[0]) || !coord(s[1])) continue
       let a = peers.get(p.peer)
       if (!a) {
         a = { id: p.peer, remote: true, last: null, at: now }
@@ -442,12 +454,12 @@ export function createMobSync(room, world) {
     for (let i = 1; i < players.length; i++) {
       const a = players[i],
         pr = a.pr
-      if (pr.e44 !== a.events) {
-        a.events = pr.e44
-        readEvents(a, pr.e44)
+      if (pr.e72 !== a.events) {
+        a.events = pr.e72
+        readEvents(a, pr.e72)
       }
-      if (a.id === host && Array.isArray(pr.w44) && lastFrame !== pr.w44) {
-        lastFrame = pr.w44
+      if (a.id === host && Array.isArray(pr.w72) && lastFrame !== pr.w72) {
+        lastFrame = pr.w72
         for (const r of lastFrame) apply(r)
       }
     }
@@ -460,20 +472,21 @@ export function createMobSync(room, world) {
       }
     if (host === me) {
       ledger(me, dmg)
-      for (let i = 1; i < players.length; i++) ledger(players[i].id, players[i].pr.d44)
+      for (let i = 1; i < players.length; i++) ledger(players[i].id, players[i].pr.d72)
       if (players.length > 1) for (const m of mobs) if (m) rows.push(pack(m))
     }
-    // b44＝心跳、進場滿三秒、戰鬥模式、安全狀態。舊版房間不讀這四個欄位。
+    // b72＝心跳、進場滿三秒、戰鬥模式、安全狀態。舊版房間不讀這四個欄位。
     if (now - beat > 900 || !beat) {
       beat = now
       seq++
     }
     room.presence({
-      b44: [seq, +(now - joined >= 3000), +self.mode, +self.safe],
-      w44: host === me ? rows : null,
-      d44: dmg,
-      e44: events,
-      crit68: critMask,
+      mv: MOB_VERSION,
+      b72: [seq, +(now - joined >= 3000), +self.mode, +self.safe],
+      w72: host === me ? rows : null,
+      d72: dmg,
+      e72: events,
+      crit72: critMask,
     })
   }
   return {

@@ -166,7 +166,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       `<div class="slot"><h4>獸飾</h4>${charm}</div>` +
       `<div class="slot"><h4>披肩</h4>${ck}</div>` +
       `<div class="sum">造成的傷害 ×${G.dmg.toFixed(2)}<br>重擊 ×${G.heavy.toFixed(2)}　暴擊 +${Math.round(G.crit * 100)}%<br>耗體力 ×${G.act.toFixed(2)}　減傷 ${Math.round(G.dr * 100)}%</div>` +
-      `</div><div><div class="grid">${cells || '<p class="empty">背包是空的。擊敗野獸會掉落毛皮、獠牙與獸肉。</p>'}</div><div class="det">${det}</div></div></div>` +
+      `</div><div><div class="grid">${cells || '<p class="empty">背包是空的。擊敗野獸會直接得到毛皮、獠牙與獸肉。</p>'}</div><div class="det">${det}</div></div></div>` +
       `<p class="note">${esc(healKey())} 鍵：使用回復道具（戰鬥中先喝藥水）。素材賣給費瑞商會的卡斯帕；武器整備找鐵匠鋪的布洛克；治療藥水在藥草屋的瑟琳。</p></div>`
   }
 
@@ -234,7 +234,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     panel.innerHTML =
       head(ROLES[npc].title) +
       (line ? `<p class="say">${esc(line)}</p>` : '') +
-      `<div class="body">${rows || '<p class="empty">背包裡沒有可以賣的素材。擊敗野獸會掉落毛皮、獠牙與獸肉。</p>'}<p class="note">商會只收野獸的素材；藥水、獸飾、戰利品不收。</p></div>`
+      `<div class="body">${rows || '<p class="empty">背包裡沒有可以賣的素材。擊敗野獸會直接得到毛皮、獠牙與獸肉。</p>'}<p class="note">商會只收野獸的素材；藥水、獸飾、戰利品不收。</p></div>`
   }
 
   function matsHtml(rows) {
