@@ -175,7 +175,8 @@ export function createSaver(E) {
       }
       S.fail = 0; S.retryAt = 0; S.err = ''; S.sent++;
       if (sn) ack(sn.sv);
-      if (p) { S.lastX = p.X; S.lastY = p.Y; S.lastPosAt = now(); }
+      /* 位置被伺服器判定較舊（pos:false）沒寫入：不記成已送出（只延後下次嘗試） */
+      if (p) { if (r && r.pos === false) S.lastPosAt = now(); else { S.lastX = p.X; S.lastY = p.Y; S.lastPosAt = now(); } }
     } catch (e) {
       S.fail++; S.err = (e && (e.code || e.message)) || 'error';
       const back = Math.min(60000, 1000 * Math.pow(2, S.fail - 1)) * (0.85 + 0.3 * Math.random());

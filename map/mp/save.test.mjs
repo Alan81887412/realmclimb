@@ -20,6 +20,7 @@ function mk(C, dev, store = new Map()) {
     remote: {
       async get() { if (C.down) throw Object.assign(new Error('x'), { code: 'unavailable' }); if (C.getDelay) await new Promise(r => sT(r, C.getDelay)); return C.data ? JSON.parse(JSON.stringify(C.data)) : null; },
       async update(p) { if (C.down) throw Object.assign(new Error('x'), { code: 'unavailable' }); if (C.delay) await new Promise(r => sT(r, C.delay)); C.data = { ...(C.data || {}), ...JSON.parse(JSON.stringify(p)) }; C.writes.push({ at: T, keys: Object.keys(p), sv: p[KEY] && p[KEY].sv }); },
+      saveV: (...a) => C.saveV ? C.saveV(...a) : Promise.reject(Object.assign(new Error('x'), { code: 'schema_missing' })),
       keepalive(p) { if (C.down || C.kaDown) return Promise.resolve(false); C.data = { ...(C.data || {}), ...JSON.parse(JSON.stringify(p)) }; C.writes.push({ at: T, keys: Object.keys(p), ka: 1, sv: p[KEY] && p[KEY].sv }); return Promise.resolve(true); },
     },
     onState: s => states.push(s), onConflict: c => conflicts.push(c),
@@ -132,6 +133,17 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('通過', m)
   const A = mk(C, 'dA'); A.sv.start({}); A.sv.posTick(); await adv(10); T = 10000; A.pos.X = 80; A.sv.posTick(); await adv(10);
   T = 20000; A.pos.X = 100; A.sv.leave(); await adv(1);
   ok(C.data[PKEY].X === 100 && C.data[PKEY].t >= 20000, '離頁前剛移動：位置帶新的移動時間（t=' + C.data[PKEY].t + '）');
+}
+/* 6e. 伺服器回 ok:true、pos:false（位置沒寫入）→ 不能記成已送出，之後要再送（Astra #109） */
+{
+  T = 0; timers.length = 0; const C = cloud(); C.data = {};
+  let take = false;
+  C.saveV = async (patch) => { const q = { ...patch }; if (!take) delete q[PKEY]; C.data = { ...C.data, ...JSON.parse(JSON.stringify(q)) }; return { ok: true, pos: take }; };
+  const A = mk(C, 'dA'); A.sv.start({}); await adv(10); A.sv.posTick(); await adv(10);
+  A.pos.X = 80; await adv(11000); A.sv.posTick(); await adv(10);
+  ok(!C.data[PKEY] && A.sv.S.lastX !== 80, '位置被伺服器拒收 → 不記成已送出');
+  take = true; await adv(11000); A.sv.posTick(); await adv(10);
+  ok(C.data[PKEY] && C.data[PKEY].X === 80, '之後再送 → 寫入');
 }
 /* 7. 讀回決定 */
 {

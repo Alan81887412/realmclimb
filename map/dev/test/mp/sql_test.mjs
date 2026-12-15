@@ -72,6 +72,29 @@ await db.exec('set role anon'); try { await db.query("select public.player_save_
   await as(U5, 'select public.player_update($1::jsonb)', [JSON.stringify({ map1: { v: 2, sv: 4, dev: 'A', t: 10, ls: {} } })]);
   d = await get(U5); ok(d.map1.sv === 4, 'player_update 較新版本 map1 → 照常寫入');
 }
+
+// ---- Astra 複驗 f77a2c0：舊 RPC 旁路寫位置 ----
+{
+  const U6 = '66666666-6666-6666-6666-666666666666', U7 = '77777777-7777-7777-7777-777777777777'; await db.exec(`insert into auth.users values ('${U6}'),('${U7}')`);
+  await save(U6, { map1: { v: 2, sv: 5, dev: 'A', cid: 'c', t: 50, ls: {} }, map1pos: { X: 5, Y: 5, t: 100, sv: 5, cid: 'c' } }, 5, 0, 'A');
+  const old = JSON.stringify({ map1pos: { cid: 'c', sv: 4, t: 999, X: 4, Y: 9 } });
+  await as(U6, 'select public.player_set($1::jsonb)', [old]); let d = await get(U6);
+  ok(d.map1pos.X === 5 && d.map1pos.sv === 5, '舊 player_set 單送 sv=4 位置 → 不倒退（X=' + d.map1pos.X + '）');
+  await as(U6, 'select public.player_update($1::jsonb)', [old]); d = await get(U6);
+  ok(d.map1pos.X === 5 && d.map1pos.sv === 5, '舊 player_update 單送 sv=4 位置 → 不倒退（X=' + d.map1pos.X + '）');
+  await as(U6, 'select public.player_update($1::jsonb)', [JSON.stringify({ map1pos: { X: 7, Y: 7, t: 5000 } })]); d = await get(U6);
+  ok(d.map1pos.X === 5, '單送無版本、無角色的位置（player_update）→ 不收');
+  await as(U6, 'select public.player_set($1::jsonb)', [JSON.stringify({ map1pos: { X: 7, Y: 7, t: 5000 } })]); d = await get(U6);
+  ok(d.map1pos.X === 5, '單送無版本、無角色的位置（player_set）→ 不收');
+  await as(U6, 'select public.player_update($1::jsonb)', [JSON.stringify({ map1pos: { X: 6, Y: 6, t: 200, sv: 5, cid: 'c' } })]); d = await get(U6);
+  ok(d.map1pos.X === 6, '同版本、較新移動時間的位置（player_update）→ 收');
+  // 原列有版本化進度但沒有位置：過期快照帶來的位置不留下
+  await save(U7, { map1: { v: 2, sv: 5, dev: 'A', cid: 'c', t: 50, ls: {} } }, 5, 0, 'A');
+  await as(U7, 'select public.player_set($1::jsonb)', [JSON.stringify({ map1: { v: 1, t: 9, ls: {} }, map1pos: { X: 8, Y: 8, t: 9999, sv: 9, cid: 'c' } })]); d = await get(U7);
+  ok(d.map1.sv === 5 && !d.map1pos, '過期快照（player_set）＋位置、原列沒有位置 → 不留下傳入的位置');
+  await as(U7, 'select public.player_update($1::jsonb)', [JSON.stringify({ map1: { v: 2, sv: 3, cid: 'c', t: 9, ls: {} }, map1pos: { X: 8, Y: 8, t: 9999, sv: 9, cid: 'c' } })]); d = await get(U7);
+  ok(d.map1.sv === 5 && !d.map1pos, '過期快照（player_update）＋位置、原列沒有位置 → 不留下傳入的位置');
+}
 // 復原段可以執行，而且讀取權限維持只讀自己
 const tail = sv.slice(sv.indexOf('-- drop function if exists public.player_save_v')); const rb = tail.slice(0, tail.indexOf("notify pgrst") + 30).split('\n').map(l => l.replace(/^-- ?/, '')).join('\n');
 await db.exec(rb);

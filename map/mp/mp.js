@@ -98,8 +98,8 @@ const remote = {
     const res = await withTimeout(SV.client.rpc('player_save_v', { p_patch: patch, p_key: SAVE_KEY, p_sv: sv || null, p_base: base, p_dev: dev }), 7500, 'player_save_v');
     if (res && res.error) throw await rpcErr(res, res);
     const d = res && res.data; if (d && d.ok === false) return { conflict: { sv: +d.sv, dev: d.dev, t: +d.t || 0 } };
-    if (d && d.stale && sv) return { stale: +d.sv };
-    return { ok: true };
+    if (d && d.stale && sv) return { stale: +d.sv, pos: d.pos !== false };
+    return { ok: true, pos: !(d && d.pos === false) };   /* pos:false＝伺服器判定這次的位置較舊、沒寫入 */
   },
   /* 離頁 keepalive：還不確定伺服器有沒有 player_save_v 時也先用它（useV）；HTTP 成功但伺服器判定過期（stale）或拒絕，都不算寫入成功 */
   keepalive(patch, sv, base, useV) {
@@ -172,7 +172,7 @@ async function cloudInit() {
   }
   if (dec === 'restore' && restore(m, mp, csv)) return;   /* 重新載入中 */
   /* 進度相同或本機較新時，位置另外比：另一台裝置只移動（只更新 map1pos）也要接續（t＝實際移動時間；要是同一個角色） */
-  if (dec !== 'restore' && mp && Number.isFinite(mp.X) && Number.isFinite(mp.Y) && mp.dev !== DEV && +mp.t > num('mp_post') && (!CID0 || !mp.cid || mp.cid === CID0) && !(Number.isFinite(+mp.sv) && +mp.sv < csv)) {
+  if (dec !== 'restore' && posOk(mp, csv, CID0) && mp.dev !== DEV && +mp.t > num('mp_post')) {
     ls.set(POS_KEY, JSON.stringify({ X: mp.X, Y: mp.Y, y: mp.y, f: mp.f })); ls.set('mp_post', String(+mp.t));
     if (H && posDone && !Q.has('nopos')) try { placeAt(mp); } catch (e) {}
     saver.notePos(mp, +mp.t);
@@ -183,6 +183,8 @@ async function cloudInit() {
   saver.start({ base: csv, minVer: dec === 'push' ? csv + 1 : 0 });
   LOG('雲端存檔就緒', m ? '（雲端 ' + new Date(+m.t).toLocaleString() + '）' : '（雲端還沒有存檔）');
 }
+/* 雲端 map1pos 能不能採用：要有版本號與角色、版本不低於進度版本、是同一個角色（沒有版本號的舊位置不採用，Astra #109） */
+function posOk(mp, csv, cid) { return !!(mp && Number.isFinite(mp.X) && Number.isFinite(mp.Y) && /^[0-9]{1,15}$/.test(String(mp.sv)) && +mp.sv >= csv && mp.cid && (!cid || mp.cid === cid)); }
 async function refreshTok() { try { const g = await SV.client.auth.getSession(); const s = g && g.data && g.data.session; if (s && s.access_token) SV.tok = s.access_token; } catch (e) {} }
 /* 雲端較新：寫回本機 rc_ 鍵，版本對齊雲端；遊戲一載入就讀過本機資料，所以重新載入一次（同一份雲端存檔只重載一次，不會循環） */
 function restore(m, mp, csv) {
@@ -191,7 +193,7 @@ function restore(m, mp, csv) {
   /* 換成雲端的另一個角色：雲端快照沒有的角色核心資料（例如剛創角、還沒拿經驗時沒有 rc_grow）要清掉，不能讓新角色繼承舊角色的等級（Codex #109） */
   if (m.cid && lc && m.cid !== lc) for (const k of ['rc_grow', 'rc_name', 'rc_look']) if (!(k in m.ls) && ls.get(k) != null) { try { localStorage.removeItem(k); } catch (e) {} changed = true; }
   /* 位置：map1pos 若比進度存檔新（而且是同一版或之後的進度）就用它 */
-  const pp = mp && Number.isFinite(mp.X) && (!m.cid || !mp.cid || mp.cid === m.cid) && (!m.pos || +mp.t >= +m.t) && !(Number.isFinite(+mp.sv) && +mp.sv < csv) ? mp : m.pos;
+  const pp = posOk(mp, csv, m.cid) && (!m.pos || +mp.t >= +m.t) ? mp : m.pos;
   if (pp && Number.isFinite(pp.X)) {
     ls.set(POS_KEY, JSON.stringify({ X: pp.X, Y: pp.Y, y: pp.y, f: pp.f })); ls.set('mp_post', String(+pp.t || +m.t || 0));
     if (H && posDone && !Q.has('nopos')) try { placeAt(pp); } catch (e) {}
