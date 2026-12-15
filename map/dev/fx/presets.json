@@ -49,5 +49,39 @@
     "rocks": 0,
     "rays": 0,
     "embers": 6
+  },
+  "judge": {
+    "color": "#ffbf36",
+    "accent": "#fff6b4",
+    "life": 0.65,
+    "width": 0.22,
+    "lead": 0,
+    "tail": 0,
+    "arc": 0,
+    "sparks": 23,
+    "spread": 4.8,
+    "glow": 1.15,
+    "radius": 3.5,
+    "dust": 9,
+    "rocks": 12,
+    "rays": 13,
+    "embers": 0
+  },
+  "reap": {
+    "color": "#aedaff",
+    "accent": "#f5fcff",
+    "life": 0.23,
+    "width": 0.94,
+    "lead": 0.2,
+    "tail": 0.2,
+    "arc": 4,
+    "sparks": 36,
+    "spread": 5.6,
+    "glow": 1.15,
+    "radius": 0,
+    "dust": 0,
+    "rocks": 0,
+    "rays": 0,
+    "embers": 0
   }
 }

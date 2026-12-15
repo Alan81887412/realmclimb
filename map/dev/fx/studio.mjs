@@ -111,10 +111,11 @@ export async function setup(game) {
         if (options.hit) fx.hit(wolf, point, grade, false)
         else fx.miss()
       }
+      root.z = hero.position.z
       fx.update(dt, t, clip, root, 0, sword)
       if (crossing) {
         const hold =
-          options.id === 'quake' ? (options.hit ? FEEL.brk.stop : 0.06) : options.hit ? FEEL.heavy.stop : 0
+          S.r ? (options.hit ? FEEL.brk.stop : 0.06) : options.hit ? FEEL.heavy.stop : 0
         game.hold(hold)
       }
       ms = performance.now() - begin
@@ -131,16 +132,16 @@ export async function setup(game) {
   }
   function render() {
     const w = dual ? width / 2 : width,
-      q = options.id === 'quake'
+      q = !!S.r || options.id === 'reap'
     cam.aspect = w / height
     cam.updateProjectionMatrix()
     renderer.info.autoReset = false
     renderer.info.reset()
     for (let j = 0; j < (dual ? 2 : 1); j++) {
-      const zoom = (q ? 1.76 : 1.08) * Math.max(1, 1.32 / cam.aspect)
-      cam.position.set(j ? -3.4 : 4.95, j ? 3.4 : 1.72, j ? 4.6 : 0.1).multiplyScalar(zoom)
+      const zoom = (q ? 2.22 : 1.08) * Math.max(1, 1.32 / cam.aspect)
+      cam.position.set(j ? -3.4 : 4.95, j ? (options.id === 'reap' ? 6 : 3.4) : 1.72, j ? 4.6 : 0.1).multiplyScalar(zoom)
       cam.position.z += q ? 0.45 : 0.85
-      cam.lookAt(0, q ? 0.58 : 1.05, q ? 0.45 : 0.85)
+      cam.lookAt(0, options.id === 'judge' ? 1.85 : q ? 0.58 : 1.05, q ? 0.45 : 0.85)
       renderer.setViewport(w * j, 0, w, height)
       renderer.setScissor(w * j, 0, w, height)
       renderer.render(scene, cam)

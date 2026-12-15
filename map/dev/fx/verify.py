@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "test/smoke"))
 from smoke import scripts, Local, ROOT
 
-MOVES = {"cleave": "重斬", "quake": "震地踏", "fireArc": "火焰弧"}
+MOVES = {"cleave": "重斬", "quake": "震地踏", "judge": "審判之劍", "reap": "收割揮擊"}
 OUT = ROOT / "map/dev/out"
 FRAMES = 144
 
@@ -94,9 +94,7 @@ def record(p, d, sex, id, hit):
 def join(d):
     OUT.mkdir(exist_ok=True)
     for id, name in MOVES.items():
-        (d / "list.txt").write_text(
-            "".join(f"file '{id}{s}{h}.mp4'\n" for s in "mf" for h in [1, 0])
-        )
+        (d / "list.txt").write_text(f"file '{id}m1.mp4'\n")
         subprocess.run(
             [
                 "ffmpeg",
@@ -111,7 +109,7 @@ def join(d):
                 "copy",
                 "-movflags",
                 "+faststart",
-                str(OUT / f"T29_{name}.mp4"),
+                str(OUT / f"T35_{name}.mp4"),
             ],
             cwd=d,
             check=True,
@@ -148,7 +146,7 @@ def check(p, sex):
     const visible=()=>fx.group.children.filter(m=>m.visible).length
     for(const id of Object.keys(s.definitions)){
       const o={id,old:false,off:false,low:false,hit:true,tier:2,seed:29}
-      const i=id==='quake'?39:25
+      const i=id==='quake'||id==='judge'?43:id==='reap'?31:25
       s.seek(i,o)
       const image=s.canvas.toDataURL()
       const calls=s.render()
@@ -281,14 +279,13 @@ def main():
         p.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(body=""))
         p.goto(f"http://127.0.0.1:{srv.server_port}/map/dev/fx/workbench.html?test")
         p.wait_for_function("!!window.preview", timeout=90000)
-        for sex in "mf":
+        for sex in ("m" if args.film else "mf"):
             if sex == "f":
                 p.select_option("#sex", "f")
                 p.wait_for_function("window.preview?.sex==='f'", timeout=90000)
             if args.film:
                 for id in MOVES:
-                    for hit in [True, False]:
-                        record(p, d, sex, id, hit)
+                    record(p, d, sex, id, True)
             else:
                 check(p, sex)
             if args.bench and sex == "m":

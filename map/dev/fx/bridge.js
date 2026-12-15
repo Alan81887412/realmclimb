@@ -6,6 +6,7 @@ await sw1Load()
 if (!CCH || !CB.sword || !CB.sword.children.length) throw Error('創角或 SW1 載入失敗')
 const legacy = new THREE.Group()
 legacy.add(rockM, sparks, trail)
+for (const c of CRES) legacy.add(c.m)
 for (const f of FL) legacy.add(f.s)
 for (const d of DUST) legacy.add(d.s)
 for (const r of RINGS) legacy.add(r.m)
@@ -33,6 +34,7 @@ function clearCast(id, tier, old) {
   heroMix.update(0.3)
   LATER.length = 0
   CB.previewRing = null
+  CB.previewGold = false
   ringDelay = 0
   for (const r of ROCK) {
     r.l = 0
@@ -43,6 +45,8 @@ function clearCast(id, tier, old) {
   for (const f of SP) f.l = 0
   for (const arr of [FL, DUST, RINGS]) for (const f of arr) f.t = f.L
   stepFx2(5)
+  stepCresc(0)
+  stepPillars(5)
   stepFlash(1)
   stepRings(1)
   stepSparks(1)
@@ -50,25 +54,32 @@ function clearCast(id, tier, old) {
   legacy.visible = old
   const S = tiered(SK[id], tier)
   CB.cast = { id, S, T: tier, t: 0, x0: P.X, y0: P.Y, dir: P.head, hitN: 0, done: !old }
-  hHold(S.clip, 0, 0.06)
+  if (id === 'judge') {
+    CB.cast.L = 3
+    P.Y += 3
+    hero.position.z = -3
+  }
+  hHold(heroActs[S.clip] ? S.clip : S.fb, 0, 0.06)
   heroMix.update(0)
   hero.updateMatrixWorld(true)
   return S
 }
 function poseFX(dt, old, real) {
   // 正式版用 60 毫秒的瀏覽器計時器。按錄影格數還原實時延遲，倒帶時可清除。
-  if (CB.previewRing && (ringDelay += real) >= 0.06) {
-    ringFx(CB.previewRing, 3, 0xfff0c0, true)
+  if (CB.previewRing && (ringDelay += real) >= (CB.previewGold ? 0.07 : 0.06)) {
+    ringFx(CB.previewRing, 3, CB.previewGold ? 0xfff4d0 : 0xfff0c0, true)
     CB.previewRing = null
   }
   if (CB.cast) stepCast(dt)
   heroMix.update(dt)
   gripTick()
   ccTick(dt)
-  hero.position.y = CB.hop
+  hero.position.set(0, CB.hop, 550 - P.Y)
+  hero.userData.shadow.position.z = hero.position.z
   hero.updateMatrixWorld(true)
   if (old) {
     stepFx2(dt)
+    stepPillars(dt)
     stepRings(real)
     stepFlash(real)
     stepSparks(real)

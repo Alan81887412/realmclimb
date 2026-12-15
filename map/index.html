@@ -1610,7 +1610,8 @@ const SEPA=[];function mobSep(){SEPA.length=0;for(const m of MOBS)if(m.cb&&m.cb.
   if(d<1e-3){dx=Math.sin(i*2.4);dy=Math.cos(i*2.4);d=0}else{dx/=d;dy/=d}const k=(r-Math.min(d,r))*.5;
   if(!(a.cb.lift>.3))mobSweep(a,a.X-dx*k,a.Y-dy*k);if(!(b.cb.lift>.3))mobSweep(b,b.X+dx*k,b.Y+dy*k)}}
 function cbUpdate(dt,gdt){mobSep();PACK_T-=gdt;stepLockFx(dt);stepProj(gdt);stepBuffs(gdt);stepVig(dt);stepPunch(dt);stepSparks(dt);stepFlash(dt);stepNums(dt);stepRings(dt);stepFx2(gdt);stepSpears(dt);stepHud();stepSkBar();cbHeroFx(dt);
- const A=CB.atk?CB.atk.A:null,t=CB.atk?CB.atk.t:0;trailPush((!!A&&A.fx!=='p'&&t>=(A.fx==='s'?.04:A.hit-.07)&&t<=A.hit+(A.fx==='s'?.14:.1))||!!CB.trailOn,CB.cast?CB.cast.S.col:A&&(A.heavy||CB.counter>0?0xffd27a:0xdff6ff),gdt);
+ stepSkillFX(gdt);
+ const A=CB.atk?CB.atk.A:null,t=CB.atk?CB.atk.t:0;trailPush((!!A&&A.fx!=='p'&&t>=(A.fx==='s'?.04:A.hit-.07)&&t<=A.hit+(A.fx==='s'?.14:.1))||(!CB.cast?.fx&&!!CB.trailOn),CB.cast?CB.cast.S.col:A&&(A.heavy||CB.counter>0?0xffd27a:0xdff6ff),gdt);
  for(const m of MOBS)if(m.cb&&m.cb.rcP){const c=m.cb,k=c.rcP;m.g.position.x+=c.rcX*k*.12;m.g.position.z-=c.rcY*k*.12;m.g.rotation.x+=0;}}
 const vig=document.createElement('div');vig.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0';document.body.appendChild(vig);const VG={k:0,col:'200,30,20'};
 function vignette(k,col){if(k>=VG.k||col!==VG.col){VG.k=k;VG.col=col;vig.style.background=`radial-gradient(ellipse at center,transparent 55%,rgba(${col},.55) 100%)`}}
@@ -1693,11 +1694,38 @@ function stepFx2(dt){for(let i=LATER.length-1;i>=0;i--){LATER[i][0]-=dt;if(LATER
 // 範圍判定（遊戲 inLane／圓）
 function inLane(m,x,y,dir,len,w){const dx=m.X-x,dy=m.Y-y,fx=Math.sin(dir),fy=Math.cos(dir),al=dx*fx+dy*fy,sd=Math.abs(-dx*fy+dy*fx),b=bodyR(m);return al>-b&&al<len+b&&sd<w/2+b}
 // 放技能
+// T35：出招時決定版本，模組尚未載入或載入失敗時整招沿用舊版。
+let skillFX=null,fxCast=null,fxSeed=0;
+if(!new URLSearchParams(location.search).has('oldfx')){
+ Promise.all([import('./dev/render/fx.mjs'),fetch('./dev/fx/presets.json').then(r=>r.json())])
+ .then(([mod,defs])=>{
+  for(const id of ['cleave','quake','judge','reap'])if(!defs[id])throw Error('缺少特效 '+id);
+  skillFX=mod.createFX(THREE,scene,defs,{low:QN==='low',height:(x,z)=>gridH(x+600,550-z)});
+ }).catch(e=>console.warn('技能特效改用舊版',e));
+}
+function startSkillFX(c){
+ if(!skillFX||!(c.id==='cleave'||c.id==='quake'||c.id==='judge'||c.id==='reap'))return;
+ fxCast=c;c.fx=skillFX;c.fxX=P.X;c.fxY=P.Y;c.fxRoot=heroRoot;
+ skillFX.quality(QN==='low');
+ skillFX.start(c.id,c.S.cast,c.S.at,c.T,CCH?.api?.S?.sex,++fxSeed);
+}
+function stepSkillFX(gdt){
+ const c=fxCast;if(!c)return;
+ // 單格位移超過最遠躍斬或換身體時，移除原位置的殘影。
+ if(CB.dead||heroRoot!==c.fxRoot||Math.hypot(P.X-c.fxX,P.Y-c.fxY)>SK.judge.leap+.1){
+  skillFX.reset();c.fx=null;fxCast=null;return
+ }
+ c.fxX=P.X;c.fxY=P.Y;
+ if(CB.cast!==c&&c.t<c.S.cast)skillFX.cancel();
+ if(CB.sword&&(c.id==='cleave'||c.id==='reap')&&c.t<=c.S.at+.2)CB.sword.updateWorldMatrix(true,false);
+ skillFX.update(gdt,c.t,heroActs[heroCur]?.time||0,hero.position,hero.rotation.y,CB.sword);
+ if(!skillFX.active)fxCast=null;
+}
 function trySkill(id){const S=SK[id];if(!S||!canAct()||CB.cast)return false;
  if((CB.skCd[id]||0)>0){dmgNum(headPos(),'冷卻中','warn');return false}if(CB.gcd>0)return false;if(CB.mp<S.mp){dmgNum(headPos(),'魔力不足','warn');return false}
  CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;CB.queued=null;CB.visYaw=0;CB.hop=0;const TT=tierOf(id),S2=tiered(S,TT);
  P.head=aimAt(S.len||S.range||5.5);CB.mp-=S.mp;CB.skCd[id]=S2.cd;CB.gcd=GCD;CB.engagedT=6;
- CB.cast={id,S:S2,T:TT,t:0,x0:P.X,y0:P.Y,dir:P.head,hitN:0,done:false};showMove(S.name);
+ CB.cast={id,S:S2,T:TT,t:0,x0:P.X,y0:P.Y,dir:P.head,hitN:0,done:false};startSkillFX(CB.cast);showMove(S.name);
  {const ck=heroActs[S.clip]?S.clip:S.fb;if(ck)hHold(ck,0,.06)}   /* Codex：沒有 Meshy 片段的身體（?oldmh、舊測試身體、載入失敗）改用備援動作 */if(id==='dash'){CB.dodgeI=Math.max(CB.dodgeI,S.at+.05)}
  if(id==='quake')sfx('swingH',.6);
  if(id==='judge'){const ct=CB.target,ok=ct&&ct.cb&&ct.cb.st!=='dead'&&(lockOk(CB.lock)&&ct===CB.lock||Math.hypot(ct.X-P.X,ct.Y-P.Y)<=S.leap+4),tg=ok?ct:nearest(S.leap+4);   /* Codex：舊目標走遠了就不用，重新找 10 m 內最近的 */let L=S.leap;if(tg){const d=tgSurf(tg,Math.hypot(tg.X-P.X,tg.Y-P.Y));L=CL(d-.3,1.2,S.leap);P.head=CB.cast.dir=Math.atan2(tg.X-P.X,tg.Y-P.Y);CB.target=tg}CB.cast.L=L;CB.cast.mv=0;sfx('swingH',.7)}
@@ -1706,10 +1734,10 @@ function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;co
  if(SK_B.indexOf(id)>=0){castB(c,dt);if(t>=S.cast){CB.cast=null;CB.trailOn=false;CB.hop=0;afterAction()}return{lock:id!=='wall'&&id!=='warcry',anim:true}}
  const pose=(clip,hit)=>{const imp=HCLIP[clip]||hit;const cd=heroActs[clip]?heroActs[clip].getClip().duration:S.cast;hHold(clip,t<=hit?t/hit*imp:imp+Math.min(1,(t-hit)/(S.cast-hit))*(cd-imp)*.8)};
  if(id==='cleave'){pose(S.clip,S.at);if(t<S.at*.7&&CB.target)P.head+=CL(ang(Math.atan2(CB.target.X-P.X,CB.target.Y-P.Y)-P.head),-dt*6,dt*6);
-  if(!c.done&&t>=S.at){c.done=true;const x=P.X+Math.sin(P.head)*.9,y=P.Y+Math.cos(P.head)*.9;crack(x,y,P.head,S.len,T>=2?1.5:1.0,T>=2?col:0xffb070,1.2);const hd=P.head;
+  if(!c.done&&t>=S.at){c.done=true;const x=P.X+Math.sin(P.head)*.9,y=P.Y+Math.cos(P.head)*.9;if(!c.fx){crack(x,y,P.head,S.len,T>=2?1.5:1.0,T>=2?col:0xffb070,1.2);const hd=P.head;
    for(let i=0;i<=8;i++){const s=i/8*S.len;const X=x+Math.sin(hd)*s,Y=y+Math.cos(hd)*s;later(i/8*.16,()=>{rocks(X,Y,T>=3?5:T>=2?3:2,2.2,5+3*(1-i/8),.4);dust(E(X,Y,gridH(X,Y)+.2),1,.5,1.8+T*.3,.9);if(T>=2&&i%2===0)burst(E(X,Y,gridH(X,Y)+.15),4,col,3,.3,2)})}
-   if(T>=3){ringFx(E(x,y,gridH(x,y)+.1),3,col,true);screenFlash(.5)}
-   let any=0;for(const m of cbEnemies())if(inLane(m,x-Math.sin(P.head)*.9,y-Math.cos(P.head)*.9,P.head,S.len,S.w)){skillHit(m,S.dmg,{strong:1,G:FEEL.heavy});any=1}
+   if(T>=3){ringFx(E(x,y,gridH(x,y)+.1),3,col,true);screenFlash(.5)}}
+   let any=0;for(const m of cbEnemies())if(inLane(m,x-Math.sin(P.head)*.9,y-Math.cos(P.head)*.9,P.head,S.len,S.w)){skillHit(m,S.dmg,{fx:c.fx,strong:1,G:FEEL.heavy});any=1}if(!any&&c.fx)c.fx.miss();
    CB.shake=Math.max(CB.shake,.5*.12);if(any)CB.hs=Math.max(CB.hs,.1);sfx('hitH',1.2);sfx('down',.7)}}
  else if(id==='dash'){pose(S.clip,S.at*.35);const u0=Math.min(1,(t-dt)/S.at),u1=Math.min(1,t/S.at),e=u=>u<.5?2*u*u:1-2*(1-u)*(1-u),s=(e(u1)-e(u0))*S.len*.94;
   if(s>0){const ox=P.X,oy=P.Y;tryMoveSwept(P.X+Math.sin(c.dir)*s,P.Y+Math.cos(c.dir)*s);
@@ -1721,11 +1749,11 @@ function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;co
    crack(x0,y0,c.dir,Math.hypot(P.X-x0,P.Y-y0),.25,T>=2?col:0xffffff,.5);sfx('swingH',1)}}
  else if(id==='quake'){const span=S.span,cd=heroActs[S.clip]?heroActs[S.clip].getClip().duration:1;const land=.62*cd*span;hHold(S.clip,t<=S.at?t/S.at*land:land+Math.min(1,(t-S.at)/(S.cast-S.at))*(cd*span-land));
   CB.hop=t<S.at?.55*Math.sin(Math.PI*t/S.at):0;
-  if(!c.done&&t>=S.at){c.done=true;const g=E(P.X,P.Y,gridH(P.X,P.Y)+.08);ringFx(g,3,T>=2?col:0xe8dcc8,true);if(T>=2){setTimeout(()=>ringFx(g.clone(),3,0xfff0c0,true),60)}
+  if(!c.done&&t>=S.at){c.done=true;if(!c.fx){const g=E(P.X,P.Y,gridH(P.X,P.Y)+.08);ringFx(g,3,T>=2?col:0xe8dcc8,true);if(T>=2){setTimeout(()=>ringFx(g.clone(),3,0xfff0c0,true),60)}
    for(let k=0;k<(T>=2?7:5);k++){const a=k/(T>=2?7:5)*6.283+Math.random()*.4;crack(P.X+Math.sin(a)*.4,P.Y+Math.cos(a)*.4,a,S.r*(.55+Math.random()*.35),.55,T>=2?col:0xffb070,1)}
    rocks(P.X,P.Y,T>=3?40:T>=2?28:18,5.5,4.5,1.2);for(let k=0;k<(T>=2?12:8);k++){const a=k/(T>=2?12:8)*6.283;const X=P.X+Math.sin(a)*2.2,Y=P.Y+Math.cos(a)*2.2;dust(E(X,Y,gridH(X,Y)+.2),1,.6,2.4,1.1,0xb8a888,3)}
-   if(T>=3){screenFlash(.6);burst(hero.position.clone().add(new THREE.Vector3(0,.3,0)),30,col,9,.5,2)}
-   let any=0;for(const m of cbEnemies())if(Math.hypot(m.X-P.X,m.Y-P.Y)<S.r+bodyR(m)){skillHit(m,S.dmg,{strong:1,G:FEEL.brk,up:1});any=1}
+   if(T>=3){screenFlash(.6);burst(hero.position.clone().add(new THREE.Vector3(0,.3,0)),30,col,9,.5,2)}}
+   let any=0;for(const m of cbEnemies())if(Math.hypot(m.X-P.X,m.Y-P.Y)<S.r+bodyR(m)){skillHit(m,S.dmg,{fx:c.fx,strong:1,G:FEEL.brk,up:1});any=1}if(!any&&c.fx)c.fx.miss();
    CB.shake=Math.max(CB.shake,.6*.12);CB.hs=Math.max(CB.hs,any?.12:.06);sfx('down',1.2);sfx('hitH',1)}}
  else if(id==='flurry'){const k=Math.min(S.n-1,Math.floor(Math.max(0,t-S.at+S.gap*.5)/S.gap));const clip=k%2?'1H_Melee_Attack_Slice_Horizontal':'1H_Melee_Attack_Slice_Diagonal';
   const tk=t-(S.at+k*S.gap),seg=S.gap;const imp=HCLIP[clip];hHold(clip,CL(imp+tk/seg*.12*(k===S.n-1?1:.8),0,1),.03);CB.trailOn=true;
@@ -1741,15 +1769,15 @@ function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;co
  else if(id==='judge'){pose(heroActs[S.clip]?S.clip:S.fb,S.at);
   if(t<S.at){const e=u=>u*u*(3-2*u),u0=Math.max(0,(t-dt)/S.at),u1=Math.min(1,t/S.at),st=(e(u1)-e(u0))*c.L;if(st>0)tryMoveSwept(P.X+Math.sin(c.dir)*st,P.Y+Math.cos(c.dir)*st);CB.trailOn=t>S.at*.55}
   else CB.trailOn=t<S.at+.08;
-  if(!c.done&&t>=S.at){c.done=true;const g=gridH(P.X,P.Y),gc=T>=2?col:0xffe6a0;pillar(P.X,P.Y,g,gc,T);ringFx(E(P.X,P.Y,g+.08),3,gc,true);if(T>=2)setTimeout(()=>ringFx(E(P.X,P.Y,g+.1),3,0xfff4d0,true),70);
+  if(!c.done&&t>=S.at){c.done=true;if(!c.fx){const g=gridH(P.X,P.Y),gc=T>=2?col:0xffe6a0;pillar(P.X,P.Y,g,gc,T);ringFx(E(P.X,P.Y,g+.08),3,gc,true);if(T>=2)setTimeout(()=>ringFx(E(P.X,P.Y,g+.1),3,0xfff4d0,true),70);
    for(let k=0;k<6;k++){const a=k/6*6.283+Math.random()*.5;crack(P.X+Math.sin(a)*.3,P.Y+Math.cos(a)*.3,a,S.r*(.6+Math.random()*.4),.5,gc,1)}
-   rocks(P.X,P.Y,T>=3?30:20,4.5,4,1);burst(E(P.X,P.Y,g+.6),T>=2?26:16,gc,7,.4,1.5);flash(E(P.X,P.Y,g+1.2),2.2,0xfff0c0,.22);if(T>=3)screenFlash(.55);
-   let any=0;for(const m of cbEnemies())if(Math.hypot(m.X-P.X,m.Y-P.Y)<S.r+bodyR(m)){skillHit(m,S.dmg,{strong:1,G:FEEL.brk,up:1});any=1}
+   rocks(P.X,P.Y,T>=3?30:20,4.5,4,1);burst(E(P.X,P.Y,g+.6),T>=2?26:16,gc,7,.4,1.5);flash(E(P.X,P.Y,g+1.2),2.2,0xfff0c0,.22);if(T>=3)screenFlash(.55);}
+   let any=0;for(const m of cbEnemies())if(Math.hypot(m.X-P.X,m.Y-P.Y)<S.r+bodyR(m)){skillHit(m,S.dmg,{fx:c.fx,strong:1,G:FEEL.brk,up:1});any=1}if(!any&&c.fx)c.fx.miss();
    CB.shake=Math.max(CB.shake,.7*.12);CB.hs=Math.max(CB.hs,any?.12:.06);sfx('down',1.3);sfx('hitH',1.1)}}
  else if(id==='reap'){pose(heroActs[S.clip]?S.clip:S.fb,S.at);CB.trailOn=t>S.at*.5&&t<S.at+.12;
-  if(!c.done&&t>=S.at){c.done=true;let any=0;for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy),b=bodyR(m);if(d<=S.range+b&&(d<=1+b||Math.abs(ang(P.head-Math.atan2(dx,dy)))<=S.arc)){skillHit(m,S.dmg,{strong:1,kick:1,G:FEEL.heavy});any=1}}
-   const rc=T>=2?col:0xf2f8ff;for(let k=0;k<3;k++)later(k*.035,()=>cresc(P.X,P.Y,P.y+.95-k*.12,P.head+(k-1)*.9,.15,4.2-k*.4,rc,.26));
-   if(T>=3)ringFx(E(P.X,P.Y,P.y+.95),3,col);for(let k=0;k<8;k++){const a=P.head+(k/7-.5)*S.arc*2,X=P.X+Math.sin(a)*2.6,Y=P.Y+Math.cos(a)*2.6;dust(E(X,Y,gridH(X,Y)+.15),1,.35,1.4,.6,0xd8d0c0,1)}
+  if(!c.done&&t>=S.at){c.done=true;let any=0;for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy),b=bodyR(m);if(d<=S.range+b&&(d<=1+b||Math.abs(ang(P.head-Math.atan2(dx,dy)))<=S.arc)){skillHit(m,S.dmg,{fx:c.fx,strong:1,kick:1,G:FEEL.heavy});any=1}}if(!any&&c.fx)c.fx.miss();
+   if(!c.fx){const rc=T>=2?col:0xf2f8ff;for(let k=0;k<3;k++)later(k*.035,()=>cresc(P.X,P.Y,P.y+.95-k*.12,P.head+(k-1)*.9,.15,4.2-k*.4,rc,.26));
+   if(T>=3)ringFx(E(P.X,P.Y,P.y+.95),3,col);for(let k=0;k<8;k++){const a=P.head+(k/7-.5)*S.arc*2,X=P.X+Math.sin(a)*2.6,Y=P.Y+Math.cos(a)*2.6;dust(E(X,Y,gridH(X,Y)+.15),1,.35,1.4,.6,0xd8d0c0,1)}}
    if(any)CB.hs=Math.max(CB.hs,.08);CB.shake=Math.max(CB.shake,.35*.12);sfx('swingH',1.1)}}
  if(t>=S.cast){CB.cast=null;CB.trailOn=false;CB.hop=0;afterAction()}
  return{lock:true,anim:true}}
@@ -1771,7 +1799,8 @@ function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter|
  if(c.hp<=0)res='kill';else if(acting){if(c.st==='wind'&&(o.strong||o.kick)){res='brk';G=FEEL.brk}else{res='armor';G=FEEL.armor}}
  const dx=m.X-P.X,dy=m.Y-P.Y,l=Math.hypot(dx,dy)||1;feelHit(m,crit&&res!=='armor'?FEEL.crush:G,dx/l,dy/l,res==='armor');
  if(o.kick&&res!=='armor'){c.vx+=dx/l*5.5;c.vy+=dy/l*5.5}if(o.up&&res!=='armor'){c.vx+=dx/l*3;c.vy+=dy/l*3}
- const hp=hitPoint(m,dx,dy),grade=res==='armor'?0:crit||res==='brk'?3:o.strong?2:1;burst(hp,[6,12,20,28][grade],[0xb8c8d8,0xfff0d0,0xffd27a,0xffc14a][grade],[4,6,8,10][grade],[.2,.26,.32,.38][grade]);flash(hp,[.45,.75,1.0,1.3][grade],[0xd8e8ff,0xfff6e8,0xffe0a0,0xffd070][grade],[.08,.1,.13,.16][grade]);
+ const hp=hitPoint(m,dx,dy),grade=res==='armor'?0:crit||res==='brk'?3:o.strong?2:1;
+ if(o.fx)o.fx.hit(m,hp,grade,res==='armor');else{burst(hp,[6,12,20,28][grade],[0xb8c8d8,0xfff0d0,0xffd27a,0xffc14a][grade],[4,6,8,10][grade],[.2,.26,.32,.38][grade]);flash(hp,[.45,.75,1.0,1.3][grade],[0xd8e8ff,0xfff6e8,0xffe0a0,0xffd070][grade],[.08,.1,.13,.16][grade]);}
  sfx(grade===0?'armor':grade>=2?'hitH':'hit');dmgNum(hp.clone().add(new THREE.Vector3(0,.5,0)),String(d),crit?'big':grade>=2?'hv':res==='armor'?'arm':'');
  if(counter&&res!=='armor')CB.counter=0;   // 反擊／影步的必定暴擊只算下一擊
  if(res==='kill'){mobDie(m,Math.atan2(dx,dy));return}if(res==='brk'){mobStagger(m,o.kick?.5:.6);dmgNum(hp.clone().add(new THREE.Vector3(0,1,0)),'打斷','stag');return}if(res==='armor')return;
