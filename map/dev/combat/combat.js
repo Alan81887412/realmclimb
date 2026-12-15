@@ -151,11 +151,123 @@ function sw1Load(){return SW1P||(SW1P=loadGLB('m/SW1.json').then(gl=>{let m=null
 function sw1Apply(g){sw1Load().then(m=>{if(!m||!g.parent)return;const c=m.clone();/* 模型的位置是整數壓縮過的，解壓用的縮放、位移在節點上：要乘上去，不能蓋掉 */c.scale.copy(m.scale).multiplyScalar(SW1K);c.position.copy(m.position).multiplyScalar(SW1K);c.position.y-=SW1GRIP*SW1K;c.castShadow=true;c.frustumCulled=false;
  c.material=m.material.clone();c.rotateY(Math.PI/2);   /* 12-15 製作人：劍鋒要朝前。實測揮砍最快的幾格，刃的寬向和劍尖速度夾角約 80°（劍面在前），繞劍身轉 90° */
  while(g.children.length)g.remove(g.children[0]);g.add(c);g.userData.tipY=(.951-SW1GRIP)*SW1K;g.userData.baseY=(-.308-SW1GRIP)*SW1K+.02;CB.bem0=null})}
+// T82：獨立取樣上半身，保留原本走跑、轉向和混合器時間。遠端也用同一套掛點。
+const DRAW_GRIP=24/54,DRAW_TIME=.46,SHEATHE_TIME=.69,STOW_DELAY=4;
+function swordRig(root,sw,draw,sheathe){
+ const hand=sw.parent,back=root.getObjectByName('mixamorigSpine2');
+ if(!hand||!back)return null;
+ const V=THREE.Vector3,Q=THREE.Quaternion,grip=sw.position.clone(),held=sw.quaternion.clone();
+ const rest=new V(-.168,.08,-.235),axis=new V(0,1,0),q=new Q(),inv=new Q(),v=new V(),tip=new V();
+ const rack=new Q().setFromUnitVectors(axis,new V(.67,-.71,-.24).normalize());
+ // 原片拿的是箭。短暫調整右上臂、前臂，使握柄中心對上不同身形的背架。
+ const goal=new V(),end=new V(),pivot=new V(),target=new V(),current=new V(),jointQ=new Q();
+ function reach(p){
+  const k=SS(.27,.43,p)*(1-SS(.73,.87,p));if(!k||tracks.length!==4)return;
+  hand.updateWorldMatrix(true,false);
+  end.copy(grip).applyMatrix4(hand.matrixWorld);
+  goal.copy(rest).lerp(v.set(-.31,.21,-.305),SS(.46,.64,p)).lerp(v.set(-.44,.22,-.13),SS(.64,.79,p));
+  goal.applyMatrix4(back.matrixWorld).sub(end).multiplyScalar(k).add(end);
+  for(let i=0;i<8;i++){
+   const joint=i%2?hand.parent.parent:hand.parent;
+   joint.getWorldPosition(pivot);
+   current.subVectors(end,pivot).normalize();target.subVectors(goal,pivot).normalize();
+   q.setFromUnitVectors(current,target);
+   end.sub(pivot).applyQuaternion(q).add(pivot);
+   joint.parent.getWorldQuaternion(jointQ);
+   q.multiply(jointQ).premultiply(jointQ.invert());
+   joint.quaternion.premultiply(q)
+  }
+ }
+ const tracks=[];
+ if(draw&&sheathe)for(const track of draw.tracks){
+  const bone=root.getObjectByName(track.name.split('.')[0]),reverse=sheathe.tracks.find(t=>t.name===track.name);
+  if(bone&&reverse)tracks.push({bone,base:new Q(),a:track.createInterpolant(),b:reverse.createInterpolant()})
+ }
+ let posed=false;
+ function restore(){
+  if(!posed)return;
+  for(let i=0;i<tracks.length;i++)tracks[i].bone.quaternion.copy(tracks[i].base);
+  posed=false
+ }
+ function pose(p,reverse){
+  if(p>0&&p<1){
+   const weight=SS(0,.23,p)*(1-SS(.76,1,p));
+   for(let i=0;i<tracks.length;i++){
+    const t=tracks[i];t.base.copy(t.bone.quaternion);
+    q.fromArray(reverse?t.b.evaluate((1-p)*sheathe.duration):t.a.evaluate(p*draw.duration)).normalize();
+    t.bone.quaternion.slerp(q,weight)
+   }
+   reach(p);posed=true
+  }
+  if(p<DRAW_GRIP){
+   if(sw.parent!==back)back.add(sw);
+   sw.position.copy(rest);sw.quaternion.copy(rack);return
+  }
+  if(sw.parent!==hand)hand.add(sw);
+  sw.position.copy(grip);sw.quaternion.copy(held);
+  if(p>=1)return;
+  // 換掛點時先保留背架世界姿勢，隨手抽出，劍尖從右側繞過肩膀再回正。
+  hand.getWorldQuaternion(inv).invert();back.getWorldQuaternion(q).premultiply(inv);
+  const pick=SS(DRAW_GRIP,.62,p);
+  back.localToWorld(v.copy(rest));hand.worldToLocal(v);
+  sw.position.lerpVectors(v,grip,pick);
+  tip.set(.67,-.71,-.24-.38*SS(.46,.55,p)*(1-SS(.62,.72,p))).lerp(v.set(-.52,-.83,-.32),SS(.46,.77,p)).normalize();
+  sw.quaternion.setFromUnitVectors(axis,tip.lerp(v.set(-.34,.22,.91),SS(.74,.89,p)).normalize()).premultiply(q).slerp(held,SS(.87,1,p))
+  // 劍軸盡量垂直握拳方向，避免轉腕時柄尾掃進前臂。
+  if(p>.78){
+   v.copy(grip).normalize();tip.copy(axis).applyQuaternion(sw.quaternion);
+   const along=tip.dot(v);
+   target.copy(tip).addScaledVector(v,-along).normalize();
+   q.setFromUnitVectors(tip,target);
+   jointQ.identity().slerp(q,SS(.78,.84,p)*(1-SS(.92,.98,p)));
+   sw.quaternion.premultiply(jointQ)
+  }
+ }
+ return {restore,pose}
+}
+const bladeState=CB.blade={rig:null,p:0,dir:0,idle:0,request:'',released:false};
+function bladeInit(root,sw){
+ const b=bladeState;
+ b.rig?.restore();
+ b.rig=swordRig(root,sw,heroActs.MH_DRAW?.getClip(),heroActs.MH_SHEATHE?.getClip());
+ b.p=CB.engagedT>0||CB.atk||CB.guard||CB.cast||!heroActs.MH_DRAW?1:0;
+ b.idle=b.dir=0;b.request='';b.rig?.pose(b.p,false)
+}
+function waitBlade(request){
+ const b=bladeState;
+ if(!b.rig||b.p===1||!heroActs.MH_DRAW)return false;
+ if(window.RC_MODAL||P.climb||P.swim)return true;
+ if(!b.request){b.request=request;b.released=false}
+ b.dir=1;b.idle=0;return true
+}
+function cancelBlade(){
+ const b=bladeState;
+ b.request='';b.released=false;b.dir=0;b.p=b.p>=DRAW_GRIP?1:0
+}
+function stepBlade(dt){
+ const b=bladeState;
+ if(!b.rig||!heroActs.MH_DRAW)return;
+ if(CB.dead||CB.hurt||CB.stun>0||CB.dodge){cancelBlade();return}
+ if(window.RC_MODAL||P.climb||P.swim){cancelBlade();return}
+ // 格擋沿用原本即時防禦與精準窗，避免拔劍延誤反應。
+ if(CB.guardHeld||CB.guard||CB.atk||CB.cast||CB.charge){cancelBlade();b.idle=0;b.p=1;return}
+ if(b.request||CB.lock||CB.engagedT>0){b.idle=0;if(b.p<1)b.dir=1}
+ else if(b.p===1&&(b.idle+=dt)>=STOW_DELAY)b.dir=-1;
+ if(!b.dir)return;
+ b.p=CL(b.p+dt*b.dir/(b.dir>0?DRAW_TIME:SHEATHE_TIME),0,1);
+ if(b.p>0&&b.p<1)return;
+ b.dir=0;b.idle=0;
+ const cmd=b.request;b.request='';
+ if(!cmd||!b.p)return;
+ if(cmd==='atk')tryAttack();
+ else if(cmd==='heavy'){tryHeavy();if(b.released&&CB.charge)CB.charge.held=false}
+ else trySkill(cmd)
+}
 function cbHeroReady(root){mhApply();let h=null;root.traverse(o=>{if(o.isBone&&/RightHand$/.test(o.name)&&!h)h=o});if(!h){console.log('combat: no hand');return}
  if(CB.sword&&CB.sword.parent)CB.sword.parent.remove(CB.sword);   /* 12-14 Astra T9：切換外觀回到快取身體時舊劍還掛在手上，先拿掉再掛新的 */
  const sw=makeSword();sw.rotation.set(Math.PI/2,0,0);root.updateMatrixWorld(true);const ws=h.getWorldScale(new THREE.Vector3()),hs=hero.getWorldScale(new THREE.Vector3());
  // 劍在世界的長度固定（全長約 0.92 m，比照動作實驗室），手骨縮放抵消掉；握把中心在掌心前 0.08 m
- sw.scale.set(hs.x/ws.x,hs.y/ws.y,hs.z/ws.z);sw.position.set(0,.08*hs.y/ws.y,.02*hs.z/ws.z);if(typeof HANDC!=='undefined'&&HANDC){const qi=HANDC.clone().invert();sw.quaternion.premultiply(qi);sw.position.applyQuaternion(qi)}   /* 12-14 創角身體手骨方向不同：反轉回原本設計的劍角度 */CB.handWS=ws.x;h.add(sw);CB.sword=sw;heroHandSword=h;sw1Apply(sw)}
+ sw.scale.set(hs.x/ws.x,hs.y/ws.y,hs.z/ws.z);sw.position.set(0,.08*hs.y/ws.y,.02*hs.z/ws.z);if(typeof HANDC!=='undefined'&&HANDC){const qi=HANDC.clone().invert();sw.quaternion.premultiply(qi);sw.position.applyQuaternion(qi)}   /* 12-14 創角身體手骨方向不同：反轉回原本設計的劍角度 */CB.handWS=ws.x;h.add(sw);CB.sword=sw;heroHandSword=h;bladeInit(root,sw);sw1Apply(sw)}
 // ---------- 拖影（劍身外側的軌跡；每格取樣一次，用 Catmull-Rom 曲線補成平滑弧線；0.16 秒內淡出，命中停頓時凍住） ----------
 const TRMAX=72,TRSUB=5;const trG=new THREE.BufferGeometry();trG.setAttribute('position',new THREE.BufferAttribute(new Float32Array(TRMAX*2*3),3));trG.setAttribute('a',new THREE.BufferAttribute(new Float32Array(TRMAX*2),1));
 {const I=[];for(let i=0;i<TRMAX-1;i++){const a=i*2,b=a+1,c=a+2,d=a+3;I.push(a,c,b,b,c,d)}trG.setIndex(I)}
@@ -500,12 +612,14 @@ function startAttack(A,code,k=1){const cost=val(A.cost,k)*(D.stCost||1)*GEAR.act
 function tryAttack(){if(!canAct()||CB.charge)return;
  if(CB.dodge){CB.queued='L';return}
  if(CB.atk){if(CB.atk.t>.1)CB.queued='L';return}
+ if(waitBlade('atk'))return;
  if(CB.cwin>0){CB.cwin=0;CB.dashWin=0;startAttack(CMOVE,14,1);return}
  if(CB.dashWin>0){const back=CB.dashKind==='back';CB.dashWin=0;startAttack(back?M1H.back:M1H.dodge,back?14:9,1);return}
  if(sprinting()&&CB.sprintT>=SPRINT.atk){startAttack(M1H.sprint,12,1);return}
  const c=CB.comboT>0?CB.combo%M1H.light.length:0;startAttack(M1H.light[c],c,1)}
 function tryHeavy(){if(!canAct()||CB.charge)return;
  if(CB.dodge||CB.atk){CB.queued='H';return}
+ if(waitBlade('heavy'))return;
  if(CB.comboT>0&&CB.lightN>0){const b=CB.lightN>=2;CB.comboT=0;CB.combo=0;CB.lightN=0;startAttack(b?M1H.b:M1H.a2,b?11:10,1);return}
  if(CB.guard||CB.st<=4){if(CB.st<=4)dmgNum(headPos(),'體力不足','warn');return}
  CB.dashWin=0;CB.charge={t:0,k:0,full:M1H.heavy.full,ding:false,held:true};CB.engagedT=6}
@@ -516,7 +630,7 @@ function tryDodge(){/* 喝藥中可以閃避：先暫時放開（canAct 看 DRIN
  if(d===null){kind='back';dir=P.head+Math.PI}else if(!lockOk(CB.lock)){kind='roll';dir=d}
  else{const f=Math.atan2(CB.lock.X-P.X,CB.lock.Y-P.Y);P.head=f;const rel=ang(d-f),ar=Math.abs(rel);kind=ar>2.35?'back':ar<.8?'fwd':rel<0?'left':'right';dir=kind==='back'?f+Math.PI:d}
  G=kind==='back'?DODGES.back:kind==='roll'?DODGES.roll:Object.assign({},DODGES.step,{clip:{left:'Dodge_Left',right:'Dodge_Right',fwd:'Dodge_Forward'}[kind]});if(CB.st<G.cost*(D.stCost||1)*GEAR.act){if(dr)DRINK.u=dr;dmgNum(headPos(),'體力不足','warn');return}
- if(dr){DRINK.done=null;toast('閃避中斷了回復（道具沒有用掉）')}CB.dodge={t:0,kind,dir,G};CB.atk=null;CB.visYaw=0;CB.hop=0;CB.queued=null;CB.charge=null;CB.guard=false;if(kind==='roll')P.head=dir;
+ if(dr){DRINK.done=null;toast('閃避中斷了回復（道具沒有用掉）')}cancelBlade();CB.dodge={t:0,kind,dir,G};CB.atk=null;CB.visYaw=0;CB.hop=0;CB.queued=null;CB.charge=null;CB.guard=false;if(kind==='roll')P.head=dir;
  CB.st-=G.cost*(D.stCost||1)*GEAR.act;CB.stDelay=.8;CB.dodgeI=G.iframe;CB.dashWin=0;CB.sprintT=0;CB.engagedT=Math.max(CB.engagedT,3);
  const cl=heroActs[G.clip];hPlay(G.clip,.05,cl?cl.getClip().duration/G.dur*(kind==='roll'?1:.85):1);sfx('dodge');
  burst(hero.position.clone().add(new THREE.Vector3(0,.2,0)),kind==='roll'?12:7,0x8a7a55,2.2,.5,.6)}
@@ -526,13 +640,15 @@ function endAttack(){const a=CB.atk;CB.atk=null;CB.visYaw=0;CB.hop=0;
  afterAction()}
 function afterAction(){if(CB.guardHeld&&canAct()){CB.guard=true;CB.guardT=0;splitPose('U_Block',undefined,.1);return}hPlay(CB.engagedT>0?'Sword_Idle':'Idle',.15,1,true)}
 function cbPress(k){if(CB.dead)return;acx();
- if(k==='atk')tryAttack();else if(k==='heavy')tryHeavy();else if(k==='heavyUp'){if(CB.charge)CB.charge.held=false}
+ if(k==='atk')tryAttack();else if(k==='heavy')tryHeavy();else if(k==='heavyUp'){if(bladeState.request==='heavy')bladeState.released=true;if(CB.charge)CB.charge.held=false}
  else if(k==='dodge')tryDodge();else if(k==='block')CB.guardHeld=true;else if(k==='unblock')CB.guardHeld=false}
 const inCombat=()=>CB.mode||CB.engagedT>0||!!nearest(8);
 // 鍵盤與滑鼠共用輸入事件，觸控按鈕與既有測試仍可直接呼叫 cbPress。
 function bindCombatControls(input){
  let pending=0,held=false
  input.onPress('attack',()=>{
+  // 按下當格就開始伸手，等待原有點擊／蓄力判斷時不額外延遲。
+  if(canAct()&&!CB.dodge&&!CB.atk&&!CB.guard&&bladeState.p===0)bladeState.dir=1
   pending=setTimeout(()=>{pending=0;held=true;cbPress('heavy')},CHARGE.hold*1000)
  })
  input.onRelease('attack',(_,cancel)=>{
@@ -543,7 +659,10 @@ function bindCombatControls(input){
  input.onRelease('heavy',()=>{if(!held)cbPress('heavyUp')})
  input.onPress('guard',()=>cbPress('block'))
  input.onRelease('guard',()=>cbPress('unblock'))
- input.onPress('dodge',()=>cbPress('dodge'))
+ input.onPress('dodge',()=>{
+  cbPress('dodge')
+  if(CB.dodge&&pending){clearTimeout(pending);pending=0}
+ })
  input.onPress('lock',()=>{if(inCombat())lockToggle()})
  input.onPress('nextTarget',()=>{if(inCombat()&&CB.lock)lockNext()})
  input.onPress('skillPage',()=>skPageSet(1-CB.skPage))
@@ -570,6 +689,7 @@ function cbMove(dt){if(!heroMix)return null;
  CB.mp=Math.min(D.maxMp,CB.mp+D.maxMp/75*dt);if(DRINK.u>0){if(CB.dead)drinkStop('');else{DRINK.t+=dt;if(DRINK.t>=DRINK.u){const f=DRINK.done;DRINK.u=0;DRINK.done=null;if(!f||f()!==false){HOT.r=D.maxHp*DRINK.frac/DRINK.dur;HOT.t=DRINK.dur;HOT.brk=DRINK.brk}}}}if(HOT.t>0){const u=Math.min(dt,HOT.t);HOT.t-=u;if(!CB.dead)CB.hp=Math.min(D.maxHp,CB.hp+HOT.r*u)}if(CB.engagedT<=0&&!CB.dead&&CB.hp<D.maxHp)CB.hp=Math.min(D.maxHp,CB.hp+6*dt);
  if(Math.abs(CB.kx)+Math.abs(CB.ky)>.02){tryMoveSwept(P.X+CB.kx*dt,P.Y+CB.ky*dt);const f=Math.exp(-9*dt);CB.kx*=f;CB.ky*=f}else CB.kx=CB.ky=0;
  if(sprinting()&&!CB.atk&&!CB.guard)CB.sprintT+=dt;else if(!sprinting())CB.sprintT=0;
+ stepBlade(dt);
  if(CB.dead){CB.deadT+=dt;if(CB.deadT>3.6){CB.dead=false;CB.hp=D.maxHp;CB.st=D.maxSt;CB.guard=false;CB.guardHeld=false;if(window.RC_DEV){teleport(P.X-6,P.Y-6);toast('倒下了：在附近重新站起來（測試版不扣東西）')}else{teleport(GROW.home[0],GROW.home[1]);toast(CB.deathMsg||'倒下了：回到西門外')}hPlay('Idle',.2,1,true)}return{lock:true,anim:true}}
  if(CB.stun>0)return{lock:true,anim:true};
  if(CB.hurt){CB.hurt.t+=dt;if(CB.hurt.t<CB.hurt.lock)return{lock:true,anim:true};CB.hurt=null;afterAction()}
@@ -700,7 +820,7 @@ function hurtHero(raw,m,heavy){if(CB.dead||window.RC_MODAL)return'none';   /* 12
    contactFX?.emit(bp,.86,true,false,camera);if(skillFX)skillFX.feedback('block',bp);else{burst(bp,12,0xfff1c8,6,.26);flash(bp,.6,0xffffff,.09);}sfx('block');hPlay('Sword_BlockHit',.03,1,false);CB.blkT=.3}}
  if(wall){dmg*=1-(CB.buff.wallCut||SK.wall.cut);kb=0}dmg=Math.max(1,Math.round(dmg*(D.defMul||1)*(1-GEAR.dr)*growLvHurt(m&&m.cb)));CB.hp=Math.max(0,CB.hp-dmg);if(HOT.brk)HOT.t=0;drinkStop('被打中，回復道具沒有用掉');CB.flash=res==='blocked'?.4:1;CB.engagedT=6;
  const dx=P.X-m.X,dy=P.Y-m.Y,l=Math.hypot(dx,dy)||1;CB.kx+=dx/l*kb;CB.ky+=dy/l*kb;CB.shake=Math.max(CB.shake,(res==='blocked'?.25:.5)*.12);
- if(res!=='blocked'){CB.hs=Math.max(CB.hs,res==='broken'?.09:.06);camKick(dx/l,dy/l,res==='broken'?.34:.26);CB.cwin=0;CB.atk=null;CB.cast=null;CB.trailOn=false;CB.visYaw=0;CB.hop=0;CB.queued=null;CB.charge=null;CB.dodge=null;CB.iframe=.45;
+ if(res!=='blocked'){cancelBlade();CB.hs=Math.max(CB.hs,res==='broken'?.09:.06);camKick(dx/l,dy/l,res==='broken'?.34:.26);CB.cwin=0;CB.atk=null;CB.cast=null;CB.trailOn=false;CB.visYaw=0;CB.hop=0;CB.queued=null;CB.charge=null;CB.dodge=null;CB.iframe=.45;
   if(res==='hit'){CB.hurt={t:0,lock:heavy?.62:.3};hPlay(heavy?'Hit_Heavy':'Hit_Light',.03,1,false)}else hPlay('Hit_Heavy',.03,1,false);
   if(skillFX)skillFX.feedback('hurt',bp,1,hero.position);else{burst(headPos(1.2),12,0xff5a40,4,.45);vignette(res==='broken'||heavy?.9:.6,'200,30,20')}sfx('hurt')}else CB.iframe=.15;
  dmgNum(headPos(1.9),'-'+dmg,res==='blocked'?'blk':'hurt');cbLog(['hurt',res,dmg]);
@@ -1263,6 +1383,7 @@ const SK_UNLOCK={cleave:1,dash:2,quake:3,flurry:4,pierce:5,kick:6,judge:7,reap:8
 const skLocked=id=>(GROW.lv||1)<(SK_UNLOCK[id]||1);
 function trySkill(id){const S=SK[id];if(S&&skLocked(id)){dmgNum(headPos(),'Lv.'+SK_UNLOCK[id]+' 學會','warn');return false}if(!S||!canAct()||CB.cast)return false;
  if((CB.skCd[id]||0)>0){dmgNum(headPos(),'冷卻中','warn');return false}if(CB.gcd>0)return false;if(CB.mp<S.mp){dmgNum(headPos(),'魔力不足','warn');return false}
+ if(waitBlade(id))return true;
  CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;CB.queued=null;CB.visYaw=0;CB.hop=0;const TT=tierOf(id);let S2=tiered(S,TT);{const k=SPELLS_ID.has(id)?(D.castMul||1):1/(D.atkSpeed||1);if(Math.abs(k-1)>1e-6){S2=Object.assign({},S2,{cast:S2.cast*k,at:S2.at*k});if(S2.gap)S2.gap*=k}}   /* 出手時間：法術 ×castMul、其餘 ÷atkSpeed（同 game.js fireSkill） */
  P.head=aimAt(S.len||S.range||5.5);CB.mp-=S.mp;CB.skCd[id]=S2.cd;CB.gcd=GCD;CB.engagedT=6;
  CB.cast={id,S:S2,T:TT,t:0,x0:P.X,y0:P.Y,dir:P.head,hitN:0,done:false};startSkillFX(CB.cast);showMove(S.name);

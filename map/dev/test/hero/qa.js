@@ -11,6 +11,8 @@ window.qa = async () => {
   hero.traverse((o) => {
     if (o.isSkinnedMesh && o.name === 'Mesh_0') body = o
   })
+  // T21/T39 攝影棚直接取攻擊姿勢，先套用戰鬥持劍掛點。
+  CB.blade?.rig?.pose(1, false)
   const sword = CB.sword.children[0]
   if (!body || sword.name !== 'SW1') throw Error('創角身體或劍未就緒')
   hero.position.set(0, 0, 0)
