@@ -641,3 +641,9 @@ body #rcCast span { font-size: 16px; }
 #labels .lb { font-size: 14px; }
 /* 技能列下方的招式名稱（原 9 px）放大 */
 body #skBar .sk span { font-size: 11px; }
+
+/* 12-15 晚 Claude：背包／裝備／商店（#rcPanel）或能力值（#chPanel）開著時，暫時藏起任務追蹤欄（Astra T69：1366 寬會被面板遮住左側約 51 px） */
+body:has(#rcPanel:not([hidden])) .rcq-track,
+body:has(#chPanel:not([hidden])) .rcq-track {
+  visibility: hidden;
+}

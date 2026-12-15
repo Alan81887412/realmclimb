@@ -57,7 +57,7 @@ def main():
             pg.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
             pg.goto(f'http://127.0.0.1:{srv.server_port}/map/index.html?go&q=low', wait_until='domcontentloaded')
             pg.wait_for_function("()=>{const d=window.__dbg;if(!d)return false;d.manual(true);"
-                                 "return d.heroActs?.Idle&&d.MOBS.some(m=>m.sp==='ibex')}", polling=100, timeout=180000)
+                                 "return d.heroActs?.Idle&&(d.creaturesReady||d.MOBS.some(m=>m.sp==='ibex'))}", polling=100, timeout=180000)
             r = pg.evaluate(js, arg)
             for f, url, _ in r.pop('shots', None) or []:
                 Path(f"{a.shots}_{r['scn']}_{arg['seed']}_{f}.jpg").write_bytes(base64.b64decode(url.split(',', 1)[1]))
