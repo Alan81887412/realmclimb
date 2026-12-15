@@ -243,6 +243,8 @@ export function createSaver(E) {
     /* 讀回雲端位置後：當成已看過、已送過（不會被當成新的移動再上傳） */
     notePos(p, t) { S.seenX = S.lastX = p.X; S.seenY = S.lastY = p.Y; S.moveT = t || S.moveT; S.lastPosAt = now(); },
     moveT: () => S.moveT,
+    /* 開頁時先確認伺服器有沒有 player_save_v（空的修改，不改任何資料），離頁 keepalive 才知道該用哪一支 */
+    async probe() { if (!E.remote.saveV || S.vrpc !== null) return; try { await E.remote.saveV({}, 0, base(), E.dev); S.vrpc = true; } catch (e) { if (e && e.code === 'schema_missing') S.vrpc = false; } },
     adopt(v, t) { S.pre = false; E.ls.set(K.ver, String(v)); E.ls.set(K.base, String(v)); E.ls.set(K.t, String(t || now())); let o; try { o = E.collect(); } catch (e) { o = {}; } S.hash = fnv(JSON.stringify(o)); E.ls.set(K.hash, S.hash); },
     pause(why) { S.paused = why || true; if (S.timer) { cT(S.timer); S.timer = 0; S.armedAt = Infinity; } upd(); },
     resume() { S.paused = false; arm(); },

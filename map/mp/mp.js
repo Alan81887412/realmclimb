@@ -187,6 +187,7 @@ async function cloudInit() {
     LOG('雲端位置比本機新（另一台裝置），已讀回', mp.X, mp.Y);
   }
   ls.set('mp_uid', SV.uid);
+  if (d) try { await withTimeout(saver.probe(), 5000, 'probe'); } catch (e) {}   /* 已有存檔列才探測（沒有列時 player_save_v 會建空列，交給第一次存檔） */
   saver.start({ base: csv, minVer: dec === 'push' ? csv + 1 : 0 });
   LOG('雲端存檔就緒', m ? '（雲端 ' + new Date(+m.t).toLocaleString() + '）' : '（雲端還沒有存檔）');
 }
