@@ -49,6 +49,9 @@ def main():
         for arg in runs:
             pg = br.new_page(viewport={'width': 960, 'height': 540})
             pg.on('pageerror', lambda e: errors.append(str(e)))
+            # Codex #104：頁面初始化（生物朝向、出生點、動畫時間、mobInit 的冷卻）也用帶種子的亂數，同種子重跑才會一樣
+            pg.add_init_script('(()=>{let s=%d;Math.random=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);'
+                               't=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}})()' % (arg.get('seed', 1) * 7919))
             for src in files:
                 pg.route(src, lambda r: r.fulfill(path=files[r.request.url], content_type='application/javascript'))
             pg.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
