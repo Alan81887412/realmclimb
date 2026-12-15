@@ -4777,7 +4777,7 @@ function qPlay(e){const id=e.id;
    }
    break
   }
-  toast('菁英「夜鉤猞」現身！');setTimeout(()=>{const lv=(window.__grow&&window.__grow.get&&window.__grow.get().lv)||1;toast('提示：地面出現預警時翻滾閃開；牠撲空後有破綻。'+(lv>=4?'魔力不夠時，技能組 B（`）有治療。':'血量低時按 '+(gameInput?gameInput.label('heal'):'R')+' 喝治療藥水。'))},2500)   /* 12-16 Astra T84 P2：治療要 Lv.4 才學會，依等級提示 */}   /* T36 建議：打菁英前提示閃避與治療 */
+  toast('菁英「夜鉤猞」現身！');setTimeout(()=>{const lv=(window.__grow&&window.__grow.get&&window.__grow.get().lv)||1;toast('提示：地面出現預警時翻滾閃開；牠撲空後有破綻。'+(lv>=4?'血量低且魔力足夠時，按 '+(gameInput?gameInput.label('skillPage'):'`')+' 切到技能組 B 用治癒之光；沒魔力就按 '+(gameInput?gameInput.label('heal'):'R')+' 喝藥水。':'血量低時按 '+(gameInput?gameInput.label('heal'):'R')+' 喝治療藥水。'))},2500)   /* 12-16 Astra T84 P2：治療要 Lv.4 才學會，依等級提示 */}   /* T36 建議：打菁英前提示閃避與治療 */
  else if(id==='escortGavin')toast('扶蓋文回北門。')
  else if(id==='act1Complete'){QLYNX=false;setTimeout(()=>toast('第一幕〈信落艾柏〉完成，感謝試玩！'),1500)}}
 // 讀檔還原：觀測台撞壞、任務菁英
