@@ -57,6 +57,12 @@ if '--skills' in sys.argv:
     SEGS = {new: SEGS[old] for new, old in [('MH_JUDGE','MH_JUMP'), ('MH_REAP','MH_SPIN')]}
     if '--archive' in sys.argv:
         SEGS = {'MH_JUDGE': ('MH_JUMP',0,31/FPS), 'MH_REAP': ('MH_SPIN',0,27/FPS)}
+# T82：python3 dev/assets_src/hero_meshy/seg.py 原片.json c/hero_meshy.json --draw
+# 只合併這兩段，保留現有 QA 校正。原片 24 格握柄，54 格手已離開背後。
+draw = '--draw' in sys.argv
+if draw:
+    src = 'H_Draw_and_Shoot_from_Back'
+    SEGS = {'MH_DRAW': (src, 0, 54/FPS), 'MH_SHEATHE': (src, 54/FPS, 0)}
 def sample_vec(t, times, vals, n):
     if t <= times[0]: return vals[0:n]
     if t >= times[-1]: return vals[(len(times)-1)*n:len(times)*n]
@@ -85,10 +91,11 @@ if 'H_Basic_Jump' in J:
                 i = round(tt*30)
                 if abs(tt*30-i) < 0.02 and 51 <= i <= 71:
                     u = (i-51)/20; t['values'][k*3+1] -= 4*0.59445*u*(1-u)
-out = {}
+out = json.load(open(OUT)) if draw else {}
 for name, (src, t0, t1) in SEGS.items():
-    c = J[src]; N = round((t1-t0)*FPS); tr = []
+    c = J[src]; N = round(abs(t1-t0)*FPS); tr = []
     for t in c['tracks']:
+        if draw and t['name'] not in ('mixamorigRight'+bone+'.quaternion' for bone in ('Shoulder','Arm','ForeArm','Hand')): continue
         isq = t['name'].endswith('.quaternion')
         if not isq and not t['name'].endswith('Hips.position'): continue
         n = 4 if isq else 3; vals = []
@@ -102,6 +109,8 @@ for name, (src, t0, t1) in SEGS.items():
         times = [round(i/FPS, 4) for i in range(N+1)]
         if max(abs(v-vals[i % n]) for i, v in enumerate(vals)) < 2e-4: times, vals = [0], vals[:n]   # 整段不動的骨頭只存一格
         tr.append({'name': t['name'], 'type': t['type'], 'times': times, 'values': [round(v, 4) for v in vals]})
+    if draw:
+        assert len(tr) == 4
     out[name] = {'name': name, 'uuid': 'mh-'+name, 'duration': round(N/FPS, 4), 'tracks': tr, 'blendMode': 2500}
 json.dump(out, open(OUT, 'w'), separators=(',', ':'))
 print(len(out), 'segments')

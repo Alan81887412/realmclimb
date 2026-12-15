@@ -9,7 +9,7 @@
    - 連不上（沒網路、伺服器擋、Supabase 掛了）：遊戲照常單機玩；本機 localStorage 照舊，重整一樣接續。
    presence 欄位：
      g：'m1'｜n：名字｜k：外觀設定碼（rc_look；room.js 只送有變的欄位，所以名字與外觀只在加入時（快照）與改變時送）
-     s：[X, Y, 高度, 朝向(弧度，就是 hero.rotation.y), 動作片段名, 片段時間, 播放倍率, 只播一次(0/1), 重播序號]
+     s：[X, Y, 高度, 朝向(弧度，就是 hero.rotation.y), 動作片段名, 片段時間, 播放倍率, 只播一次(0/1), 重播序號, 拔劍進度（千分比，收劍為負）]
    網址參數：?mp=0 關閉｜?mp=1 自動化瀏覽器也開（預設 navigator.webdriver 時不連線，冒煙測試不受影響）｜?relay=wss://… 換中繼（room.js 原有）｜
      ?sbfake=… 假後端（client.js 原有，測試用）｜?nopos 進遊戲不回到上次位置。
    每幀執行的 tick() 不新建物件或陣列（字串、物件只在收到訊息、約每秒 10 次的送出時才建）。 */
@@ -287,7 +287,7 @@ function hudUpd() {
 }
 
 /* ---------- 送出自己的狀態 ---------- */
-const SVEC = [0, 0, 0, 0, '', 0, 1, 0, 0], SPATCH = { s: SVEC };
+const SVEC = [0, 0, 0, 0, '', 0, 1, 0, 0, 0], SPATCH = { s: SVEC };
 const last = { X: 1e9, Y: 1e9, h: 1e9, f: 1e9, n: '', ts: 1, t: 0, once: 0, rs: 0, acc: 0, at: null, at0: 0 };
 const r2 = v => Math.round(v * 100) / 100;
 function sendTick(dt) {
@@ -301,10 +301,12 @@ function sendTick(dt) {
   last.at = a; last.at0 = t;
   const X = P.X, Y = P.Y, h = P.y + ((CB && CB.hop) || 0), f = hero.rotation.y;
   let df = Math.abs(f - last.f) % (2 * Math.PI); if (df > Math.PI) df = 2 * Math.PI - df;
-  const ch = Math.abs(X - last.X) > 0.03 || Math.abs(Y - last.Y) > 0.03 || Math.abs(h - last.h) > 0.03 || df > 0.03 || n !== last.n || Math.abs(ts - last.ts) > 0.05 || last.rs !== SVEC[8] || (ts === 0 && Math.abs(t - last.t) > 0.03);
+  // 第十欄為拔出比例（千分比）。負值代表收劍，舊版九欄仍視為持劍。
+  const blade = CB?.blade, bp = blade ? Math.round(blade.p * 1000) * (blade.dir < 0 ? -1 : 1) : 1000;
+  const ch = bp !== SVEC[9] || Math.abs(X - last.X) > 0.03 || Math.abs(Y - last.Y) > 0.03 || Math.abs(h - last.h) > 0.03 || df > 0.03 || n !== last.n || Math.abs(ts - last.ts) > 0.05 || last.rs !== SVEC[8] || (ts === 0 && Math.abs(t - last.t) > 0.03);
   if (!ch) return;
   last.X = X; last.Y = Y; last.h = h; last.f = f; last.n = n; last.ts = ts; last.t = t;
-  SVEC[0] = r2(X); SVEC[1] = r2(Y); SVEC[2] = r2(h); SVEC[3] = Math.round(f * 1000) / 1000; SVEC[4] = n || ''; SVEC[5] = r2(t); SVEC[6] = r2(ts); SVEC[7] = once; SVEC[8] = last.rs;
+  SVEC[0] = r2(X); SVEC[1] = r2(Y); SVEC[2] = r2(h); SVEC[3] = Math.round(f * 1000) / 1000; SVEC[4] = n || ''; SVEC[5] = r2(t); SVEC[6] = r2(ts); SVEC[7] = once; SVEC[8] = last.rs; SVEC[9] = bp;
   room.presence(SPATCH);
 }
 
@@ -348,8 +350,8 @@ function addRemote(peer) {
   const THREE = H.THREE;
   const r = { peer, name: '', look: null, lastS: null, seenAt: 0, g: new THREE.Group(), cc: null, root: null, mix: null, acts: null, cur: null, grip: null, sword: null, building: false, gen: 0,
     tx: new Float64Array(NS), ty: new Float64Array(NS), th: new Float64Array(NS), tf: new Float64Array(NS), tt: new Float64Array(NS), ns: 0, hd: 0,
-    x: 0, y: 0, h: 0, f: 0, anim: { n: 'Idle', t: 0, ts: 1, once: 0, rs: -1 },
-    aq: { n: new Array(AQ).fill(''), t: new Float64Array(AQ), ts: new Float64Array(AQ), once: new Uint8Array(AQ), rs: new Int32Array(AQ), at: new Float64Array(AQ), h: 0, cnt: 0, ln: '', lrs: -1, lts: 1, lt: 0 }, skip: 0, acc: 0, size: 0, retry: 0, hiddenAt: 0, lab: null, vis: true };
+    x: 0, y: 0, h: 0, f: 0, anim: { blade: 1000, n: 'Idle', t: 0, ts: 1, once: 0, rs: -1 },
+    aq: { blade: new Int16Array(AQ), n: new Array(AQ).fill(''), t: new Float64Array(AQ), ts: new Float64Array(AQ), once: new Uint8Array(AQ), rs: new Int32Array(AQ), at: new Float64Array(AQ), h: 0, cnt: 0, ln: '', lrs: -1, lts: 1, lt: 0 }, skip: 0, acc: 0, size: 0, retry: 0, hiddenAt: 0, lab: null, vis: true };
   H.scene.add(r.g);
   H.addLabel(0, 0, '旅人', 'pl', '#7fd4ff', 80, { abs: 0 }); r.lab = H.LB[H.LB.length - 1]; r.lab.d.classList.add('mpName');
   return r;
@@ -373,18 +375,19 @@ function ingest(r, s) {
   push(r, X, Y, h, f, now);
   /* 動作也跟位置一樣延後 0.15 秒才換（放進小佇列，tick 到時間才套用），起手、落地才會跟位置對得上 */
   const q = r.aq, n = String(s[4] || 'Idle'), rs = s[8] | 0, ts0 = +s[6], t0 = +s[5], ts = Number.isFinite(ts0) ? ts0 : 1, t = Number.isFinite(t0) ? t0 : 0;
-  if (!(n !== q.ln || rs !== q.lrs || ts !== q.lts || (ts === 0 && t !== q.lt))) return;
+  const blade = Number.isInteger(s[9]) && Math.abs(s[9]) <= 1000 ? s[9] : 1000;
+  if (!(blade !== q.lastBlade || n !== q.ln || rs !== q.lrs || ts !== q.lts || (ts === 0 && t !== q.lt))) return;
   if (r.mix) prepareAction(r, n);
-  q.ln = n; q.lrs = rs; q.lts = ts; q.lt = t;
+  q.lastBlade = blade; q.ln = n; q.lrs = rs; q.lts = ts; q.lt = t;
   if (q.cnt === AQ) { q.h = (q.h + 1) % AQ; q.cnt--; }   /* 滿了丟最舊的 */
-  const i = (q.h + q.cnt) % AQ; q.n[i] = n; q.t[i] = t; q.ts[i] = ts; q.once[i] = s[7] ? 1 : 0; q.rs[i] = rs; q.at[i] = now; q.cnt++;
+  const i = (q.h + q.cnt) % AQ; q.blade[i] = blade; q.n[i] = n; q.t[i] = t; q.ts[i] = ts; q.once[i] = s[7] ? 1 : 0; q.rs[i] = rs; q.at[i] = now; q.cnt++;
 }
 /* 每格：把畫面時間已到的動作變化套用上去 */
 function animTick(r, now) {
   const q = r.aq, rt = now - INTERP_MS;
   while (q.cnt && q.at[q.h] <= rt) {
     const i = q.h, a = r.anim, restart = q.rs[i] !== a.rs;
-    a.n = q.n[i]; a.t = q.t[i]; a.ts = q.ts[i]; a.once = q.once[i]; a.rs = q.rs[i];
+    a.blade = q.blade[i]; a.at = q.at[i]; a.n = q.n[i]; a.t = q.t[i]; a.ts = q.ts[i]; a.once = q.once[i]; a.rs = q.rs[i];
     q.h = (q.h + 1) % AQ; q.cnt--;
     playAnim(r, restart);
   }
@@ -455,7 +458,7 @@ async function pump() {
       r.g.add(r.root);
       buildActs(r); setupGrip(r); attachSword(r);
       playAnim(r, true);
-      r.mix.update(0); gripTick(r); syncHair(r, 0);
+      r.mix.update(0); gripTick(r); remoteBlade(r, performance.now()); syncHair(r, 0);
     }
     if (r.sword) for (const o of r.sword.children) o.castShadow = r.cc.size === 512;
     r.err = '';
@@ -481,7 +484,7 @@ function disposeCC(r) {
   if (r.sword && r.sword.parent) r.sword.parent.remove(r.sword);
   if (r.mix) r.mix.stopAllAction();
   if (r.cc) { r.g.remove(r.root); runtime.dispose(r.cc); }
-  r.root = r.cc = r.sword = r.hand = r.mix = r.clips = r.acts = r.cur = r.grip = null;
+  r.bladeRig = null; r.root = r.cc = r.sword = r.hand = r.mix = r.clips = r.acts = r.cur = r.grip = null;
 }
 
 /* 動作：跟主角 heroSet 同一套片段與轉接（舊測試身體片段＋骨頭方向修正、Meshy 片段、女性轉接、髖高換算）。
@@ -545,7 +548,7 @@ function needsSword(r) {
 }
 function attachSword(r) {
   const THREE = H.THREE, src = H.CB && H.CB.sword, h = r.hand; if (!src || !h) return;
-  if (r.sword) h.remove(r.sword);
+  r.bladeRig?.restore(); if (r.sword?.parent) r.sword.parent.remove(r.sword);
   const sw = src.clone(true);
   for (const o of sw.children) {
     let m = swordMaterials.get(o.geometry);
@@ -561,6 +564,20 @@ function attachSword(r) {
   sw.scale.set(hs.x / ws.x, hs.y / ws.y, hs.z / ws.z); sw.position.set(0, .08 * hs.y / ws.y, .02 * hs.z / ws.z);
   const qi = r.handc.clone().invert(); sw.quaternion.premultiply(qi); sw.position.applyQuaternion(qi);
   h.add(sw); r.sword = sw;
+  r.bladeRig = H.swordRig(r.root, sw, r.clips.MH_DRAW, r.clips.MH_SHEATHE);
+}
+// 和位置共用 150 ms 緩衝。只在相鄰的連續取樣間內插，避免長時間站立後提早拔劍。
+function remoteBlade(r, now) {
+  const a = r.anim, q = r.aq;
+  let p = Math.abs(a.blade), reverse = a.blade < 0;
+  if (q.cnt && a.at) {
+    const i = q.h, dt = q.at[i] - a.at, to = Math.abs(q.blade[i]);
+    if (dt > 0 && dt <= 300 && Math.abs(to - p) < 600) {
+      reverse = to < p;
+      p += (to - p) * Math.max(0, Math.min(1, (now - INTERP_MS - a.at) / dt));
+    }
+  }
+  r.bladeRig?.pose(p / 1000, reverse);
 }
 
 /* ============================== 每格 ============================== */
@@ -591,7 +608,7 @@ function tick(dt) {
     if (r.mix) {
       r.acc += dt;
       if (d < NEAR || ++r.skip >= (d < MID ? 3 : 6)) {
-        r.skip = 0; r.mix.update(r.acc); gripTick(r); syncHair(r, r.acc); r.acc = 0;
+        r.skip = 0; r.bladeRig?.restore(); r.mix.update(r.acc); gripTick(r); remoteBlade(r, now); syncHair(r, r.acc); r.acc = 0;
       }
     }
   }
