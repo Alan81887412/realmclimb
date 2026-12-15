@@ -80,6 +80,8 @@ select{width:100%}
 #lbar .tr i{display:block;height:100%;width:0;background:linear-gradient(90deg,#d9932a,var(--amb));transition:width .35s}
 #lbar .row{display:flex;justify-content:space-between;gap:16px;margin-top:8px;font-size:13px;color:#d7e2ea}
 #lbar .tip{color:#f6e2b8;text-align:right}
+/* 12-15 Astra 審 #119：桌面版右下選單鈕 #rcLauncher 會蓋住載入提示末幾字（重疊 36 px），右側讓出 52 px */
+@media(min-width:601px){#lbar .row{padding-right:52px}}
 @media(max-width:600px){#lbar .row{flex-direction:column;gap:4px}#lbar .tip{text-align:left}}
 #joy{position:fixed;left:24px;bottom:24px;width:120px;height:120px;border-radius:50%;background:rgba(15,27,38,.45);border:1px solid var(--line);display:none;touch-action:none}
 #joy i{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.5)}
