@@ -154,7 +154,7 @@ export function mountQuestUI(
       line = 0
     }
     if (active) journal = false
-    heading.textContent = v.quest ? '主線 ' + v.quest + '　' + v.title : '第一幕　信落之日'
+    heading.textContent = v.quest ? '主線 ' + v.quest + '　' + v.title : '第一幕　信落艾柏'
     task.textContent = v.quest
       ? (v.hint || v.objective) + (v.total > 1 ? '　' + v.count + '/' + v.total : '')
       : '已完成 · 查看任務日誌'
