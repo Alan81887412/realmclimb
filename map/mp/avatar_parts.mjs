@@ -11,7 +11,7 @@ const PREMC=['#ff4f9a','#ffb0d0','#c48cff','#8456ff','#4f7dff','#86ccff','#3fdcc
 const GPRE=[['薰紫→天藍',12,15,.55,.6],['櫻粉→薰紫',11,12,.5,.6],['玫瑰→櫻粉',10,11,.55,.55],['火焰→金黃',20,18,.5,.55],['銀白→冰藍',22,15,.55,.6],['墨黑→寶藍',0,14,.62,.45],['湖水→寶藍',16,14,.5,.6],['金黃→蜜橘',18,19,.5,.6]];
 const EYEC=['#a8693a','#3b2416','#6b4423','#3c6e8f','#3f7a4e','#7a8a96','#a0522d','#5e3a7a','#c08a2c'];
 const DEF={sex:'m',hair:0,hairColor:1,height:1,head:1,shoulder:1,nose:1,noseH:1,noseW:1,face:0,beardA:1,beardColor:1,mark:0,beard:0,makeup:0,bust:1,hip:1,skin:0,eye:13,eyeColor:0,eyeSize:1,eyeGap:1,eyeY:0,eyeTilt:0,brow:12,browColor:1,browY:0,browSize:1,mouth:5,mouthY:0,mouthSize:1,hairColorP:12,hairG:0,hairC2:15,hairGP:.55,hairGS:.6};
-const HAIRS={m:[[1,'清爽短髮'],[4,'側分短髮'],[6,'長瀏海'],[7,'平頭短髮'],[8,'中分短髮'],[21,'狼尾短髮'],[22,'刺蝟短髮'],[23,'油頭後梳'],[24,'低馬尾長髮'],[25,'浪人高髻'],[0,'光頭'],[101,'風捲緞髮']/* 12-09 晚：製作人決定不當高級款，歸一般款 */],f:[[2,'層次短髮'],[3,'低髮髻'],[5,'高馬尾'],[9,'雙包包頭'],[10,'短雙馬尾'],[11,'高丸子頭'],[12,'皇冠編髮'],[131,'及肩半紮公主頭'],[14,'精靈長直髮'],[15,'側分及下巴短髮'],[14,'冠編長髮',2]/* 代理B F1 */,[0,'光頭']]};
+const HAIRS={m:[[1,'清爽短髮'],[4,'側分短髮'],[6,'長瀏海'],[7,'平頭短髮'],[8,'中分短髮'],[21,'狼尾短髮'],[22,'刺蝟短髮'],[23,'油頭後梳'],[24,'低馬尾長髮'],[25,'浪人高髻'],[0,'光頭'],[101,'風捲緞髮']/* 12-09 晚：製作人決定不當高級款，歸一般款 */],f:[[2,'層次短髮'],[3,'低髮髻'],[5,'高馬尾'],[9,'雙包包頭'],[10,'短雙馬尾'],[11,'高丸子頭'],[12,'皇冠編髮'],[131,'及肩半紮公主頭'],[14,'精靈長直髮'],[15,'側分及下巴短髮'],[201,'冠編長髮',2]/* 代理B F1 */,[0,'光頭']]};
 const hairE=i=>HAIRS[S.sex][i]||HAIRS[S.sex][0];
 const HQ0=new URLSearchParams(location.search),VRW=+(HQ0.get('vrw')??0)/* 12-11 代理C：鮮豔模式邊緣光改成純同色（原混白 .35 會把背光的髮梢洗成灰濁；?vrw=.35 可比較） */,VA=(HQ0.get('va')||'.16,.46').split(',').map(Number),VF=+(HQ0.get('vf')??.3),VL=+(HQ0.get('vl')??.4);/* 鮮豔模式光線：環境光下／上、相機補光保留比例、受光面提亮 */
 const isPrem=()=>!!hairE(S.hair)[2]||/gradtest/.test(location.search);/* 12-10：高級髮型才有鮮豔色盤、漸層、鮮豔上色 */
@@ -240,7 +240,7 @@ function hairDepth(C,geo){if(geo.userData.dep)return geo.userData.dep;const Pa=g
    ?oldhair 可切回舊顯示對照 */
 const WHITE1=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1,THREE.RGBAFormat);WHITE1.needsUpdate=true;
 const SHADE=!/oldhair/.test(location.search),HQ=new URLSearchParams(location.search),HKK=+(HQ.get('hk')??0),HDC=+(HQ.get('dk')??2.2),HRF=+(HQ.get('hr')??.75),HAO=+(HQ.get('ao')??1.8),SPA=(HQ.get('sp2')||'.12,.7,.85,.72').split(',').map(Number),HNS=+(HQ.get('ns')??1.6),HSP=+(HQ.get('sp')??.2),HFL=+(HQ.get('fl')??1.5),HFA=+(HQ.get('fa')??.5),HFX=+(HQ.get('fx')??-.45),HFY=+(HQ.get('fy')??.75),detCache={},texLoader=new THREE.TextureLoader();
-function hairDet(id){if(!detCache[id])detCache[id]=new Promise(ok=>texLoader.load(CCX.det[id]||'data:,',t=>{t.flipY=false;t.encoding=THREE.LinearEncoding;t.anisotropy=8;ok(t)},undefined,()=>ok(null)));return detCache[id]}
+function hairDet(id){if(!detCache[id])detCache[id]=new Promise(ok=>texLoader.load(F1.isF1(id)?'cc/f1/h201_d.jpg':(CCX.det[id]||'data:,'),t=>{t.flipY=false;t.encoding=THREE.LinearEncoding;t.anisotropy=8;ok(t)},undefined,()=>{delete detCache[id];ok(null)}));return detCache[id]}
 function hairStrand(C,geo){if(geo.attributes.hairT)return;const Pa=geo.attributes.position,Na=geo.attributes.normal,n=Pa.count,H=C.H,mw=C.bindMW,v=new THREE.Vector3(),nv=new THREE.Vector3(),t=new THREE.Vector3();
  const cr=new THREE.Vector3(H.cx,H.top-.04,H.noseZ-H.r*1.05),out=new Float32Array(n*3),inv=new THREE.Matrix4().copy(mw).invert();
  for(let i=0;i<n;i++){v.fromBufferAttribute(Pa,i).applyMatrix4(mw);nv.fromBufferAttribute(Na,i).normalize();t.copy(v).sub(cr);if(t.lengthSq()<1e-6)t.set(0,-1,0);t.normalize();
@@ -275,6 +275,13 @@ function hairShade(sh,h){if(!SHADE)return;const det=h.userData.det;
     #endif
    }}
   #include <aomap_fragment>`).replace('#include <tonemapping_fragment>','if(uViv>.5){vec3 cO=gl_FragColor.rgb;float mO=max(cO.r,max(cO.g,cO.b));if(mO>.72){float nO=.72+.28*(1.-exp(-(mO-.72)/.28));gl_FragColor.rgb=cO*(nO/mO);}}\n#include <tonemapping_fragment>')}
+function earAux(C){const g=C.sk.geometry,D=C.defData,F=C.face,ax=C.earTuck&&C.earTuck.aux||null;if(C._aux===ax)return;C._aux=ax;
+ if(!C._idx0)C._idx0=g.index;const a=C._idx0.array;
+ if(ax&&ax.hide){const hs=new Uint8Array(a.length/3);for(const f of ax.hide)hs[f]=1;const o=new a.constructor(a.length-ax.hide.length*3),key=new Set();let k=0;
+  for(let f=0;f<a.length/3;f++){if(hs[f]){key.add(a[f*3]+','+a[f*3+1]+','+a[f*3+2]);continue}o[k++]=a[f*3];o[k++]=a[f*3+1];o[k++]=a[f*3+2]}
+  g.setIndex(new THREE.BufferAttribute(o,1));const m=new Uint8Array(D.F.length/3);for(let t=0;t<D.F.length;t+=3)if(key.has(D.F[t]+','+D.F[t+1]+','+D.F[t+2]))m[t/3]=1;D.fHide=m}
+ else{g.setIndex(C._idx0);D.fHide=null}
+}
 function defNormals(D,X){/* X＝變形頂點目前位置（世界座標）；回傳每個變形頂點的面積加權法線（焊接後） */
  const acc=new Float32Array(D.nG*3),W=D.W,F=D.F,pos=D.pos,p=[0,0,0,0,0,0,0,0,0];
  for(let t=0;t<F.length;t+=3){if(D.fHide&&D.fHide[t/3])continue;for(let c=0;c<3;c++){const v=F[t+c],n=pos.get(v);if(n!==undefined){p[c*3]=X[n*3];p[c*3+1]=X[n*3+1];p[c*3+2]=X[n*3+2]}else{p[c*3]=W[v*3];p[c*3+1]=W[v*3+1];p[c*3+2]=W[v*3+2]}}
@@ -282,7 +289,7 @@ function defNormals(D,X){/* X＝變形頂點目前位置（世界座標）；回
   for(let c=0;c<3;c++){const n=pos.get(F[t+c]);if(n===undefined)continue;const g=D.wG[n];acc[g*3]+=nx;acc[g*3+1]+=ny;acc[g*3+2]+=nz}}
  const out=new Float32Array(D.idx.length*3);for(let n=0;n<D.idx.length;n++){const g=D.wG[n];let x=acc[g*3],y=acc[g*3+1],z=acc[g*3+2];const l=Math.hypot(x,y,z)||1;out[n*3]=x/l;out[n*3+1]=y/l;out[n*3+2]=z/l}return out}
 function deform(C){const D=C.defData,H=C.H,P=C.sk.geometry.attributes.position,NA=C.sk.geometry.attributes.normal,v=new THREE.Vector3(),nv=new THREE.Vector3();
-const TW=null;
+ let TW=null;if(C.earTuck){if(D.tuckSrc!==C.earTuck){const M=new THREE.Matrix4().copy(D.inv).invert(),m3=new THREE.Matrix3().setFromMatrix4(M),w=new THREE.Vector3(),mp=new Map();for(const[i,d]of C.earTuck){const k=D.pos.get(i);if(k===undefined)continue;w.set(d[0],d[1],d[2]).applyMatrix3(m3);mp.set(k,[w.x,w.y,w.z])}D.tuckW=mp;const nn=new Map(),src=C.earTuck.aux&&C.earTuck.aux.n;if(src)for(const[i,d]of src){const k=D.pos.get(i);if(k===undefined)continue;w.set(d[0],d[1],d[2]).applyMatrix3(m3).normalize();nn.set(k,[w.x,w.y,w.z,d[3]])}D.tuckNW=nn;D.tuckSrc=C.earTuck;window.__tuckN=mp.size}TW=D.tuckW}
  const r=H.r,ye=H.chin+r*.85,nh=NOSEH*S.noseH,sx=NOSEW*S.noseW,sy=NOSEW*1.35,kb=0,kh=0,/* 胸臀滑桿已移除，舊設定碼裡的值一律不套用 */tb=Math.max(0,kb)/.8,th=Math.max(0,kh)/.8;
  const X=new Float32Array(D.idx.length*3),nb=D.BL.length;
  for(let n=0;n<D.idx.length;n++){let x=D.o[n*3],y=D.o[n*3+1],z=D.o[n*3+2],nx=D.n[n*3],ny=D.n[n*3+1],nz=D.n[n*3+2];const hw=D.hw[n];
@@ -292,12 +299,13 @@ const TW=null;
    else if(S.face===3){f=1-.12*Math.pow(t,1.6);dy=-.016*t*t*t*(1-SS(0,.5,ax))}/* 尖下巴：下半臉收窄、下巴尖長 */
    x=H.cx+(x-H.cx)*(1+(f-1)*hw);y+=dy*hw;
    if(nh>0){const dx=(x-H.cx)/sx,dyy=(y-H.noseY+NOSEW*.3)/sy;if(nz>.3&&Math.abs(dx)<6&&Math.abs(dyy)<6){const g=Math.exp(-(dx*dx+dyy*dyy)/2),d=nh*g*hw;z+=d}}}
+  if(TW){const t=TW.get(n);if(t){x+=t[0];y+=t[1];z+=t[2]}}
   X[n*3]=x;X[n*3+1]=y;X[n*3+2]=z}
  const n1=defNormals(D,X);
  for(let n=0;n<D.idx.length;n++){v.set(X[n*3],X[n*3+1],X[n*3+2]).applyMatrix4(D.inv);P.setXYZ(D.idx[n],v.x,v.y,v.z);
   {const tw=TW&&TW.get(n),k=tw?Math.min(1,Math.hypot(tw[0],tw[1],tw[2])/.002):0;/* 收耳的點：不再加回原本耳朵的法線細節（原法線−原算法線），否則平掉的耳朵還看得到耳廓明暗 */nv.set((D.n[n*3]-D.n0[n*3])*(1-k)+n1[n*3],(D.n[n*3+1]-D.n0[n*3+1])*(1-k)+n1[n*3+1],(D.n[n*3+2]-D.n0[n*3+2])*(1-k)+n1[n*3+2]).normalize();const tn=D.tuckNW&&D.tuckNW.get(n);if(tn){const q=tn[3];nv.multiplyScalar(1-q).add(new THREE.Vector3(tn[0]*q,tn[1]*q,tn[2]*q)).normalize()}/* 收耳盒內：法線用平滑頭殼的，盒邊 2.5 cm 漸變回原法線 */nv.applyMatrix3(D.nmw).normalize()}NA.setXYZ(D.idx[n],nv.x,nv.y,nv.z)}
  P.needsUpdate=NA.needsUpdate=true;C.sk.geometry.computeBoundingSphere()}
-return {DEF,prepare,loadFace,loadGLB,paint,deform,hairDet,scalpWeights,hairStrand,hairDepth,
+return {DEF,SS,loader,earAux,prepare,loadFace,loadGLB,paint,deform,hairDet,scalpWeights,hairStrand,hairDepth,
  gradCoord,hairTint,hairShade,HRF,HNS,HEADK,RF,
  select(look){S=look;fixFace();return hairE(S.hair)[0]},
  vivid:()=>isPrem()||VIVALL,skin:()=>hexRGB(SKIN[S.skin])}
