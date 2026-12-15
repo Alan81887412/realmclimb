@@ -99,24 +99,55 @@ $$;
 -- 整份覆蓋自己的存檔（沒有就新增）；12-15：新資料沒帶新地圖欄位（map1、map1pos）時保留原本的（舊版註冊、匯入不會清掉新地圖存檔）
 create or replace function public.player_set(p_data jsonb) returns void
 language plpgsql security invoker set search_path = public, pg_temp as $$
-declare v uuid := auth.uid();
+declare
+  v uuid := auth.uid();
+  cur jsonb;
+  nd jsonb;
+  map_only boolean;
 begin
   if v is null then raise exception 'not_signed_in'; end if;
   if p_data is null or jsonb_typeof(p_data) <> 'object' then raise exception 'bad_data'; end if;
-  insert into public.players as p (user_id, data) values (v, p_data)
-  on conflict (user_id) do update set data = excluded.data
-    || case when not (excluded.data ? 'map1') and p.data ? 'map1' then jsonb_build_object('map1', p.data -> 'map1') else '{}'::jsonb end
-    || case when not (excluded.data ? 'map1pos') and p.data ? 'map1pos' then jsonb_build_object('map1pos', p.data -> 'map1pos') else '{}'::jsonb end;
+  insert into public.players (user_id, data) values (v, p_data) on conflict (user_id) do nothing;
+  if found then return; end if;   -- 原本沒有列：照原本的建立
+  select data into cur from public.players where user_id = v for update;
+  -- 只帶新地圖欄位（map1／map1pos）：是地圖在建列（部署交界的舊版地圖、或沒有 player_save_v 時的退路），
+  -- 這時列可能剛被舊版建好角色 → 只合併地圖欄位，不清掉 name、lv 等舊版資料
+  select coalesce(bool_and(k in ('map1', 'map1pos')), true) into map_only from jsonb_object_keys(p_data) as k;
+  if map_only then
+    nd := cur || p_data;
+  else
+    -- 舊版註冊、匯入角色的整列覆蓋：沒帶地圖欄位就沿用原本的
+    nd := p_data
+      || case when not (p_data ? 'map1') and cur ? 'map1' then jsonb_build_object('map1', cur -> 'map1') else '{}'::jsonb end
+      || case when not (p_data ? 'map1pos') and cur ? 'map1pos' then jsonb_build_object('map1pos', cur -> 'map1pos') else '{}'::jsonb end;
+  end if;
+  -- 已有版本號的地圖存檔，不被沒有版本號（舊版地圖）或版本較低的快照蓋掉
+  if (cur -> 'map1' ->> 'sv') ~ '^[0-9]{1,15}$' and p_data ? 'map1'
+     and not (coalesce(p_data -> 'map1' ->> 'sv', '') ~ '^[0-9]{1,15}$' and (p_data -> 'map1' ->> 'sv')::bigint >= (cur -> 'map1' ->> 'sv')::bigint) then
+    nd := jsonb_set(nd, '{map1}', cur -> 'map1');
+    if cur ? 'map1pos' then nd := jsonb_set(nd, '{map1pos}', cur -> 'map1pos'); end if;
+  end if;
+  update public.players set data = nd where user_id = v;
 end $$;
 
 -- 淺合併進自己的存檔（頂層欄位覆蓋；值為 null 的欄位保留為 null）
 create or replace function public.player_update(p_patch jsonb) returns void
 language plpgsql security invoker set search_path = public, pg_temp as $$
-declare v uuid := auth.uid();
+declare
+  v uuid := auth.uid();
+  cur jsonb;
+  patch jsonb := p_patch;
 begin
   if v is null then raise exception 'not_signed_in'; end if;
   if p_patch is null or jsonb_typeof(p_patch) <> 'object' then raise exception 'bad_data'; end if;
-  update public.players set data = data || p_patch where user_id = v;
+  if p_patch ? 'map1' then
+    select data -> 'map1' into cur from public.players where user_id = v for update;
+    if (cur ->> 'sv') ~ '^[0-9]{1,15}$'
+       and not (coalesce(p_patch -> 'map1' ->> 'sv', '') ~ '^[0-9]{1,15}$' and (p_patch -> 'map1' ->> 'sv')::bigint >= (cur ->> 'sv')::bigint) then
+      patch := (p_patch - 'map1') - 'map1pos';
+    end if;
+  end if;
+  update public.players set data = data || patch where user_id = v;
   if not found then raise exception 'not_found'; end if;
 end $$;
 

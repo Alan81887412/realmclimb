@@ -4,6 +4,7 @@
 -- 【給製作人：怎麼執行】
 --   0. 先備份（萬一要復原）：Supabase 後台 → SQL Editor → New query，執行下面兩條，把結果整段複製存到記事本：
 --        select pg_get_functiondef('public.player_set(jsonb)'::regprocedure);
+--        select pg_get_functiondef('public.player_update(jsonb)'::regprocedure);
 --        select policyname, cmd, roles, qual, with_check from pg_policies where schemaname = 'public' and tablename = 'players';
 --      再執行下面這條確認 players 有開 RLS（rowsecurity 要是 true；false 請先停下來問）：
 --        select relname, relrowsecurity as rowsecurity from pg_class where oid = 'public.players'::regclass;
@@ -13,13 +14,13 @@
 --        select policyname, cmd from pg_policies where schemaname = 'public' and tablename = 'players' order by 1;
 --          → 只會有 players_insert_self (INSERT)、players_read_self (SELECT)、players_update_self (UPDATE) 三條。
 --            若還有其他 SELECT 或 ALL 的政策（例如 players_read 或自己加過的），代表還有人能讀全表，請先停下來問。
---        select proname from pg_proc where pronamespace = 'public'::regnamespace and proname in ('player_save_v', 'player_set') order by 1;
---          → 應該看到 player_save_v、player_set 兩列。
+--        select proname from pg_proc where pronamespace = 'public'::regnamespace and proname in ('player_save_v', 'player_set', 'player_update') order by 1;
+--          → 應該看到 player_save_v、player_set、player_update 三列。
 --        select count(*) from pg_views where schemaname = 'public' and viewname = 'players_public';
 --          → 0（舊草稿曾建過的公開 view，這份會先移除）。
 --   3. 前端：已部署含 player_save_v 呼叫的新地圖（save-now 分支合併後）才會用到 A 段；在那之前執行也沒關係（舊前端不呼叫它）。
 --      新地圖每次開頁第一次存檔會自動用 player_save_v；伺服器沒有這支函式時才改用舊做法。
---   要復原：見檔案最後的「復原」段（只還原 player_set、移除 player_save_v；讀取權限維持只讀自己）。
+--   要復原：見檔案最後的「復原」段（只還原 player_set、player_update、移除 player_save_v；讀取權限維持只讀自己）。
 --      不要重跑舊的 sql/schema.sql 來復原：舊版會重新開放所有登入者讀全表（本分支已同步更新 sql/schema.sql）。
 --
 -- 【這份修了什麼】
@@ -54,7 +55,7 @@ declare
   pkey text;
   row_data jsonb;
   cur jsonb; cur_sv bigint; cur_dev text;
-  new_pos jsonb; cur_pos jsonb; eff_cid text;
+  new_pos jsonb; cur_pos jsonb; eff_cid text; eff_sv bigint; eff_dev text; np_sv bigint; np_t bigint; cp_sv bigint; cp_t bigint;
   take_prog boolean := false; take_pos boolean := false;
   patch jsonb;
 begin
@@ -82,16 +83,28 @@ begin
     end if;
   end if;
 
-  -- 位置：必須屬於（寫入後的）目前角色；同一角色只收「移動時間 t 較新」的，過期封包的位置不會倒退
+  -- 位置（Astra T52）：
+  --   1. 要屬於（寫入後的）目前角色（cid）。
+  --   2. 寫入者的基準過期（雲端進度在 p_base 之後被別的裝置推進過）→ 不收，不論位置時間多新。
+  --   3. 位置的版本 sv 不能低於（寫入後的）有效進度版本。
+  --   4. 同一角色：先比版本 sv，版本相同才比移動時間 t；較舊版本不能只靠較大的裝置時間勝出。
   new_pos := p_patch -> pkey;
   if new_pos is not null and jsonb_typeof(new_pos) = 'object' then
     eff_cid := case when take_prog then p_patch -> p_key ->> 'cid' else row_data -> p_key ->> 'cid' end;
+    eff_sv := case when take_prog then p_sv
+                   when (row_data -> p_key ->> 'sv') ~ '^[0-9]{1,15}$' then (row_data -> p_key ->> 'sv')::bigint else 0 end;
+    eff_dev := case when take_prog then p_dev else row_data -> p_key ->> 'dev' end;
+    np_sv := case when (new_pos ->> 'sv') ~ '^[0-9]{1,15}$' then (new_pos ->> 'sv')::bigint else 0 end;
+    np_t := case when (new_pos ->> 't') ~ '^[0-9]{1,15}$' then (new_pos ->> 't')::bigint else 0 end;
     cur_pos := row_data -> pkey;
+    cp_sv := case when (cur_pos ->> 'sv') ~ '^[0-9]{1,15}$' then (cur_pos ->> 'sv')::bigint else 0 end;
+    cp_t := case when (cur_pos ->> 't') ~ '^[0-9]{1,15}$' then (cur_pos ->> 't')::bigint else 0 end;
     take_pos := (eff_cid is null or eff_cid = '' or (new_pos ->> 'cid') is not distinct from eff_cid)
+      and not (not take_prog and eff_sv > coalesce(p_base, 0) and eff_dev is distinct from p_dev)
+      and np_sv >= eff_sv
       and (cur_pos is null or jsonb_typeof(cur_pos) <> 'object'
            or (cur_pos ->> 'cid') is distinct from (new_pos ->> 'cid')
-           or (case when (new_pos ->> 't') ~ '^[0-9]{1,15}$' then (new_pos ->> 't')::bigint else 0 end)
-              > (case when (cur_pos ->> 't') ~ '^[0-9]{1,15}$' then (cur_pos ->> 't')::bigint else 0 end));
+           or np_sv > cp_sv or (np_sv = cp_sv and np_t > cp_t));
   end if;
 
   patch := (p_patch - p_key) - pkey;
@@ -110,23 +123,75 @@ grant execute on function public.player_save_v(jsonb, text, bigint, bigint, text
 
 
 -- ---------------------------------------------------------------------------
--- B. player_set：整列覆蓋時保留新地圖欄位（map1、map1pos）
---   跟 sql/schema.sql 原本的 player_set 一樣，只多了「新資料沒帶 map1／map1pos 就沿用舊的」。
+-- B. player_set：
+--   - 舊版整列覆蓋（註冊、匯入角色）時，新資料沒帶 map1／map1pos 就沿用原本的。
+--   - 只帶 map1／map1pos 的寫入（地圖建列）改成欄位合併，不清掉舊版角色（部署交界時舊版地圖仍可能這樣呼叫）。
+--   - 已有版本號的 map1 不被沒有版本號或版本較低的快照蓋掉。
+--  C2. player_update：同樣不讓沒有版本號或版本較低的 map1 蓋掉已有版本號的（部署交界的舊版地圖每 30 秒存一次）。
 -- ---------------------------------------------------------------------------
 create or replace function public.player_set(p_data jsonb) returns void
 language plpgsql security invoker set search_path = public, pg_temp as $$
-declare v uuid := auth.uid();
+declare
+  v uuid := auth.uid();
+  cur jsonb;
+  nd jsonb;
+  map_only boolean;
 begin
   if v is null then raise exception 'not_signed_in'; end if;
   if p_data is null or jsonb_typeof(p_data) <> 'object' then raise exception 'bad_data'; end if;
-  insert into public.players as p (user_id, data) values (v, p_data)
-  on conflict (user_id) do update set data = excluded.data
-    || case when not (excluded.data ? 'map1') and p.data ? 'map1' then jsonb_build_object('map1', p.data -> 'map1') else '{}'::jsonb end
-    || case when not (excluded.data ? 'map1pos') and p.data ? 'map1pos' then jsonb_build_object('map1pos', p.data -> 'map1pos') else '{}'::jsonb end;
+  insert into public.players (user_id, data) values (v, p_data) on conflict (user_id) do nothing;
+  if found then return; end if;   -- 原本沒有列：照原本的建立
+  select data into cur from public.players where user_id = v for update;
+  -- 只帶新地圖欄位（map1／map1pos）：是地圖在建列（部署交界的舊版地圖、或沒有 player_save_v 時的退路），
+  -- 這時列可能剛被舊版建好角色 → 只合併地圖欄位，不清掉 name、lv 等舊版資料
+  select coalesce(bool_and(k in ('map1', 'map1pos')), true) into map_only from jsonb_object_keys(p_data) as k;
+  if map_only then
+    nd := cur || p_data;
+  else
+    -- 舊版註冊、匯入角色的整列覆蓋：沒帶地圖欄位就沿用原本的
+    nd := p_data
+      || case when not (p_data ? 'map1') and cur ? 'map1' then jsonb_build_object('map1', cur -> 'map1') else '{}'::jsonb end
+      || case when not (p_data ? 'map1pos') and cur ? 'map1pos' then jsonb_build_object('map1pos', cur -> 'map1pos') else '{}'::jsonb end;
+  end if;
+  -- 已有版本號的地圖存檔，不被沒有版本號（舊版地圖）或版本較低的快照蓋掉
+  if (cur -> 'map1' ->> 'sv') ~ '^[0-9]{1,15}$' and p_data ? 'map1'
+     and not (coalesce(p_data -> 'map1' ->> 'sv', '') ~ '^[0-9]{1,15}$' and (p_data -> 'map1' ->> 'sv')::bigint >= (cur -> 'map1' ->> 'sv')::bigint) then
+    nd := jsonb_set(nd, '{map1}', cur -> 'map1');
+    if cur ? 'map1pos' then nd := jsonb_set(nd, '{map1pos}', cur -> 'map1pos'); end if;
+  end if;
+  update public.players set data = nd where user_id = v;
 end $$;
 
 revoke all on function public.player_set(jsonb) from public, anon;
 grant execute on function public.player_set(jsonb) to authenticated;
+
+
+-- ---------------------------------------------------------------------------
+-- C2. player_update：跟 sql/schema.sql 原本一樣淺合併，只多一條：
+--   雲端 map1 已有版本號時，沒有版本號（舊版地圖 v1）或版本較低的 map1 不寫入（連同那次的 map1pos），其他欄位照常合併。
+-- ---------------------------------------------------------------------------
+create or replace function public.player_update(p_patch jsonb) returns void
+language plpgsql security invoker set search_path = public, pg_temp as $$
+declare
+  v uuid := auth.uid();
+  cur jsonb;
+  patch jsonb := p_patch;
+begin
+  if v is null then raise exception 'not_signed_in'; end if;
+  if p_patch is null or jsonb_typeof(p_patch) <> 'object' then raise exception 'bad_data'; end if;
+  if p_patch ? 'map1' then
+    select data -> 'map1' into cur from public.players where user_id = v for update;
+    if (cur ->> 'sv') ~ '^[0-9]{1,15}$'
+       and not (coalesce(p_patch -> 'map1' ->> 'sv', '') ~ '^[0-9]{1,15}$' and (p_patch -> 'map1' ->> 'sv')::bigint >= (cur ->> 'sv')::bigint) then
+      patch := (p_patch - 'map1') - 'map1pos';
+    end if;
+  end if;
+  update public.players set data = data || patch where user_id = v;
+  if not found then raise exception 'not_found'; end if;
+end $$;
+
+revoke all on function public.player_update(jsonb) from public, anon;
+grant execute on function public.player_update(jsonb) to authenticated;
 
 
 -- ---------------------------------------------------------------------------
@@ -144,7 +209,7 @@ notify pgrst, 'reload schema';
 
 -- ============================================================================
 -- 【復原】（平常不要執行；只有 A、B 段出問題時，把下面「--」開頭的幾行去掉註解符號後單獨執行）
---   只還原 player_set 成原本的整列覆蓋、移除 player_save_v。讀取權限維持只讀自己（不要恢復 players_read）。
+--   只還原 player_set、player_update 成原本的寫法、移除 player_save_v。讀取權限維持只讀自己（不要恢復 players_read）。
 --   前端不用改：沒有 player_save_v 時新地圖會自動改用舊做法。
 -- ============================================================================
 -- drop function if exists public.player_save_v(jsonb, text, bigint, bigint, text);
@@ -156,5 +221,14 @@ notify pgrst, 'reload schema';
 --   if p_data is null or jsonb_typeof(p_data) <> 'object' then raise exception 'bad_data'; end if;
 --   insert into public.players (user_id, data) values (v, p_data)
 --   on conflict (user_id) do update set data = excluded.data;
+-- end $$;
+-- create or replace function public.player_update(p_patch jsonb) returns void
+-- language plpgsql security invoker set search_path = public, pg_temp as $$
+-- declare v uuid := auth.uid();
+-- begin
+--   if v is null then raise exception 'not_signed_in'; end if;
+--   if p_patch is null or jsonb_typeof(p_patch) <> 'object' then raise exception 'bad_data'; end if;
+--   update public.players set data = data || p_patch where user_id = v;
+--   if not found then raise exception 'not_found'; end if;
 -- end $$;
 -- notify pgrst, 'reload schema';
