@@ -156,7 +156,8 @@ try:
         tok = json.loads(sess)['access_token']
         old_row = {'uid': 7, 'name': '舊版角色', 'created': '2026-12-01T00:00:00Z', 'lv': 12}
         subprocess.run(['curl', '-s', '-X', 'POST', f'http://127.0.0.1:{PORT}/rest/v1/rpc/player_set', '-H', 'Content-Type: application/json', '-H', 'Authorization: Bearer ' + tok, '--data-binary', json.dumps({'p_data': old_row})], capture_output=True)
-        check('map1' not in cloud_of(uid), '模擬舊版匯入角色（整列 set，目前伺服器會蓋掉 map1）')
+        if VRPC: check('map1' in cloud_of(uid), '模擬舊版匯入角色（整列 set；套用 save_version.sql 的 B 段後保留 map1）')
+        else: check('map1' not in cloud_of(uid), '模擬舊版匯入角色（整列 set，目前伺服器會蓋掉 map1）')
         p2.reload(wait_until='domcontentloaded'); wait(p2, "()=>window.RCMP&&RCMP.saver.S.ready&&RCMP.saver.state==='synced'", 20); time.sleep(0.3)
         row = cloud_of(uid)
         check(cloud_lv(uid) == 9 and json.loads(st(p2)['grow'])['lv'] == 9 and row.get('name') == '舊版角色' and row.get('lv') == 12, f'舊版匯入後回新地圖：本機 Lv.9 沒被清掉、自動補回雲端 map1，舊版欄位保留（雲端 Lv.{cloud_lv(uid)}，name={row.get("name")}）')
@@ -205,7 +206,7 @@ try:
             print('任務：推進前', v0, '推進後', v1, '重整後', v2, '雲端', {k: cv.get(k) for k in ('quest', 'step', 'count')})
             check(v1 != {'q': v0['q'], 's': v0['s'], 'c': v0['c']} and v2 == v1 and (cv.get('quest'), cv.get('step'), cv.get('count')) == (v1['q'], v1['s'], v1['c']), '任務推進後立刻重整：本機與雲端都是推進後的進度')
             A.wait_for_function("()=>RCMP.saver.state==='synced'", polling=200, timeout=20000)
-            A.evaluate("()=>{const R=window.__dbg.renderer;R.render=R.__r0}")
+            A.evaluate("()=>{const R=window.__dbg.renderer;if(typeof R.__r0==='function')R.render=R.__r0}")
             A.evaluate("()=>{const d=window.__dbg;d.cam.dist=6;for(const id of ['info','tools','help'])document.getElementById(id)&&(document.getElementById(id).style.visibility='hidden')}"); time.sleep(1.5)
             A.screenshot(path=str(OUT / 'game_hud.png'))
             A.screenshot(path=str(OUT / 'game_hud_corner.png'), clip={'x': 560, 'y': 0, 'width': 400, 'height': 60})

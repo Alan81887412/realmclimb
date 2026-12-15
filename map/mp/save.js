@@ -201,8 +201,13 @@ export function createSaver(E) {
     const pr = E.remote.keepalive(patch, sv, base(), S.vrpc === true);
     if (!pr) return false;
     if (S.inflight) S.again = true;   /* 送出中那份較舊、可能比這份晚到：完成後（頁面還在的話）再送一次最新版 */
-    if (p) { S.lastX = p.X; S.lastY = p.Y; S.lastPosAt = now(); }
-    pr.then(ok => { if (ok && sv) ack(sv); if (!ok && sv) S.due = Math.min(S.due, now() + 1000); arm(); }, () => {});
+    const pp = patch[PKEY];
+    /* 成功才記「已送出的位置」與確認版本；失敗（頁面還在，例如只是切到背景）就留著待重送 */
+    pr.then(ok => {
+      if (ok) { if (sv) ack(sv); if (pp) { S.lastX = pp.X; S.lastY = pp.Y; S.lastPosAt = now(); } }
+      else { if (sv) S.due = Math.min(S.due, now() + 1000); if (pp) S.posDue = Math.min(S.posDue, now() + 1000); }
+      arm();
+    }, () => { if (pp) S.posDue = Math.min(S.posDue, now() + 1000); arm(); });
     return true;
   }
 

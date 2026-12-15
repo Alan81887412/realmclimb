@@ -20,7 +20,7 @@ function mk(C, dev, store = new Map()) {
     remote: {
       async get() { if (C.down) throw Object.assign(new Error('x'), { code: 'unavailable' }); if (C.getDelay) await new Promise(r => sT(r, C.getDelay)); return C.data ? JSON.parse(JSON.stringify(C.data)) : null; },
       async update(p) { if (C.down) throw Object.assign(new Error('x'), { code: 'unavailable' }); if (C.delay) await new Promise(r => sT(r, C.delay)); C.data = { ...(C.data || {}), ...JSON.parse(JSON.stringify(p)) }; C.writes.push({ at: T, keys: Object.keys(p), sv: p[KEY] && p[KEY].sv }); },
-      keepalive(p) { if (C.down) return Promise.resolve(false); C.data = { ...(C.data || {}), ...JSON.parse(JSON.stringify(p)) }; C.writes.push({ at: T, keys: Object.keys(p), ka: 1, sv: p[KEY] && p[KEY].sv }); return Promise.resolve(true); },
+      keepalive(p) { if (C.down || C.kaDown) return Promise.resolve(false); C.data = { ...(C.data || {}), ...JSON.parse(JSON.stringify(p)) }; C.writes.push({ at: T, keys: Object.keys(p), ka: 1, sv: p[KEY] && p[KEY].sv }); return Promise.resolve(true); },
     },
     onState: s => states.push(s), onConflict: c => conflicts.push(c),
   });
@@ -101,6 +101,14 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('通過', m)
   ok(C.data[KEY].ls.rc_grow === '{"lv":7,"exp":3}', '0.5 秒內關頁：keepalive 送出最新版');
   await adv(5000);
   ok(C.data[KEY].ls.rc_grow === '{"lv":7,"exp":3}', '較早送出的那份晚到後，又補送最新版（不回溯）');
+}
+/* 6b. 只有位置的離頁 keepalive 失敗：之後要補送（Codex #109） */
+{
+  T = 0; timers.length = 0; const C = cloud(); C.data = {};
+  const A = mk(C, 'dA'); A.sv.start({}); await adv(10);
+  A.pos.X = 80; C.kaDown = true; A.sv.leave(); await adv(10); C.kaDown = false;
+  await adv(3000);
+  ok(C.data[PKEY] && C.data[PKEY].X === 80, '只有位置的 keepalive 失敗 → 之後自動補送位置');
 }
 /* 7. 讀回決定 */
 {

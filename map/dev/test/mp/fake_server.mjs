@@ -24,9 +24,10 @@ const server = http.createServer((req, res) => {
     if (!uid) return json(res, 401, { message: 'JWT invalid' });
     const fn = m[1];
     if (fn === 'player_get') { const p = players.get(uid); return json(res, 200, p ? p.data : null); }
-    if (fn === 'player_set') { players.set(uid, { data: a.p_data, at: Date.now() }); console.log('SET', uid, JSON.stringify(a.p_data).length); return json(res, 200, null); }
+    /* FAKE_SAVEV=1＝模擬已套用 save_version.sql：player_set 整列覆蓋時保留 map1／map1pos（B 段） */
+    if (fn === 'player_set') { const old = players.get(uid); const d = { ...a.p_data }; if (process.env.FAKE_SAVEV === '1' && old) for (const k of ['map1', 'map1pos']) if (!(k in d) && k in old.data) d[k] = old.data[k]; players.set(uid, { data: d, at: Date.now() }); console.log('SET', uid, JSON.stringify(a.p_data).length); return json(res, 200, null); }
     if (fn === 'player_update') { const p = players.get(uid); if (!p) return json(res, 400, { code: 'P0001', message: 'not_found' }); Object.assign(p.data, a.p_patch); p.at = Date.now(); console.log('UPDATE', uid, JSON.stringify(a.p_patch).length, req.headers['sec-fetch-mode'] || ''); return json(res, 200, null); }
-    /* map/dev/docs/save_version.sql 的 player_save_v（環境變數 FAKE_SAVEV=1 才提供；預設沒有＝跟目前正式伺服器一樣） */
+    /* map/dev/docs/save_version.sql 的 player_save_v（環境變數 FAKE_SAVEV=1＝模擬已套用那份 SQL 才提供；預設沒有＝跟目前正式伺服器一樣） */
     if (fn === 'player_save_v' && process.env.FAKE_SAVEV === '1') { const p = players.get(uid); if (!p) return json(res, 400, { code: 'P0001', message: 'not_found' });
       const cur = p.data[a.p_key]; const csv = cur && /^[0-9]+$/.test(String(cur.sv)) ? +cur.sv : null;
       if (csv != null && csv > (+a.p_base || 0) && cur.dev !== a.p_dev) { console.log('SAVEV REJECT', uid, csv, a.p_sv); return json(res, 200, { ok: false, sv: csv, dev: cur.dev, t: cur.t }); }
