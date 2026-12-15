@@ -74,7 +74,7 @@ def check(browser, url, files, old, female, preview):
 
     def console(message):
         if message.type == 'error' or message.text.startswith(
-                ('hero fail', 'creature fail', 'cc fail', 'wolf anim fail')):
+                ('hero fail', 'creature fail', 'cc fail', 'wolf anim fail', 'model fail', 'act1 load fail')):
             errors.append(message.text[:500])
 
     page.on('console', console)
@@ -91,9 +91,12 @@ def check(browser, url, files, old, female, preview):
           const d = window.__dbg
           if (!d) return false
           d.manual(true)
-          // 目前最後載入的物種是岩羊。
-          return d.heroActs?.Idle && d.MOBS.some(m => m.sp === 'ibex')
+          // 等生物與背景模型佇列結束，避免用特定物種充當完成訊號。
+          return d.heroActs?.Idle && d.creaturesReady && d.sceneryReady
         }""", polling=100, timeout=120000)
+        species = set(page.evaluate('__dbg.MOBS.map(m=>m.sp)'))
+        if species != {'boar', 'wolf', 'lynx', 'deer', 'croc'}:
+            raise RuntimeError(f'試玩版生物清單有異常 {sorted(species)}')
         if female:
             page.evaluate(VERIFY_FEMALE)
         result = page.evaluate(TEST, {'old': old, 'female': female})

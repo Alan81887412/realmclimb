@@ -192,7 +192,7 @@ def battle(browser, url, sp, wall, count):
           const d=window.__dbg
           if(!d)return false
           d.manual(true)
-          return d.heroActs?.Idle && d.MOBS.some(m=>m.sp==='ibex')
+          return d.heroActs?.Idle && d.creaturesReady && d.sceneryReady
         }""", polling=100, timeout=120000)
         result = page.evaluate(TEST, dict(sp=sp, wall=wall, count=count))
         if errors:

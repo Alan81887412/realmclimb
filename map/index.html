@@ -277,7 +277,7 @@ let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
 const noise=(x,y)=>1.2*Math.sin(x*.031+1.3)*Math.sin(y*.027+.7)+.7*Math.sin(x*.071+y*.053)+.4*Math.sin(x*.13-y*.11)
  +2.2*Math.sin(x*.017+.5)*Math.sin(y*.021+1.1)+1.1*Math.sin(x*.043+y*.029+2)+.35*Math.sin(x*.21+.3)*Math.sin(y*.19+.8);
 const E=(X,Y,h=0)=>new THREE.Vector3(X-600,h,550-Y);
-let msgN=0;const msg=t=>{const e=document.getElementById('lmsg');if(e)e.textContent=t;const b=document.getElementById('lprog');if(b)b.style.width=Math.min(92,++msgN*20)+'%'};
+const msg=(t,pct)=>{const e=document.getElementById('lmsg');if(e)e.textContent=t;const b=document.getElementById('lprog');if(b)b.style.width=pct+'%'};
 // 背景音樂：按「進入」才開始播（瀏覽器規定要先有點擊）；右下 ♪ 開關，記住選擇
 function bgm(on){const a=document.getElementById('bgmA'),b=document.getElementById('bMus');let off=false;try{off=localStorage.getItem('rcMus')==='0'}catch(e){}
  if(on==='toggle'){off=!off;try{localStorage.setItem('rcMus',off?'0':'1')}catch(e){}}
@@ -1121,16 +1121,21 @@ const loader=new THREE.GLTFLoader();if(window.MeshoptDecoder)loader.setMeshoptDe
 function d2blob(u){const i=u.indexOf(',');const mt=u.slice(5,u.indexOf(';'));const bin=atob(u.slice(i+1));const a=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)a[k]=bin.charCodeAt(k);return URL.createObjectURL(new Blob([a],{type:mt}))}
 // 12-13 GitHub 版：模型的幾何（.bin）與貼圖（.jpg）改成獨立檔案；同時最多 6 個模型在下載／解析，避免一次開 70 個請求把記憶體吃光
 const LQ=[];let LN=0;const LMAX=6;
+// 個別壞檔或載入器沒有回呼時也要歸還名額，排隊時間不計入逾時。
+function bounded(p,label){
+ let timer;
+ return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' 載入逾時')),60000)})]).finally(()=>clearTimeout(timer))
+}
 const LFLY=new Set();window.__gate=()=>({LN,LQ:LQ.length,fly:[...LFLY]});
-function gate(fn,lab){return new Promise((ok,no)=>{const run=()=>{LN++;LFLY.add(lab);let p;try{p=Promise.resolve(fn())}catch(e){p=Promise.reject(e)}p.then(ok,no).finally(()=>{LN--;LFLY.delete(lab);if(LQ.length)LQ.shift()()})};LN<LMAX?run():/SW1|hero/.test(lab||'')?LQ.unshift(run):LQ.push(run)})}
+function gate(fn,lab){return new Promise((ok,no)=>{const run=()=>{LN++;LFLY.add(lab);let p;try{p=Promise.resolve(fn())}catch(e){p=Promise.reject(e)}bounded(p,lab).then(ok,no).finally(()=>{LN--;LFLY.delete(lab);if(LQ.length)LQ.shift()()})};LN<LMAX?run():/SW1|hero/.test(lab||'')?LQ.unshift(run):LQ.push(run)})}
 /* 12-15 Astra T17（PR #44）：低畫質換半尺寸底色貼圖（17 張，臉、招牌、近景法線不換）。索引只在 low 讀一次，取不到就當空表；
    換過的描述解析失敗就用原描述重試一次。畫質中途切換要重載才生效（模型按名稱快取，避免兩套貼圖同時留著）。 */
-let LOWTEX=null;const lowTex=()=>LOWTEX||(LOWTEX=QN==='low'?fetch('m/low/index.json').then(r=>r.ok?r.json():{}).catch(()=>({})):Promise.resolve({}));
+let LOWTEX=null;const lowTex=()=>LOWTEX||(LOWTEX=QN==='low'?bounded(fetch('m/low/index.json').then(r=>r.ok?r.json():{}),'低畫質索引').catch(()=>({})):Promise.resolve({}));
 function lowDoc(file,j,T){const e=T[file];if(!e||!j||!j.images)return null;let ch=0;const im=j.images.map((x,i)=>e[i]?(ch=1,Object.assign({},x,{uri:e[i]})):x);return ch?Object.assign({},j,{images:im}):null}
 const loadGLB=f=>gate(()=>Promise.all([fetch(f).then(r=>{if(!r.ok)throw new Error(f+' '+r.status);return r.json()}),lowTex()]).then(([j,T])=>{const base=f.slice(0,f.lastIndexOf('/')+1);
  const go=j=>new Promise((ok,no)=>{for(const b of j.buffers||[])if(b.uri&&b.uri.startsWith('data:'))b.uri=d2blob(b.uri);for(const im of j.images||[])if(im.uri&&im.uri.startsWith('data:'))im.uri=d2blob(im.uri);
   loader.parse(JSON.stringify(j),base,ok,no)});const j2=lowDoc(f,j,T);return j2?go(j2).catch(()=>go(j)):go(j)}),f);
-const loadJSON=f=>fetch(f).then(r=>{if(!r.ok)throw new Error(f);return r.json()});
+const loadJSON=f=>bounded(fetch(f).then(r=>{if(!r.ok)throw new Error(f);return r.json()}),f);
 const MOBS=[];
 const /* 12-14 灰狼、野豬照遊戲本體體型放大（製作人回報生物太小）：遊戲裡 模型×S.k×MON.size，以主角肩高為基準換算 → 灰狼 1.98 倍（身長 1.45→2.87）、野豬 1.70 倍（1.5→2.55）。其他生物在全生物物理檢查時逐一換算 */
 SPEC={boar:{len:2.55,v:.9,clips:['boar_idle','boar_walk'],cbx:'boar_combat'},deer:{len:1.7,v:.9,clips:['deer_idle','deer_walk']},bison:{len:2.7,v:.9,clips:['bison_idle','bison_walk']},
@@ -1184,7 +1189,9 @@ function mobDrive(m,r,model,c,M,dt,dist,gy,ha){const st=c&&c.st,mv=M&&MOBMV[c.mv
  let t=0;if(mv){const w=M.wind,s=M.strike,q=M.recover;t=st==='wind'?w*CL(c.t/(c.wind||w),0,1):st==='strike'?w+Math.min(c.t,s):w+s+q*CL(c.t/(c.rec||q),0,1)}
  m.g.rotation.set(0,Math.PI-m.head,0,'YXZ');m.g.position.y=gy;m.g.updateMatrixWorld(true);
  if(mv)r.mob.update(dt,dist,M,t,ha);else r.mob.update(dt,dist,null,0,ha);r.pst=st;return true}
-async function loadCreatures(){await wolfModInit();for(const sp of Object.keys(SPEC)){try{const spec=SPEC[sp];const[clipJ]=await Promise.all([loadJSON('c/'+sp+'.json')]);
+// 主線 01～04 目標 170 m 內有鹿和鱷魚。遠區的野牛、水豚、鷺、箭豬與岩羊只在開發模式載入。
+const demoSpecies=['boar','wolf','lynx','deer','croc'];
+async function loadCreatures(){await wolfModInit();for(const sp of window.RC_DEV?Object.keys(SPEC):demoSpecies){try{const spec=SPEC[sp];const[clipJ]=await Promise.all([loadJSON('c/'+sp+'.json')]);
   const cbx=spec.cbx?await loadJSON('c/'+spec.cbx+'.json').catch(()=>null):null,cbClips=cbx?Object.values(cbx).map(j=>THREE.AnimationClip.parse(j)):[];   // 12-13 戰鬥動作（同一物種共用一份）
   const base=await loadGLB('g/'+sp+'.json');for(const s of SPAWN.filter(s=>s[0]===sp))for(let i=0;i<s[3];i++){const gl={scene:THREE.SkeletonUtils.clone(base.scene)};const{g,k}=prepModel(gl,spec);const rig=WOLFMOD&&WOLFMOD.sp[sp]?wolfRigMake(g,cbx,sp):null;scene.add(g);
    const mix=new THREE.AnimationMixer(g.children[0]);const acts={};for(const c of spec.clips)if(clipJ[c])acts[c]=mix.clipAction(THREE.AnimationClip.parse(clipJ[c]));
@@ -2245,8 +2252,93 @@ function fade(m,name){const to=m.acts[name];if(!to)return;for(const k in m.acts)
 // m/*.json：量化幾何（KHR_mesh_quantization）＋外部 jpg 貼圖。名稱後面 n＝近景中模（高模減面到 15 萬面左右），f＝遠景簡模
 const MREG={};let mBytes=0;
 // 12-13：碰撞格合成一個檔（m/cols.json；網頁成品檔案數有上限）
-let CGALL=null;const CGREG={};function cgrid(n){return CGREG[n]||(CGREG[n]=(CGALL||(CGALL=fetch('m/cols.json').then(r=>r.ok?r.json():{}).catch(()=>({})))).then(a=>a[n]||null).then(j=>j&&{nx:j.nx,nz:j.nz,K:j.K,d:Uint8Array.from(atob(j.d),ch=>ch.charCodeAt(0))}).catch(()=>null))}
-function mdl(n){return MREG[n]||(MREG[n]=gate(()=>Promise.all([fetch('m/'+n+'.json').then(r=>{if(!r.ok)throw new Error(n+' '+r.status);return r.text()}),lowTex()]).then(([t,T])=>{mBytes+=t.length;const go=x=>new Promise((ok,no)=>loader.parse(x,'m/',g=>ok(g.scene),no));
+let CGALL=null;const CGREG={};function cgrid(n){return CGREG[n]||(CGREG[n]=(CGALL||(CGALL=bounded(fetch('m/cols.json').then(r=>r.ok?r.json():{}),'碰撞').catch(()=>({})))).then(a=>a[n]||null).then(j=>j&&{nx:j.nx,nz:j.nz,K:j.K,d:Uint8Array.from(atob(j.d),ch=>ch.charCodeAt(0))}).catch(()=>null))}
+// 首屏先讀中景 glTF 的外框。只接受現有 web_model 無子層的節點，其他格式由原載入器完整解析。
+// 碰撞、門前小路與植被避讓仍由 placeM 一次建好，不依網路完成順序補登。
+function modelBounds(j){
+ const box=new THREE.Box3(),node=new THREE.Object3D();
+ for(const i of j.scenes[j.scene??0].nodes){
+  const a=j.nodes[i];if(a.children||a.matrix||a.rotation||a.skin!=null||a.mesh==null)return null;
+  node.position.fromArray(a.translation||[0,0,0]);node.scale.fromArray(a.scale||[1,1,1]);node.updateMatrix();
+  for(const p of j.meshes[a.mesh].primitives){
+   const v=j.accessors[p.attributes.POSITION];if(v.normalized||!v.min||!v.max||p.targets)return null;
+   box.union(new THREE.Box3(new THREE.Vector3().fromArray(v.min),new THREE.Vector3().fromArray(v.max)).applyMatrix4(node.matrix))
+  }
+ }
+ return box.isEmpty()?null:box
+}
+const plans=new Map(),headers=new Map();
+function planModel(n){
+ if(plans.has(n))return plans.get(n);
+ const job=(async()=>{
+  if(['A35','A35P','P26'].includes(n))return mdl(n); // instM 需要實際幾何
+  const far=n.endsWith('f');
+  let bb=null;
+  if(!far){
+   const text=await gate(()=>modelText(n),'描述/'+n);
+   headers.set(n,text);
+   bb=modelBounds(JSON.parse(text));if(!bb)return mdl(n)
+  }
+  return {userData:{bb,asset:n},stream:{n,far,sites:[],slots:[],tpl:null}}
+ })();
+ plans.set(n,job);return job
+}
+// 依實際擺設決定首屏用哪一級。中遠共用同一份中心和比例，另一級到齊前先顯示已載入的版本。
+function planSite(t,o){
+ const mid=t.stream;if(!mid)return;
+ mid.sites.push([o.X,o.Y]);
+ const level=o.lod?.find(([m])=>m?.stream?.far);
+ if(level){
+  const far=level[0].stream;
+  far.sites=mid.sites;mid.other=far;far.other=mid
+ }
+ if(!level||Math.hypot(o.X-P.X,o.Y-P.Y)<level[1]+10)mid.useMid=true
+}
+function streamSlot(t,put){
+ const s=t.stream;
+ if(!s||s.tpl){put(s?s.tpl:t);return}
+ let current;
+ const swap=()=>{const model=s.tpl||s.other?.tpl;if(model&&model!==current){put(model);current=model}};
+ s.slots?.push(swap);
+ s.other?.slots?.push(swap);
+ swap()
+}
+async function streamBuildings(progress){
+ const pending=[];
+ for(const job of plans.values()){
+  const t=await job.catch(()=>null);
+  if(t?.stream)pending.push(t.stream)
+ }
+ const distance=s=>{let d=Infinity;for(const [x,y]of s.sites)d=Math.min(d,Math.hypot(x-P.X,y-P.Y));return d};
+ const first=[],later=[];
+ for(const s of pending){
+  s.dist=distance(s);
+  const primary=s.far?(s.other&&!s.other.useMid):(!s.other||s.useMid);
+  const near=primary&&(s.dist<=150||s.sites.some(([x,y])=>inPoly(REG[0].poly,x,y)));
+  (near?first:later).push(s)
+ }
+ const install=async s=>{
+  try{s.tpl=await mdl(s.n);for(const swap of s.slots)swap()}
+  catch(e){console.log('model fail',s.n,e.message)}
+  finally{s.slots=null;headers.delete(s.n)}
+ };
+ first.sort((a,b)=>a.dist-b.dist);
+ let done=0;progress(0,first.length);
+ await Promise.all(first.map(async s=>{await install(s);progress(++done,first.length)}));
+ // 每次只取兩件，讓近景、NPC 和生物也能使用 gate。玩家移動或讀回存檔位置後重算距離。
+ return async()=>{
+  async function next(){
+   while(later.length){
+    let k=0,best=Infinity;
+    for(let i=0;i<later.length;i++){const d=distance(later[i]);if(d<best){best=d;k=i}}
+    await install(later.splice(k,1)[0])
+   }
+  }
+  await Promise.all([next(),next()]);plans.clear();headers.clear()
+ }
+}
+function modelText(n){return fetch('m/'+n+'.json').then(r=>{if(!r.ok)throw new Error(n+' '+r.status);return r.text()})}
+function mdl(n){return MREG[n]||(MREG[n]=gate(()=>Promise.all([headers.get(n)??modelText(n),lowTex()]).then(([t,T])=>{mBytes+=t.length;const go=x=>new Promise((ok,no)=>loader.parse(x,'m/',g=>ok(g.scene),no));
  let j2=null;if(T['m/'+n+'.json'])try{j2=lowDoc('m/'+n+'.json',JSON.parse(t),T)}catch(e){}return j2?go(JSON.stringify(j2)).catch(()=>go(t)):go(t)}),'m/'+n).then(sc=>toPhong(sc,n)))}
 // 地圖其他東西是 Lambert＋線性輸出，模型改成同一套光照（Phong 不反光，保留法線貼圖）
 function toPhong(root,n){root.traverse(o=>{if(!o.isMesh)return;const s=o.material;const m=new THREE.MeshPhongMaterial({map:s.map,specular:0x000000,shininess:0});
@@ -2261,7 +2353,8 @@ function lampGlass(m){m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader
 // lod：[[名稱,距離],…]（第一個是最近的）；col：碰撞縮放（1＝外框）；y：底部高度（預設取佔地內最低地面）
 const PROPXY=[];   // 12-12 晚 每個放下的模型（位置＋大約半徑），地被避開用
 function placeM(tpl,o){const bb=tpl.userData.bb,sz=bb.getSize(new THREE.Vector3());const k=o.s??o.h/sz.y;const ky=o.sy??k;if(o.X!==undefined&&o.Y!==undefined)PROPXY.push([o.X,o.Y,Math.max(sz.x,sz.z)*k*.5]);
- const mk=t=>{const c=t.clone();c.position.set(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2);const g=new THREE.Group();g.add(c);return g};
+ planSite(tpl,o);
+ const mk=t=>{const g=new THREE.Group();streamSlot(t,model=>{const c=model.clone();c.position.set(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2);g.clear();g.add(c)});return g};
  let obj;if(o.lod){obj=new THREE.LOD();for(const[t,d]of o.lod){if(t&&t.lazy){const g=new THREE.Group();g.add(mk(t.mid));const z=LAZY[t.lazy]||(LAZY[t.lazy]={n:t.lazy,mid:t.mid,d:t.d,slots:[],st:0});z.slots.push({g,mk,X:o.X,Y:o.Y,y:0});obj.addLevel(g,d)}else obj.addLevel(t?mk(t):new THREE.Group(),d)}}else obj=mk(tpl);
  const root=new THREE.Group();root.add(obj);root.scale.set(k,ky,k);root.rotation.y=o.rot||0;
  const hx=sz.x*k/2,hz=sz.z*k/2,c=Math.cos(o.rot||0),sn=Math.sin(o.rot||0);
@@ -2527,9 +2620,9 @@ async function pileModels(){try{if(!PLSEG.length)return;const gl=await loadGLB('
 //   梅朵原西側空地做成牧場：木柵欄 FN1 圍一圈（東側留門）、乾草捆 HB1、稻草人 SC1
 const ACT1={obs:null,obsB:null,lamps:[]};
 window.__act1={obsBroken:b=>{if(ACT1.obs){ACT1.obs.root.visible=!b;ACT1.obsB.root.visible=!!b}},lampBroken:(i,b)=>{const L=ACT1.lamps[i];if(L){L.ok.root.visible=!b;L.bk.root.visible=!!b;L.gl.forEach(o=>o.visible=!b)}}};
+const ACT_MODELS=['TP1','TP1f','ST1','ST1f','SG1','SG1f','OT1','OT1f','OB1','OB1f','LP1','LP1f','LB1','LB1f','FN1','FN1f','HB1','HB1f','HS1','MB1','MB1f','SC1','SC1f','A18','A38L','P5'];
 async function act1Models(){try{
- const N=['TP1','TP1f','ST1','ST1f','SG1','SG1f','OT1','OT1f','OB1','OB1f','LP1','LP1f','LB1','LB1f','FN1','FN1f','HB1','HB1f','HS1','MB1','MB1f','SC1','SC1f','A18','A38L','P5'];
- const g={};await Promise.all(N.map(n=>mdl(n).then(t=>g[n]=t).catch(e=>console.log('act1 load fail',n,e.message))));
+ const g={};await Promise.all(ACT_MODELS.map(n=>planModel(n).then(t=>g[n]=t).catch(e=>console.log('act1 load fail',n,e.message))));
  const LZ=(n,d1,d2,d3)=>g[n]?[[{lazy:n+'n',mid:g[n],d:d1},0],[g[n],d1],...(g[n+'f']?[[g[n+'f'],d2]]:[]),...(d3?[[null,d3]]:[])]:null;
  const P=(n,o,d1=15,d2=45,d3=140)=>{if(!g[n])return null;try{return placeM(g[n],Object.assign({lod:LZ(n,d1,d2,d3)},o))}catch(e){console.log('act1 place fail',n,e.message);return null}};
  const face=(cx,cy,x,y)=>Math.atan2(cx-x,-(cy-y));
@@ -2599,11 +2692,11 @@ function wallLOD(force){const c=camera.position,CX=c.x+600,CY=550-c.z;camera.get
    WLT.multiplyMatrices(s.M,im.userData.loc);im.setMatrixAt(WLC[k]++,WLT)}
   for(let k=0;k<W.ims.length;k++){const im=W.ims[k];im.count=WLC[k];im.instanceMatrix.needsUpdate=true}}}
 let A13R=null;
-async function placeModels(prog){
- const MID=['A07','A08','A18','A18P','A35','A35P','P14','P26','W3','W3f','A21C','A21Cf','A21A','A21Af','A21B','A21Bf',
+const TOWN_MODELS=['A07','A08','A18','A18P','A35','A35P','P14','P26','W3','W3f','A21C','A21Cf','A21A','A21Af','A21B','A21Bf',
   'A09','A09f','A10','A10f','A14','A14f','A15','A15f','A16','P4','P4f','A30','A30f','A36','A36f','P1','P1f','P3','P3f','P7','P7f','A38L','A38Lf',
-  'P2','P2f','P5','P5f','P6','P6f','P8','P8f','P15','P15f','P32','P32f','P33','P33f','P34','P34f','P35','P35f','S1W','S1Wf','P11','P11f','P9','P9f','P19','P19f','MB1','MB1f','A24a','A24af','A24b','A24bf','A24c','A24cf','S5','S5f','P20','P20f','A13','A13f','A17','A17f','A23','A23f','P28','P28f','P25a','P25af','P25b','P25bf','A38S','A38Sf','A31','A31f','P13','P13f'];let done=0;
- const got={};await Promise.all(MID.map(n=>mdl(n).then(t=>got[n]=t).catch(e=>console.log('model fail',n,e.message)).then(()=>prog(++done,MID.length))));
+  'P2','P2f','P5','P5f','P6','P6f','P8','P8f','P15','P15f','P32','P32f','P33','P33f','P34','P34f','P35','P35f','S1W','S1Wf','P11','P11f','P9','P9f','P19','P19f','MB1','MB1f','A24a','A24af','A24b','A24bf','A24c','A24cf','S5','S5f','P20','P20f','A13','A13f','A17','A17f','A23','A23f','P28','P28f','P25a','P25af','P25b','P25bf','A38S','A38Sf','A31','A31f','P13','P13f'];
+async function placeModels(){
+ const got={};await Promise.all(TOWN_MODELS.map(n=>planModel(n).then(t=>got[n]=t).catch(e=>console.log('model fail',n,e.message))));
  const CG={};await Promise.all(['A07','A08','A18','A21C','A21A','A21B','W3','A18P','A09','A10','A13','A14','A15','A16','A17','A23','P4','A30','A36','P1','P3','P7','A38L','P2','P5','P6','P8','A24a','A24b','A24c','P25a','P25b'].map(n=>cgrid(n).then(g=>CG[n]=g)));
  // 三級：近（走近才載）→ 中 → 遠；d3＝超過就不畫（小道具）
  const LV=(n,d1,d2,d3)=>got[n]?[[{lazy:n+'n',mid:got[n],d:d1},0],[got[n],d1],...(got[n+'f']?[[got[n+'f'],d2]]:[]),...(d3?[[null,d3]]:[])]:null;
@@ -2891,7 +2984,7 @@ async function ccLoad(){if(!window.CCEMBED||/oldhero/.test(location.search))retu
  const X={R3:renderer,face,det:{},look,onView:v=>{if(CCM&&!CCM.go)CCM.zt=v==='face'?1:0},
   json(f){return JC[f]||(JC[f]=fetch(f).then(r=>{if(!r.ok)throw new Error(f);return r.json()}).then(j=>{const m=/h\/h(\d+)\.json$/.exec(f);if(m&&j.extras&&j.extras.det)X.det[m[1]]=j.extras.det;return j}))},
   el:id=>(UI&&(document.getElementById('cc_'+id)||UI.querySelector('[id="'+id+'"]')))||EL[id]||(EL[id]=document.createElement(id==='c'?'canvas':'div'))};
- window.CCEMBED(X,{getElementById:X.el,createElement:t=>document.createElement(t),querySelectorAll:s=>UI?UI.querySelectorAll(s):[]});await X.boot;CCH=X;await ccHairWait();return X.root()}
+ window.CCEMBED(X,{getElementById:X.el,createElement:t=>document.createElement(t),querySelectorAll:s=>UI?UI.querySelectorAll(s):[]});await bounded(X.boot,'創角');CCH=X;await ccHairWait();return X.root()}
 // 頭髮是另外載的：等它好了才換上（最多等 20 秒），不然會先看到光頭
 async function ccHairWait(){const t0=performance.now();while(CCH&&performance.now()-t0<20000){const C=CCH.api.C;if(!C||C.hairObj||!CCH.api.S||(window.HAIRS&&(HAIRS[CCH.api.S.sex][CCH.api.S.hair]||[1])[0]===0))break;await new Promise(ok=>setTimeout(ok,150))}}
 // 12-13 動作轉接：動作片段是在舊測試身體上做的，創角身體的骨頭靜止方向不同（腳掌差 40°、腳趾差 100°），直接套會腳部扭曲。
@@ -3306,15 +3399,22 @@ function ccmTick(dt){if(!CCM)return;CB.iframe=Math.max(CB.iframe,.5);
 const wait=()=>new Promise(r=>setTimeout(r,20));
 (async()=>{
  account=await accountReady;import('./mp/mp.js').catch(e=>console.log('mp 載入失敗',e&&e.message))
- await titleGate();await setupControls();msg('準備地表…');await wait();buildTextures();
+ await titleGate();await setupControls();const heroReady=loadHero();
+ // 地形製作期間先排入建築描述與碰撞格，失敗由正式擺放處統一回報。
+ for(const n of [...ACT_MODELS,...TOWN_MODELS])planModel(n).catch(()=>{});
+ cgrid('A18');
+ msg('準備地表與角色…',5);await wait();buildTextures();
  glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,230,160,1)');g.addColorStop(.3,'rgba(255,190,80,.6)');g.addColorStop(1,'rgba(255,170,60,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
- msg('載入地表貼圖…');await loadGroundTex();msg('計算地形高度與地表…');await wait();buildTerrain();buildFarMountains();
- msg('鋪水面、蓋城鎮與橋…');await wait();buildWater();buildObjects();buildLilies();autoBridges(ROUTES.ring.P);autoBridges(ROUTES.fall.P);
- msg('載入建築模型…');wallModels();towerModels();bridgeModels();dockModels();pileModels();act1Models();await placeModels((d,n)=>{const e=document.getElementById('lmsg');if(e)e.textContent='載入建築模型 '+d+'／'+n;const b=document.getElementById('lprog');if(b)b.style.width=(48+30*d/n)+'%'});
- msg('鋪城鎮地面、種花草…');await wait();try{buildTown();buildPlants()}catch(e){console.log('town fail',e.message)}for(const f of LATE)f();
- msg('種樹、放石頭與草…');await wait();placeTrees();initTreeMeshes();loadTreeCards();buildRocks();placeCover();buildReeds();buildGrass();buildRoutes();buildLabels();buildMinimap();
- teleport(P.X,P.Y);setTide(window.RC_DEV?'mid':tideNow(),true);if(!CCMODE)questStart();updTrees();updGrass();{const SC=staticCands();setTimeout(()=>{try{mergeStatic(SC)}catch(e){console.log('merge fail',e.message)}},3000)}const loadOut=()=>{const L=document.getElementById('load');if(!L)return;document.getElementById('lprog').style.width='100%';document.getElementById('lmsg').textContent='完成';setTimeout(()=>{L.classList.add('out');setTimeout(()=>L.remove(),700)},350)};
- if(CCMODE)document.getElementById('lmsg').textContent='載入角色…';else{loadOut();rcPlayerSaved()}   /* 12-15 創角：等主角載好、面板就緒才拿掉載入畫面 */
+ msg('載入地表貼圖…',10);await loadGroundTex();msg('計算地形高度與地表…',18);await wait();buildTerrain();buildFarMountains();
+ msg('鋪水面、蓋城鎮與橋…',25);await wait();buildWater();buildObjects();buildLilies();autoBridges(ROUTES.ring.P);autoBridges(ROUTES.fall.P);
+ msg('讀取建築尺寸與碰撞…',30);wallModels();towerModels();bridgeModels();dockModels();pileModels();
+ await act1Models();await placeModels();   // 描述檔已並行下載，依原順序登記佔地
+ msg('鋪城鎮地面、種花草…',40);await wait();try{buildTown();buildPlants()}catch(e){console.log('town fail',e.message)}for(const f of LATE)f();
+ const buildings=streamBuildings((d,n)=>msg('載入附近與城內模型 '+d+'／'+n+'，進場後繼續載入遠景',45+45*d/Math.max(n,1)));
+ msg('種樹、放石頭與草…',43);await wait();placeTrees();initTreeMeshes();loadTreeCards();buildRocks();await wait();placeCover();buildReeds();buildGrass();buildRoutes();buildLabels();buildMinimap();
+ const scenery=await buildings;
+ teleport(P.X,P.Y);setTide(window.RC_DEV?'mid':tideNow(),true);if(!CCMODE)questStart();updTrees();updGrass();{const SC=staticCands();setTimeout(()=>{try{mergeStatic(SC)}catch(e){console.log('merge fail',e.message)}},3000)}const loadOut=()=>{const L=document.getElementById('load');if(!L)return;document.getElementById('lprog').style.width='100%';document.getElementById('lmsg').textContent='準備進場，遠景將繼續載入';setTimeout(()=>{L.classList.add('out');background();setTimeout(()=>L.remove(),700)},350)};
+ if(CCMODE)msg('準備創角…',95);else{loadOut();rcPlayerSaved()}   /* 12-15 創角：等主角載好、面板就緒才拿掉載入畫面 */
  window.__v6={H,gridH,waterAt,FOOT,get TOWERM(){return TOWERM},get WALLM(){return WALLM},WSEG,WALKERS,NPC_ROUTES,get TOWNS(){return TOWNS},get PLANTS(){return PLANTS},FOOT,TREES,LAZY,NPCMIX,checkRoute,PLACE,TOWN,COLS,get mb(){return mBytes},get props(){return MODEL_PROPS},walkTop,blocked,gridH};
 // 12-15 T27 畫面方案（Astra 的 dev/render/look.mjs）：預設 C 柔和陰影（製作人 09:09 選定）；網址 ?look=A／B／D 可切換對照
 let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const tok=++lookTok;if(!LOOK&&k==='A')return Promise.resolve('A');
@@ -3334,8 +3434,15 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
  // 錄影／自我檢查用：停掉即時迴圈、用固定時間一格一格算（每格可插入按鍵）
  window.__dbg.manual=on=>{MANUAL=on};let fT=0;window.__dbg.frame=(n=1,dt=1/30)=>{for(let i=0;i<n;i++){fT+=dt*1000;frame(dt,fT)}};
  // 模型在背景載入
- loadHero().then(()=>{console.log('hero ok',!!heroMix);if(CCMODE)try{ccmStart()}catch(e){console.log('cc start fail',e);CCM=null;CCMODE=false;window.RC_MODAL=window.RC_SAFE=false;questStart();document.body.classList.remove('ccm');ccEl('ccUI').hidden=true}finally{loadOut()}});loadNPCs().then(()=>console.log('npc ok',NPCMIX.length));loadCover();for(const t in TREE_T)if(!S1T[t])loadGLB('g/'+TREE_T[t].f+'.json').then(gl=>{let geo=null;gl.scene.traverse(o=>{if(o.isMesh&&!geo)geo=o.geometry});if(geo)setTreeGLB(t,geo)}).catch(e=>console.log('tree fail',t));loadS1Trees();
- loadCreatures();
+ heroReady.then(()=>{console.log('hero ok',!!heroMix);if(CCMODE)try{ccmStart()}catch(e){console.log('cc start fail',e);CCM=null;CCMODE=false;window.RC_MODAL=window.RC_SAFE=false;questStart();document.body.classList.remove('ccm');ccEl('ccUI').hidden=true}finally{loadOut()}});
+ // 12-15 Claude 審 #118：非創角模式 loadOut 會被呼叫兩次（直接一次、主角載好後 finally 一次），350 ms 內兩次都會排到 background → NPC、生物重複生成；只跑一次。
+ let bgOn=false;
+ function background(){
+ if(bgOn)return;bgOn=true;
+ scenery().then(()=>window.__dbg.sceneryReady=true);
+ loadNPCs().then(()=>console.log('npc ok',NPCMIX.length));loadCover();for(const t in TREE_T)if(!S1T[t])loadGLB('g/'+TREE_T[t].f+'.json').then(gl=>{let geo=null;gl.scene.traverse(o=>{if(o.isMesh&&!geo)geo=o.geometry});if(geo)setTreeGLB(t,geo)}).catch(e=>console.log('tree fail',t));loadS1Trees();
+ loadCreatures().then(()=>window.__dbg.creaturesReady=true);
+ }
 })();
 }
 </script>
