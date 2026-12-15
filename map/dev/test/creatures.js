@@ -118,13 +118,13 @@
     let lastHurt = -Infinity;
     const states = mobs.map(observe);
     for (let i = 0; i < frames; i++) {
-      const x = P.X, y = P.Y, start = CB.log.length;
+      const x = P.X, y = P.Y, start = CB.hurtCount;
       const knockback = CB.kx || CB.ky;
       d.frame(1,1/30);
       for (const s of states) measure(s,row,i+1);
       if (!attack) continue;
       if (mobs.some(m => Math.hypot(P.X-m.X,P.Y-m.Y) < .5+m.cb.body*.85)) row.contact++;
-      if (CB.log.slice(start).some(e => e[0] === 'hurt')) lastHurt = i;
+      if (CB.hurtCount !== start) lastHurt = i;
       // 擊退可能在本格歸零，或在格末才開始，兩端都檢查。
       if (!knockback && !CB.kx && !CB.ky && i-lastHurt > 15) {
         row.push += Math.hypot(P.X-x,P.Y-y);

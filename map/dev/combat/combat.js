@@ -85,7 +85,7 @@ const HCLIP={'1H_Melee_Attack_Slice_Diagonal':.175,'1H_Melee_Attack_Slice_Horizo
 let heroHandSword=null;const val=(v,k)=>Array.isArray(v)?v[0]+(v[1]-v[0])*k:v;
 const CB={mode:false,hp:D.maxHp,st:D.maxSt,mp:D.maxMp,atk:null,dodge:null,charge:null,guard:false,guardHeld:false,guardT:0,combo:0,comboT:0,lightN:0,queued:null,
  dashWin:0,dashKind:'',cwin:0,counter:0,iframe:0,dodgeI:0,stun:0,stDelay:0,kx:0,ky:0,sprintT:0,hs:0,shake:0,kick:new THREE.Vector3(),engagedT:0,target:null,
- hurt:null,dead:false,deadT:0,sword:null,swTip:new THREE.Vector3(),swBase:new THREE.Vector3(),visYaw:0,hop:0,log:[],stats:{perfect:0,parry:0,blocked:0,broken:0,hits:0}};
+ hurt:null,dead:false,deadT:0,sword:null,swTip:new THREE.Vector3(),swBase:new THREE.Vector3(),visYaw:0,hop:0,log:[],hurtCount:0,stats:{perfect:0,parry:0,blocked:0,broken:0,hits:0}};
 // ---------- 聲音（WebAudio 合成，不用音檔） ----------
 let ACX=null;const sfxOn=()=>!document.getElementById('bSfx')||document.getElementById('bSfx').classList.contains('on');
 function acx(){if(!ACX){try{ACX=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ACX&&ACX.state==='suspended')ACX.resume();return ACX}
@@ -456,6 +456,12 @@ function hPlay(n,fd=.08,ts=1,loop=false){if(!heroMix||!heroActs[n])return null;s
 const heroPlayCB=(n,fd,ts,once)=>hPlay(n,fd,ts,!once);
 function hHold(n,time,fd=.06){const a=heroActs[n];if(!a)return;if(heroCur!==n||(SPL&&SPL.cur))hPlay(n,fd,0);a.timeScale=0;a.time=Math.max(0,Math.min(time,a.getClip().duration-1e-3))}
 function atkClipT(A,t,dur,hit,c0=0){const imp=HCLIP[A.clip]||hit,cd=heroActs[A.clip]?heroActs[A.clip].getClip().duration:dur;if(t<=hit)return c0+t/hit*(imp-c0);return imp+Math.min(1,(t-hit)/(dur-hit))*(cd-imp)*.8}
+// 最近 300 筆保留原陣列順序，受擊計數獨立累加，長時間測試不受淘汰影響。
+function cbLog(entry){
+ if(CB.log.length>=300)CB.log.shift();
+ CB.log.push(entry);
+ if(entry[0]==='hurt')CB.hurtCount++
+}
 function showMove(n){dmgNum(headPos(2.5),n,'mv')}
 // ---------- 玩家操作 ----------
 const canAct=()=>!window.RC_MODAL&&!CB.dead&&CB.stun<=0&&!CB.hurt&&!CB.cast&&!P.climb&&!P.swim&&DRINK.u<=0;
@@ -469,7 +475,7 @@ function startAttack(A,code,k=1){const cost=val(A.cost,k)*(D.stCost||1)*GEAR.act
  CB.queued=null;CB.st-=cost;CB.stDelay=.7;CB.sprintT=0;CB.guard=false;CB.charge=null;
  CB.kx+=Math.sin(P.head)*A.step;CB.ky+=Math.cos(P.head)*A.step;CB.engagedT=6;CB.swingSnd=false;if(A.lunge)sfx('dodge',.6);
  hHold(A.clip,0,code>0&&code<3?.08:.07);   /* 12-15 Astra T21：連段下一刀淡入 0.04 秒太短，接刀瞬間右臂角速度 3,300°/s；改 0.08 秒（命中時鐘不變） */
- if(code>=8||A.cmove)showMove(A.name);CB.log.push(['atk',A.name,+(performance.now()/1000).toFixed(2)]);return true}
+ if(code>=8||A.cmove)showMove(A.name);cbLog(['atk',A.name,+(performance.now()/1000).toFixed(2)]);return true}
 function tryAttack(){if(!canAct()||CB.charge)return;
  if(CB.dodge){CB.queued='L';return}
  if(CB.atk){if(CB.atk.t>.1)CB.queued='L';return}
@@ -581,7 +587,7 @@ function stepDodge(dt){const d=CB.dodge,G=d.G,e=d.kind==='roll'&&heroActs.MH_ROL
 function meleeHit(a){const A=a.A;let n=0;
  for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy),b=bodyR(m);if(d>A.range+b)continue;
   if(!(d<=1+b||A.arc>=3||Math.abs(ang(P.head-Math.atan2(dx,dy)))<=A.arc))continue;n++;hitMob(m,a,dx,dy)}
- if(n&&CB.counter>0)CB.counter=0;CB.log.push(['hit',A.name,n])}
+ if(n&&CB.counter>0)CB.counter=0;cbLog(['hit',A.name,n])}
 const _hp=new THREE.Vector3();
 function hitPoint(m,dx,dy){const l=Math.hypot(dx,dy)||1,c=m.cb;return _hp.set(m.g.position.x-dx/l*bodyR(m)*.6,m.g.position.y+(c.h||.6),m.g.position.z+dy/l*bodyR(m)*.6).clone()}
 function hitMob(m,a,dx,dy){const A=a.A,c=m.cb;if(Math.random()<(D.miss||0)){dmgNum(hitPoint(m,dx,dy),'失手','warn');return}const counter=CB.counter>0,crit=counter||Math.random()<(D.crit+GEAR.crit)*(A.crit||1);
@@ -635,13 +641,13 @@ function hurtHero(raw,m,heavy){if(CB.dead||window.RC_MODAL)return'none';   /* 12
  if(res!=='blocked'){CB.hs=Math.max(CB.hs,res==='broken'?.09:.06);camKick(dx/l,dy/l,res==='broken'?.34:.26);CB.cwin=0;CB.atk=null;CB.cast=null;CB.trailOn=false;CB.visYaw=0;CB.hop=0;CB.queued=null;CB.charge=null;CB.dodge=null;CB.iframe=.45;
   if(res==='hit'){CB.hurt={t:0,lock:heavy?.62:.3};hPlay(heavy?'Hit_Heavy':'Hit_Light',.03,1,false)}else hPlay('Hit_Heavy',.03,1,false);
   if(skillFX)skillFX.feedback('hurt',bp,1,hero.position);else{burst(headPos(1.2),12,0xff5a40,4,.45);vignette(res==='broken'||heavy?.9:.6,'200,30,20')}sfx('hurt')}else CB.iframe=.15;
- dmgNum(headPos(1.9),'-'+dmg,res==='blocked'?'blk':'hurt');CB.log.push(['hurt',res,dmg]);
+ dmgNum(headPos(1.9),'-'+dmg,res==='blocked'?'blk':'hurt');cbLog(['hurt',res,dmg]);
  if(CB.hp<=0)heroDie();return res}
 function perfectDodge(m){CB.dodgeI=Math.max(CB.dodgeI,.12);CB.counter=PERFECT.counter;CB.st=Math.min(D.maxSt,CB.st+PERFECT.st);CB.mp=Math.min(D.maxMp,CB.mp+PERFECT.mp);CB.stats.perfect++;CB.hs=Math.max(CB.hs,PERFECT.slow);
- dmgNum(headPos(2.5),'完美閃避','pf');vignette(.7,'150,210,255');const p=hero.position.clone().add(new THREE.Vector3(0,.08,0));ringFx(p,3,0x9fdcff,true);burst(headPos(1.2),16,0x9fdcff,4,.4);sfx('perfect');CB.cwin=COUNTER.win;CB.log.push(['perfect'])}
+ dmgNum(headPos(2.5),'完美閃避','pf');vignette(.7,'150,210,255');const p=hero.position.clone().add(new THREE.Vector3(0,.08,0));ringFx(p,3,0x9fdcff,true);burst(headPos(1.2),16,0x9fdcff,4,.4);sfx('perfect');CB.cwin=COUNTER.win;cbLog(['perfect'])}
 function parry(m,bp){CB.counter=PERFECT.counter;CB.st=Math.min(D.maxSt,CB.st+12);CB.mp=Math.min(D.maxMp,CB.mp+PERFECT.mp);CB.iframe=.3;CB.stats.parry++;CB.hs=Math.max(CB.hs,.1);CB.shake=Math.max(CB.shake,.25*.12);
  dmgNum(headPos(2.5),'精準格擋','pf');vignette(.55,'255,225,150');punch(1.6);if(skillFX)skillFX.feedback('parry',bp);else{ringFx(bp,3,0xffe9a8);burst(bp,22,0xffe9a8,7,.35);flash(bp,1.0,0xfff2c0,.14);}sfx('parry');
- feelHit(m,FEEL.parry,m.X-P.X,m.Y-P.Y,false);if(m.net?.follow)m.net.parry();else if(m.cb){mobStagger(m,m.cb.elite?.7:1.3)}CB.cwin=COUNTER.win;hPlay('Sword_BlockHit',.03,1,false);CB.blkT=.3;CB.log.push(['parry'])}
+ feelHit(m,FEEL.parry,m.X-P.X,m.Y-P.Y,false);if(m.net?.follow)m.net.parry();else if(m.cb){mobStagger(m,m.cb.elite?.7:1.3)}CB.cwin=COUNTER.win;hPlay('Sword_BlockHit',.03,1,false);CB.blkT=.3;cbLog(['parry'])}
 function heroDie(){CB.hp=0;CB.dead=true;CB.deadT=0;CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;CB.guardHeld=false;HOT.t=0;hPlay('Death_A',.08,1,false);sfx('down');heroDeathSettle()}
 // 12-15 倒下結算（Astra 審查 #100）：倒下當下就結算一次（照本體 game.js die），不等 3.6 秒復活；倒地中重整也不會漏扣。
 //   經驗與金幣用同一個保護判定：復活後 5 分鐘內再倒，兩者都不扣（保護期的時間記在背包存檔 lastDeath）。復活時只傳送、顯示結果。
