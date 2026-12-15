@@ -1,0 +1,79 @@
+.rc-tut {
+  position: fixed;
+  top: var(--tutorial-top, clamp(82px, 15vh, 155px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  width: min(420px, calc(100vw - 36px));
+  padding: 12px 16px;
+  border: 1px solid #bd9b60;
+  border-radius: 10px;
+  color: #eef3f6;
+  background: linear-gradient(115deg, #192d3df7, #0e1b28ef);
+  box-shadow: 0 5px 18px #030d1d44;
+  font:
+    14px/1.7 'Noto Sans TC',
+    system-ui,
+    sans-serif;
+  pointer-events: none;
+}
+.rc-tut[hidden],
+body:has(dialog[open], #load, #chPanel:not([hidden])) .rc-tut {
+  display: none;
+}
+.rc-tut strong {
+  color: #ffda8c;
+  letter-spacing: 0.05em;
+}
+.rc-tut strong::before {
+  content: '◆';
+  margin-right: 8px;
+  color: #d0a461;
+  font-size: 10px;
+  vertical-align: 2px;
+}
+.rc-tut p {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+.rc-tut kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  margin: 2px;
+  padding: 0 0.32em;
+  text-align: center;
+  color: #ffdf9e;
+  border: 1px solid #cda86596;
+  background: #0003;
+  border-radius: 4px;
+  font:
+    700 0.92em/1.55 'Noto Sans TC',
+    system-ui,
+    sans-serif;
+}
+.rc-tut button {
+  pointer-events: auto;
+  position: absolute;
+  right: 8px;
+  top: 6px;
+  border: 0;
+  background: none;
+  color: #aed4e4;
+  padding: 5px 9px;
+  min-height: 30px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.rc-tut button:hover,
+.rc-tut button:focus-visible {
+  color: #ffda8c;
+  text-decoration: underline;
+}
+@media (max-width: 950px) {
+  .rc-tut {
+    width: min(350px, calc(100vw - 24px));
+    top: var(--tutorial-top, 64px);
+    font-size: 13px;
+  }
+}
