@@ -1131,7 +1131,12 @@ function chOpen(){if(!chP.hidden)return true;
  chClear();chP.hidden=false;window.RC_MODAL=window.RC_SAFE=true;if(gameInput)gameInput.reset();chRender();return true}
 // force＝不問直接放棄暫存；later＝用按鍵關的，等這個按鍵事件跑完才放開遊戲輸入。回傳 false＝有暫存，已跳出詢問
 function chClose(force,later){if(chP.hidden)return true;if(!force&&chSum()>0){chAsk=true;chRender();return false}
- chClear();chP.hidden=true;const off=()=>{if(chP.hidden)window.RC_MODAL=window.RC_SAFE=false};if(later)setTimeout(off,0);else off();return true}
+ chClear();chP.hidden=true;const off=()=>{
+  if(!chP.hidden)return;
+  window.RC_MODAL=window.RC_SAFE=false;
+  // 鍵盤關窗時 hidden 的觀察器先於計時器執行，解除輸入封鎖後再同步 T66 游標。
+  if(typeof pointer!=='undefined')pointer?.sync()
+ };if(later)setTimeout(off,0);else off();return true}
 // 開／關切換：C、點經驗條、rc:open-char 都走這裡；同一下按鍵可能同時觸發按鍵與事件，150 毫秒內只算一次
 function chToggle(){const t=performance.now();if(t-chT<150)return;chT=t;if(chP.hidden)chOpen();else chClose()}
 // 確認配點：一次檢查總數不超過可用點數，全部寫入後只存一次檔
@@ -1152,7 +1157,7 @@ addEventListener('keydown',e=>{if(chP.hidden||e.repeat)return;const c=e.code;
  if(c==='Escape'&&chAsk){chAsk=false;chRender();return}
  const t=performance.now();if(t-chT<150)return;chT=t;chClose(false,true)},true);
 window.__ui=Object.assign(window.__ui||{},{char:chToggle,charOpen:chOpen,charClose:f=>chClose(!!f),charOn:()=>!chP.hidden});
-addEventListener('rc:open-char',chToggle);
+addEventListener('rc:open-char',e=>{e.preventDefault();chToggle()});
 hud.querySelector('.xp').addEventListener('pointerdown',e=>{e.stopPropagation();chToggle()});
 addEventListener('rc:level',()=>{if(!chP.hidden)chRender()});
 // 目標血條另外放（放在 #cbHud 裡面會被它的 transform 綁住位置）

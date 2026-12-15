@@ -341,8 +341,8 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     if (panel.hidden && window.RC_MODAL) return
     open('equip')
   }
-  const onBagEv = () => toggleBag(),
-    onEquipEv = () => toggleEquip()
+  const onBagEv = e => { e.preventDefault(); toggleBag() },
+    onEquipEv = e => { e.preventDefault(); toggleEquip() }
   window.addEventListener('rc:open-bag', onBagEv)
   window.addEventListener('rc:open-equip', onEquipEv)
   // NPC 職能：有就開面板，回傳 true
