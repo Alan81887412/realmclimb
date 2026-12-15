@@ -1,0 +1,400 @@
+import { brakeSteps } from './mob_brake.mjs'
+import { turnSteps } from './mob_turn.mjs'
+import { mobGround } from './mob_ground.mjs'
+import { headClearance } from './mob_head.mjs'
+import { clamp, wrap, ease } from './timing.mjs'
+import { meshContacts } from './contacts.mjs'
+import { foreleg } from './foreleg.mjs'
+// A 版。上半身、步態相位、擺腿取自 Meshy。實際行程由外層提供，這裡不改世界位移。
+const mix = (a, b, x) => a + (b - a) * x
+const limit = (x, k) => Math.max(-k, Math.min(k, x))
+const pulse = (t, a, b, c) => ease((t - a) / (b - a)) * ease((c - t) / (c - b))
+// 相位取逐腳後掃區間中心。步行與奔跑先對齊同側落掌，再混合。
+const bw = [0.5, 0.03, 0.075, 0.59],
+  br = [0.711, 0.595, 1.018, 0.159]
+const lw = [0.274, 0.775, 0.917, 0.429],
+  lr = [0.574, 0.544, 1.016, 0.862]
+
+const gallop = (v) => ease((v - 2.05) / 2.15)
+export function cadence(boar, v) {
+  return mix(boar ? 1 + 0.22 * v : 1.15 + 0.28 * v, boar ? 1.37 + 0.146 * v : 1.53 + 0.155 * v, gallop(v))
+}
+export function mobMotion(T, r, model, species) {
+  if (species !== 'boar' && species !== 'lynx') throw Error(species)
+  const boar = species === 'boar',
+    corrected = headClearance(r.skin, species)
+  const { root, feet } = r,
+    bones = r.skin.skeleton.bones,
+    scale = root.scale.x
+  const V = T.Vector3,
+    Q = T.Quaternion
+  const bone = (n) => bones.find((b) => b.name === n)
+  const boneRoot = bone('root'),
+    upper = bone('spine_03'),
+    pelvis = bone('hips'),
+    chest = bone('chest'),
+    neck = bone('neck_01'),
+    neck2 = bone('neck1'),
+    spine = bone('spine2'),
+    base = model.position.clone(),
+    rotation = model.quaternion.clone(),
+    terrain = mobGround(T, boar, model)
+  const tailIndex = bones.indexOf(bone('tail1'))
+  const rigid = bones.filter((b) => /^(ear|jaw|head)/.test(b.name))
+  const source = bones.map((b) => ({
+    b,
+    p: b.position.clone(),
+    q: b.quaternion.clone(),
+    rest: b.position.clone(),
+    bind: b.quaternion.clone(),
+  }))
+  const restore = () => {
+    for (let i = 0; i < source.length; i++) {
+      const o = source[i]
+      o.b.position.copy(o.p)
+      o.b.quaternion.copy(o.q)
+    }
+    model.position.copy(base)
+    model.quaternion.copy(rotation)
+  }
+  const clips = r.species.clips
+  const contact = meshContacts(T, r)
+  const brake = brakeSteps(boar)
+  const turn = turnSteps(boar)
+  const pos = (o, v) => v.setFromMatrixPosition(o.matrixWorld)
+  const states = feet.map((f) => ({
+    f,
+    locked: false,
+    early: false,
+    anchor: new V(),
+    tilt: new Q(),
+    startX: 0,
+    startZ: 0,
+    raw: new V(),
+    upper: f.hip.position.clone(),
+    lastKnee: new Q(),
+    lastHip: new Q(),
+    phase: 0,
+    duty: 0,
+    // 野豬的兩前腿共用胸骨，F 的兩個轉軸下移到各自的上臂、前臂。
+    arm: boar ? { hip: f.knee, link: f.link, toe: f.toe } : f,
+    window: { start: 0, duty: 0 },
+  }))
+  const adjust = foreleg(T, { span: boar ? 0.08 : 0.1, reach: boar ? 0.65 : 0.35, angle: 0.118 })
+  const tmp = new V(),
+    world = new V(),
+    saved = new Q(),
+    hip = new V(),
+    target = new V(),
+    forward = new V(0, 0, 1)
+  let landed = false
+  let phase = 0,
+    time = 0
+  function reset() {
+    landed = false
+    terrain.reset()
+    turn.reset()
+    brake.reset()
+    restore()
+    for (const a in r.actions) r.actions[a].stop()
+    for (let i = 0; i < source.length; i++) {
+      const o = source[i]
+      o.b.position.copy(o.rest)
+      o.p.copy(o.rest)
+      o.b.quaternion.copy(o.bind)
+      o.q.copy(o.bind)
+    }
+    phase = time = 0
+    for (let i = 0; i < 4; i++) states[i].stair = states[i].early = states[i].locked = false
+    root.updateMatrixWorld(true)
+  }
+  // 外層只提供水平朝向與站面位置。ha 取渲染世界 XZ，回傳絕對高度。
+  function update(dt, dist, M = null, t = 0, ha = null) {
+    const speed = dt > 0 ? dist / dt : 0,
+      id = M?.id ?? M?.clip
+    const charge = id === 'boar_charge',
+      kick = id === 'boar_kick',
+      spin = id === 'boar_spin',
+      swipe = id === 'tiger_swipe',
+      jump = id === 'tiger_pounce',
+      low = id === 'tiger_lunge'
+    const u = M ? (t - M.wind) / M.strike : 0,
+      end = M ? M.wind + M.strike : 0,
+      hit = M ? M.wind + (M.at || 0) : 0
+    // 跨過落地時間的那格仍可能包含最後一段突進，下一格才計收招位移。
+    const lunging = charge || jump || low
+    const recovering = lunging && landed && t > end + 1e-6
+    landed = lunging && t >= end - 1e-6
+    if (!recovering) brake.reset()
+    const braking = recovering && brake.advance(dt, dist, speed)
+    const flight = (jump || low) && u > 0 && u < 1
+    const drive = charge ? ease((t - M.wind + 0.16) / 0.16) * ease((end + 0.18 - t) / 0.18) : 0
+    // 只讀外層實際轉角。後蹬保留原姿，飛撲離地與衝鋒啟動後交回原有擺腿。
+    turn.advance(root.rotation.y, dt, M ? u < 0 && !kick && !drive : speed < 0.55)
+    const run = M ? drive : gallop(speed),
+      moving = M ? drive : turn.active ? 0 : ease(speed / 0.78)
+    const hz = cadence(boar, speed)
+    time += dt
+    if (!M) phase = wrap(phase + dt * hz)
+    const p = charge ? wrap(3 * clamp(u) + 0.32) : phase
+    const stride = M ? ((M.dash || 0) * drive) / 3 : turn.active ? 0 : speed / hz
+    const dx = root.position.x,
+      dz = root.position.z,
+      h = root.rotation.y,
+      cs = Math.cos(h),
+      sn = Math.sin(h)
+    world.copy(root.position)
+    saved.copy(root.quaternion)
+    root.position.setScalar(0)
+    root.quaternion.identity()
+    // 還原上一個原始取樣，讓 r128 的常數軌和混合快取也能正確復原。
+    restore()
+    // 衝撞三個奔跑週期。野豬攻擊原片都有 0.2 秒前導。
+    if (boar && M) {
+      const k = charge ? 'B_charge' : kick ? 'B_kick' : 'B_spin'
+      r.sample(k, Math.min(t + 0.2, r.duration(k)), clips.run, p * r.duration(clips.run), drive * 0.83)
+    } else if (low) {
+      const at =
+        u < 0
+          ? 0.047 * ease(t / M.wind)
+          : u <= 1
+            ? 0.047 + 0.513 * u
+            : 0.56 + 0.54 * clamp((t - end) / M.recover)
+      r.sample('L_leopard_skill_feipu', at)
+    } else if (jump) {
+      const a = 'L_leopard_jump_start',
+        b = 'L_leopard_jump_loop',
+        c = 'L_leopard_jump_end'
+      if (u < 0.5)
+        r.sample(
+          a,
+          Math.min(1.16, (t / M.wind) * 0.43 + Math.max(0, u) * 1.4),
+          b,
+          0.8 * clamp(u),
+          ease((u - 0.22) / 0.28),
+        )
+      else
+        r.sample(
+          b,
+          0.8 * clamp(u),
+          c,
+          Math.min(0.86, 0.39 + Math.min(0, u - 1) * 0.78 + Math.max(0, t - end) * 0.79),
+          ease((u - 0.53) / 0.36),
+        )
+    } else if (swipe) {
+      r.sample(
+        'tiger_swipe',
+        1.3 * clamp(t / hit),
+        clips.idle,
+        Math.max(0, t - hit),
+        ease((t - hit) / M.recover),
+      )
+    } else if (moving < 1) {
+      const next = boar ? clips.walk : clips.fight
+      r.sample(clips.idle, time % r.duration(clips.idle), next, p * r.duration(next), moving)
+    } else if (!boar && speed < 1.5) {
+      r.sample(
+        clips.fight,
+        p * r.duration(clips.fight),
+        clips.walk,
+        p * r.duration(clips.walk),
+        ease((speed - 0.78) / 0.72),
+      )
+    } else r.sample(clips.walk, p * r.duration(clips.walk), clips.run, p * r.duration(clips.run), run)
+    for (let i = 0; i < source.length; i++) {
+      const o = source[i]
+      o.p.copy(o.b.position)
+      o.q.copy(o.b.quaternion)
+    }
+    pos(pelvis, hip)
+    const rawY = hip.y,
+      rawZ = hip.z
+    // 依肩髖行程限制承重窗，避免慢速步行拖過伸展極限。
+    const duty = Math.min(
+      mix(boar ? 0.415 : 0.385, boar ? 0.138 : 0.105, run),
+      (boar ? 0.456 : 0.35) / Math.max(0.001, stride),
+    )
+    // 兩原片基準步幅為支撐後掃速度乘以週期。
+    const factor = stride / (boar ? 2.476 : 2.025)
+    for (let i = 0; i < 4; i++) {
+      const st = states[i],
+        f = st.f
+      const a = boar ? bw[i] : lw[i],
+        b = boar ? br[i] : lr[i]
+      st.duty = duty
+      st.phase = wrap(p - a - wrap(b - a + 0.5) * run + 0.5 * run + duty / 2)
+      st.window.start = wrap(b - duty / 2)
+      st.window.duty = duty
+      if (f.front && run) adjust(st.arm, st.window, p, factor, forward, run)
+      pos(f.toe, st.raw).sub(hip)
+    }
+    // 取 Meshy 的收身程度分配腰背彎曲。保留尾巴、軀幹、頸部與左右重心差。
+    const extension = (states[0].raw.z + states[1].raw.z - states[2].raw.z - states[3].raw.z) * 0.5
+    const fold = run * limit((0.64 - extension) * 0.52, 0.32)
+    const blow = kick ? ease((t - M.wind + 0.115) / 0.195) * ease((end + 0.25 - t) / 0.235) : 0
+    const swipeW = swipe ? pulse(t, 0.11, hit, end + 0.29) : 0
+    const lift = flight ? 4 * u * (1 - u) * (jump ? 0.9 : 0.16) : 0
+    const launch = flight ? Math.sin(Math.PI * u) : 0
+    const crouch = M ? pulse(t, 0, 0.8 * M.wind, M.wind + 0.05) : 0,
+      land = M ? pulse(t, end - 0.05, end + 0.09, end + 0.36) : 0
+    for (let i = 0; i < rigid.length; i++) rigid[i].quaternion.identity()
+    const nod = neck.rotation.x + neck2.rotation.x
+    // 旋身使用局部根骨放大原片的旋轉，回正時外層朝向不變。
+    const yaw = spin ? pelvis.rotation.y : 0
+    const pitch = boneRoot.rotation.x + pelvis.rotation.x
+    if (boar) {
+      pelvis.rotation.x +=
+        limit((pitch - (M ? 0.12 : mix(0.4, 0.16, run))) * 0.58, 0.18) - pitch + 0.04 + 0.2 * blow
+      pelvis.rotation.y -= yaw * 0.34
+      boneRoot.rotation.y += yaw * 3.98
+      spine.rotation.y *= 0.51
+      chest.rotation.x = limit((chest.rotation.x - 0.16) * 0.29, 0.092)
+      neck.rotation.x = M
+        ? limit(nod * 0.155 - 0.108, 0.144) - 0.075 * blow
+        : limit(nod * 0.2 - 0.155, 0.18)
+      neck2.rotation.x = M ? limit(nod * 0.068, 0.042) : limit(nod * 0.085, 0.05)
+      neck.rotation.y *= 0.25
+      neck2.rotation.y *= 0.27
+    } else {
+      boneRoot.rotation.y *= 0.65
+      boneRoot.rotation.z *= 0.6
+      chest.rotation.z *= 0.45
+      chest.rotation.y *= 0.5
+      pelvis.rotation.z *= 0.55
+      pelvis.rotation.y *= 0.5
+      const lean = limit(pitch * 0.49, 0.21)
+      pelvis.rotation.x += lean - pitch - fold * 0.86
+      spine.rotation.x += fold * 1.05
+      upper.rotation.x += fold * 0.76
+      chest.rotation.x = limit(chest.rotation.x * 0.54, 0.18) - fold * 0.58
+      neck.rotation.x = -0.11 + limit(nod * 0.34, 0.075) - lean * 0.24
+      neck2.rotation.x = limit(nod * 0.16, 0.06)
+    }
+    const y = boar
+      ? 0.795 + limit((rawY - mix(0.17, 0.06, run)) * (0.6 - 0.2 * run), 0.082) + 0.14 * blow
+      : 0.513 +
+        (M ? -0.035 * crouch - 0.03 * land : limit(rawY - mix(0.148, 0.203, run), 0.05) * 0.58) +
+        run * 0.061 * Math.cos((p - 0.255) * Math.PI * 2)
+    if (!boar) {
+      const tail = bones[tailIndex]
+      tail.rotation.x = limit(tail.rotation.x, 0.29) - 0.18 * fold
+    }
+    // 消除素材的累積位移，保留骨盆相對質心的前後起伏。
+    const z = boar
+      ? limit(rawZ - mix(0.5, 0.57, run), 0.17) * 0.63 + 0.115 * blow
+      : limit(rawZ + 0.05, 0.1) * 0.55
+    root.updateMatrixWorld(true)
+    pos(pelvis, tmp)
+    model.position.y += (y + lift - tmp.y) / scale
+    model.position.z += (z - tmp.z) / scale
+    model.position.x -= (tmp.x * 0.58) / scale
+    if (ha) terrain.setup(ha, world, cs, sn, dt, scale, speed < 0.55 && (!M || u <= 0))
+    else terrain.reset()
+    root.updateMatrixWorld(true)
+    for (let i = 0; i < 4; i++) {
+      const st = states[i],
+        f = st.f,
+        side = i % 2 ? -1 : 1,
+        raw = st.raw
+      const center = boar ? (f.front ? 0.54 : -0.51) : f.front ? 0.32 : -0.304
+      const x0 = (boar ? 0.323 : f.front ? 0.14 : 0.16) * side
+      const ph = st.phase,
+        swing = clamp((ph - duty) / (1 - duty))
+      const arc = Math.sin(swing * Math.PI) ** 2,
+        free = ease(Math.min(swing, 1 - swing) / 0.28)
+      // 擺腿跟隨原片相對髖部的趾端，接觸窗兩側平滑切入等速後掃。
+      const rz = limit((raw.z - center) * (boar ? 0.83 : 1.01), boar ? 0.55 : 0.39)
+      let lock = !moving || ph <= duty
+      let x = x0 + moving * free * limit(raw.x - x0, 0.05)
+      let z1 = center + mix(stride * (duty / 2 - ph + ease(swing)), rz * moving, free)
+      let up =
+        moving *
+        (arc * (boar ? 0.102 : 0.046) +
+          free * limit((raw.y + (boar ? 0.7 : 0.49)) * 0.55, boar ? 0.123 : 0.088))
+      up = Math.max(up, arc * moving * (boar ? 0.09 : 0.055))
+      if (boar && f.front) up *= 0.74
+      if (!boar && f.front) up *= 0.85
+      let angle = arc * 0.34 * Math.cos(Math.PI * swing) * moving
+      if (spin) {
+        const dt = t - M.wind
+        // 對角兩腳先後踏換，另一對維持承重；局部姿勢在收勢時歸零。
+        const turn = dt - (i === 0 || i === 3 ? -0.078 : 0.078)
+        const rot =
+          -0.46 * ease((turn + 0.338) / 0.137) +
+          0.89 * ease((turn - 0.041) / 0.137) -
+          0.43 * ease((turn - 0.406) / 0.137)
+        up =
+          0.085 *
+          (pulse(turn, -0.34, -0.27, -0.199) +
+            pulse(turn, 0.04, 0.11, 0.18) +
+            pulse(turn, 0.404, 0.475, 0.545))
+        x = x0 * Math.cos(rot) + center * Math.sin(rot)
+        z1 = center * Math.cos(rot) - x0 * Math.sin(rot)
+        lock = up < 0.00001
+      }
+      if (kick && !f.front) {
+        const tuck = pulse(t, 0.17, 0.3, 0.425)
+        z1 += tuck * 0.115 - 0.965 * blow
+        up = 0.135 * tuck + 0.69 * blow
+        angle = 1.38 * blow
+        lock = !up
+      }
+      if (flight) {
+        z1 += launch * limit((raw.z - center) * 0.17 + (f.front ? 0.169 : -0.155), 0.268)
+        up = launch * (0.034 + clamp(raw.y + 0.54) * 0.16)
+        angle = launch * (f.front ? -0.46 : 0.38)
+        lock = false
+      }
+      if (swipe && i === 1) {
+        x += swipeW * (-0.149 + 0.092 * Math.sin((t - hit) * 12))
+        z1 += 0.288 * swipeW
+        up = 0.14 * swipeW
+        angle = -0.28 * swipeW
+        lock = !swipeW
+      }
+      if (!M && moving) {
+        const d = (st.anchor.x - dx) * sn + (st.anchor.z - dz) * cs - center
+        const range = boar ? 0.243 : 0.187
+        if (ph > duty) st.early = false
+        if (st.locked && lock && d < -range) st.early = true
+        if (st.early) {
+          lock = false
+          up += 0.02
+          z1 = center - range
+        }
+      }
+      if (boar) angle += 0.025
+      target.set(x, (boar ? 0.003 : 0.007) + up + lift, z1)
+      st.sliding = false
+      if (braking) {
+        target.set(x0, boar ? 0.003 : 0.007, center)
+        angle = boar ? 0.025 : 0
+        lock = brake.foot(st, i, target, center, dx, dz, cs, sn, speed)
+      }
+      lock = turn.foot(st, i, target, lock, dx, dz, cs, sn)
+      if (ha && (turn.active || (spin && u <= 0))) terrain.widen(target, side)
+      const dz1 = target.z - center
+      f.hip.position.copy(st.upper)
+      f.hip.quaternion.identity()
+      f.knee.quaternion.identity()
+      if (!boar && f.front) f.hip.parent.rotation.set(-limit(dz1 * 1.85, 0.34), 0, 0)
+      f.hip.parent.updateMatrixWorld(true)
+      let link = angle - limit(dz1 * (boar ? (f.front ? 0.8 : 1.42) : 2.7), 0.96)
+      if (kick && !f.front) link = 1.5 * Math.sin(blow * 1.57)
+      if (!f.front && (low || jump)) link = launch * 0.86
+      if (!boar && !f.front && !M) link = angle * 0.42 - limit(dz1 * 2.33, 0.88)
+      if (!boar && f.front && swipe) link = angle
+
+      const stair = ha && terrain.onStep
+      // 換層時限制每秒及單格局部轉角，避免後膝在一格內伸直又屈起。
+      st.bendLimit = stair && st.stair ? (f.front ? Math.min(1.36, dt * 81) : Math.min(0.98, dt * 44)) : 0
+      st.stair = stair
+      contact(st, target, angle, link, lock, dx, dz, cs, sn, ha ? terrain : null)
+    }
+    root.position.copy(world)
+    root.quaternion.copy(saved)
+    root.updateMatrixWorld(true)
+    return states
+  }
+  return { reset, update, corrected, states }
+}
