@@ -476,11 +476,13 @@ function clipSet(sex, k, NN) {
   const THREE = H.THREE, out = {}, RT = H.RTC[sex];
   const keep = c => { c.tracks = c.tracks.filter(t => NN.has(THREE.PropertyBinding.parseTrackName(t.name).nodeName)); return c; };
   const HCJ = H.HCJ || {};
-  for (const n in HCJ) { try { const c = THREE.AnimationClip.parse(HCJ[n]); if (RT) H.rtClip(c, RT); keep(c); if (Math.abs(k - 1) > .005) for (const t of c.tracks) if (/Hips\.position$/.test(t.name)) for (let i = 0; i < t.values.length; i++) t.values[i] *= k; out[n] = c; } catch (e) {} }
+  for (const n in HCJ) { try { const c = THREE.AnimationClip.parse(HCJ[n]); if (RT) H.rtClip(c, RT); keep(c); if (Math.abs(k - 1) > .005) for (const t of c.tracks) if (/Hips\.position$/.test(t.name)) for (let i = 0; i < t.values.length; i++) t.values[i] *= k; if (H.travelRate(n)) H.prepareWalk(c); out[n] = c; } catch (e) {} }
   const MHJ = H.MHJ, MHF = H.MHF;
   if (MHJ && (sex === 'm' || (sex === 'f' && MHF)) && !/oldmh/.test(location.search)) {
     const f = k * .71327 / .4316;
     for (const n in MHJ) { try { const c = sex === 'f' ? MHF(MHJ[n]) : THREE.AnimationClip.parse(MHJ[n]); keep(c); if (sex === 'm') for (const t of c.tracks) if (/Hips\.position$/.test(t.name)) for (let i = 0; i < t.values.length; i++) t.values[i] *= f; out[n] = c; } catch (e) {} }
+    if (out.MH_WALK) H.prepareWalk(out.MH_WALK, sex);
+    if (out.MH_ROLL) H.alignRoll(out.MH_ROLL);
     for (const kk in H.MHMAP) if (out[H.MHMAP[kk]]) out[kk] = out[H.MHMAP[kk]];
   }
   if (ready) CLIPC[key] = out;

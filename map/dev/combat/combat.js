@@ -28,7 +28,7 @@ function mhApply(){if(!heroActs.MH_A1){if(M1H.mh){for(const r of mh0())Object.as
  M1H.b.clip='MH_SPIN';HCLIP.MH_SPIN=.35;M1H.dodge.clip='MH_TURN';HCLIP.MH_TURN=.2;M1H.back.clip=CMOVE.clip='MH_THRUST';HCLIP.MH_THRUST=.3;M1H.mh=q;console.log('hero meshy',q)}
 const CMOVE=Object.assign({},M1H.back,{name:'反擊',stag:7,cost:5,cmove:1,lunge:5.5,heavy:1});
 const COMBO_WIN=.6,CHARGE={hold:.24,min:.3,max:2.6,move:.45},SPRINT={atk:.3},COUNTER={win:1.2};
-const DODGES={roll:{name:'翻滾',clip:'Dodge_Forward',dur:.56,dist:6.2,iframe:.38,cost:24,win:.35},step:{name:'快閃',clip:'Dodge_Left',dur:.3,dist:3.6,iframe:.2,cost:14,win:.45},back:{name:'後撤步',clip:'Dodge_Backward',dur:.36,dist:4.4,iframe:.16,cost:12,win:.45}};
+const DODGES={roll:{name:'翻滾',clip:'Dodge_Forward',dur:.56,dist:4.34,iframe:.38,cost:24,win:.35},step:{name:'快閃',clip:'Dodge_Left',dur:.3,dist:3.6,iframe:.2,cost:14,win:.45},back:{name:'後撤步',clip:'Dodge_Backward',dur:.36,dist:4.4,iframe:.16,cost:12,win:.45}};
 const LOCK={range:24,lose:32,arc:1.15,next:14};
 const MAGNET=1.3;   // 自動貼近上限（公尺）
 const PERFECT={st:22,counter:3,mul:1.5,slow:.16,mp:6};
@@ -318,18 +318,30 @@ function updLock(){const v=CB.lock;if(!v)return;if(lockOk(v)&&Math.hypot(v.X-P.X
 const lockRing=new THREE.Mesh(new THREE.RingGeometry(.9,1.05,40,1,0,Math.PI*1.6),new THREE.MeshBasicMaterial({color:0xff7a50,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}));lockRing.rotation.x=-Math.PI/2;lockRing.renderOrder=4;lockRing.visible=false;scene.add(lockRing);
 function stepLockFx(dt){const v=CB.lock;lockRing.visible=!!v;if(!v)return;lockRing.position.set(v.g.position.x,gridH(v.X,v.Y)+.08,v.g.position.z);lockRing.rotation.z+=dt*2.2;lockRing.scale.setScalar(bodyR(v)*1.25+.1*Math.sin(performance.now()/160))}
 // 鎖定中移動：面向目標，依方向用前進／後退／左右側跑整身片段
-let LMV=null;function lockMove(){const md=moveDir();let n='Sword_Idle',ts=1;if(md!==null){const rel=ang(md-P.head),ar=Math.abs(rel);n=ar<.8?'Running_A':ar>2.35?'Walking_Backwards':rel<0?'Running_Strafe_Left':'Running_Strafe_Right';ts=n==='Running_A'?.85:n==='Walking_Backwards'?1.3:.9}
- if(LMV!==n||heroCur!==n){hPlay(n,.15,ts,true);LMV=n}else if(heroActs[n])heroActs[n].timeScale=ts}
+function lockMove(v){
+ const md=moveDir();
+ if(v<=.1||md===null){heroPlay('Sword_Idle');return}
+ const rel=ang(md-P.head),ar=Math.abs(rel);
+ if(ar<.8)heroPlay(heroActs.MH_WALK?'MH_WALK':'Running_A',heroActs.MH_WALK?v/WALK_RATE:.85);
+ else if(ar>2.35)heroPlay('Walking_Backwards',v/BACK_RATE);
+ else heroPlay(rel<0?'Running_Strafe_Left':'Running_Strafe_Right',v/SIDE_RATE)
+}
 // ---------- 主角動作（招式時間對齊：片段裡劍經過正前方的那一格＝招式的 hit） ----------
 // ---------- 戰鬥中邊擋邊走、邊蓄邊走：上半身用格擋／蓄力姿勢，下半身用走路方向的片段（原本是整個人滑著走） ----------
 const LOWER=/(Hips|UpLeg|Leg|Foot|ToeBase)\./;let SPL=null,SPLM=null;/* 12-13 換主角模型（創角角色）後要重建：記住是哪個 mixer 建的 */
 function splitInit(){if((SPL&&SPLM===heroMix&&SPL.hc===M1H.heavy.clip)||!heroMix||!heroActs.Sword_Block)return;   /* 12-14 蓄力上半身用重劈的同一個片段（Meshy 或舊），換片段就重建（Codex PR#12） */const mk=(src,name,low)=>{const a=heroActs[src];if(!a)return null;const c=a.getClip();const tr=c.tracks.filter(t=>LOWER.test(t.name)===low);return heroMix.clipAction(new THREE.AnimationClip(name,c.duration,tr))};
- SPLM=heroMix;SPL={U_Block:mk('Sword_Block','U_Block',false),U_Chop:mk(M1H.heavy.clip,'U_Chop',false),hc:M1H.heavy.clip,L_Stand:mk('Sword_Block','L_Stand',true),L_f:mk(heroActs.MH_RUN?'MH_RUN':'Running_A','L_f',true),mr:!!heroActs.MH_RUN,L_b:mk('Walking_Backwards','L_b',true),L_l:mk('Running_Strafe_Left','L_l',true),L_r:mk('Running_Strafe_Right','L_r',true),cur:null,leg:null}}
+ SPLM=heroMix;SPL={U_Block:mk('Sword_Block','U_Block',false),U_Chop:mk(M1H.heavy.clip,'U_Chop',false),hc:M1H.heavy.clip,L_Stand:mk('Sword_Block','L_Stand',true),L_f:mk(heroActs.MH_WALK?'MH_WALK':'Running_A','L_f',true),L_b:mk('Walking_Backwards','L_b',true),L_l:mk('Running_Strafe_Left','L_l',true),L_r:mk('Running_Strafe_Right','L_r',true),cur:null,leg:null}}
 function splitOff(fd=.1){if(!SPL||!SPL.cur)return;for(const k in SPL){const a=SPL[k];if(a&&a.isScheduled&&a.isScheduled())a.fadeOut(fd)}SPL.cur=null;SPL.leg=null}   /* 12-14 Codex 任務 7 重現：蓄力時上半身用 timeScale 0 定格，isRunning() 會是 false，原本不會被淡出，放開後上半身一直殘留蓄力姿勢；改用 isScheduled() */
 function splitPose(upper,time,fd=.1){splitInit();if(!SPL)return;if(SPL.cur!==upper){const prev=heroActs[heroCur];if(prev)prev.fadeOut(fd);if(SPL.cur&&SPL[SPL.cur])SPL[SPL.cur].fadeOut(fd);const a=SPL[upper];a.reset();a.setLoop(THREE.LoopRepeat);a.fadeIn(fd).play();SPL.cur=upper;heroCur='__split'}
  const a=SPL[upper];if(time!==undefined){a.timeScale=0;a.time=time}else a.timeScale=1;
- const md=moveDir();let leg='L_Stand',ts=1;if(md!==null){const rel=ang(md-P.head),ar=Math.abs(rel);leg=ar<.8?'L_f':ar>2.35?'L_b':rel<0?'L_l':'L_r';ts=leg==='L_b'?.9:leg==='L_f'&&SPL.mr?.71:.42}   /* 12-14 格擋／蓄力時往前走的下半身改用 Meshy 跑步：移動約 2.9 m/s ÷ 片段無滑速度 4.08 ≈ 0.71 倍 */
+ const md=moveDir();let leg='L_Stand',ts=1;if(md!==null){const rel=ang(md-P.head),ar=Math.abs(rel);leg=ar<.8?'L_f':ar>2.35?'L_b':rel<0?'L_l':'L_r';ts=leg==='L_f'&&!heroActs.MH_WALK?.42:1}
  if(SPL.leg!==leg){if(SPL.leg&&SPL[SPL.leg])SPL[SPL.leg].fadeOut(.15);const l=SPL[leg];l.reset();l.setLoop(THREE.LoopRepeat);l.fadeIn(.15).play();SPL.leg=leg}SPL[leg].timeScale=ts}
+// 分層動作在位移解算後才知道實際步速；遇牆停腳，保持上身格擋或蓄力。
+function splitSpeed(v){
+ if(!SPL||!SPL.cur||!SPL.leg||SPL.leg==='L_Stand')return;
+ const leg=SPL.leg;if(leg==='L_f'&&!heroActs.MH_WALK)return;
+ SPL[leg].timeScale=v/(leg==='L_f'?WALK_RATE:leg==='L_b'?BACK_RATE:SIDE_RATE)
+}
 function hPlay(n,fd=.08,ts=1,loop=false){if(!heroMix||!heroActs[n])return null;splitOff(fd);const a=heroActs[n];const prev=heroActs[heroCur];if(prev&&prev!==a)prev.fadeOut(fd);
  a.reset();a.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce);a.clampWhenFinished=!loop;a.timeScale=ts;a.fadeIn(fd).play();heroCur=n;return a}
 const heroPlayCB=(n,fd,ts,once)=>hPlay(n,fd,ts,!once);
@@ -430,8 +442,7 @@ function cbMove(dt){if(!heroMix)return null;
   if(CB.blkT<=0)splitPose('U_Block',undefined,.08);
   const tg=nearest(8);if(tg)P.head+=ang(Math.atan2(tg.X-P.X,tg.Y-P.Y)-P.head)*Math.min(1,dt*10);return{lock:false,anim:true,mul:GUARD.move,face:true}}
  else if(CB.guard){CB.guard=false;afterAction()}
- if(lockOk(CB.lock)&&!sprinting()&&canAct()){P.head+=ang(Math.atan2(CB.lock.X-P.X,CB.lock.Y-P.Y)-P.head)*Math.min(1,dt*12);lockMove();return{lock:false,anim:true,face:true}}
- if(LMV){LMV=null;afterAction()}
+ if(lockOk(CB.lock)&&!sprinting()&&canAct()){P.head+=ang(Math.atan2(CB.lock.X-P.X,CB.lock.Y-P.Y)-P.head)*Math.min(1,dt*12);return{lock:false,anim:true,face:true,locked:true}}
  return null}
 function stepAtk(dt){const a=CB.atk,A=a.A;const tp=a.t;a.t+=dt*(D.atkSpeed||1);   /* 敏捷的攻擊速度（遊戲 D.atkSpeed，同 game.js 以 atkSpeed 縮短出招） */const t=a.t;
  if(a.lunge>0&&tp<a.hit){const e=u=>1-(1-u)*(1-u),u0=Math.max(0,(tp)/a.hit),u1=Math.min(1,t/a.hit),s=(e(u1)-e(u0))*a.lunge;tryMoveSwept(P.X+a.lx*s,P.Y+a.ly*s)}
@@ -445,7 +456,15 @@ function stepAtk(dt){const a=CB.atk,A=a.A;const tp=a.t;a.t+=dt*(D.atkSpeed||1); 
  if(!a.done&&t>=a.hit){a.done=true;meleeHit(a)}
  if(t>=a.dur||(A.chain&&a.done&&CB.queued==='L'&&t>=A.chain))endAttack();   /* 12-14 共同決議 5：輕攻擊在 chain 秒就能接下一刀 */
  return{lock:true,anim:true}}
-function stepDodge(dt){const d=CB.dodge,G=d.G,e=u=>1-Math.pow(1-u,2.2);if(d.t<G.dur*.7&&Math.random()<.35)dust(E(P.X,P.Y,gridH(P.X,P.Y)+.12),1,.25,.9,.45,0xb0a080,1,.4);const u0=Math.min(1,d.t/G.dur);d.t+=dt;const u1=Math.min(1,d.t/G.dur);const s=(e(u1)-e(u0))*G.dist;
+// T67：按 MH_ROLL 蹬地、騰空翻身、落腳分配行程。三次插值在接點維持相同速度。
+function rollSegment(t,a,b,va,vb){return a+(b-a)*t*t*(3-2*t)+t*(1-t)*((1-t)*va-t*vb)}
+function rollTravel(u){
+ if(u<.275)return rollSegment(u/.275,0,.145,.72*.275,.47*.275);
+ if(u<.85)return rollSegment((u-.275)/.575,.145,.84,.47*.575,1.24*.575);
+ if(u<.95)return rollSegment((u-.85)/.1,.84,.964,1.24*.1,1.2*.1);
+ return rollSegment((u-.95)/.05,.964,1,1.2*.05,0)
+}
+function stepDodge(dt){const d=CB.dodge,G=d.G,e=d.kind==='roll'&&heroActs.MH_ROLL?rollTravel:u=>1-Math.pow(1-u,2.2);if(d.t<G.dur*.7&&Math.random()<.35)dust(E(P.X,P.Y,gridH(P.X,P.Y)+.12),1,.25,.9,.45,0xb0a080,1,.4);const u0=Math.min(1,d.t/G.dur);d.t+=dt;const u1=Math.min(1,d.t/G.dur);const s=(e(u1)-e(u0))*G.dist;
  tryMoveSwept(P.X+Math.sin(d.dir)*s,P.Y+Math.cos(d.dir)*s);
  if(d.t>=G.dur){CB.dodge=null;CB.dashWin=G.win;CB.dashKind=d.kind;const q=CB.queued;CB.queued=null;if(q==='L')tryAttack();else if(q==='H')tryHeavy();if(!CB.atk&&!CB.charge)afterAction()}
  return{lock:true,anim:true}}
