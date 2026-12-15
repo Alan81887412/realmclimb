@@ -1,4 +1,4 @@
-"""在 map 下執行 python3 dev/test/body/movement.py [--before] [--shots 目錄]，相依與 smoke.py 相同。"""
+"""在 map 下執行 python3 dev/test/body/movement.py [--high] [--before] [--shots 目錄]，相依與 smoke.py 相同。"""
 import json, subprocess, sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'smoke'))
@@ -7,8 +7,11 @@ from smoke import Local, ROOT, scripts, sync_playwright, which, threading, Threa
 src = (subprocess.check_output(['git','show','5da7e02:map/index.html']).decode()
        if '--before' in sys.argv else (ROOT/'map/index.html').read_text())
 # 使用原本的輸入、戰鬥、碰撞、重力，只在大量取樣時略過水花、動畫與場景更新。
-src=src.replace('window.__ok=true;', '''window.qa={BRSEG,setTide,walkTop,gridH,blocked,slopeAt,waterAt,step,P,cam,keys,CB,MOBS,cbMobBody,ang,colBox,
- reset(){PACK=null;PACK_T=0;if(typeof jam!=='undefined'){jam.t=jam.glide=0;jam.side=1}}};window.__ok=true;''').replace(' wadeFx(dt,P.swim',' if(!window.probe)wadeFx(dt,P.swim').replace(' if(first&&!CB.lock',' if(window.probe)return; if(first&&!CB.lock')
+src=src.replace('window.__ok=true;', '''window.qa={get cineActive(){return CINE.t<CINE.dur},qPlay:typeof qPlay==="function"?qPlay:null,BRSEG,setTide,walkTop,gridH,blocked,slopeAt,waterAt,step,P,cam,keys,CB,MOBS,cbMobBody,ang,colBox,
+ reset(){PACK=null;PACK_T=0;if(typeof jam!=='undefined'){jam.t=jam.glide=0;jam.side=1}}};window.__ok=true;''').replace(' wadeFx(dt,P.swim',' if(!window.probe)wadeFx(dt,P.swim')
+anchor=' if(first&&!CB.lock' if '--before' in sys.argv else ' if(first&&!TALKC.k&&!CB.lock'
+assert anchor in src, '移動取樣位置已變更'
+src=src.replace(anchor,' if(window.probe)return;'+anchor,1)
 if "--shots" not in sys.argv: src=src.replace("renderer.render(scene,camera);fpsTick","fpsTick")
 with ThreadingHTTPServer(('127.0.0.1',0),partial(Local,directory=str(ROOT))) as srv,sync_playwright() as pw:
  threading.Thread(target=srv.serve_forever,daemon=True).start()
@@ -19,7 +22,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Local,directory=str(ROOT))) as 
  for url in scripts(): p.route(url,lambda r:r.fulfill(path=scripts()[r.request.url],content_type='application/javascript'))
  p.route('**/map/index.html?*',lambda r:r.fulfill(body=src,content_type='text/html'))
  p.route('https://fonts.googleapis.com/**',lambda r:r.fulfill(body='',content_type='text/css'))
- p.goto(f'http://127.0.0.1:{srv.server_port}/map/index.html?go&q=low&mp=0',wait_until='domcontentloaded')
+ quality='high' if '--high' in sys.argv else 'low'
+ p.goto(f'http://127.0.0.1:{srv.server_port}/map/index.html?go&q={quality}&mp=0',wait_until='domcontentloaded')
  p.wait_for_function('()=>{const d=window.__dbg;if(!d)return false;d.manual(true);return d.heroActs?.Idle&&d.creaturesReady}',polling=100,timeout=180000)
  p.evaluate("window.d=__dbg;window.draw=d.renderer.render.bind(d.renderer);d.renderer.render=()=>{};d.frame(2)")
  if '--shots' in sys.argv:
@@ -55,5 +59,17 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Local,directory=str(ROOT))) as 
    for r in result['directions']:
     assert abs(r['body'])<=45 and not r['yaw'] and not r['error'] and r['dist']==4.34, '八向走與滾'
    back=result['directions'][4]
-   assert back['clip']=='Walking_Backwards' and back['speed']==4.32 and not back['body'], '後退'
+   assert back['clip']=='Walking_Backwards' and abs(back['speed']-result['directions'][0]['speed']*.6)<.001 and not back['body'], '後退'
+   # 遠岸鏡頭還沒結束就回應，對峙結束之前必須能看見怪物且可轉動視角。
+   intro=p.evaluate("""()=>{
+    const {MOBS,P,cam,qPlay}=qa
+    d.teleport(583.2,347.1);cam.yaw=-1;cam.pitch=.28;d.frame(3)
+    qPlay({id:'firstLightReply'});d.frame(24);qPlay({id:'lynxFight'})
+    const m=MOBS.find(m=>m.sp==='lynx'),start=m.cb.introT
+    d.frame(27)
+    const v=m.g.position.clone().project(d.camera)
+    return [start,m.cb.introT,v.x,v.y,v.z,qa.ang(cam.yaw-Math.atan2(m.X-P.X,m.Y-P.Y)),qa.cineActive]
+   }""")
+   print('對峙',intro)
+   assert intro[0]==2.4 and intro[1]>0 and max(map(abs,intro[2:5]))<1 and abs(intro[5])<.01 and not intro[6], '夜鉤猞出場視角'
  b.close()
