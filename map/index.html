@@ -2854,7 +2854,7 @@ async function ccLoad(){if(!window.CCEMBED||/oldhero/.test(location.search))retu
  const face=await loadJSON('cc/face.json'),JC={},EL={};let look=null;try{const c=localStorage.getItem(LOOKK);if(c)look=JSON.parse(decodeURIComponent(escape(atob(c))))}catch(e){}
  const UI=CCMODE?document.getElementById('ccUI'):null;   /* 12-15 地圖內創角：創角頁的分頁、選項、滑桿接到 #ccUI 裡真的元素；其餘（含畫布 c）照舊是假的 div */
  const X={R3:renderer,face,det:{},look,onView:v=>{if(CCM&&!CCM.go)CCM.zt=v==='face'?1:0},
-  json(f){return JC[f]||(JC[f]=fetch(f).then(r=>{if(!r.ok)throw new Error(f);return r.json()}).then(j=>{const m=/h\/h(\d+)\.json$/.exec(f);if(m&&j.extras&&j.extras.det)X.det[m[1]]=j.extras.det;return j}))},
+  json(f){return JC[f]||(JC[f]=fetch(f).then(r=>{if(!r.ok)throw new Error(f);return r.json()}).then(j=>{const m=/h\/h(\d+)\.json$/.exec(f);if(m&&j.extras&&j.extras.det)X.det[m[1]]=j.extras.det;return j}).catch(e=>{delete JC[f];throw e}))},   /* 12-15 Astra #94 P2：失敗的請求不留在快取，換性別重試才會重新下載 */
   el:id=>(UI&&(document.getElementById('cc_'+id)||UI.querySelector('[id="'+id+'"]')))||EL[id]||(EL[id]=document.createElement(id==='c'?'canvas':'div'))};
  window.CCEMBED(X,{getElementById:X.el,createElement:t=>document.createElement(t),querySelectorAll:s=>UI?UI.querySelectorAll(s):[]});await X.boot;CCH=X;await ccHairWait();return X.root()}
 // 頭髮是另外載的：等它好了才換上（最多等 20 秒），不然會先看到光頭
