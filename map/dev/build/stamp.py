@@ -1,0 +1,35 @@
+# 12-15 模組快取：GitHub Pages 會讓瀏覽器快取 10 分鐘，玩家在更新後可能拿到「新頁面＋舊模組」而出錯（製作人電腦實際發生：未知動作 char）。
+# 這支程式掃 index.html 用到的模組（import('…')、fetch 的 JSON），連同它們的靜態 import 一路追下去，依檔案內容算雜湊，
+# 寫成 <script type="importmap">（模組網址 → 網址?v=雜湊），JSON 的 fetch 網址直接加 ?v=雜湊。內容沒變的檔案版本號不變，不會白白重新下載。
+# 用法：cd map && python3 dev/build/stamp.py   （--check 只檢查是否最新）
+import re, sys, hashlib, json, os
+from pathlib import Path
+MAP = Path(__file__).resolve().parents[2]; IDX = MAP / 'index.html'
+s = IDX.read_text(encoding='utf-8')
+h = lambda p: hashlib.md5(p.read_bytes()).hexdigest()[:10]
+mods, seen = [], set()
+def walk(p):
+    p = p.resolve()
+    if p in seen or not p.exists(): return
+    seen.add(p); mods.append(p)
+    for m in re.finditer(r"""(?:^|\n)\s*(?:import|export)\s[^'"\n]*?from\s*['"](\.[^'"]+)['"]|import\s*\(\s*['"](\.[^'"]+)['"]\s*\)""", p.read_text(encoding='utf-8', errors='replace')):
+        walk(p.parent / (m.group(1) or m.group(2)))
+for m in re.finditer(r"import\(\s*'(\.{1,2}/[^']+?\.m?js)'\s*\)", s): walk(MAP / m.group(1))
+imap = {}
+for p in mods:
+    rel = os.path.relpath(p, MAP).replace(os.sep, '/')
+    key = rel if rel.startswith('..') else './' + rel
+    imap[key] = key + '?v=' + h(p)
+block = '<script type="importmap">' + json.dumps({'imports': imap}, ensure_ascii=False, separators=(',', ':')) + '</script>'
+# JSON：fetch('./dev/…json') → 加版本
+def jv(m):
+    rel = m.group(1); p = MAP / rel
+    return "fetch('" + rel + ('?v=' + h(p) if p.exists() else '') + "'"
+s2 = re.sub(r"fetch\('(\./dev/[^'?]+?\.json)(?:\?v=[0-9a-f]+)?'", jv, s)
+s2 = re.sub(r'\n?<script type="importmap">.*?</script>', '', s2, flags=re.S)
+s2 = s2.replace('<head>', '<head>\n' + block, 1) if '<head>' in s2 else s2.replace('<meta charset', block + '\n<meta charset', 1)
+# 戰鬥區塊的來源檔也要同步（注入後兩邊才一致）
+CB = MAP / 'dev/combat/combat.js'; cb = CB.read_text(encoding='utf-8'); cb2 = re.sub(r"fetch\('(\./dev/[^'?]+?\.json)(?:\?v=[0-9a-f]+)?'", jv, cb)
+if '--check' in sys.argv:
+    ok = s2 == s and cb2 == cb; print('最新' if ok else '需要重新蓋章'); sys.exit(0 if ok else 1)
+IDX.write_text(s2, encoding='utf-8'); CB.write_text(cb2, encoding='utf-8'); print('模組', len(imap), '個已蓋版本章')
