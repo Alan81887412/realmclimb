@@ -59,6 +59,8 @@ export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, o
       id: step.id ?? step.target,
       icon: s.step === 0 ? '！' : '？',
       radius: data.targets[step.target].radius ?? 3,
+      // 12-15 QA：有說話者的調查點（巡守哨的蓋文）互動提示要寫「對話」不是「調查」
+      ...(step.speaker ? { speaker: step.speaker } : {}),
     }
   }
   function view() {
