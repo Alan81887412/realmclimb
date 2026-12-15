@@ -229,7 +229,7 @@ function addRemote(peer) {
   const r = { peer, name: '', look: null, lastS: null, seenAt: 0, g: new THREE.Group(), cc: null, root: null, mix: null, acts: null, cur: null, grip: null, sword: null, building: false, gen: 0,
     tx: new Float64Array(NS), ty: new Float64Array(NS), th: new Float64Array(NS), tf: new Float64Array(NS), tt: new Float64Array(NS), ns: 0, hd: 0,
     x: 0, y: 0, h: 0, f: 0, anim: { n: 'Idle', t: 0, ts: 1, once: 0, rs: -1 },
-    aq: { n: new Array(AQ).fill(''), t: new Float64Array(AQ), ts: new Float64Array(AQ), once: new Uint8Array(AQ), rs: new Int32Array(AQ), at: new Float64Array(AQ), h: 0, cnt: 0, ln: '', lrs: -1, lts: 1, lt: 0 }, skip: 0, acc: 0, size: 0, retry: 0, lab: null, vis: true };
+    aq: { n: new Array(AQ).fill(''), t: new Float64Array(AQ), ts: new Float64Array(AQ), once: new Uint8Array(AQ), rs: new Int32Array(AQ), at: new Float64Array(AQ), h: 0, cnt: 0, ln: '', lrs: -1, lts: 1, lt: 0 }, skip: 0, acc: 0, size: 0, retry: 0, hiddenAt: 0, lab: null, vis: true };
   H.scene.add(r.g);
   H.addLabel(0, 0, '旅人', 'pl', '#7fd4ff', 80, { abs: 0 }); r.lab = H.LB[H.LB.length - 1]; r.lab.d.classList.add('mpName');
   return r;
@@ -314,14 +314,19 @@ async function pump() {
   if (!queue.length) { building = false; return; }
   const r = queue.shift(), gen = r.gen, code = r.look;
   try {
-    if (!r.vis || remotes.get(r.peer) !== r) return;
+    if (remotes.get(r.peer) !== r) return;
+    if (!r.vis) {
+      if (r.cc && performance.now() - r.hiddenAt > 10000) disposeCC(r);
+      return;
+    }
     if (!runtime) {
-      const { createAvatarRuntime } = await import('./avatar_runtime.mjs');
-      runtime = await createAvatarRuntime(H);
+      const { createAvatarRuntime } = await withTimeout(import('./avatar_runtime.mjs'), 30000, '外觀模組');
+      runtime = await createAvatarRuntime(H, withTimeout);
     }
     if (gen !== r.gen) return;
     if (r.cc && r.ccLook === code) {
       if (r.cc.size !== r.size) runtime.resize(r.cc, r.size);
+      if (needsSword(r)) attachSword(r);
     } else {
       const cc = await runtime.build(code, r.size);
       if (gen !== r.gen || !r.vis) { runtime.dispose(cc); return; }
@@ -332,6 +337,7 @@ async function pump() {
       playAnim(r, true);
       r.mix.update(0); gripTick(r);
     }
+    if (r.sword) for (const o of r.sword.children) o.castShadow = r.cc.size === 512;
     r.err = '';
   } catch (e) {
     if (gen === r.gen) { r.err = e.message || 'error'; r.retry = performance.now() + 10000; LOG('其他玩家外觀重試', e.stack); }
@@ -398,9 +404,25 @@ function setupGrip(r) {
 let GQ = null;
 function gripTick(r) { if (!r.grip) return; for (let i = 0; i < r.grip.length; i++) { const g = r.grip[i]; GQ.setFromAxisAngle(g.ax, g.ang); g.b.quaternion.copy(g.rest).multiply(GQ); } }
 /* 劍：複製主角手上那把（同模型、共用材質），照 cbHeroReady 的方法掛到右手 */
+/* 本機蓄力會改寫劍的自發光。遠端共用另一份材質，幾何和貼圖仍沿用 SW1。 */
+const swordMaterials = new WeakMap();
+function needsSword(r) {
+  const src = H.CB && H.CB.sword;
+  return r.hand && src && src.children[0] && (!r.sword || r.sword.children[0].geometry !== src.children[0].geometry);
+}
 function attachSword(r) {
   const THREE = H.THREE, src = H.CB && H.CB.sword, h = r.hand; if (!src || !h) return;
+  if (r.sword) h.remove(r.sword);
   const sw = src.clone(true);
+  for (const o of sw.children) {
+    let m = swordMaterials.get(o.geometry);
+    if (!m) {
+      m = o.material.clone();
+      if (o === sw.children[0] && H.CB.bem0) m.emissive.copy(H.CB.bem0);
+      swordMaterials.set(o.geometry, m);
+    }
+    o.material = m;
+  }
   sw.position.set(0, 0, 0); sw.quaternion.identity(); sw.rotation.set(Math.PI / 2, 0, 0);
   r.g.updateMatrixWorld(true); const ws = h.getWorldScale(new THREE.Vector3()), hs = r.g.getWorldScale(new THREE.Vector3());
   sw.scale.set(hs.x / ws.x, hs.y / ws.y, hs.z / ws.z); sw.position.set(0, .08 * hs.y / ws.y, .02 * hs.z / ws.z);
@@ -419,11 +441,15 @@ function tick(dt) {
     const r = RL[ri];
     interp(r, now); animTick(r, now);
     const d = Math.hypot(r.x - P.X, r.y - P.Y), vis = d < FAR;
-    if (vis !== r.vis) { r.vis = vis; r.g.visible = vis; }
+    if (vis !== r.vis) { r.vis = vis; r.g.visible = vis; r.hiddenAt = now; }
     if (r.lab) { r.lab.X = r.x; r.lab.Y = r.y; r.lab.y = r.h + (r.root ? 2.15 : 2.0); }
-    if (!vis) continue;
+    if (!vis) {
+      /* 保留短暫跨界的角色。離開視野十秒才釋放個人資源，原型仍可再次使用。 */
+      if (r.cc && now - r.hiddenAt > 10000) queueBuild(r);
+      continue;
+    }
     r.size = d < NEAR ? 512 : d < MID ? 256 : 64;
-    if ((!r.cc || r.ccLook !== r.look || r.cc.size !== r.size) && now >= r.retry && H.heroActs && H.heroActs.Idle) queueBuild(r);
+    if ((!r.cc || r.ccLook !== r.look || r.cc.size !== r.size || needsSword(r)) && now >= r.retry && H.heroActs && H.heroActs.Idle) queueBuild(r);
     r.g.position.set(r.x - 600, r.h, 550 - r.y); r.g.rotation.y = r.f;
     if (r.mix) {
       r.acc += dt;

@@ -57,7 +57,21 @@ function release(mesh, body) {
   mesh.skeleton?.boneTexture?.dispose()
 }
 
+// 僅對遠端原型縮圖一次。法線、粗糙度、金屬度在同一性別上共用。
+function limitTexture(t, limit) {
+  if (!t || t.image.width <= limit) return t
+  const cv = document.createElement('canvas')
+  cv.width = limit
+  cv.height = Math.round(limit * t.image.height / t.image.width)
+  cv.getContext('2d').drawImage(t.image, 0, 0, cv.width, cv.height)
+  t.image = cv
+  t.needsUpdate = true
+  return t
+}
+
 function atlas(T, b) {
+  const m = b.sk.material
+  for (const t of [m.normalMap, m.roughnessMap, m.metalnessMap]) limitTexture(t, 1024)
   const f = b.face,
     n = f.TW
   // 頭部的 UV 分散在底圖各處，只有臉及頭皮區域允許覆蓋共用貼圖。
@@ -97,7 +111,7 @@ function bodyShader(sh, gain, face) {
  diffuseColor*=mapTexelToLinear(vec4(skinRGB,1.));`,
     )
 }
-export async function createAvatarRuntime(H) {
+export async function createAvatarRuntime(H, withTimeout) {
   const T = H.THREE
   const input = {
     face: await json('cc/face.json'),
@@ -110,14 +124,15 @@ export async function createAvatarRuntime(H) {
     },
   }
   const p = avatarParts(T, input)
-  await p.loadFace()
+  await withTimeout(p.loadFace(), 30000, '五官')
   input.face = null
   const bodies = new Map(),
     styles = new Map()
   async function styleFor(b, id) {
     if (!id) return null
-    if (styles.has(id)) return styles.get(id)
-    const gl = await p.loadGLB('cc/h/h' + id + '.json')
+    const key = b.root.uuid + ':' + id
+    if (styles.has(key)) return styles.get(key)
+    const gl = await withTimeout(p.loadGLB('cc/h/h' + id + '.json'), 30000, '髮型 ' + id)
     let src
     gl.scene.traverse((o) => {
       if (o.isMesh) src = o
@@ -126,15 +141,15 @@ export async function createAvatarRuntime(H) {
     p.hairStrand(b, g)
     const style = {
       g,
-      normal: src.material.normalMap,
+      normal: limitTexture(src.material.normalMap, 512),
       scale: src.material.normalScale.clone().multiplyScalar(p.HNS),
-      det: await p.hairDet(id),
+      det: limitTexture(await withTimeout(p.hairDet(id), 30000, '髮絲'), 512),
       dep: p.hairDepth(b, g),
       gt: p.gradCoord(b, g),
       weights: p.scalpWeights(b, g),
     }
     delete input.det[id]
-    styles.set(id, style)
+    styles.set(key, style)
     return style
   }
   function hairFor(b, a) {
@@ -185,7 +200,7 @@ export async function createAvatarRuntime(H) {
   async function build(code, size) {
     const look = decode(code, p.DEF),
       sex = look.sex
-    if (!bodies.has(sex)) bodies.set(sex, atlas(T, await p.prepare(sex)))
+    if (!bodies.has(sex)) bodies.set(sex, atlas(T, await withTimeout(p.prepare(sex), 30000, '底模 ' + sex)))
     const b = bodies.get(sex),
       style = await styleFor(b, p.select(look))
     p.select(look)
