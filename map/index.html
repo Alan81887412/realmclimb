@@ -2928,7 +2928,7 @@ function qPlay(e){const id=e.id;
  else if(id==='firstLightReply'){const g=walkTop(702,352,999);flash(E(702,352,g+9),9,0xffe2a0,1.2);toast('遠岸亮起了一盞燈。')}
  else if(id==='lynxImpact'){if(window.__act1)__act1.obsBroken(true);CB.shake=Math.max(CB.shake,.4);sfx('down',1);toast('有東西撞上了觀測台！')}
  else if(id==='gavinInjured')toast('蓋文被撞下觀測台，受了傷。')
- else if(id==='lynxFight'){QLYNX=true;window.__demo.lynx(true,592,343);toast('菁英「夜鉤猞」現身！')}
+ else if(id==='lynxFight'){QLYNX=true;window.__demo.lynx(true,592,343);toast('菁英「夜鉤猞」現身！');setTimeout(()=>toast('提示：地面出現預警時翻滾閃開；牠撲空後有破綻。魔力不夠時，技能組 B（`）有治療。'),2500)}   /* T36 建議：打菁英前提示閃避與治療 */
  else if(id==='escortGavin')toast('扶蓋文回北門。')
  else if(id==='act1Complete'){QLYNX=false;setTimeout(()=>toast('第一幕〈信落艾柏〉完成，感謝試玩！'),1500)}}
 // 讀檔還原：觀測台撞壞、任務菁英
