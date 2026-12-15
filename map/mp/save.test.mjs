@@ -1,0 +1,123 @@
+/* save.js 單元測試（node map/mp/save.test.mjs）：假時鐘、假雲端，驗證分級合併、單一佇列、退避重試、離線補送、防過期覆蓋、讀回決定 */
+import { createSaver, decide, KEY, PKEY } from './save.js';
+import assert from 'node:assert/strict';
+
+let T = 0; const timers = [];
+const sT = (f, ms) => { const o = { at: T + ms, f }; timers.push(o); return o; };
+const cT = o => { const i = timers.indexOf(o); if (i >= 0) timers.splice(i, 1); };
+const flush = () => new Promise(r => setImmediate(r));
+async function adv(ms) { for (let i = 0; i < 5; i++) await flush(); const end = T + ms; for (;;) { timers.sort((a, b) => a.at - b.at); const o = timers[0]; if (!o || o.at > end) break; timers.shift(); T = o.at; o.f(); for (let i = 0; i < 5; i++) await flush(); } T = end; for (let i = 0; i < 5; i++) await flush(); }
+
+function cloud() { return { data: null, writes: [], down: false, delay: 0 }; }
+function mk(C, dev, store = new Map()) {
+  const ls = { get: k => (store.has(k) ? store.get(k) : null), set: (k, v) => store.set(k, String(v)) };
+  const pos = { X: 0, Y: 0, y: 0, f: 0 };
+  const states = []; const conflicts = [];
+  const sv = createSaver({
+    ls, now: () => T, dev, setTimeout: sT, clearTimeout: cT,
+    collect: () => { const o = {}; for (const [k, v] of store) if (k.startsWith('rc_')) o[k] = v; return o; },
+    cid: () => ls.get('rc_cid') || '', pos: () => ({ ...pos }),
+    remote: {
+      async get() { if (C.down) throw Object.assign(new Error('x'), { code: 'unavailable' }); return C.data ? JSON.parse(JSON.stringify(C.data)) : null; },
+      async update(p) { if (C.down) throw Object.assign(new Error('x'), { code: 'unavailable' }); if (C.delay) await new Promise(r => sT(r, C.delay)); C.data = { ...(C.data || {}), ...JSON.parse(JSON.stringify(p)) }; C.writes.push({ at: T, keys: Object.keys(p), sv: p[KEY] && p[KEY].sv }); },
+      keepalive(p) { if (C.down) return Promise.resolve(false); C.data = { ...(C.data || {}), ...JSON.parse(JSON.stringify(p)) }; C.writes.push({ at: T, keys: Object.keys(p), ka: 1, sv: p[KEY] && p[KEY].sv }); return Promise.resolve(true); },
+    },
+    onState: s => states.push(s), onConflict: c => conflicts.push(c),
+  });
+  return { sv, ls, store, pos, states, conflicts };
+}
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('通過', m); };
+
+/* 1. 升級：立即送；擊殺：2 秒內合併；配點：0.6～1 秒合併 */
+{
+  T = 0; timers.length = 0; const C = cloud(); C.data = { other: 1 };
+  const A = mk(C, 'dA'); A.sv.start({ base: 0 });
+  await adv(10); const ws = C.writes.length;
+  A.store.set('rc_grow', '{"lv":2}'); A.sv.request('level'); await adv(1);
+  ok(C.writes.length === ws + 1 && C.writes[ws].sv === A.sv.ver(), '升級立即寫入雲端');
+  ok(C.data.other === 1, '淺合併沒蓋掉其他欄位');
+  for (let i = 0; i < 5; i++) { A.store.set('rc_grow', '{"lv":2,"exp":' + i + '}'); A.sv.request('kill'); await adv(300); }
+  const w0 = C.writes.length; await adv(3000);
+  ok(C.writes.length === w0 + 1, '連續擊殺合併成一次寫入（' + (C.writes.length - 1) + ' 次）');
+  for (let i = 0; i < 4; i++) { A.store.set('rc_grow', '{"lv":2,"st":' + i + '}'); A.sv.request('alloc'); await adv(150); }
+  const w1 = C.writes.length; await adv(1100);
+  ok(C.writes.length === w1 + 1, '連續配點 1 秒內合併成一次');
+  ok(A.sv.state === 'synced' && JSON.parse(JSON.stringify(C.data[KEY].ls)).rc_grow === '{"lv":2,"st":3}', '雲端是最新版、狀態已同步');
+}
+/* 2. 單一佇列：送出中又有變更 → 結束後接著送最新版，不會同時兩份 */
+{
+  T = 0; timers.length = 0; const C = cloud(); C.data = {}; C.delay = 500;
+  const A = mk(C, 'dA'); A.sv.start({}); await adv(10);
+  await adv(1000); C.writes.length = 0;
+  A.store.set('rc_q', '1'); A.sv.request('quest'); await adv(100);
+  ok(A.sv.S.inflight, '第一份送出中');
+  A.store.set('rc_q', '2'); A.sv.request('quest'); await adv(100);
+  ok(C.writes.length === 0 && A.sv.S.inflight, '送出中不會再開第二份');
+  await adv(2000);
+  ok(C.writes.length === 2 && C.data[KEY].ls.rc_q === '2', '結束後接著送最新版');
+}
+/* 3. 斷線：退避重試，資料留在本機；連線後補送 */
+{
+  T = 0; timers.length = 0; const C = cloud(); C.data = {}; C.down = true;
+  const A = mk(C, 'dA'); A.sv.start({}); await adv(10);
+  A.store.set('rc_grow', '{"lv":3}'); A.sv.request('level'); await adv(100);
+  ok(A.sv.state === 'offline' && A.sv.pending(), '斷線：顯示離線、進度留在本機待補送');
+  await adv(20000);
+  const tries = A.sv.S.fail; ok(tries >= 3 && tries <= 6, '指數退避重試（20 秒內 ' + tries + ' 次）');
+  C.down = false; A.sv.online(); await adv(50);
+  ok(C.data[KEY] && C.data[KEY].ls.rc_grow === '{"lv":3}' && A.sv.state === 'synced', '連線後補送成功');
+}
+/* 4. 防過期覆蓋：另一台裝置寫過較新的，不覆寫 */
+{
+  T = 0; timers.length = 0; const C = cloud(); C.data = {};
+  const A = mk(C, 'dA'); A.sv.start({}); await adv(10);
+  const B = mk(C, 'dB', new Map(A.store)); B.sv.start({ base: A.sv.base() }); await adv(10);   /* B＝另一台電腦讀回同一份存檔 */
+  A.store.set('rc_grow', '{"lv":5}'); A.sv.request('level'); await adv(10);
+  ok(C.data[KEY].dev === 'dA', 'A 寫入');
+  B.store.set('rc_grow', '{"lv":2}'); B.sv.request('level'); await adv(10);
+  ok(C.data[KEY].ls.rc_grow === '{"lv":5}' && B.sv.state === 'conflict' && B.conflicts.length === 1, 'B 發現雲端較新（另一裝置），不覆寫並提示');
+  B.store.set('rc_grow', '{"lv":3}'); B.sv.request('level'); await adv(3000); B.sv.leave();
+  ok(C.data[KEY].ls.rc_grow === '{"lv":5}', '衝突後 B 不再寫入（含離頁）');
+}
+/* 5. 位置分開：只移動時只送 map1pos；移動中每 10 秒；跳 50 m 以上最短 3 秒 */
+{
+  T = 0; timers.length = 0; const C = cloud(); C.data = {};
+  const A = mk(C, 'dA'); A.sv.start({}); await adv(10); const w0 = C.writes.length;
+  A.pos.X = 0.3; await adv(10000); A.sv.posTick(); await adv(10);
+  ok(C.writes.length === w0, '位移不到 0.5 m 不送');
+  A.pos.X = 1; A.sv.posTick(); await adv(10);
+  ok(C.writes.length === w0 + 1 && C.writes[w0].keys.join() === PKEY, '只有位置時只送 map1pos');
+  for (let i = 0; i < 25; i++) { A.pos.X += 1; A.sv.posTick(); await adv(1000); }
+  const pw = C.writes.slice(w0 + 1).length; ok(pw === 2, '移動 25 秒送 2 次位置（每 10 秒）：' + pw);
+  const before = C.writes.length; A.pos.X += 200; A.sv.posTick(); await adv(3100); A.sv.posTick(); await adv(10);
+  ok(C.writes.length >= before + 1, '位移超過 50 m 在 3 秒內送出');
+}
+/* 6. 離頁 keepalive：升級後馬上關頁 */
+{
+  T = 0; timers.length = 0; const C = cloud(); C.data = {}; C.delay = 2000;
+  const A = mk(C, 'dA'); A.sv.start({}); await adv(10);
+  A.store.set('rc_grow', '{"lv":7}'); A.sv.request('level'); await adv(500);
+  A.store.set('rc_grow', '{"lv":7,"exp":3}'); A.sv.leave(); await adv(1);
+  ok(C.data[KEY].ls.rc_grow === '{"lv":7,"exp":3}', '0.5 秒內關頁：keepalive 送出最新版');
+  await adv(5000);
+  ok(C.data[KEY].ls.rc_grow === '{"lv":7,"exp":3}', '較早送出的那份晚到後，又補送最新版（不回溯）');
+}
+/* 7. 讀回決定 */
+{
+  const L = { sv: 5, base: 5, t: 100, dev: 'a', cid: 'c1' };
+  {
+    T = 0; timers.length = 0; const C = cloud(); const A = mk(C, 'dA'); A.store.set('rc_grow', '9'); A.sv.start({ base: 0 }); await adv(10); const v = A.sv.ver();
+    C.data[KEY].sv = v - 1; C.data[KEY].ls.rc_grow = '8';   /* 模擬較舊的請求晚到、雲端退回舊版 */
+    const A2 = mk(C, 'dA', A.store); A2.sv.start({ base: v - 1 }); await adv(10);
+    ok(C.data[KEY].sv === v && C.data[KEY].ls.rc_grow === '9', '重開頁面：雲端比本機舊 → 自動補送');
+  }
+  ok(decide(L, { sv: 6, dev: 'b', t: 50, cid: 'c1', ls: {} }) === 'restore', '雲端版本較新 → 讀回');
+  ok(decide({ ...L, sv: 7 }, { sv: 5, dev: 'a', t: 50, cid: 'c1', ls: {} }) === 'push', '本機版本較新 → 上傳');
+  ok(decide(L, { sv: 5, dev: 'a', t: 100, cid: 'c1', ls: {} }) === 'same', '一樣 → 不動');
+  ok(decide({ ...L, sv: 8, t: 300 }, { sv: 6, dev: 'b', t: 200, cid: 'c1', ls: {} }) === 'push', '分歧：本機最後變更較新 → 上傳');
+  ok(decide({ ...L, sv: 8, t: 100 }, { sv: 6, dev: 'b', t: 200, cid: 'c1', ls: {} }) === 'restore', '分歧：雲端最後變更較新 → 讀回');
+  ok(decide({ sv: 0, base: 0, t: 0, dev: 'a', cid: '' }, { sv: 3, dev: 'a', t: 1, cid: 'c1', ls: {} }) === 'restore', '本機資料不見 → 讀回');
+  ok(decide(L, { sv: 9, dev: 'b', t: 900, cid: 'c2', ls: {} }) === 'push', '本機重新創角（不同角色）→ 不讀回');
+  ok(decide({ ...L, sv: 0, base: 0, legacyT: 10 }, { v: 1, t: 20, ls: {} }) === 'restore', '舊版存檔（沒有版本號）照時間比');
+}
+console.log(`全部通過（${n} 項）`);

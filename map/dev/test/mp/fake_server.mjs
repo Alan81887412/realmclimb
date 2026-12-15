@@ -26,6 +26,12 @@ const server = http.createServer((req, res) => {
     if (fn === 'player_get') { const p = players.get(uid); return json(res, 200, p ? p.data : null); }
     if (fn === 'player_set') { players.set(uid, { data: a.p_data, at: Date.now() }); console.log('SET', uid, JSON.stringify(a.p_data).length); return json(res, 200, null); }
     if (fn === 'player_update') { const p = players.get(uid); if (!p) return json(res, 400, { code: 'P0001', message: 'not_found' }); Object.assign(p.data, a.p_patch); p.at = Date.now(); console.log('UPDATE', uid, JSON.stringify(a.p_patch).length, req.headers['sec-fetch-mode'] || ''); return json(res, 200, null); }
+    /* map/dev/docs/save_version.sql 的 player_save_v（環境變數 FAKE_SAVEV=1 才提供；預設沒有＝跟目前正式伺服器一樣） */
+    if (fn === 'player_save_v' && process.env.FAKE_SAVEV === '1') { const p = players.get(uid); if (!p) return json(res, 400, { code: 'P0001', message: 'not_found' });
+      const cur = p.data[a.p_key]; const csv = cur && /^[0-9]+$/.test(String(cur.sv)) ? +cur.sv : null;
+      if (csv != null && csv > (+a.p_base || 0) && cur.dev !== a.p_dev) { console.log('SAVEV REJECT', uid, csv, a.p_sv); return json(res, 200, { ok: false, sv: csv, dev: cur.dev, t: cur.t }); }
+      if (csv != null && csv >= +a.p_sv) { const q = { ...a.p_patch }; delete q[a.p_key]; Object.assign(p.data, q); return json(res, 200, { ok: true, stale: true, sv: csv }); }
+      Object.assign(p.data, a.p_patch); p.at = Date.now(); console.log('SAVEV', uid, a.p_sv, req.headers['sec-fetch-mode'] || ''); return json(res, 200, { ok: true, sv: +a.p_sv }); }
     return json(res, 404, { code: 'PGRST202', message: 'no fn' });
   });
 });
