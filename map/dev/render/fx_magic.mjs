@@ -31,6 +31,11 @@ export function createMagic(T, emit, rand, vertex, height) {
       sparks(id,x,y+0.56,z,38,6.5)
       emit(1,x,y+0.6,z,0,0.23,2.7,palette.fire,0,0,1.2)
       for (let i=0; i<(low?7:15); i++) emit(4,x,y+0.15,z,rand()*3,0.42,0.75,palette.fire,i*2.4,rand()*2,1)
+    } else if (id==='warcry') {
+      emit(1,x,y+0.86,z,0,0.32,2.35,palette.warcry,0,0.35,1.35)
+      sparks(id,x,y+0.32,z,32,4.2)
+      for(let j=0;j<(low?8:16);j++)
+        emit(0,x,y+0.12,z,1.8,0.48,0.44,palette.warcry,j*2.4,3+rand()*2,1.25)
     } else if (id==='blink') sparks(id,x,y+0.88,z,19,3)
     else if (id!=='heal') sparks(id,x,y+0.2,z,21,3.4)
   }
@@ -133,10 +138,18 @@ export function createMagic(T, emit, rand, vertex, height) {
         band(p.x,p.y+0.07,p.z,1.3,0.24,col,k,0,tau)
         if(heal)band(p.x,p.y+0.08,p.z,1.08,0.05,white,k,0,tau)
       }else{
-        const r=p.r*(1-k*k*k)
+        // 鐵壁嘲諷邊界用短刻度貼地標示。戰吼只強化自身，衝擊波留在腳邊。
+        if(p.id==='wall'){
+          for(let j=0;j<16;j++)band(p.x,p.y,p.z,p.r,0.22,col,0.42*k,j*tau/16,0.19,0,0,true)
+        }
+        const r=(p.id==='fire'?p.r:p.id==='wall'?1.48:2.85)*(1-k*k*k)
         band(p.x,p.y+0.06,p.z,r,Math.min(r,0.48),col,k,0,tau,0,0,true)
         band(p.x,p.y+0.06,p.z,r*0.87,Math.min(r*0.5,0.09),col,k,0,tau,0,0,true)
-        if(p.id==='warcry')band(p.x,p.y+0.95,p.z,r*0.72,0.28,col,0.82*k,0,tau,0,0.76)
+        if(p.id==='warcry'){
+          for(let j=0;j<3;j++)
+            band(p.x,p.y+0.37+u*1.15,p.z,0.82+0.25*u,0.19,col,k,2.094*j+5*u,1.88,0.72,0.53)
+          band(p.x,p.y,p.z,1.35,0.34,white,0.8*k,0,tau,0,0,true)
+        }
       }
     }
   }
