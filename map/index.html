@@ -193,7 +193,7 @@ body.ccm #toast{opacity:0!important;visibility:hidden}
 <style>#tideNow{position:fixed;right:14px;bottom:262px;z-index:5;padding:3px 9px;border-radius:5px;background:rgba(20,22,18,.78);border:1px solid rgba(244,236,217,.16);color:#cfe6f5;font:12px "Noto Sans TC",sans-serif;pointer-events:none}
 body.dev #tideNow{display:none}.lb.qmk{border-left-color:#ffd24a!important;color:#ffe9a8;font-weight:700;font-size:14px}</style>
 <link rel="stylesheet" href="./dev/game/theme_parchment.css?v=f95da1ef69"><!-- 12-15 製作人選定：奇幻羊皮紙＋木框介面（放在各模組 CSS 之後覆蓋外觀） -->
-<link rel="stylesheet" href="./dev/game/hud2.css?v=374ef62d79"><!-- 12-16 介面改版：三種風格 ?ui=a/b/c，新 HUD（血魔球、經驗條） -->
+<link rel="stylesheet" href="./dev/game/hud2.css?v=0cdb986531"><!-- 12-16 介面改版：三種風格 ?ui=a/b/c，新 HUD（血魔球、經驗條） -->
 </head>
 <body>
 <script>/* 12-15 試玩版：測試工具（潮汐、叫出生物、傳送、座標面板）只在網址加 ?dev 才出現 */window.RC_DEV=/[?&]dev\b/.test(location.search);if(RC_DEV)document.body.classList.add('dev')</script>
@@ -3875,6 +3875,31 @@ let ropeNear=null;
 //   任務系統用 __demo.addInteract(id,X,Y,文字,半徑) 登記可調查的東西、removeInteract(id) 移除
 const INTER=[];let npcNear=null,intNear=null;const NPCNAME={};for(const n of NPCS)NPCNAME[n[0]]=n[4].replace(/^N\d+\s*/,'').replace(/（.*$/,'');
 window.__demo=Object.assign(window.__demo||{},{addInteract(id,X,Y,txt,r=2.6){const o=INTER.find(q=>q.id===id);if(o)Object.assign(o,{X,Y,txt,r});else INTER.push({id,X,Y,txt,r})},removeInteract(id){const i=INTER.findIndex(q=>q.id===id);if(i>=0)INTER.splice(i,1)},npcName:id=>NPCNAME[id]||id,npcNear:()=>npcNear});
+// 12-16 製作人：「跟 NPC 對話或互動，視角要拉到 NPC 身上，看著他（他也看著玩家）才有對話的感覺」「看潮位柱就應該把鏡頭帶過去看」。
+// 任務對話框開著（有「下一句／確認／選項」）時：開框那一刻記下最近的 NPC 或調查物件；主角轉身面向它，NPC 轉身看主角，
+// 鏡頭在 0.6 秒內移到主角肩後、看著 NPC 的臉（物件則看著物件），關框後 0.6 秒回到原本的跟隨鏡頭，NPC 轉回原本朝向。
+const TALKC={t:null,k:0,P:new THREE.Vector3(),L:new THREE.Vector3(),L0:new THREE.Vector3(),D:new THREE.Vector3()};
+function talkTarget(){
+ if(npcNear){const n=NPCS.find(q=>q[0]===npcNear);if(!n)return null;let X=n[1],Y=n[2],w=null;for(const q of WALKERS)if(q.n===npcNear){X=q.X;Y=q.Y;w=q;break}
+  let m=null,bd=3;for(const q of NPCMIX){const d=Math.hypot(q.X-X,q.Y-Y);if(d<bd){bd=d;m=q}}
+  return {kind:'npc',X,Y,y:gridH(X,Y),h:1.5,m,w,rot0:m?m.g.rotation.y:0}}
+ if(intNear)return {kind:'obj',X:intNear.X,Y:intNear.Y,y:walkTop(intNear.X,intNear.Y,999),h:1.1};
+ return null}
+function talkCam(dt){
+ const open=!!document.querySelector('.rcq-modal[open] :is(.rcq-go,.rcq-choice)');
+ if(open&&!TALKC.t)TALKC.t=talkTarget()||{kind:'none'};
+ if(!open&&TALKC.t&&TALKC.k<=0){if(TALKC.t.m)TALKC.t.m.g.rotation.y=TALKC.t.rot0;TALKC.t=null}
+ TALKC.k=CL(TALKC.k+(open?dt:-dt)/.6,0,1);
+ const T=TALKC.t;if(!T||T.kind==='none'||TALKC.k<=0)return;
+ const e=TALKC.k*TALKC.k*(3-2*TALKC.k),dx=T.X-P.X,dy=T.Y-P.Y,dl=Math.hypot(dx,dy)||1,ux=dx/dl,uy=dy/dl;
+ if(open){const fh=Math.atan2(dx,dy);P.head+=CL(ang(fh-P.head),-dt*6,dt*6)}
+ if(T.m){const want=open?Math.atan2(P.X-T.X,-(P.Y-T.Y)):T.rot0;T.m.g.rotation.y+=CL(ang(want-T.m.g.rotation.y),-dt*5,dt*5)}
+ // 肩後鏡頭：主角背後 2.4 m、右側 0.9 m、高 1.8 m（物件：稍遠、稍高），看 NPC 臉或物件上半
+ const back=T.kind==='npc'?2.2:3.2,side=T.kind==='npc'?.8:1.2,up=T.kind==='npc'?1.6:2.3;
+ const cx=P.X-ux*back+uy*side,cy=P.Y-uy*back-ux*side,cz=Math.max(P.y+up,gridH(CL(cx,0,1200),CL(cy,0,1100))+.6);
+ TALKC.P.copy(E(cx,cy,cz));TALKC.L.copy(E(T.X,T.Y,T.y+(T.kind==='npc'?.7:T.h)));   /* 看胸口：臉落在畫面上半，不被下方對話框擋住 */
+ camera.getWorldDirection(TALKC.D);TALKC.L0.copy(camera.position).addScaledVector(TALKC.D,Math.max(4,dl));
+ camera.position.lerp(TALKC.P,e);TALKC.L0.lerp(TALKC.L,e);camera.lookAt(TALKC.L0)}
 function findNear(){npcNear=null;intNear=null;if(P.climb||CB.dead)return;let bd=2.6;
  for(const n of NPCS){let X=n[1],Y=n[2];for(const w of WALKERS)if(w.n===n[0]){X=w.X;Y=w.Y;break}const d=Math.hypot(X-P.X,Y-P.Y);if(d<bd){bd=d;npcNear=n[0]}}
  if(npcNear)return;bd=99;for(const q of INTER){const d=Math.hypot(q.X-P.X,q.Y-P.Y);if(d<q.r&&d<bd){bd=d;intNear=q}}}
@@ -4059,6 +4084,7 @@ function step(dt){
   if(cam.dist<80){const ux=-Math.sin(cam.yaw)*cp,uy=-Math.cos(cam.yaw)*cp;let hit=dist;for(let q=.6;q<dist;q+=.2){if(solidAt(tx+ux*q,ty+uy*q,tz+sp*q,1)){hit=Math.max(1,q-.45);break}}camEff=hit<camEff?hit:Math.min(hit,camEff+Math.max(4,(hit-camEff)*4)*dt);dist=camEff}else camEff=dist;
  let cx=tx-Math.sin(cam.yaw)*dist*cp,cy=ty-Math.cos(cam.yaw)*dist*cp,cz=Math.max(tz+dist*sp,gridH(CL(cx,0,1200),CL(cy,0,1100))+.6);
  camera.position.copy(E(cx,cy,cz));camera.lookAt(E(tx,ty,tz));sky.position.copy(camera.position)}
+ talkCam(dt);   /* 12-16 對話／互動鏡頭（見 talkCam） */
  const sp3=E(P.X,P.Y,P.y);camera.getWorldDirection(SHF);SHF.y=0;{const fl=SHF.length();if(fl>1e-3)sp3.addScaledVector(SHF,(QN==='low'?12:20)/fl)}sun.target.position.copy(sp3);   /* 12-15 陰影範圍往鏡頭前方挪 20 m：原本 ±70 m 以主角為中心，鏡頭背後 70 m 的東西也要畫影子 */sun.position.copy(sp3).addScaledVector(SUNDIR,300);
  // HUD
  const rg=regionAt(P.X,P.Y),zi=REG.indexOf(rg);
