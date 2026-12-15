@@ -34,6 +34,10 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
     save()
     for (const f of subs) f('change')
   }
+  const done = (ok) => {
+    if (ok) changed()
+    return ok
+  }
   const take = (id, n = 1) => {
     P.inv[id] = (P.inv[id] || 0) - n
     if (P.inv[id] <= 0) delete P.inv[id]
@@ -159,7 +163,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
     use(id, hp01 = 0) {
       const it = ITEMS[id]
       if (!it || !(P.inv[id] > 0)) return false
-      if (it.kind === 'cloak') return api.wearCloak(id)
+      if (it.kind === 'cloak') return done(Ars.wearCloak(id))
       if (!it.heal && !it.regen) {
         say('toast', it.kind === 'charm' ? '獸飾要請布洛克裝到武器上' : '這個道具現在還用不到')
         return false
@@ -194,14 +198,15 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
     // 整備、獸飾、披肩：直接用本體 arsenal.js
     weapon: () => ({ wp: WP, name: WP_NAME, t: Ars.tierOf(WP), c: Ars.charmOf(WP), dmg: Ars.tierDmg(Ars.tierOf(WP)) }),
     upgradeInfo: () => Ars.upgradeInfo(WP),
-    upgrade: () => Ars.upgrade(WP),
+    // 本體 arsenal.js 有些動作（例如做獸飾）只改記憶體不呼叫存檔，成功後一律存一次
+    upgrade: () => done(Ars.upgrade(WP)),
     charmCheck: (id) => Ars.charmCheck(id),
-    makeCharm: (id) => Ars.makeCharm(id),
+    makeCharm: (id) => done(Ars.makeCharm(id)),
     setCharmCheck: (id) => Ars.setCharmCheck(WP, id),
-    setCharm: (id) => Ars.setCharm(WP, id),
-    removeCharm: () => Ars.removeCharm(WP),
+    setCharm: (id) => done(Ars.setCharm(WP, id)),
+    removeCharm: () => done(Ars.removeCharm(WP)),
     matRows: (m) => Ars.matRows(m),
-    wearCloak: (id) => Ars.wearCloak(id),
+    wearCloak: (id) => done(Ars.wearCloak(id)),
     // 倒下（本體 game.js die）：5 分鐘內再倒不重複扣；扣 3% 金幣，留在倒下的地方 15 分鐘（只留最新的一袋）
     died(x, y) {
       const grace = P.lastDeath > 0 && now() - P.lastDeath < 300000

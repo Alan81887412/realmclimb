@@ -135,22 +135,31 @@ export function mountLoot({ THREE, scene, ground, world, inv, luck = () => 1, on
       const dx = p.X - X,
         dy = p.Y - Y
       if (dx * dx + dy * dy < PICK_R * PICK_R) {
+        if (p.wait) continue // 上次帶不下：等玩家走開再回來才重試（不每幀重試）
+        let can = p.gold > 0
+        for (let k = 0; !can && k < p.items.length; k++) if (inv.room(p.items[k][0]) > 0) can = true
+        if (!can) {
+          p.wait = true
+          onPick('帶不下了：' + describe(0, p.items) + '留在地上', 0, null, 'warn')
+          continue
+        }
         const got = inv.gain(p.gold, p.items),
           full = p.items.length > got.length
         onPick('拾取：' + describe(p.gold, got) + (full ? '（有東西帶不下，留在地上）' : ''), p.gold, got)
         if (full) {
-          // 帶不下的留著
+          // 帶不下的留著，等走開再回來
           p.gold = 0
           p.items = p.items.filter(([id]) => !got.some((g) => g[0] === id))
+          p.wait = true
         } else drop(i)
         persist()
-      } else if (now() > p.until) {
+      } else if (p.wait) p.wait = false
+      else if (now() > p.until) {
         drop(i)
         persist()
       }
     }
     if (bagS && bagS.visible) {
-      const b = inv.P.bag
       bagS.position.y = bagY + 0.5 + Math.sin(t0 * 2) * 0.1
       const g = inv.bagCheck(X, Y)
       if (g > 0) onPick('撿回 ' + g + ' 金幣', g, null)

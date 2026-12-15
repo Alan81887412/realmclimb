@@ -30,6 +30,7 @@ test('整備一階、獸飾、買賣與存讀檔', () => {
   assert.equal(inv.gear.dmg, 1.06)
   assert.ok(inv.makeCharm('charm_tusk'))
   assert.equal(inv.P.gold, 410)
+  assert.equal(createInventory({ store }).count('charm_tusk'), 1) // 做完獸飾立刻存檔（Codex #100）
   assert.equal(inv.setCharmCheck('charm_tusk'), '要整備到二階「鑲牙」才有獸飾格')
   assert.ok(inv.buy('potion'))
   assert.equal(inv.P.gold, 370)

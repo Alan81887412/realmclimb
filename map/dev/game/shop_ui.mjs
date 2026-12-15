@@ -291,9 +291,18 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
   }
   window.addEventListener('keydown', keydown, true)
   // 冷卻倒數：面板開著且選到回復道具時每秒更新一次
+  // 面板開著時，別的程式（例如創角轉場結束）把 RC_MODAL 清掉了，就再設回去，免得遊戲按鍵穿過面板
+  let cdN = 0,
+    cdWas = false
   const cdT = setInterval(() => {
-    if (!panel.hidden && mode === 'bag' && sel && inv.potLeft() > 0) render()
-  }, 1000)
+    if (panel.hidden) return
+    if (!window.RC_MODAL) onModal(true)
+    if (++cdN % 4) return
+    // 冷卻倒數：每秒重畫；倒數到零那一次也要重畫（按鈕恢復可用）
+    const cd = inv.potLeft() > 0
+    if (mode === 'bag' && sel && (cd || cdWas)) render()
+    cdWas = cd
+  }, 250)
   const off = inv.on((t, m) => {
     if (t === 'msg') feedLine(m.text, m.kind === 'toast' ? 'warn' : '')
     else render()
