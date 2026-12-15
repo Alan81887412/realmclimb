@@ -85,3 +85,6 @@
 | 創角畫面潮汐通知 | ![](img/qa_flow_1215/06_cc_toast_before.jpg) | ![](img/qa_flow_1215/06_cc_toast_after.jpg) |
 | 建築標籤設計編號 | ![](img/qa_flow_1215/07_label_before.jpg) | ![](img/qa_flow_1215/07_label_after.jpg) |
 | 矮螢幕任務欄與小地圖 | ![](img/qa_flow_1215/08_track_before.jpg) | ![](img/qa_flow_1215/08_track_after.jpg) |
+| 第二輪：巡守哨蓋文本人 | ![](img/qa_flow_1215/09_gavin_before.jpg) | ![](img/qa_flow_1215/09_gavin_after.jpg) |
+| 第二輪：進遊戲第一眼朝向伊蓮（西門） | ![](img/qa_flow_1215/10_first_look_before.jpg) | ![](img/qa_flow_1215/10_first_look_after.jpg) |
+| 第二輪：萊特岬鏡頭轉向台子那側 | ![](img/qa_flow_1215/11_L2_before.jpg) | ![](img/qa_flow_1215/11_L2_after.jpg) |
