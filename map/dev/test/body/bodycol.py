@@ -5,7 +5,7 @@
   hmF 主角↔生物膠囊重疊 >10 cm 的格數（騰空不算）、airHM 騰空撲擊穿過主角的格數、mmF 生物↔生物重疊的「對×格」、
   clipF 生物身體中線 5 點卡進牆／樹／建築的格數、kbClip 生物被擊退時卡牆、heroKbWall 主角被擊退時卡牆、
   under 掉到地形下、landHero／landClip 撲擊與衝撞落點壓在主角身上／卡進障礙、passThru 衝撞從主角身體穿過去。
-情境：field 空地、wallM 生物貼著城牆被主角打、wallH 主角背靠城牆被圍、dock 碼頭甲板、lynx 夜鉤猞＋灰狼。
+情境：corpse 回歸（貼著狼側身擊殺後 16 個方向要走得出去）、field 空地、wallM 生物貼著城牆被主角打、wallH 主角背靠城牆被圍、dock 碼頭甲板、lynx 夜鉤猞＋灰狼。
 """
 import argparse, base64, json, os, sys, threading
 from functools import partial
@@ -41,6 +41,7 @@ def main():
                  dict(scn='wallH', sp=dict(wolf=3, boar=2), seed=s,
                       shotAt=[45, 90, 150, 210] if a.shots and s == a.seeds[0] else []),
                  dict(scn='dock', sp=dict(wolf=3), seed=s), dict(scn='lynx', sp=dict(lynx=1, wolf=2), seed=s)]
+    runs.append(dict(scn='corpse'))   # 回歸：貼著狼側身擊殺後步行離開
     rows, errors = [], []
     with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=str(ROOT))) as srv, sync_playwright() as pw:
         threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -57,6 +58,12 @@ def main():
             r = pg.evaluate(js, arg)
             for f, url, _ in r.pop('shots', None) or []:
                 Path(f"{a.shots}_{r['scn']}_{arg['seed']}_{f}.jpg").write_bytes(base64.b64decode(url.split(',', 1)[1]))
+            if r['scn'] == 'corpse':
+                print('corpse', r, flush=True)
+                if not r['ok']:
+                    errors.append('貼狼擊殺後走不出去 ' + json.dumps(r))
+                pg.close()
+                continue
             rows.append(r)
             print(f"{r['scn']:6} " + ' '.join(f'{k}={r.get(k)}' for k in KEYS), flush=True)
             pg.close()

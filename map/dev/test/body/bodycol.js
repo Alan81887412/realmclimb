@@ -13,6 +13,13 @@
  const mmGap=(a,b)=>{const e=ends(a),f=ends(b);return seg(e[0],e[1],e[2],e[3],f[0],f[1],f[2],f[3])-e[4]-f[4]};
  const PTS=[0,.5,-.5,1,-1];
  const clipN=m=>{const half=Math.max(0,(m.spec.len||1)*.4-.35),fx=Math.sin(m.head),fy=Math.cos(m.head),sy=d.walkTop(m.X,m.Y,m.y+.05);let n=0;for(const k of PTS)if(d.blocked(m.X+fx*half*k,m.Y+fy*half*k,sy,true))n++;return n};
+ // ---- 回歸：側身貼著狼擊殺後要走得出去（T48 審查 P1）----
+ if(arg.scn==='corpse'){d.teleport(250,385);d.frame(3,1/30);d.cbSpawnWolves(1,'wolf');const m=d.MOBS.find(q=>q.sp==='wolf'&&q.cb&&q.cb.agg);d.frame(10,1/30);
+  const probe=()=>{let n=0;const x=P.X,y=P.Y;for(let k=0;k<16;k++){const a=k*Math.PI/8;if(d.tryMove(x+Math.sin(a)*.15,y+Math.cos(a)*.15))n++;P.X=x;P.Y=y}return n};
+  const put=()=>{m.X=249;m.Y=385;m.head=0;m.hx=249;m.hy=385;P.X=250;P.Y=385};put();const alive=probe();
+  m.cb.st='dead';m.cb.hp=0;m.cb.t=0;m.cb.vx=m.cb.vy=0;m.cb.noRespawn=1;put();const dead=probe();d.frame(60,1/30);put();const dead2=probe();
+  let w=0;for(let i=0;i<40;i++){const x=P.X;d.tryMove(P.X+.15,P.Y);w+=P.X-x}
+  d.renderer.render=render;return {scn:'corpse',alive,dead,dead2,walk:+w.toFixed(2),ok:dead>0&&dead2>0&&w>5}}
  // ---- 情境 ----
  for(const m of d.MOBS){if(m.sp==='lynx')m.hide=true}
  const sc=arg.scn;let H,mobs=[];
