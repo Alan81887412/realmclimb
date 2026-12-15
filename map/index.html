@@ -333,6 +333,7 @@ function buildTextures(){
 // ===================== 場景 =====================
 const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const UZONE={value:0};   /* 12-15 地形分區顯示開關放在最外層共用物件：材質重新編譯（切畫質、切光影方案）不會歸零；按鈕也拿得到（Codex #68） */
 const scene=new THREE.Scene();const HORIZ=new THREE.Color(0xcfe0ea);
 const FOG=new THREE.FogExp2(HORIZ,.005);scene.fog=FOG;
 const camera=new THREE.PerspectiveCamera(55,1,.2,9000);
@@ -372,7 +373,6 @@ function buildTerrain(){
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(colNat.slice(),3));
  g.setAttribute('aw',new THREE.BufferAttribute(AW,4));g.setAttribute('aw2',new THREE.BufferAttribute(AW2,2));g.setIndex(new THREE.BufferAttribute(idx,1));g.computeVertexNormals();
  terrMat=new THREE.MeshLambertMaterial({vertexColors:true});
- const UZONE={value:0};   /* 12-15 分區顯示開關放在共用物件：材質重新編譯（切畫質、切光影方案）不會把它歸零（Codex #68） */
  terrMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{tG:{value:TX.g},tGr:{value:GT.grass},tDi:{value:GT.dirt},tRk:{value:GT.rock},tCl:{value:GT.cliff},tCl2:{value:GT.cliff2},tSa:{value:GT.sand},tMu:{value:GT.mud},tLi:{value:GT.lime},tCo:{value:GT.cobble},uZone:UZONE});Object.assign(sh.uniforms,UT);terrMat.userData.sh=sh;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aw;attribute vec2 aw2;varying vec4 vAw;varying vec2 vAw2;varying vec3 vWp;varying vec3 vWn;').replace('#include <begin_vertex>','#include <begin_vertex>\nvAw=aw;vAw2=aw2;vWp=(modelMatrix*vec4(transformed,1.0)).xyz;vWn=normalize(mat3(modelMatrix)*objectNormal);');
   // 貼圖單元少於 12 的裝置（部分低階手機只有 8）：崖壁2、泥灘、石灰岩改用崖壁、沙灘、岩地，總數降到 7 張
