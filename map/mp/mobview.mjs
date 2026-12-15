@@ -12,7 +12,6 @@ export function createMobView(game) {
     hitPoint,
     burst,
     dmgNum,
-    DN,
     _hp,
     capMeasure,
     placeTel,
@@ -72,16 +71,13 @@ export function createMobView(game) {
     } else if (st === 'stag') mobAnim(m, c.stagD >= 0.35 ? c.hitH : c.hitL, 0.05, true, 1.4)
     else if (st !== 'recover') mobAnim(m, c.idle, 0.15)
   }
-  function sharedHit(m, d, grade, a) {
+  function sharedHit(m, d, grade, a, crit) {
     const p = hitPoint(m, m.X - a.X, m.Y - a.Y)
     if (game.skillFX) game.skillFX.feedback('hit', p, grade)
     else burst(p, 8, 0xffda90, 5, 0.24)
     m.cb.flash = Math.max(m.cb.flash, 0.45)
     p.y += 0.85
-    dmgNum(p, String(d), 'peer')
-    const e = DN[DN.length - 1].e
-    e.style.fontSize = '14px'
-    e.style.filter = 'opacity(.62)'
+    dmgNum(p, String(d), crit ? 'big' : grade >= 2 ? 'hv' : '', true)
   }
   // 純畫面飛行物不進 PROJ，不會重跑技能命中、扣血或擊退，也不碰個人劇情怪。
   const peerShots = Array.from({ length: 24 }, () => ({
