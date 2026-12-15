@@ -60,7 +60,7 @@ export function mountTutorial({
     const link = document.createElement('link')
     link.rel = 'stylesheet'
     link.dataset.rcTutorial = ''
-    link.href = new URL('./tutorial.css', import.meta.url).href
+    link.href = new URL('./tutorial.css?v=bfbc463f6d', import.meta.url).href
     document.head.append(link)
   }
   const panel = document.createElement('aside')
@@ -74,6 +74,14 @@ export function mountTutorial({
   ok.textContent = '知道了'
   panel.append(heading, text, ok)
   document.body.append(panel)
+  // 改鍵、換行和開關面板都可能改變提示高度。只在尺寸變動時調整拾取訊息。
+  function placeFeed() {
+    const r = panel.getBoundingClientRect()
+    if (r.height) document.body.style.setProperty('--rc-feed-top', Math.ceil(r.bottom + 8) + 'px')
+    else document.body.style.removeProperty('--rc-feed-top')
+  }
+  const layout = new ResizeObserver(placeFeed)
+  layout.observe(panel)
   const done = new Set(),
     ready = new Set(),
     off = []
@@ -112,7 +120,7 @@ export function mountTutorial({
     }
   }
   function paused() {
-    return document.hidden || !!document.querySelector('dialog[open],#load,#chPanel:not([hidden])')
+    return document.hidden || !!document.querySelector('body.mmbig,dialog[open],#load,#chPanel:not([hidden]),#rcPanel:not([hidden])')
   }
   function tick() {
     if (paused()) return
@@ -173,6 +181,7 @@ export function mountTutorial({
   function action(ids, fn) {
     for (const id of ids) if (input.label(id) !== undefined) off.push(input.onPress(id, fn))
   }
+  listen(window, 'resize', placeFeed)
   ok.onclick = () => finish(active)
   off.push(input.onChange(paint))
   action(movement, () => {
@@ -262,6 +271,8 @@ export function mountTutorial({
     destroy() {
       clearInterval(timer)
       observer.disconnect()
+      layout.disconnect()
+      document.body.style.removeProperty('--rc-feed-top')
       for (const stop of off) stop()
       panel.remove()
     },
