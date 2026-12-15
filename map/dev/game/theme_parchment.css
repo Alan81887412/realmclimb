@@ -18,6 +18,7 @@
 .rcq .rcq-track,
 .rcq-toast,
 #rcGold,
+#rcCast,
 #tideNow {
   color: var(--pm-ink) !important;
   background:
@@ -402,4 +403,15 @@ body #rcPanel .cell u {
   border-left-color: var(--pm-brass) !important;
   border-radius: 3px;
   box-shadow: 0 0 0 1px var(--pm-wood), 0 2px 5px #30170470;
+}
+/* 12-15 傳送卷軸施放進度條（shop_ui.mjs #rcCast）：同金幣框的羊皮紙底 */
+#rcCast span {
+  color: var(--pm-ink) !important;
+  font-family: var(--pm-serif);
+}
+#rcCast i {
+  background: rgba(90, 54, 26, 0.2) !important;
+}
+#rcCast b {
+  background: linear-gradient(90deg, var(--pm-brass2), var(--pm-brass)) !important;
 }
