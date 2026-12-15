@@ -3341,7 +3341,9 @@ function buildBigMap(){
   const a=hsh(i,j),b=hsh(i+1,j),cc=hsh(i,j+1),d=hsh(i+1,j+1);return a+(b-a)*u+(cc-a)*v+(a-b-cc+d)*u*v};
  const vals=[];for(let i=0;i<G.length;i+=37)vals.push(G[i]);vals.sort((a,b)=>a-b);const pc=q=>vals[Math.floor(q*(vals.length-1))];
  const g55=pc(.55),g72=pc(.72),g82=pc(.82),g95=pc(.95),gMin=pc(.01),gMax=pc(.995);
+ const tide0=tide;tide='mid';   /* 地圖一律畫中潮的水面（低潮時瑞德灣會整片消失） */
  const wet=new Uint8Array(NX*NY);for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const X=i*R,Y=j*R;wet[j*NX+i]=waterAt(X,Y)-gridH(X,Y)>.15?1:0}
+ tide=tide0;
  const P2=(X,Y)=>[X,1100-Y];
  // 1. 紙面
  const img=x.createImageData(W,H),D=img.data;
