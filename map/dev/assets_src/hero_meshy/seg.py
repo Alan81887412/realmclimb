@@ -52,6 +52,11 @@ SEGS = {
  'MH_JUMP_AIR': ('H_Basic_Jump', 1.9333, 2.3667),     # 58–71 格，頂點 61
  'MH_JUMP_LAND': ('H_Basic_Jump', 2.3667, 3.5),       # 71–105 格，壓到最低 74
 }
+# T31 單獨輸出兩招，原檔可用同名片段字典。歷史模式明確使用已切出的樣本。
+if '--skills' in sys.argv:
+    SEGS = {new: SEGS[old] for new, old in [('MH_JUDGE','MH_JUMP'), ('MH_REAP','MH_SPIN')]}
+    if '--archive' in sys.argv:
+        SEGS = {'MH_JUDGE': ('MH_JUMP',0,31/FPS), 'MH_REAP': ('MH_SPIN',0,27/FPS)}
 def sample_vec(t, times, vals, n):
     if t <= times[0]: return vals[0:n]
     if t >= times[-1]: return vals[(len(times)-1)*n:len(times)*n]

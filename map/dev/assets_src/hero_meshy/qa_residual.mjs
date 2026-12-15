@@ -1,9 +1,39 @@
-// 接在 qa_fix.mjs 後執行一次。只調整四段上肢旋轉，不變更任何取樣時間。
+// 接在 qa_fix.mjs 後。預設校正 T22 四段上肢，--skills 只處理 T31 兩招。
 import fs from 'node:fs'
 import { Bone, Vector3 as V, Quaternion as Q } from 'three'
 const [src, dest] = process.argv.slice(2)
 if (!src || !dest) throw Error('請指定 qa_fix 輸出與目的檔')
 const clips = JSON.parse(fs.readFileSync(src))
+// T31 只將新技能合回已校正過的主檔，不二次混合 T22 舊段。
+if (process.argv.includes('--skills')) {
+  const library = JSON.parse(fs.readFileSync(new URL('../../../c/hero_meshy.json', import.meta.url)))
+  const judge = clips.MH_JUDGE,
+    reap = clips.MH_REAP
+  if (judge?.duration !== 1.1333 || reap?.duration !== 1.0333) throw Error('技能取樣長度與校正格號不符')
+  // 第 13 鍵稍晚放下雙足，讓第 27 個 60 Hz 步與躍進終點重合。
+  const hip = judge.tracks.find((t) => t.name.endsWith('Hips.position'))
+  hip.values[13 * 3 + 1] += 0.0118
+  // 判定在兩個 30 Hz 鍵之間，補半格讓男體也在 0.45 秒進入接地窗。
+  const mid = new V().fromArray(hip.values, 39).lerp(new V().fromArray(hip.values, 42), 0.5)
+  mid.y -= 0.003
+  hip.times.splice(14, 0, 0.45)
+  hip.values.splice(42, 0, ...mid.toArray())
+  // 回拉時男體右上臂末端和胸前還有一格交叉，沿兩性共用的上臂候選軸再開少許。
+  const arm = reap.tracks.find((t) => t.name === 'mixamorigRightArm.quaternion').values
+  const axis = new V(1, 0, 1).normalize()
+  for (let i = 2; i <= 6; i++) {
+    const q = new Q().setFromAxisAngle(axis, ((3 - Math.abs(i - 4)) * Math.PI) / 90)
+    new Q()
+      .fromArray(arm, i * 4)
+      .multiply(q)
+      .normalize()
+      .toArray(arm, i * 4)
+  }
+  library.MH_JUDGE = judge
+  library.MH_REAP = reap
+  fs.writeFileSync(dest, JSON.stringify(library))
+  process.exit(0)
+}
 const g = JSON.parse(fs.readFileSync(new URL('../../../cc/base_m.json', import.meta.url)))
 
 // 保留受擊的脊椎與下肢反應，持劍側朝待機收束，格擋則兩側一起退回防禦姿勢。

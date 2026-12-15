@@ -1638,8 +1638,8 @@ const SK_KEYS=['cleave','dash','quake','flurry','pierce','kick','judge','reap'];
 //   特效先用現有零件拼（光柱、金環、裂地、新月刃光），T29 特效工作台第二階段做正式版（天上落下的金色光劍＋落地光柱、大範圍新月刃光）
 //   遊戲本體 js/core.js 的 SKILLS 還沒加（不在 map/ 推送範圍），地圖接回本體時照這裡的數值補：judge 稀有天賦球（菁英掉落）、reap 一般天賦球
 Object.assign(SK,{
- judge:{name:'審判之劍',glyph:'審',col:0xf2d36b,mp:18,cd:10,cast:1.0,at:.45,dmg:60,leap:6,r:3.5,clip:'MH_JUMP',fb:'Jump_Full_Short',req:{str:22,end:14},rare:1},
- reap:{name:'收割揮擊',glyph:'割',col:0xbfe0ea,mp:14,cd:7,cast:.9,at:.35,dmg:38,range:4,arc:2.356,clip:'MH_SPIN',fb:'1H_Melee_Attack_Slice_Horizontal',req:{str:16,agi:10}}});
+ judge:{name:'審判之劍',glyph:'審',col:0xf2d36b,mp:18,cd:10,cast:1.0,at:.45,dmg:60,leap:6,r:3.5,clip:'MH_JUDGE',fb:'Jump_Full_Short',req:{str:22,end:14},rare:1},
+ reap:{name:'收割揮擊',glyph:'割',col:0xbfe0ea,mp:14,cd:7,cast:.9,at:.35,dmg:38,range:4,arc:2.356,clip:'MH_REAP',fb:'1H_Melee_Attack_Slice_Horizontal',req:{str:16,agi:10}}});
 // 技能圖示合成一張（ui/skills.png，15 格；網頁成品檔案數有上限）
 const SK_ICONS=['cleave','dash','quake','flurry','pierce','kick','wall','blade','fire','heal','warcry','blink','missile','judge','reap'],SKICON=k=>(SK_ICONS.indexOf(k)/(SK_ICONS.length-1)*100).toFixed(3);
 // 沒有圖示的技能先用「字＋技能顏色」頂著；圖示進 ui/skills.png 後加進 SK_ICONS 就自動換（審判之劍、收割揮擊已於 12-15 補上）
