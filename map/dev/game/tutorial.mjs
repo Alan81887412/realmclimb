@@ -1,0 +1,266 @@
+// 引導只觀察遊戲事件，不送出按鍵，也不控制角色或暫停戰鬥。
+import { input as gameInput } from './input.mjs'
+
+const key = 'rc_tut'
+const steps = ['move', 'camera', 'elaine', 'journal', 'combat', 'skills', 'level', 'tide']
+const skillKeys = Array.from({ length: 8 }, (_, i) => 'skill' + (i + 1))
+const movement = ['forward', 'left', 'back', 'right']
+const duration = { journal: 12, combat: 8, skills: 12, level: 12, tide: 14 }
+
+function copy(id) {
+  switch (id) {
+    case 'move':
+      return [
+        '踏上郵路',
+        ...movement.map((action) => ({ action })),
+        ' 移動，按住 ',
+        { action: 'sprint' },
+        ' 衝刺。',
+      ]
+    case 'camera':
+      return ['環顧四周', '在景物上按住滑鼠拖曳，或用手指滑動，轉動鏡頭。']
+    case 'elaine':
+      return ['第一封信', '跟著「！」走到郵管站，靠近伊蓮按 ', { action: 'interact' }, ' 說話。']
+    case 'journal':
+      return ['追蹤主線', '右側顯示下一個目標和距離。按 ', { action: 'journal' }, ' 或點追蹤欄開啟日誌。']
+    case 'combat':
+      return [
+        '遇上野獸',
+        '按 ',
+        { action: 'attack' },
+        ' 攻擊，按住 ',
+        { action: 'guard' },
+        ' 格擋，按 ',
+        { action: 'dodge' },
+        ' 翻滾避開撲擊。',
+      ]
+    case 'skills':
+      return [
+        '戰鬥技能',
+        '依下方技能列順序按 ',
+        ...skillKeys.map((action) => ({ action })),
+        ' 施放已配備的技能。按 ',
+        { action: 'skillPage' },
+        ' 換組。',
+      ]
+    case 'level':
+      return ['升級了', '按 ', { action: 'char' }, ' 開啟角色面板，分配新獲得的能力點數。']
+    case 'tide':
+      return ['會回頭的水', '潮汐每 8 分鐘循環一次。右下角是下次轉潮的時間。等到低潮，再讀退潮路上的石碑。']
+  }
+}
+
+export function mountTutorial({
+  quest,
+  input = gameInput,
+  canvas = document.getElementById('c'),
+  storage,
+} = {}) {
+  if (!document.querySelector('link[data-rc-tutorial]')) {
+    const link = document.createElement('link')
+    link.rel = 'stylesheet'
+    link.dataset.rcTutorial = ''
+    link.href = new URL('./tutorial.css', import.meta.url).href
+    document.head.append(link)
+  }
+  const panel = document.createElement('aside')
+  panel.className = 'rc-tut'
+  panel.hidden = true
+  panel.setAttribute('aria-live', 'polite')
+  const heading = document.createElement('strong'),
+    text = document.createElement('p'),
+    ok = document.createElement('button')
+  ok.type = 'button'
+  ok.textContent = '知道了'
+  panel.append(heading, text, ok)
+  document.body.append(panel)
+  const done = new Set(),
+    ready = new Set(),
+    off = []
+  let active = null,
+    timer,
+    drag,
+    age = 0
+  try {
+    if (storage === undefined) storage = globalThis.localStorage
+    const s = JSON.parse(storage?.getItem(key) ?? 'null')
+    if (s?.version === 1) {
+      for (const id of steps) {
+        if (s.done?.includes(id)) done.add(id)
+        if (s.ready?.includes(id)) ready.add(id)
+      }
+    }
+  } catch {}
+  function save() {
+    try {
+      storage?.setItem(key, JSON.stringify({ version: 1, done: [...done], ready: [...ready] }))
+    } catch {}
+  }
+  function paint() {
+    if (!active) return
+    const [title, ...parts] = copy(active)
+    heading.textContent = title
+    text.replaceChildren()
+    for (const part of parts) {
+      if (typeof part === 'string') text.append(part)
+      else {
+        const k = document.createElement('kbd')
+        const name = input.label(part.action)
+        k.textContent = !name || name === '—' ? '未綁定' : name
+        text.append(k)
+      }
+    }
+  }
+  function paused() {
+    return document.hidden || !!document.querySelector('dialog[open],#load,#chPanel:not([hidden])')
+  }
+  function tick() {
+    if (paused()) return
+    age++
+    if (age >= duration[active]) finish(active)
+  }
+  function render() {
+    // 遇敵須即時說明。其餘一次只顯示一張，已觸發的提示保留到輪到它。
+    const next =
+      steps.find((id) => !done.has(id) && ready.has(id) && ['combat', 'skills'].includes(id)) ??
+      ['level', 'tide'].find((id) => ready.has(id)) ??
+      ['move', 'camera', 'elaine'].find((id) => !done.has(id)) ??
+      (ready.has('journal') ? 'journal' : undefined)
+    if (active === next) return
+    clearInterval(timer)
+    active = next
+    age = 0
+    panel.hidden = !active
+    panel.dataset.step = active ?? ''
+    if (!active) return
+    paint()
+    if (duration[active]) timer = setInterval(tick, 1000)
+  }
+  function unlock(...ids) {
+    let changed = false
+    for (const id of ids)
+      if (!done.has(id) && !ready.has(id)) {
+        ready.add(id)
+        changed = true
+      }
+    if (changed) {
+      save()
+      render()
+    }
+  }
+  function finish(id) {
+    if (!id || done.has(id)) return
+    done.add(id)
+    ready.delete(id)
+    save()
+    render()
+  }
+  function accepted() {
+    finish('elaine')
+    unlock('journal')
+  }
+  function sync() {
+    const v = quest?.view()
+    if (!v) return
+    if (v.quest !== '01' || v.step > 0) accepted()
+    if (v.hint || v.marker?.target === 'ST1') unlock('tide')
+  }
+  function listen(el, type, fn, options) {
+    if (!el) return
+    el.addEventListener(type, fn, options)
+    off.push(() => el.removeEventListener(type, fn, options))
+  }
+  function action(ids, fn) {
+    for (const id of ids) if (input.label(id) !== undefined) off.push(input.onPress(id, fn))
+  }
+  ok.onclick = () => finish(active)
+  off.push(input.onChange(paint))
+  action(movement, () => {
+    if (!done.has('move') && !paused()) finish('move')
+  })
+  listen(document.getElementById('joy'), 'touchmove', () => finish('move'), { passive: true })
+  listen(canvas, 'pointerdown', (e) => {
+    if (!done.has('camera')) drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
+  })
+  listen(canvas, 'pointermove', (e) => {
+    if (drag?.id !== e.pointerId || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 12) return
+    drag = null
+    if (active === 'camera') finish('camera')
+  })
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    listen(canvas, type, () => {
+      drag = null
+    })
+  listen(window, 'rc:talk', (e) => {
+    if (e.detail?.id !== 'elaine') return
+    if (!quest) accepted()
+    else sync()
+  })
+  // 任務 UI 會攔截日誌的主鍵和追蹤欄點擊，直接觀察日誌開啟，兼容副鍵。
+  function journal() {
+    if (ready.has('journal')) finish('journal')
+  }
+  action(['journal'], journal)
+  const book = document.querySelector('.rcq-modal')
+  const observer = new MutationObserver(() => {
+    if (book?.open && book.classList.contains('rcq-book')) journal()
+  })
+  if (book) observer.observe(book, { attributes: true, attributeFilter: ['open', 'class'] })
+  action(['char'], () => {
+    if (ready.has('level')) finish('level')
+  })
+  listen(document.querySelector('#cbHud .xp'), 'pointerdown', () => {
+    if (ready.has('level')) finish('level')
+  })
+  action(skillKeys, () => {
+    if (active === 'skills') finish('skills')
+  })
+  listen(
+    document.getElementById('skBar'),
+    'pointerdown',
+    (e) => {
+      if (active === 'skills' && e.target.closest('.sk[data-k]')) finish('skills')
+    },
+    true,
+  )
+  listen(window, 'rc:combat', () => unlock('combat', 'skills'))
+  listen(window, 'rc:kill', () => {
+    if (active === 'combat') finish('combat')
+    else unlock('combat', 'skills')
+  })
+  listen(window, 'rc:level', () => unlock('level'))
+  function tideHint() {
+    unlock('tide')
+  }
+  listen(window, 'rc:tideHint', tideHint)
+  if (quest)
+    off.push(
+      quest.subscribe((e) => {
+        if (e.type === 'accepted' && e.quest === '01') accepted()
+        if (e.type === 'setMarker' || e.type === 'change' || e.type === 'hint') sync()
+      }),
+    )
+  sync()
+  render()
+  return {
+    get current() {
+      return active ?? null
+    },
+    tideHint,
+    reset() {
+      done.clear()
+      ready.clear()
+      drag = null
+      active = null
+      sync()
+      render()
+      save()
+    },
+    destroy() {
+      clearInterval(timer)
+      observer.disconnect()
+      for (const stop of off) stop()
+      panel.remove()
+    },
+  }
+}

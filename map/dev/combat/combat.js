@@ -257,6 +257,7 @@ function startAttack(A,code,k=1){const cost=val(A.cost,k)*(D.stCost||1);if(CB.st
  // 12-13 製作人選 A：目標在判定距離內、但劍其實碰不到時，出招到命中之間自動往前貼近（最多 1.3 m），畫面上真的砍到；判定距離不變
  else if(!L0&&tg){const dd=Math.hypot(tg.X-P.X,tg.Y-P.Y),b=bodyR(tg),sf=tgSurf(tg,dd),reach=A.fx==='p'?.95:1.25;if(dd<=A.range+b&&sf>reach)lunge=Math.min(MAGNET,sf-reach)}
  CB.atk={A,code,k,t:0,dur:A.dur,hit:A.hit,dmg:val(A.dmg,k),done:false,lunge,lx:Math.sin(P.head),ly:Math.cos(P.head)};
+ if(code<3||A===M1H.heavy)startSkillFX(CB.atk);
  CB.queued=null;CB.st-=cost;CB.stDelay=.7;CB.sprintT=0;CB.guard=false;CB.charge=null;
  CB.kx+=Math.sin(P.head)*A.step;CB.ky+=Math.cos(P.head)*A.step;CB.engagedT=6;CB.swingSnd=false;if(A.lunge)sfx('dodge',.6);
  hHold(A.clip,0,code>0&&code<3?.08:.07);   /* 12-15 Astra T21：連段下一刀淡入 0.04 秒太短，接刀瞬間右臂角速度 3,300°/s；改 0.08 秒（命中時鐘不變） */
@@ -324,7 +325,7 @@ function cbMove(dt){if(!heroMix)return null;
  CB.mp=Math.min(D.maxMp,CB.mp+D.maxMp/75*dt);if(CB.engagedT<=0&&!CB.dead&&CB.hp<D.maxHp)CB.hp=Math.min(D.maxHp,CB.hp+6*dt);
  if(Math.abs(CB.kx)+Math.abs(CB.ky)>.02){tryMoveSwept(P.X+CB.kx*dt,P.Y+CB.ky*dt);const f=Math.exp(-9*dt);CB.kx*=f;CB.ky*=f}else CB.kx=CB.ky=0;
  if(sprinting()&&!CB.atk&&!CB.guard)CB.sprintT+=dt;else if(!sprinting())CB.sprintT=0;
- if(CB.dead){CB.deadT+=dt;if(CB.deadT>3.6){CB.dead=false;CB.hp=D.maxHp;CB.st=D.maxSt;if(window.RC_DEV){teleport(P.X-6,P.Y-6);toast('倒下了：在附近重新站起來（測試版不扣東西）')}else{const lost=growDeath();teleport(GROW.home[0],GROW.home[1]);toast('倒下了：回到西門外'+(lost?'（失去 '+lost+' 經驗）':''))}hPlay('Idle',.2,1,true)}return{lock:true,anim:true}}
+ if(CB.dead){CB.deadT+=dt;if(CB.deadT>3.6){CB.dead=false;CB.hp=D.maxHp;CB.st=D.maxSt;CB.guard=false;CB.guardHeld=false;if(window.RC_DEV){teleport(P.X-6,P.Y-6);toast('倒下了：在附近重新站起來（測試版不扣東西）')}else{const lost=growDeath();teleport(GROW.home[0],GROW.home[1]);toast('倒下了：回到西門外'+(lost?'（失去 '+lost+' 經驗）':''))}hPlay('Idle',.2,1,true)}return{lock:true,anim:true}}
  if(CB.stun>0)return{lock:true,anim:true};
  if(CB.hurt){CB.hurt.t+=dt;if(CB.hurt.t<CB.hurt.lock)return{lock:true,anim:true};CB.hurt=null;afterAction()}
  if(CB.cast)return stepCast(dt);
@@ -349,7 +350,7 @@ function stepAtk(dt){const a=CB.atk,A=a.A;const tp=a.t;a.t+=dt*(D.atkSpeed||1); 
  CB.hop=A.hop?A.hop*Math.sin(Math.PI*Math.min(1,t/a.hit)):0;
  CB.visYaw=A.spin?A.spin*2*Math.PI*SS(0,a.hit+(a.dur-a.hit)*.35,t):0;
  hHold(A.clip,atkClipT(A,t,a.dur,a.hit,a.c0||0));
- if(!a.wave&&t>=a.hit-.035&&A.fx!=='p'&&A.fx!=='s'){a.wave=true;const fx=Math.sin(P.head),fy=Math.cos(P.head),roll={l:-.75,r:.12,h:Math.PI/2,t:0}[A.fx]||0,heavy=A.heavy||CB.counter>0;
+ if(!a.fx&&!a.wave&&t>=a.hit-.035&&A.fx!=='p'&&A.fx!=='s'){a.wave=true;const fx=Math.sin(P.head),fy=Math.cos(P.head),roll={l:-.75,r:.12,h:Math.PI/2,t:0}[A.fx]||0,heavy=A.heavy||CB.counter>0;
   if(A.fx==='t')spear(P.X+fx*.6,P.Y+fy*.6,P.y+1.0,P.head,A.range,heavy?0xffd27a:0xe8f4ff,1);else cresc(P.X+fx*.35,P.Y+fy*.35,P.y+(A.fx==='h'?.9:1.0),P.head,roll,A.range*.62,heavy?0xffd27a:0xdff0ff,.16,heavy?.85:.6,true)}
  if(!CB.swingSnd&&t>a.hit-.06){CB.swingSnd=true;sfx(A.heavy||A.fx==='h'||A.fx==='s'?'swingH':A.fx==='p'?'dodge':'swing')}
  if(!a.done&&t>=a.hit){a.done=true;meleeHit(a)}
@@ -377,8 +378,13 @@ function hitMob(m,a,dx,dy){const A=a.A,c=m.cb;if(Math.random()<(D.miss||0)){dmgN
  if(A.push){c.vx+=ux*A.push*.6;c.vy+=uy*A.push*.6}
  feelHit(m,G,ux,uy,res==='armor');
  const grade=G===FEEL.crush||G===FEEL.brk?3:G===FEEL.heavy?2:res==='armor'?0:1;
- burst(hp,[6,12,20,30][grade],[0xb8c8d8,0xfff0d0,0xffd27a,0xffc14a][grade],[4,6,8,10][grade],[.2,.26,.32,.38][grade]);
- flash(hp,[.45,.75,1.0,1.35][grade],[0xd8e8ff,0xfff6e8,0xffe0a0,0xffd070][grade],[.08,.1,.13,.16][grade]);if(grade>=2)ringFx(hp,grade);
+ if(skillFX){
+  // 火花貼著朝向玩家的體表，避免藏進軀幹。跳字仍用原本的 hp。
+  const reach=Math.min(l,Math.max(.25,l-1.18*bodyR(m),tgSurf(m,l)-.03));
+  skillFX.feedback('hit',_hp.set(P.X-600+ux*reach,m.y+(c.h||.6)+.28,550-P.Y-uy*reach),grade)
+ }
+ else{burst(hp,[6,12,20,30][grade],[0xb8c8d8,0xfff0d0,0xffd27a,0xffc14a][grade],[4,6,8,10][grade],[.2,.26,.32,.38][grade]);
+ flash(hp,[.45,.75,1.0,1.35][grade],[0xd8e8ff,0xfff6e8,0xffe0a0,0xffd070][grade],[.08,.1,.13,.16][grade]);if(grade>=2)ringFx(hp,grade);}
  sfx(grade===0?'armor':grade>=2?'hitH':'hit',grade===3?1.2:1);
  dmgNum(hp.clone().add(new THREE.Vector3(0,.5,0)),String(dmg),crit?'big':grade>=2?'hv':res==='armor'?'arm':'');
  if(res==='kill'){mobDie(m,Math.atan2(dx,dy));return}
@@ -405,20 +411,20 @@ function hurtHero(raw,m,heavy){if(CB.dead||window.RC_MODAL)return'none';   /* 12
   if((heavy||CB.st<need)&&!wall){dmg*=heavy?1-GUARD.heavyCut:1-GUARD.cut*CL(CB.st/need,0,1);CB.st=0;CB.stDelay=1.4;CB.stun=GUARD.stun;CB.guard=false;res='broken';kb=5;CB.stats.broken++;
    dmgNum(headPos(2.4),'破防','hurt');sfx('break');burst(bp,14,0xffb080,6,.3);flash(bp,.8,0xffc090,.12)}
   else{dmg*=1-GUARD.cut;CB.st-=need;CB.stDelay=.9;kb=2.5;res='blocked';CB.stats.blocked++;feelHit(m,FEEL.block,Math.sin(fa),Math.cos(fa),false,-1);
-   burst(bp,12,0xfff1c8,6,.26);flash(bp,.6,0xffffff,.09);sfx('block');hPlay('Sword_BlockHit',.03,1,false);CB.blkT=.3}}
+   if(skillFX)skillFX.feedback('block',bp);else{burst(bp,12,0xfff1c8,6,.26);flash(bp,.6,0xffffff,.09);}sfx('block');hPlay('Sword_BlockHit',.03,1,false);CB.blkT=.3}}
  if(wall){dmg*=1-(CB.buff.wallCut||SK.wall.cut);kb=0}dmg=Math.max(1,Math.round(dmg*(D.defMul||1)*growLvHurt(m&&m.cb)));CB.hp=Math.max(0,CB.hp-dmg);CB.flash=res==='blocked'?.4:1;CB.engagedT=6;
  const dx=P.X-m.X,dy=P.Y-m.Y,l=Math.hypot(dx,dy)||1;CB.kx+=dx/l*kb;CB.ky+=dy/l*kb;CB.shake=Math.max(CB.shake,(res==='blocked'?.25:.5)*.12);
  if(res!=='blocked'){CB.hs=Math.max(CB.hs,res==='broken'?.09:.06);camKick(dx/l,dy/l,res==='broken'?.34:.26);CB.cwin=0;CB.atk=null;CB.cast=null;CB.trailOn=false;CB.visYaw=0;CB.hop=0;CB.queued=null;CB.charge=null;CB.dodge=null;CB.iframe=.45;
   if(res==='hit'){CB.hurt={t:0,lock:heavy?.62:.3};hPlay(heavy?'Hit_Heavy':'Hit_Light',.03,1,false)}else hPlay('Hit_Heavy',.03,1,false);
-  burst(headPos(1.2),12,0xff5a40,4,.45);sfx('hurt');vignette(res==='broken'||heavy?.9:.6,'200,30,20')}else CB.iframe=.15;
+  if(skillFX)skillFX.feedback('hurt',bp,1,hero.position);else{burst(headPos(1.2),12,0xff5a40,4,.45);vignette(res==='broken'||heavy?.9:.6,'200,30,20')}sfx('hurt')}else CB.iframe=.15;
  dmgNum(headPos(1.9),'-'+dmg,res==='blocked'?'blk':'hurt');CB.log.push(['hurt',res,dmg]);
  if(CB.hp<=0)heroDie();return res}
 function perfectDodge(m){CB.dodgeI=Math.max(CB.dodgeI,.12);CB.counter=PERFECT.counter;CB.st=Math.min(D.maxSt,CB.st+PERFECT.st);CB.mp=Math.min(D.maxMp,CB.mp+PERFECT.mp);CB.stats.perfect++;CB.hs=Math.max(CB.hs,PERFECT.slow);
  dmgNum(headPos(2.5),'完美閃避','pf');vignette(.7,'150,210,255');const p=hero.position.clone().add(new THREE.Vector3(0,.08,0));ringFx(p,3,0x9fdcff,true);burst(headPos(1.2),16,0x9fdcff,4,.4);sfx('perfect');CB.cwin=COUNTER.win;CB.log.push(['perfect'])}
 function parry(m,bp){CB.counter=PERFECT.counter;CB.st=Math.min(D.maxSt,CB.st+12);CB.mp=Math.min(D.maxMp,CB.mp+PERFECT.mp);CB.iframe=.3;CB.stats.parry++;CB.hs=Math.max(CB.hs,.1);CB.shake=Math.max(CB.shake,.25*.12);
- dmgNum(headPos(2.5),'精準格擋','pf');vignette(.55,'255,225,150');punch(1.6);ringFx(bp,3,0xffe9a8);burst(bp,22,0xffe9a8,7,.35);flash(bp,1.0,0xfff2c0,.14);sfx('parry');
+ dmgNum(headPos(2.5),'精準格擋','pf');vignette(.55,'255,225,150');punch(1.6);if(skillFX)skillFX.feedback('parry',bp);else{ringFx(bp,3,0xffe9a8);burst(bp,22,0xffe9a8,7,.35);flash(bp,1.0,0xfff2c0,.14);}sfx('parry');
  feelHit(m,FEEL.parry,m.X-P.X,m.Y-P.Y,false);if(m.cb){mobStagger(m,m.cb.elite?.7:1.3)}CB.cwin=COUNTER.win;hPlay('Sword_BlockHit',.03,1,false);CB.blkT=.3;CB.log.push(['parry'])}
-function heroDie(){CB.hp=0;CB.dead=true;CB.deadT=0;CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;hPlay('Death_A',.08,1,false);sfx('down')}
+function heroDie(){CB.hp=0;CB.dead=true;CB.deadT=0;CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;CB.guardHeld=false;hPlay('Death_A',.08,1,false);sfx('down')}
 // ---------- 敵人 AI（照遊戲：預備→出招→收招、狼群輪流出手、撲空踉蹌、狂暴） ----------
 let PACK=null,PACK_T=0;
 function mobInit(m){const C=MOBCB[m.sp];if(!C||m.cb)return;m.cb={...C,st:'roam',t:0,hp:C.hp,max:C.hp,flash:0,ftone:0,vx:0,vy:0,cd:.5+Math.random()*.5,mcd:{},orbit:Math.random()<.5?1:-1,immune:0,rcV:0,rcP:0,rcX:0,rcY:0};
@@ -517,7 +523,11 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg)r
  // 被打往後縮（彈簧）
  c.rcP+=c.rcV*dt;c.rcV+=(-c.rcP*220-c.rcV*22)*dt;
  if(c.vx||c.vy){const want=Math.hypot(c.vx,c.vy)*dt;if(mobSweep(m,m.X+c.vx*dt,m.Y+c.vy*dt)<want*.99)c.vx=c.vy=0;const f=Math.exp(-dt*8);c.vx*=f;c.vy*=f;if(Math.hypot(c.vx,c.vy)<.05)c.vx=c.vy=0}
- if(c.st==='dead'){c.t+=dt;c.sink=c.t>3.5?Math.min(1.2,(c.t-3.5)*.5):0;if(c.t>(window.RC_DEV?6:30)&&!c.noRespawn&&(window.RC_DEV||Math.hypot(P.X-m.hx,P.Y-m.hy)>25)){c.sink=0;c.st='roam';c.hp=c.max;c.agg=false;m.X=m.hx+(Math.random()-.5)*m.rad;m.Y=m.hy+(Math.random()-.5)*m.rad;m.st='idle';m.t=1;mobAnim(m,c.idle,.3)}return true}
+ if(c.st==='dead'){
+  // 依三種死亡片段 root.position 首次倒地的時間，跨過該格只揚塵一次。
+  const fall=m.sp==='wolf'?1.37:1.19;
+  if(skillFX&&c.t<fall&&c.t+dt>=fall)skillFX.feedback('fall',_hp.set(m.X-600,m.y,550-m.Y));
+  c.t+=dt;c.sink=c.t>3.5?Math.min(1.2,(c.t-3.5)*.5):0;if(c.t>(window.RC_DEV?6:30)&&!c.noRespawn&&(window.RC_DEV||Math.hypot(P.X-m.hx,P.Y-m.hy)>25)){c.sink=0;c.st='roam';c.hp=c.max;c.agg=false;m.X=m.hx+(Math.random()-.5)*m.rad;m.Y=m.hy+(Math.random()-.5)*m.rad;m.st='idle';m.t=1;mobAnim(m,c.idle,.3)}return true}
  // 12-14 改成只有野獸退開，主角不會被推著走（製作人回報：狼一碰到，主角就被推來推去）；主角只會被「攻擊」擊退
  if(c.capW===undefined||((c.capT-=dt)<=0&&m.g&&m.g.visible)){c.capT=.5;capMeasure(m,c)}else if(CAPS[m.sp]){const S=CAPS[m.sp];c.capW=S.W;c.capF=S.F-S.W;c.capB=S.B}   /* 12-15 一直量（同物種取最大）：製作人電腦上開頭 5 秒只量到低頭姿勢，野豬前端偏短 */
  if(!(c.lift>.3)&&c.capW){const g=capGap(m,m.X,m.Y);if(g<0){   /* 12-14 Codex #3：衝刺、撲咬中也不能疊在主角身上（騰空時例外，落地後再推開）；12-15 改膠囊，每格最多推 0.25 m 免得跳 */
@@ -570,7 +580,7 @@ const SEPA=[];function mobSep(){SEPA.length=0;for(const m of MOBS)if(m.cb&&m.cb.
   if(!(a.cb.lift>.3))mobSweep(a,a.X-dx*k,a.Y-dy*k);if(!(b.cb.lift>.3))mobSweep(b,b.X+dx*k,b.Y+dy*k)}}
 function cbUpdate(dt,gdt){mobSep();PACK_T-=gdt;stepLockFx(dt);stepProj(gdt);stepBuffs(gdt);stepVig(dt);stepPunch(dt);stepSparks(dt);stepFlash(dt);stepNums(dt);stepRings(dt);stepFx2(gdt);stepSpears(dt);stepHud();stepSkBar();cbHeroFx(dt);
  stepSkillFX(gdt);
- const A=CB.atk?CB.atk.A:null,t=CB.atk?CB.atk.t:0;trailPush((!!A&&A.fx!=='p'&&t>=(A.fx==='s'?.04:A.hit-.07)&&t<=A.hit+(A.fx==='s'?.14:.1))||(!CB.cast?.fx&&!!CB.trailOn),CB.cast?CB.cast.S.col:A&&(A.heavy||CB.counter>0?0xffd27a:0xdff6ff),gdt);
+ const A=CB.atk?CB.atk.A:null,t=CB.atk?CB.atk.t:0;trailPush((!!A&&!CB.atk.fx&&A.fx!=='p'&&t>=(A.fx==='s'?.04:A.hit-.07)&&t<=A.hit+(A.fx==='s'?.14:.1))||(!CB.cast?.fx&&!!CB.trailOn),CB.cast?CB.cast.S.col:A&&(A.heavy||CB.counter>0?0xffd27a:0xdff6ff),gdt);
  for(const m of MOBS)if(m.cb&&m.cb.rcP){const c=m.cb,k=c.rcP;m.g.position.x+=c.rcX*k*.12;m.g.position.z-=c.rcY*k*.12;m.g.rotation.x+=0;}}
 const vig=document.createElement('div');vig.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0';document.body.appendChild(vig);const VG={k:0,col:'200,30,20'};
 function vignette(k,col){if(k>=VG.k||col!==VG.col){VG.k=k;VG.col=col;vig.style.background=`radial-gradient(ellipse at center,transparent 55%,rgba(${col},.55) 100%)`}}
@@ -659,25 +669,33 @@ if(!new URLSearchParams(location.search).has('oldfx')){
  Promise.all([import('./dev/render/fx.mjs'),fetch('./dev/fx/presets.json?v=e1c4ca4ece').then(r=>r.json())])
  .then(([mod,defs])=>{
   for(const id of ['cleave','quake','judge','reap'])if(!defs[id])throw Error('缺少特效 '+id);
-  skillFX=mod.createFX(THREE,scene,defs,{low:QN==='low',height:(x,z)=>gridH(x+600,550-z)});
+  skillFX=mod.createFX(THREE,scene,mod.combatPresets(defs,SK),{low:QN==='low',height:(x,z)=>gridH(x+600,550-z)});
  }).catch(e=>console.warn('技能特效改用舊版',e));
 }
 function startSkillFX(c){
- if(!skillFX||!(c.id==='cleave'||c.id==='quake'||c.id==='judge'||c.id==='reap'))return;
+ const normal=!!c.A;
+ if(!skillFX||(!normal&&!skillFX.supports(c.id)))return;
  fxCast=c;c.fx=skillFX;c.fxX=P.X;c.fxY=P.Y;c.fxRoot=heroRoot;
  skillFX.quality(QN==='low');
- skillFX.start(c.id,c.S.cast,c.S.at,c.T,CCH?.api?.S?.sex,++fxSeed);
+ if(normal)skillFX.start(c.A===M1H.heavy?'heavy':'light',c.dur,c.hit,1,CCH?.api?.S?.sex,++fxSeed);
+ else skillFX.start(c.id,c.S.cast,c.S.at,c.T,CCH?.api?.S?.sex,++fxSeed);
 }
 function stepSkillFX(gdt){
- const c=fxCast;if(!c)return;
+ const c=fxCast;
+ if(!c){
+  if(skillFX?.active)skillFX.update(gdt,0,0,hero.position,hero.rotation.y,null);
+  return
+ }
  // 單格位移超過最遠躍斬或換身體時，移除原位置的殘影。
- if(CB.dead||heroRoot!==c.fxRoot||Math.hypot(P.X-c.fxX,P.Y-c.fxY)>SK.judge.leap+.1){
+ if(heroRoot!==c.fxRoot||Math.hypot(P.X-c.fxX,P.Y-c.fxY)>SK.judge.leap+.1){
   skillFX.reset();c.fx=null;fxCast=null;return
  }
  c.fxX=P.X;c.fxY=P.Y;
- if(CB.cast!==c&&c.t<c.S.cast)skillFX.cancel();
- if(CB.sword&&(c.id==='cleave'||c.id==='reap')&&c.t<=c.S.at+.2)CB.sword.updateWorldMatrix(true,false);
- skillFX.update(gdt,c.t,heroActs[heroCur]?.time||0,hero.position,hero.rotation.y,CB.sword);
+ const normal=!!c.A;
+ if(CB.dead||((normal?CB.atk:CB.cast)!==c&&c.t<(normal?c.dur:c.S.cast)))skillFX.cancel();
+ const blade=normal||c.id==='cleave'||c.id==='reap'||c.id==='flurry'||c.id==='pierce'||c.id==='dash';
+ if(blade&&CB.sword&&c.t<(normal?c.dur:c.S.cast))CB.sword.updateWorldMatrix(true,false);
+ skillFX.update(gdt,c.t,heroActs[heroCur]?.time||0,hero.position,hero.rotation.y,CB.sword,c.hitN);
  if(!skillFX.active)fxCast=null;
 }
 function trySkill(id){const S=SK[id];if(!S||!canAct()||CB.cast)return false;
@@ -700,12 +718,12 @@ function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;co
    CB.shake=Math.max(CB.shake,.5*.12);if(any)CB.hs=Math.max(CB.hs,.1);sfx('hitH',1.2);sfx('down',.7)}}
  else if(id==='dash'){pose(S.clip,S.at*.35);const u0=Math.min(1,(t-dt)/S.at),u1=Math.min(1,t/S.at),e=u=>u<.5?2*u*u:1-2*(1-u)*(1-u),s=(e(u1)-e(u0))*S.len*.94;
   if(s>0){const ox=P.X,oy=P.Y;tryMoveSwept(P.X+Math.sin(c.dir)*s,P.Y+Math.cos(c.dir)*s);
-   if(T>=1){const p=hero.position.clone().add(new THREE.Vector3(0,.9,0));burst(p,T>=3?6:3,T>=2?col:0xe8f0ff,2,.3,.2)}
-   if(Math.random()<.6)dust(E(P.X,P.Y,gridH(P.X,P.Y)+.15),1,.3,1.2,.5,0xc8b898,1)}
+   if(!c.fx&&T>=1){const p=hero.position.clone().add(new THREE.Vector3(0,.9,0));burst(p,T>=3?6:3,T>=2?col:0xe8f0ff,2,.3,.2)}
+   if(!c.fx&&Math.random()<.6)dust(E(P.X,P.Y,gridH(P.X,P.Y)+.15),1,.3,1.2,.5,0xc8b898,1)}
   CB.trailOn=t<S.at+.04;
-  if(!c.done&&t>=S.at){c.done=true;const x0=c.x0,y0=c.y0;for(const m of cbEnemies())if(inLane(m,x0,y0,c.dir,S.len,S.w)){skillHit(m,S.dmg,{strong:1,G:FEEL.heavy});
-     const hp=hitPoint(m,m.X-P.X,m.Y-P.Y);cresc(m.X,m.Y,gridH(m.X,m.Y)+.7,c.dir+Math.PI/2,.35,1.6,T>=2?col:0xffffff,.22)}
-   crack(x0,y0,c.dir,Math.hypot(P.X-x0,P.Y-y0),.25,T>=2?col:0xffffff,.5);sfx('swingH',1)}}
+  if(!c.done&&t>=S.at){c.done=true;const x0=c.x0,y0=c.y0;for(const m of cbEnemies())if(inLane(m,x0,y0,c.dir,S.len,S.w)){skillHit(m,S.dmg,{fx:c.fx,strong:1,G:FEEL.heavy});
+     if(!c.fx)cresc(m.X,m.Y,gridH(m.X,m.Y)+.7,c.dir+Math.PI/2,.35,1.6,T>=2?col:0xffffff,.22)}
+   if(!c.fx)crack(x0,y0,c.dir,Math.hypot(P.X-x0,P.Y-y0),.25,T>=2?col:0xffffff,.5);sfx('swingH',1)}}
  else if(id==='quake'){const span=S.span,cd=heroActs[S.clip]?heroActs[S.clip].getClip().duration:1;const land=.62*cd*span;hHold(S.clip,t<=S.at?t/S.at*land:land+Math.min(1,(t-S.at)/(S.cast-S.at))*(cd*span-land));
   CB.hop=t<S.at?.55*Math.sin(Math.PI*t/S.at):0;
   if(!c.done&&t>=S.at){c.done=true;if(!c.fx){const g=E(P.X,P.Y,gridH(P.X,P.Y)+.08);ringFx(g,3,T>=2?col:0xe8dcc8,true);if(T>=2){setTimeout(()=>ringFx(g.clone(),3,0xfff0c0,true),60)}
@@ -717,14 +735,14 @@ function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;co
  else if(id==='flurry'){const k=Math.min(S.n-1,Math.floor(Math.max(0,t-S.at+S.gap*.5)/S.gap));const clip=k%2?'1H_Melee_Attack_Slice_Horizontal':'1H_Melee_Attack_Slice_Diagonal';
   const tk=t-(S.at+k*S.gap),seg=S.gap;const imp=HCLIP[clip];hHold(clip,CL(imp+tk/seg*.12*(k===S.n-1?1:.8),0,1),.03);CB.trailOn=true;
   while(c.hitN<S.n&&t>=S.at+c.hitN*S.gap){const i=c.hitN++,last=i===S.n-1;let any=0;
-   for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy),b=bodyR(m);if(d<=S.range+b&&(d<=1+b||Math.abs(ang(P.head-Math.atan2(dx,dy)))<=S.arc)){skillHit(m,S.dmg*(last?1.6:1),{strong:last,G:last?FEEL.heavy:FEEL.light});any=1}}
-   const fx=Math.sin(P.head),fy=Math.cos(P.head);cresc(P.X+fx*.6,P.Y+fy*.6,P.y+1.0,P.head,(i%2?-1:1)*(.4+.2*i),last?2.6:2.0,T>=2?col:0xf0f4ff,last?.24:.16);
-   if(T>=3&&last){ringFx(E(P.X+fx*1.6,P.Y+fy*1.6,P.y+1),3,col)}sfx(last?'swingH':'swing',1)}}
+   for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy),b=bodyR(m);if(d<=S.range+b&&(d<=1+b||Math.abs(ang(P.head-Math.atan2(dx,dy)))<=S.arc)){skillHit(m,S.dmg*(last?1.6:1),{fx:c.fx,strong:last,G:last?FEEL.heavy:FEEL.light});any=1}}
+   if(!c.fx){const fx=Math.sin(P.head),fy=Math.cos(P.head);cresc(P.X+fx*.6,P.Y+fy*.6,P.y+1.0,P.head,(i%2?-1:1)*(.4+.2*i),last?2.6:2.0,T>=2?col:0xf0f4ff,last?.24:.16);
+   if(T>=3&&last){ringFx(E(P.X+fx*1.6,P.Y+fy*1.6,P.y+1),3,col)}}sfx(last?'swingH':'swing',1)}}
  else if(id==='pierce'){pose(S.clip,S.at);if(t<S.at){const u0=Math.max(0,(t-dt)/S.at),u1=Math.min(1,t/S.at),e=u=>1-(1-u)*(1-u);tryMoveSwept(P.X+Math.sin(c.dir)*(e(u1)-e(u0))*S.lunge,P.Y+Math.cos(c.dir)*(e(u1)-e(u0))*S.lunge)}
-  if(!c.done&&t>=S.at){c.done=true;const x=P.X,y=P.Y;let any=0;for(const m of cbEnemies())if(inLane(m,x,y,c.dir,S.len,S.w)){skillHit(m,S.dmg,{strong:1,G:FEEL.heavy});any=1}
-   spear(x,y,P.y+1.0,c.dir,S.len,T>=2?col:0xf4f0e8,T);if(any)CB.hs=Math.max(CB.hs,.06);CB.shake=Math.max(CB.shake,.3*.12);sfx('swingH',1)}}
- else if(id==='kick'){pose(S.clip,S.at);if(!c.done&&t>=S.at){c.done=true;let any=0;for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy),b=bodyR(m);if(d<=S.range+b&&(d<=1+b||Math.abs(ang(P.head-Math.atan2(dx,dy)))<=S.arc)){skillHit(m,S.dmg,{kick:1,G:FEEL.brk});any=1}}
-   const fx=Math.sin(P.head),fy=Math.cos(P.head);dust(E(P.X+fx*1.2,P.Y+fy*1.2,P.y+.6),T>=2?4:2,.3,1.3,.5,0xe8e0d0,2,.5);if(any)CB.hs=Math.max(CB.hs,.07);sfx(any?'hitH':'dodge',1)}}
+  if(!c.done&&t>=S.at){c.done=true;const x=P.X,y=P.Y;let any=0;for(const m of cbEnemies())if(inLane(m,x,y,c.dir,S.len,S.w)){skillHit(m,S.dmg,{fx:c.fx,strong:1,G:FEEL.heavy});any=1}
+   if(!c.fx)spear(x,y,P.y+1.0,c.dir,S.len,T>=2?col:0xf4f0e8,T);if(any)CB.hs=Math.max(CB.hs,.06);CB.shake=Math.max(CB.shake,.3*.12);sfx('swingH',1)}}
+ else if(id==='kick'){pose(S.clip,S.at);if(!c.done&&t>=S.at){c.done=true;let any=0;for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy),b=bodyR(m);if(d<=S.range+b&&(d<=1+b||Math.abs(ang(P.head-Math.atan2(dx,dy)))<=S.arc)){skillHit(m,S.dmg,{fx:c.fx,kick:1,G:FEEL.brk});any=1}}
+   if(!c.fx){const fx=Math.sin(P.head),fy=Math.cos(P.head);dust(E(P.X+fx*1.2,P.Y+fy*1.2,P.y+.6),T>=2?4:2,.3,1.3,.5,0xe8e0d0,2,.5);}if(any)CB.hs=Math.max(CB.hs,.07);sfx(any?'hitH':'dodge',1)}}
  else if(id==='judge'){pose(heroActs[S.clip]?S.clip:S.fb,S.at);
   if(t<S.at){const e=u=>u*u*(3-2*u),u0=Math.max(0,(t-dt)/S.at),u1=Math.min(1,t/S.at),st=(e(u1)-e(u0))*c.L;if(st>0)tryMoveSwept(P.X+Math.sin(c.dir)*st,P.Y+Math.cos(c.dir)*st);CB.trailOn=t>S.at*.55}
   else CB.trailOn=t<S.at+.08;

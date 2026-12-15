@@ -1,0 +1,102 @@
+"""用現有輸入與任務 UI 測試提示、改鍵、重載和重設。只需 Playwright 與 Chromium。"""
+
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from shutil import which
+from threading import Thread
+from playwright.sync_api import sync_playwright
+
+HERE = Path(__file__).resolve().parent
+
+
+def check(page, url):
+    page.goto(url)
+    get = page.evaluate
+    get("""async()=>{
+      const {input}=await import('./input.mjs')
+      const {createQuestEngine}=await import('./quest.mjs')
+      const {mountQuestUI}=await import('./quest_ui.mjs')
+      const {mountTutorial}=await import('./tutorial.mjs')
+      const {pick}=await import('./npc_talk.mjs')
+      const q=createQuestEngine(await(await fetch('./quests_act1.json')).json())
+      const ui=mountQuestUI(q,{journalCode:()=>input.code('journal',0)})
+      const tut=mountTutorial({quest:q})
+      Object.assign(window,{q,ui,tut,input,pick,fire:(name,detail)=>dispatchEvent(new CustomEvent('rc:'+name,{detail}))})
+      addEventListener('rc:talk',e=>q.talk(e.detail.id))
+      q.sync()
+    }""")
+    page.wait_for_function("document.querySelector('link[data-rc-tutorial]').sheet!==null")
+
+
+with ThreadingHTTPServer(
+    ("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(HERE))
+) as server, sync_playwright() as pw:
+    Thread(target=server.serve_forever, daemon=True).start()
+    browser = pw.chromium.launch(executable_path=which("chromium"))
+    page = browser.new_page(viewport={"width": 375, "height": 700})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    url = f"http://127.0.0.1:{server.server_port}/test.html"
+    page.route(
+        url,
+        lambda r: r.fulfill(
+            content_type="text/html", body='<canvas id="c" width="360" height="600"></canvas>'
+        ),
+    )
+    check(page, url)
+    get = page.evaluate
+
+    def expect(step):
+        assert get("tut.current") == step, (step, get("tut.current"))
+        if step:
+            assert get(
+                "()=>{const n=document.querySelector('.rc-tut');return n.scrollWidth<=n.clientWidth+1}"
+            )
+
+    expect("move")
+    assert get("pick('elaine',q.view())===null && !!pick('fishv',q.view())")
+    get("input.bind('forward',0,'KeyX')")
+    assert get("document.querySelector('.rc-tut kbd').textContent==='X'")
+    get("input.press('KeyX')")
+    expect("camera")
+    page.mouse.move(90, 420)
+    page.mouse.down()
+    page.mouse.move(120, 440)
+    page.mouse.up()
+    expect("elaine")
+    get("fire('talk',{id:'elaine'});q.cancel()")
+    expect("elaine")
+    get("fire('talk',{id:'elaine'});q.confirm()")
+    expect("journal")
+    page.keyboard.press("j")
+    assert get("ui.busy")
+    expect(None)
+    page.keyboard.press("Escape")
+    get("fire('combat');fire('level',{lv:2});tut.tideHint()")
+    expect("combat")
+    get("fire('kill',{sp:'boar'})")
+    expect("skills")
+    get("input.bind('skill2',0,'KeyQ');input.press('KeyQ')")
+    expect("level")
+    check(page, url)
+    expect("level")
+    if get("input.label('char')"):
+        get("input.press(input.code('char',0))")
+    else:
+        page.click(".rc-tut button")
+    expect("tide")
+    page.click(".rc-tut button")
+    expect(None)
+    check(page, url)
+    get("fire('level');fire('combat');fire('kill');fire('tideHint')")
+    expect(None)
+    assert get("JSON.parse(localStorage.rc_tut).done.length===8")
+    get("tut.reset()")
+    expect("move")
+    assert get("q.view().step===1 && input.label('forward')==='X'")
+    get("tut.destroy();fire('combat')")
+    assert get("!document.querySelector('.rc-tut')")
+    assert not errors, errors
+    browser.close()
+    print("八張提示、任務優先、改鍵、事件佇列、存讀與重設通過")
