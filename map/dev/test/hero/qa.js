@@ -6,6 +6,7 @@ window.qa = async () => {
     V = T.Vector3,
     Q = T.Quaternion,
     sex = CCH.api.S.sex
+  const selected = window.qaSkills ? { MH_JUDGE: MHJ.MH_JUDGE, MH_REAP: MHJ.MH_REAP } : MHJ
   let body
   hero.traverse((o) => {
     if (o.isSkinnedMesh && o.name === 'Mesh_0') body = o
@@ -164,7 +165,7 @@ window.qa = async () => {
   // 在上臂校正之後以手骨為軸轉動 SW1，測試包含劍柄，排除握劍的右手掌。
   window.wrist = () => {
     const out = {}
-    for (const name in MHJ) {
+    for (const name in selected) {
       heroMix.stopAllAction()
       const rows = [],
         d = MHJ[name].duration
@@ -203,9 +204,10 @@ window.qa = async () => {
         set[j] = region((n, i) => n.startsWith(side) && distal(n, i))
     }
     const out = {}
-    for (const name in MHJ) {
+    for (const name in selected) {
       heroMix.stopAllAction()
-      if (extra && !/^MH_(HV|HITL|HITH|BLOCKHIT|ROLL|DEAD|KICK|SPIN|B2|A1|C3)$/.test(name)) continue
+      if (extra && !/^MH_(HV|HITL|HITH|BLOCKHIT|ROLL|DEAD|KICK|SPIN|JUDGE|REAP|B2|A1|C3)$/.test(name))
+        continue
       const rows = [[], []],
         d = MHJ[name].duration
       for (let i = 0; i <= Math.round(d * 30); i++) {
@@ -314,6 +316,13 @@ window.qa = async () => {
       at,
       change: !!prev && (prev.name !== name || prev.label !== label),
     }
+    if (window.qaSkills) {
+      const sw = CB.sword
+      row.tip = new V(0, sw.userData.tipY, 0).applyMatrix4(sw.matrixWorld).toArray()
+      row.base = new V(0, sw.userData.baseY, 0).applyMatrix4(sw.matrixWorld).toArray()
+      row.edge = new V(1, 0, 0).transformDirection(sword.matrixWorld).toArray()
+      row.z = hero.position.z
+    }
     logs[title].push(row)
     const snap = {
       label,
@@ -393,6 +402,36 @@ window.qa = async () => {
       a.reset().setLoop(T.LoopRepeat, Infinity)
       a.clampWhenFinished = false
       a.timeScale = 1
+    }
+    if (window.qaSkills) {
+      group('I')
+      for (const [label, old, next, cast, hit] of [
+        ['審判之劍', 'MH_JUMP', 'MH_JUDGE', 1, 0.45],
+        ['收割揮擊', 'MH_SPIN', 'MH_REAP', 0.9, 0.35],
+      ]) {
+        for (const name of [old, next]) {
+          idle(0.3)
+          hHold(name, 0, 0.06)
+          const duration = heroActs[name].getClip().duration
+          // #81 的 stepCast 以 t < at 為位移條件，命中之後只播餘段八成。
+          const ease = (u) => u * u * (3 - 2 * u)
+          let t = 0
+          seq(cast, () => {
+            t += dt
+            const time = t <= hit ? t : hit + ((t - hit) / (cast - hit)) * (duration - hit) * 0.8
+            if (old === 'MH_JUMP' && t < hit) hero.position.z += 6 * (ease(t / hit) - ease((t - dt) / hit))
+            hHold(name, time)
+            capture(
+              (name === old ? '原' : '新') + ' ' + label + (t >= hit && t - dt < hit ? ' 判定' : ''),
+              name,
+              time,
+              true,
+            )
+          })
+          idle(0.35)
+        }
+      }
+      return logs
     }
     group('A')
     for (const [n, v, d] of [
@@ -525,14 +564,14 @@ window.qa = async () => {
         hero.position.z.toFixed(2) +
         ' m',
       i / 60,
-      k === 'F' ? 1.2 : 0.99,
-      k === 'F' ? 0.98 : 1.12,
+      k === 'F' || k === 'I' ? 1.2 : 0.99,
+      k === 'F' || k === 'I' ? 0.98 : 1.12,
     )
   }
   window.fit = fit
   window.measure = () => {
     const out = {}
-    for (const name in MHJ) {
+    for (const name in selected) {
       heroMix.stopAllAction()
       const frames = (out[name] = []),
         d = MHJ[name].duration

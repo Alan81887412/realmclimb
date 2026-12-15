@@ -209,7 +209,7 @@ for (const [name, c] of Object.entries(clips)) {
       const y = Math.max(-m[name][i][0] / 1.7, -f[name][i][0] / 1.847)
       let dy = y + 0.001
       // 保留騰空，跳躍的根高度由地圖提供。接地前補回混合造成的高度差。
-      if (name === 'MH_RUN' || name === 'MH_WALK' || name === 'MH_JUMP') dy = Math.max(0, dy)
+      if (name === 'MH_RUN' || name === 'MH_WALK' || name === 'MH_JUMP' || name === 'MH_JUDGE') dy = Math.max(0, dy)
       if (name === 'MH_JUMP_START' || name === 'MH_JUMP_AIR')
         dy = name === 'MH_JUMP_START' ? 0.021 * Math.max(0, 1 - i / 4) : 0.028 * Math.max(0, i - 11)
       if (name === 'MH_JUMP_LAND') dy += 0.029 * Math.max(0, 1 - i / 3)
