@@ -33,7 +33,7 @@ def open_game(browser, port, name):
       d.renderer.render=()=>{}
       window.boar=d.MOBS.find(m=>m.net?.id===0)
       window.wolf=d.MOBS.find(m=>m.net?.id===100)
-      window.kills=[];window.piles=__inv.LOOT
+      window.kills=[];window.piles=__inv.LOOT;window.g0=__inv.INV.P.gold
       addEventListener('rc:kill',e=>kills.push({...e.detail,t:Date.now()}))
       window.hp=()=>[boar.cb.hp,boar.cb.st,boar.net.mine,__mobSync.hits,__mobSync.skills]
       window.attack=()=>{d.P.head=Math.atan2(boar.X-d.P.X,boar.Y-d.P.Y);d.CB.target=boar;return d.trySkill('quake')}
@@ -90,7 +90,9 @@ def run(b, port):
     h=a.evaluate('hp()')
     print('雙人命中',h,z.evaluate('hp()'))
     assert h[0]==z.evaluate('boar.cb.hp')==160-h[2]-z.evaluate('boar.net.mine')
-    assert packets and len(packets[-1])==17
+    # 每隻共享野獸一列（野豬＋灰狼數量隨 SPAWN 調整，12-15 加怪後 27 隻）
+    shared=a.evaluate('__dbg.MOBS.filter(m=>m.net).length')
+    assert packets and len(packets[-1])==shared==z.evaluate('__dbg.MOBS.filter(m=>m.net).length'),(len(packets[-1]),shared)
     # bot 只有施法事件，沒有傷害帳；重播不得再對野豬扣血。
     names='cleave dash quake flurry pierce kick judge reap wall blade fire heal warcry blink missile'.split()
     send(b44=[2,0,0,1],e44=[[i+1,'s',k,250,385,3.14,250,385] for i,k in enumerate(names)])
@@ -108,8 +110,8 @@ def run(b, port):
         print('結算',p.evaluate('[hp(),kills,piles.count(),localStorage.rc_grow]'))
         p.wait_for_function("boar.cb.st==='dead'&&kills.length===1", timeout=8000)
         assert p.evaluate("""()=>{const g=JSON.parse(localStorage.rc_grow)
-        if(boar.cb.hp!==0||!g.exp||g.kc.boar!==1||piles.count()!==1)return false
-        const before=__inv.INV.P.gold; piles.tick(.02,kills[0].x,kills[0].y);return __inv.INV.P.gold>before&&piles.count()===0}""")
+        // 12-15 擊殺直接入袋：不生成地上的掉落物，金幣已在背包（兩個參戰者各自拿到自己的一份）
+        return boar.cb.hp===0&&!!g.exp&&g.kc.boar===1&&piles.count()===0&&__inv.INV.P.gold>g0}""")
     pos='[kills[0].x,kills[0].y]'
     assert a.evaluate(pos)==z.evaluate(pos)
     skew=abs(a.evaluate('kills[0].t')-z.evaluate('kills[0].t'))
@@ -154,9 +156,12 @@ def run(b, port):
     assert z.evaluate('wolf.cb.hp')==78
     damage(25)
     z.wait_for_function('wolf.cb.hp===70',timeout=5000)
+    gz=z.evaluate('__inv.INV.P.gold')
     damage(95)
     z.wait_for_function('wolf.cb.st==="dead"',timeout=5000)
+    time.sleep(.3)
     assert z.evaluate('kills.length===1 && piles.count()===0')
+    assert z.evaluate('__inv.INV.P.gold')==gz, '沒出傷害的旁觀者不能拿到戰利品'
     print('換手、重送、未出傷不領獎通過')
     assert not errors,errors[:2]
 
