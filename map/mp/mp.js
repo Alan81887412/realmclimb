@@ -186,8 +186,10 @@ async function cloudInit() {
 async function refreshTok() { try { const g = await SV.client.auth.getSession(); const s = g && g.data && g.data.session; if (s && s.access_token) SV.tok = s.access_token; } catch (e) {} }
 /* 雲端較新：寫回本機 rc_ 鍵，版本對齊雲端；遊戲一載入就讀過本機資料，所以重新載入一次（同一份雲端存檔只重載一次，不會循環） */
 function restore(m, mp, csv) {
-  let changed = false;
+  let changed = false; const lc = ls.get('rc_cid') || CID0;   /* 讀回前本機的角色 */
   for (const k in m.ls) { if (k.slice(0, 3) !== 'rc_' || typeof m.ls[k] !== 'string') continue; if (ls.get(k) !== m.ls[k]) { ls.set(k, m.ls[k]); changed = true; } }
+  /* 換成雲端的另一個角色：雲端快照沒有的角色核心資料（例如剛創角、還沒拿經驗時沒有 rc_grow）要清掉，不能讓新角色繼承舊角色的等級（Codex #109） */
+  if (m.cid && lc && m.cid !== lc) for (const k of ['rc_grow', 'rc_name', 'rc_look']) if (!(k in m.ls) && ls.get(k) != null) { try { localStorage.removeItem(k); } catch (e) {} changed = true; }
   /* 位置：map1pos 若比進度存檔新（而且是同一版或之後的進度）就用它 */
   const pp = mp && Number.isFinite(mp.X) && (!m.cid || !mp.cid || mp.cid === m.cid) && (!m.pos || +mp.t >= +m.t) && !(Number.isFinite(+mp.sv) && +mp.sv < csv) ? mp : m.pos;
   if (pp && Number.isFinite(pp.X)) {
