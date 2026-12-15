@@ -571,8 +571,20 @@ function capMeasure(m,c){if(!m.g)return;m.g.updateMatrixWorld(true);const fx=Mat
 function capOn(m){const c=m.cb;return !!(c&&c.agg&&c.capW&&!(c.lift>.3)&&(m.net?.focus||!CB.dead))}
 function capStep(m,x,y,g0){const g=capGap(m,x,y);return g>=0||g>=g0}
 function leapLen(c,M,d){return CL(d-(c.capW?c.capF+c.capW+HERO_R:0),M.min||0,M.max)}
-function capGap(m,x,y,A=m.net?.focus||P){const c=m.cb;if(!c||!c.capW)return 9;const fx=Math.sin(m.head),fy=Math.cos(m.head),dx=A.X-x,dy=A.Y-y,al=CL(dx*fx+dy*fy,-c.capB,c.capF);return Math.hypot(dx-fx*al,dy-fy*al)-c.capW-HERO_R}
-function mobSweep(m,nx,ny,h){const dx=nx-m.X,dy=ny-m.Y,d=Math.hypot(dx,dy);if(d<1e-4)return 0;const n=Math.max(1,Math.ceil(d/.25)),sx=dx/n,sy=dy/n;let w=0;const cap=capOn(m);let g0=cap?capGap(m,m.X,m.Y):9;if(m.cb)m.cb.capBlk=false;
+function capGap(m,x,y,A=m.net?.focus||P){return capDistance(m,A.X-x,A.Y-y)}
+function capDistance(m,dx,dy){const c=m.cb;if(!c||!c.capW)return 9;const fx=Math.sin(m.head),fy=Math.cos(m.head),al=CL(dx*fx+dy*fy,-c.capB,c.capF);return Math.hypot(dx-fx*al,dy-fy*al)-c.capW-HERO_R}
+function separateLocalHero(m){
+ const c=m.cb;
+ if(!m.o||!m.g.visible||!c.capW||c.st==='dead'||c.lift>.3||CB.dead||CB.dodge||P.climb||P.y>=m.y+m.r)return;
+ const fx=Math.sin(m.head),fy=Math.cos(m.head),dx=P.X-m.X,dy=P.Y-m.Y;
+ const along=CL(dx*fx+dy*fy,-c.capB,c.capF),qx=dx-fx*along,qy=dy-fy*along;
+ const d=Math.hypot(qx,qy),over=c.capW+HERO_R-d;
+ if(over<=.02)return;
+ // 與主控一樣每格最多分開 0.6 m。恰在線段上時選側向，沿原移動流程逐步檢查牆與障礙。
+ const step=Math.min(.6,over+.02),ux=d>1e-3?qx/d:fy,uy=d>1e-3?qy/d:-fx;
+ tryMoveSwept(P.X+ux*step,P.Y+uy*step)
+}
+function mobSweep(m,nx,ny,h){if(m.net?.follow)return 0;const dx=nx-m.X,dy=ny-m.Y,d=Math.hypot(dx,dy);if(d<1e-4)return 0;const n=Math.max(1,Math.ceil(d/.25)),sx=dx/n,sy=dy/n;let w=0;const cap=capOn(m);let g0=cap?capGap(m,m.X,m.Y):9;if(m.cb)m.cb.capBlk=false;
  for(let i=0;i<n;i++){const x=m.X+sx,y=m.Y+sy;if(cap){const g=capGap(m,x,y);if(g<0&&g<g0){if(g0>0){const t=g0/(g0-g),x2=m.X+sx*t,y2=m.Y+sy*t;if(slopeAt(x2,y2)<=.8&&waterAt(x2,y2)-gridH(x2,y2)<=.6&&mobFree(x2,y2,m,h)){w+=d/n*t;m.X=x2;m.Y=y2}}m.cb.capBlk=true;break}g0=g}   /* 12-15 Codex #47：擋下時走到剛好碰到，並記下「被主角身體擋住」給命中判定 */if(slopeAt(x,y)>.8||waterAt(x,y)-gridH(x,y)>.6||!mobFree(x,y,m,h))break;m.X=x;m.Y=y;w+=d/n}return w}
 // 12-14 野獸卡在障礙物裡（出生點、重生、被推進去）：由近到遠（0.5～15 m）16 個方向找最近的空地挪過去（Codex 審查 #4：大建築裡 2 m 不夠）。這是補救，不是防穿牆：防穿牆靠 mobSweep
 function mobUnstick(m){if(m.net?.follow)return;if(mobFree(m.X,m.Y,m,m.head,mobSupport(m.X,m.Y,m,gridH(m.X,m.Y)+.4)))return;for(let k=1;k<16;k++){const h=m.head+(k%2?1:-1)*Math.ceil(k/2)*Math.PI/8;if(mobFree(m.X,m.Y,m,h,mobSupport(m.X,m.Y,m,gridH(m.X,m.Y)+.4))){m.head=h;return}}   /* 先試原地轉向（長身體常常只是頭或尾卡到） */
@@ -623,7 +635,12 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
  for(const k in c.mcd)c.mcd[k]-=dt;c.immune=Math.max(0,c.immune-dt);
  // 被打往後縮（彈簧）
  c.rcP+=c.rcV*dt;c.rcV+=(-c.rcP*220-c.rcV*22)*dt;
- if(m.net?.follow){if(!m.net.seen)m.g.visible=false;else m.net.view(m,dt);return true}
+ if(m.net?.follow){
+  m.bfOk=false;
+  if(!m.net.seen)m.g.visible=false;
+  else{m.net.view(m,dt);separateLocalHero(m)}
+  return true
+ }
  if(c.vx||c.vy){const want=Math.hypot(c.vx,c.vy)*dt;if(mobSweep(m,m.X+c.vx*dt,m.Y+c.vy*dt)<want*.99)c.vx=c.vy=0;const f=Math.exp(-dt*8);c.vx*=f;c.vy*=f;if(Math.hypot(c.vx,c.vy)<.05)c.vx=c.vy=0}
  if(c.st==='dead'){
   // 依三種死亡片段 root.position 首次倒地的時間，跨過該格只揚塵一次。
@@ -728,7 +745,7 @@ function heroGapAt(m,X,Y){const c=m.cb,fx=Math.sin(m.head),fy=Math.cos(m.head),d
 /* index.html 的 blocked() 用（主角移動、被擊退）：主角不能走進生物的膠囊身體。已經重疊時（生物轉身、落地壓到）只要不更深就准走，不會卡死；
    騰空的撲擊（lift>0.3）不擋；倒下的、沒量過骨架的照舊用圓 r+PR。 */
 function mobBlockHero(X,Y,y){const same=X===P.X&&Y===P.Y;for(const m of MOBS){   /* Codex #104：查的就是主角目前位置（teleport／閃現落點先改 P 再查）＝純重疊檢查；「不更深就放行」只給 tryMove 的移動步伐 */
- if(!m.o||m.hide||!(y<m.y+m.r)||(m.cb&&m.cb.st==='dead'))continue;   /* T48 審查 P1：屍體不擋（原本死後改用圓 r+PR，貼著狼側身擊殺後主角 16 個方向都走不出去） */
+ if(!m.o||m.hide||!(y<m.y+m.r)||(m.net?.follow&&!m.net.seen)||(m.cb&&m.cb.st==='dead'))continue;   /* T48 審查 P1：屍體不擋（原本死後改用圓 r+PR，貼著狼側身擊殺後主角 16 個方向都走不出去） */
   if(bodyCap(m)){if(m.cb.lift>.3)continue;const dx=X-m.X,dy=Y-m.Y,q=bReach(m)+HERO_R;if(dx*dx+dy*dy>q*q)continue;const g=heroGapAt(m,X,Y);if(g<0&&(same||g<heroGapAt(m,P.X,P.Y)-1e-4))return true}
   else{const r=m.r+PR,d2=(X-m.X)**2+(Y-m.Y)**2;if(d2<r*r&&(same||(X-P.X)**2+(Y-P.Y)**2>1||d2<(P.X-m.X)**2+(P.Y-m.Y)**2-1e-6))return true}}return false}   /* 圓形（沒量過骨架）：主角一步之內（tryMove）已經在圓裡時只擋「更靠近圓心」的步伐；其他呼叫（地圖生成擺物件）照原本整個圓都擋 */
 /* stepMobs 用：每隻生物這格的 AI 動完之後立刻檢查（畫面擺位置之前，所以不會有一格穿模）。

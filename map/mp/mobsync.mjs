@@ -113,6 +113,13 @@ export function createMobSync(room, world) {
     }
     return false
   }
+  // 接手時不能退回跟隨前的舊姿勢，首格撲擊也從接管點起算。
+  function resetBody(m) {
+    m.bfOk = false
+    m.bfX = m.lpX = m.X
+    m.bfY = m.lpY = m.Y
+    m.bfH = m.head
+  }
   function target(m) {
     const c = m.cb
     let best = null,
@@ -388,6 +395,7 @@ export function createMobSync(room, world) {
         lastFrame = null
         for (const m of mobs)
           if (m) {
+            if (m.net.follow) resetBody(m)
             m.net.follow = false
             m.net.focus = null
           }
@@ -416,6 +424,7 @@ export function createMobSync(room, world) {
             m.head = n.goalF
             world.adopt(m)
           }
+          if (n.follow && host === me) resetBody(m)
           if (!n.follow && host !== me) {
             world.freePack(m)
             n.seen = false
