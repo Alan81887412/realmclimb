@@ -1,3 +1,4 @@
+import { landscape } from './landscape.mjs'
 // three r128。A 完整沿用原版，其他方案直接在既有材質輸出，不另建畫面緩衝。
 const tone = '#include <tonemapping_fragment>'
 const encode = '#include <encodings_fragment>'
@@ -83,11 +84,95 @@ function compile(T, m, sh, graded, inv) {
   sh.fragmentShader = s.replace(tone, horizon + linearFog + '\n' + tone + '\n' + (graded ? grade : ''))
 }
 
+// 色彩在輸出 sRGB 後微調，光照、霧與反射仍在線性空間混合。
+function finish(sh, m, land, level, style, hero, world) {
+  let s = sh.fragmentShader
+  if (!s.includes(encode)) return
+  const u = sh.uniforms
+  if (u.tGr) {
+    u.hero79 = hero
+    if (land.ao) u.ao79 = { value: land.ao }
+    s =
+      'uniform vec3 hero79;' +
+      (land.ao ? 'uniform sampler2D ao79;' : '') +
+      s.replace(
+        'diffuseColor.rgb=sRGBToLinear(vec4(mix(c,vColor',
+        `
+    vec3 dh=vWp-hero79;
+    float contact=1.-.45*exp(-dot(dh*vec3(1.85,3.,1.85),dh*vec3(1.85,3.,1.85)));
+    ${land.ao ? 'contact*=1.-.48*texture2D(ao79,(vec2(vWp.x,-vWp.z)+vec2(600.,550.))/1200.).r;' : ''}
+    float fine79=texture2D(tG,vWp.xz*.17).r-.69;
+    float broad79=texture2D(tG,vWp.xz*.0021).r-.69;
+    c*=contact*(1.+fine79*.55+broad79*vec3(.68,.44,.26));
+    diffuseColor.rgb=sRGBToLinear(vec4(mix(c,vColor`,
+      )
+  } else if (u.sd) {
+    u.skyNoise = { value: world.noise }
+    s =
+      'uniform sampler2D skyNoise;' +
+      s.replace(
+        'c=sRGBToLinear(vec4(c,1.)).rgb;',
+        `
+    vec2 uv79=vP.xz/(h+.12)*vec2(.055,.033);
+    float cloud=texture2D(skyNoise,uv79).r*.72+texture2D(skyNoise,uv79*2.83).r*.28;
+    c=mix(vec3(.81,.88,.92),vec3(.22,.53,.83),pow(h,.48));
+    c=mix(c,vec3(1.,.98,.94),smoothstep(.687,.77,cloud)*smoothstep(.012,.21,h)*.84);
+    c=sRGBToLinear(vec4(c,1.)).rgb;`,
+      )
+  } else if (u.tW) {
+    s = s
+      .replace(
+        'col=mix(col,sRGBToLinear(vec4(.80,.89,.95,1.)).rgb,F*.55);',
+        `
+    vec3 reflected=reflect(-V,N);
+    vec3 sky79=mix(vec3(.59,.75,.88),vec3(.07,.28,.63),sqrt(clamp(reflected.y,0.,1.)));
+    col=mix(col*vec3(.72,1.07,1.09),sky79,.1+.69*F);
+    col+=vec3(1.,.91,.7)*1.7*pow(max(dot(reflected,uSun),0.),130.);
+    `,
+      )
+      .replace('float foam=', 'float crest=dist-.63-.28*sin(uT*2.+fm*5.);float foam=')
+      .replace(
+        'col=mix(col,sRGBToLinear(vec4(.96',
+        'foam=max(foam,.52*smoothstep(.24,.62,fm2)*exp(-crest*crest*35.));col=mix(col,sRGBToLinear(vec4(.96',
+      )
+  } else if (m.userData.farProp && m.isMeshPhongMaterial) {
+    s = s.replace(
+      'vec4 diffuseColor =',
+      `
+      if(fract(dot(floor(gl_FragCoord.xy),vec2(.75488,.56984)))<smoothstep(${level === 2 ? '200.,234.' : '148.,174.'},length(vViewPosition)))discard;
+      vec4 diffuseColor =`,
+    )
+  }
+  // 山脊隨高程保留一點冷色；海平線仍和天空同色。
+  if (u.tGr || s.includes('varying vec2 vXZ;')) {
+    const height = u.tGr ? 'vWp.y' : 'max(0.,length(vXZ)-620.)*.14'
+    s = s.replace(
+      'sRGBToLinear(vec4(fogColor,1.)).rgb,',
+      `mix(sRGBToLinear(vec4(fogColor,1.)).rgb,vec3(.235,.36,.47),.8*smoothstep(22.,100.,${height})),`,
+    )
+  }
+  const color =
+    style === 'b'
+      ? 'mix(vec3(y),c,.81)*vec3(.942,1.,1.05)+vec3(.017,.018,.022)*(1.-y)'
+      : style === 'c'
+        ? '(mix(vec3(y),c,1.15)-.45)*1.09+.45'
+        : 'mix(vec3(y),c,.97)*mix(vec3(.95,1.,1.10),vec3(1.042,1.012,.958),smoothstep(.16,.81,y))'
+  sh.fragmentShader = s.replace(
+    encode,
+    encode +
+      `
+    {vec3 c=gl_FragColor.rgb;float y=dot(c,vec3(.2126,.7152,.0722));
+     gl_FragColor.rgb=clamp(${color},0.,1.);}
+  `,
+  )
+}
+
 export function createLook(
   T,
   renderer,
   scene,
   sun = scene.children.find((o) => o.isDirectionalLight && o.castShadow),
+  world = null,
 ) {
   const hemi = scene.children.find((o) => o.isHemisphereLight)
   if (!sun || !hemi || T.REVISION !== '128') throw Error('需要 r128、太陽與半球光')
@@ -105,7 +190,70 @@ export function createLook(
     inv = { value: new T.Vector2() }
   const draw = renderer.renderBufferDirect,
     before = scene.onBeforeRender
-  let mode = 'A'
+  let mode = 'A',
+    land = null,
+    level = 0
+  const style = new URLSearchParams(location.search).get('look')
+  const hero = { value: new T.Vector3() },
+    filters = new Map()
+  const maxA = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+  function filter(t) {
+    if (
+      !t?.generateMipmaps ||
+      t.isDataTexture ||
+      t.isCanvasTexture ||
+      !t.image ||
+      filters.has(t) ||
+      t.anisotropy >= maxA
+    )
+      return
+    filters.set(t, t.anisotropy)
+    t.addEventListener('dispose', restore)
+    t.anisotropy = maxA
+    t.needsUpdate = true
+  }
+  function restore() {
+    this.anisotropy = filters.get(this)
+    this.removeEventListener('dispose', restore)
+    this.needsUpdate = true
+    filters.delete(this)
+  }
+  function quality(q) {
+    const next = mode !== 'C' || !world ? 0 : q === 'high' ? 2 : q === 'mid' ? 1 : 0
+    if (next === level) return
+    if (next && !land) land = landscape(T, world)
+    level = next
+    if (!level) {
+      world.cvBand.value.set(1e5, 1e5 + 1)
+      land.update(0)
+    }
+    if (mode === 'C') {
+      const soft = style === 'b',
+        rich = style === 'c'
+      hemi.color.setHex(!level ? 0xcaddff : soft ? 0xd8eaff : 0xbfdcff)
+      hemi.groundColor.setHex(level ? 0x997961 : 0x777688)
+      hemi.intensity = !level ? 0.76 : soft ? 0.83 : 0.68
+      sun.intensity = !level ? 0.78 : soft ? 0.73 : rich ? 1.08 : 1.02
+      renderer.toneMappingExposure = !level ? 0.89 : soft ? 0.9 : 0.93
+    }
+    world.fog.density = level === 2 ? (style === 'b' ? 0.00485 : 0.00425) : 0.005
+    if (level !== 2) for (const t of filters.keys()) restore.call(t)
+    for (const m of mats.keys()) {
+      if (level === 2) {
+        filter(m.map)
+        filter(m.normalMap)
+      }
+      m.needsUpdate = true
+    }
+  }
+  function update() {
+    if (!level) return
+    land.update(level)
+    const p = world.player,
+      b = land.band
+    hero.value.set(p.X - 600, p.y, 550 - p.Y)
+    if (b.ready) world.cvBand.value.set(b.value.x, b.value.y)
+  }
   function tag(t) {
     if (!t?.isTexture || t.encoding === T.sRGBEncoding) return
     if (!maps.has(t)) {
@@ -127,6 +275,10 @@ export function createLook(
   function prepare(m) {
     const u = m.uniforms
     if (m.isShaderMaterial && !u.sd && !u.fogK && !u.tW && !u.atlas) return
+    if (level === 2) {
+      filter(m.map)
+      filter(m.normalMap)
+    }
     tag(m.map)
     tag(m.emissiveMap)
     if (u) {
@@ -136,7 +288,7 @@ export function createLook(
     }
     const rec = { hook: m.onBeforeCompile, key: m.customProgramCacheKey, map: m.map, emit: m.emissiveMap }
     const id = rec.key.call(m)
-    rec.lookKey = () => id + (mode === 'D' ? '|lookD' : '|lookB')
+    rec.lookKey = () => id + (mode === 'D' ? '|lookD' : '|lookB') + level + (m.userData.farProp ? 'far' : '')
     rec.apply = function (sh, r) {
       // 地圖會在編譯時重建草的風場時鐘和地形分區開關，切方案時沿用當格狀態。
       const previous = this.userData.sh?.uniforms
@@ -146,9 +298,13 @@ export function createLook(
         if (previous.uZone && sh.uniforms.uZone) sh.uniforms.uZone = previous.uZone
       }
       if (sh.uniforms.tGr)
-        for (const name of ['tGr', 'tDi', 'tRk', 'tCl', 'tCl2', 'tSa', 'tMu', 'tLi', 'tCo'])
-          tag(sh.uniforms[name]?.value)
+        for (const name of ['tGr', 'tDi', 'tRk', 'tCl', 'tCl2', 'tSa', 'tMu', 'tLi', 'tCo']) {
+          const t = sh.uniforms[name]?.value
+          tag(t)
+          if (level === 2) filter(t)
+        }
       compile(T, this, sh, mode === 'D', inv)
+      if (level) finish(sh, this, land, level, style, hero, world)
     }
     mats.set(m, rec)
     m.addEventListener('dispose', forgetMaterial)
@@ -224,6 +380,8 @@ export function createLook(
   }
   return {
     set,
+    quality,
+    update,
     get mode() {
       return mode
     },
