@@ -1,6 +1,6 @@
 // 只在建立空手片段時烘焙。待機同格對齊，走跑錯開半個週期，保留前後擺臂。
 // 鎖骨在角色空間鏡射，避免軀幹的偏轉被加到兩臂上。其餘關節用各自的局部軸。
-export function balanceArms(T, root, clip) {
+export function balanceArms(T, root, clip, sex) {
   const idle = clip.name === 'MH_IDLE0'
   if (!idle && clip.name !== 'MH_WALK' && clip.name !== 'MH_RUN') return
   const track = (name) => clip.tracks.find((t) => t.name === 'mixamorig' + name + '.quaternion')
@@ -51,6 +51,8 @@ export function balanceArms(T, root, clip) {
     rightBase = origin('Spine2', 'RightShoulder')
   const armL = new Float32Array(times.length * 3),
     armR = new Float32Array(times.length * 3)
+  // 男身待機上臂靠近衣側。兩邊各外展半度，留出呼吸時的空間。
+  const spread = idle && sex === 'm' ? new Q().setFromAxisAngle(new T.Vector3(0, 0, 1), Math.PI / 360) : null
   const mirror = (q) => q.set(q.x, -q.y, -q.z, q.w)
   for (const [left, right] of pairs) {
     const L = sample(left),
@@ -67,6 +69,11 @@ export function balanceArms(T, root, clip) {
         r.premultiply(chest[j])
       }
       l.slerp(mirror(r), 0.5)
+      if (spread && left === pairs[1][0]) {
+        // 鎖骨軌已對齊，把角色正前方的旋轉軸轉回肩關節空間。
+        const clavicle = chest[i].clone().multiply(new Q().fromArray(pairs[0][0].values, i * 4))
+        l.premultiply(clavicle.clone().invert().multiply(spread).multiply(clavicle))
+      }
       mirror(r.copy(l))
       if (shoulder) {
         // 左右鎖骨起點也有數毫米的落差。只補在肩關節，不覆寫捏臉頁的肩寬設定。

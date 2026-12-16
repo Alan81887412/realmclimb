@@ -149,7 +149,7 @@ def main():
 # 同名片段可能仍套用男性旋轉，或在 heroSet 又把髖位移乘了一次。直接比對播放器資料。
 VERIFY_FEMALE = """async () => {
   const [mod, stride, male, female, clips] = await Promise.all([
-    import('./dev/animation/hero_retarget.mjs'), import('./dev/animation/hero_stride.mjs'),
+    import('./dev/animation/hero_retarget.mjs'), import('./dev/animation/hero_contact.mjs'),
     ...['cc/base_m.json','cc/base_f.json','c/hero_meshy.json'].map(path => fetch(path).then(r => r.json()))
   ])
   const parse = mod.femaleMeshyParser(THREE, male, female)
@@ -162,6 +162,8 @@ VERIFY_FEMALE = """async () => {
     if (name === 'MH_WALK' && !stride.bakeStride(THREE, window.__dbg.heroRoot, reference))
       throw Error('女性步幅校正失敗')
     if (name === 'MH_ROLL') window.__mpHost.alignRoll(reference)
+    // T117 在女性轉接、步幅校正完成後對齊空手擺臂，包含新增的位置軌。
+    stride.balanceArms(THREE, window.__dbg.heroRoot, reference, 'f')
     for (const track of reference.tracks) {
       const v = clip.tracks.find(t => t.name === track.name)?.values
       if (!v || v.length !== track.values.length ||
