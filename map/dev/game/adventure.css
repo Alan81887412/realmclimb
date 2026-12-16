@@ -512,3 +512,124 @@ body[data-ui]:has(#skWin:not([hidden])) #skBar { bottom:10px !important; z-index
   #skWin button { padding:3px 10px }
   #skWin > .note { display:none }
 }
+
+/* ===== 12-17 製作人：「各項面板請都比照任務日誌的風格」 =====
+   任務日誌（.rcq-book）的語彙：深藍玻璃底、圓角、標題帶（淡光暈＋細線分隔）、菱形徽記＋襯線標題、細線分隔列。
+   套到對話框、技能窗、商店／背包／裝備（#rcPanel）、Esc 選單。 */
+body[data-ui] :is(.rcq-modal:not(.rcq-book), #rcPanel, #rcSettings, #skWin) {
+  border-radius: var(--round) !important;
+  border: 1px solid var(--ui-edge) !important;
+  overflow: hidden;
+}
+body[data-ui=c] :is(.rcq-modal:not(.rcq-book), #rcPanel, #rcSettings, #skWin) {
+  background: linear-gradient(120deg,#102034d6,#121a26c7) !important;
+  backdrop-filter: blur(12px);
+}
+body[data-ui] #rcSettings { padding: 0 !important }
+body[data-ui] #rcSettings > :is(section, div#rcNotice) { padding-left: 20px; padding-right: 20px }
+body[data-ui] #rcSettings > section { padding-top: 14px; padding-bottom: 16px }
+/* 標題帶 */
+body[data-ui] :is(.rcq-modal:not(.rcq-book) header, #rcPanel header, #skWin .hd, #rcSettings > header) {
+  margin: 0 !important; padding: 12px 20px !important;
+  background: var(--wash) !important; border-bottom: 1px solid var(--rim) !important;
+  display: flex; align-items: center;
+}
+body[data-ui] :is(.rcq-modal:not(.rcq-book) header strong, #rcPanel header strong, #skWin .hd strong, #rcSettings > header h2) {
+  display: inline-flex; align-items: center;
+  font: 700 20px var(--pm-serif, serif) !important; color: var(--ui-text) !important; margin: 0;
+}
+body[data-ui] :is(.rcq-modal:not(.rcq-book) header strong, #rcPanel header strong, #skWin .hd strong, #rcSettings > header h2)::before {
+  content: ""; display: inline-block; width: 24px; height: 24px; margin-right: 9px; flex: none;
+  background: var(--ui-accent); mask: var(--seal) center/contain no-repeat; -webkit-mask: var(--seal) center/contain no-repeat;
+}
+body[data-ui] #rcSettings > header small { display: block; margin-bottom: 2px }
+/* 分隔列與內頁：細線＋淡底，跟日誌左欄一樣 */
+body[data-ui] :is(#skWin .row, #rcPanel .row) { border-radius: var(--round) !important }
+body[data-ui] #skWin .row { background: var(--ui-slot, #ffffff0c) !important; border: 1px solid var(--rim) !important }
+body[data-ui] #skWin .row.got { border-color: var(--ui-edge) !important }
+body[data-ui] #skWin .tabs { padding: 10px 16px 8px !important }
+body[data-ui] #skWin > .note, body[data-ui] #skWin .note { border-top: 1px solid var(--rim); padding: 10px 16px 12px !important; margin: 6px 0 0 !important; color: var(--ui-dim) }
+body[data-ui] #rcPanel .say { padding: 12px 20px 2px !important; color: var(--ui-text) !important }
+
+/* ----- 對話框：縮小，不遮住說話的 NPC（製作人：舊郵筒對話框太大） ----- */
+body[data-ui] #rcQuest .rcq-modal:not(.rcq-book) {
+  width: min(540px, 92vw) !important; margin: auto auto 22px !important;
+}
+body[data-ui] #rcQuest .rcq-modal:not(.rcq-book) article { padding: 0 !important }
+body[data-ui] #rcQuest .rcq-modal:not(.rcq-book) header { padding: 9px 16px !important }
+body[data-ui] #rcQuest .rcq-modal:not(.rcq-book) header strong { font-size: 17px !important }
+body[data-ui] #rcQuest .rcq-modal:not(.rcq-book) header strong::before { width: 19px; height: 19px; margin-right: 7px }
+body[data-ui] #rcQuest .rcq-modal:not(.rcq-book) header button { min-height: 28px; padding: 0 10px; font-size: 12.5px }
+body[data-ui] #rcQuest .rcq-modal:not(.rcq-book) article > small { display: block; padding: 8px 16px 0; font-size: 12px }
+body[data-ui] #rcQuest .rcq-modal:not(.rcq-book) p {
+  font-size: 15.5px !important; line-height: 1.7 !important; min-height: 0 !important; margin: 6px 16px 8px !important;
+}
+body[data-ui] #rcQuest .rcq-modal:not(.rcq-book) footer { padding: 0 12px 10px; gap: 6px }
+body[data-ui] #rcQuest .rcq-modal:not(.rcq-book) footer button { min-height: 32px; padding: 4px 14px; font-size: 14px }
+
+/* ----- 12-17 組隊（P 鍵）：任務日誌風格 ----- */
+#rcParty { position:fixed; left:50%; top:calc(50vh - 40px); transform:translate(-50%,-50%); z-index:82; width:min(620px,94vw); max-height:min(680px,100vh - 120px);
+  display:flex; flex-direction:column; color:var(--ui-text,#eef2f8); font:14px/1.5 var(--pm-sans,system-ui); box-shadow:0 18px 50px #000a }
+#rcParty[hidden] { display:none }
+body[data-ui] #rcParty { background:var(--wash),var(--ui-panel-solid,#141a28f2); border:1px solid var(--ui-edge,#ffffff33); border-radius:var(--round,12px); overflow:hidden }
+body[data-ui=c] #rcParty { background:linear-gradient(120deg,#102034d6,#121a26c7); backdrop-filter:blur(12px) }
+#rcParty header { display:flex; align-items:center; gap:12px; padding:12px 20px; background:var(--wash); border-bottom:1px solid var(--rim) }
+#rcParty header strong { display:inline-flex; align-items:center; font:700 20px var(--pm-serif,serif); color:var(--ui-text) }
+#rcParty header strong::before { content:""; width:24px; height:24px; margin-right:9px; background:var(--ui-accent,#f2c25a); -webkit-mask:var(--seal) center/contain no-repeat; mask:var(--seal) center/contain no-repeat }
+#rcParty header .cnt { color:var(--ui-dim); font-variant-numeric:tabular-nums }
+#rcParty header [data-x] { margin-left:auto }
+#rcParty button { cursor:pointer; color:var(--ui-text,#eef2f8); background:linear-gradient(180deg,#ffffff14,#00000040); border:1px solid var(--ui-edge-dim,#ffffff2e); border-radius:6px; padding:5px 12px; font:inherit }
+#rcParty button:hover:not(:disabled) { border-color:var(--ui-edge,#f2c25a); box-shadow:0 0 10px var(--ui-glow,#f2c25a55) }
+#rcParty button:disabled { opacity:.45; cursor:default }
+#rcParty nav { display:flex; gap:6px; padding:10px 20px 0 }
+#rcParty nav button.on { border-color:var(--ui-accent,#f2c25a); color:var(--ui-accent,#f2c25a); background:#f2c25a1f }
+#rcParty .body { overflow:auto; padding:12px 20px 8px; display:grid; gap:14px }
+#rcParty h3 { margin:0 0 6px; font:700 15px var(--pm-serif,serif); color:var(--ui-accent,#f2c25a) }
+#rcParty .mems { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+#rcParty .mem { display:flex; align-items:center; gap:8px; min-height:42px; padding:6px 10px; border-radius:var(--round,8px); background:var(--ui-slot,#ffffff0c); border:1px solid var(--rim) }
+#rcParty .mem.me { border-color:var(--ui-edge) }
+#rcParty .mem.empty span { color:var(--ui-dim); opacity:.7 }
+#rcParty .mem.wait { border-style:dashed }
+#rcParty .mem b { font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#rcParty .mem small { color:var(--ui-dim) }
+#rcParty .mem button { margin-left:auto; padding:2px 9px; font-size:12.5px }
+#rcParty .crown, #rcPartyFrame .crown { width:16px; height:16px; flex:none; opacity:.25; background:var(--ui-accent,#f2c25a);
+  -webkit-mask:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5Z'/></svg>") center/contain no-repeat;
+  mask:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5Z'/></svg>") center/contain no-repeat }
+#rcParty .crown.on, #rcPartyFrame .crown.on { opacity:1 }
+#rcParty .ask form { display:flex; gap:8px }
+#rcParty .ask input { flex:1; min-width:0; padding:7px 10px; color:var(--ui-text); background:#0008; border:1px solid var(--rim); border-radius:6px; font:inherit }
+#rcParty .ask input:focus { outline:none; border-color:var(--ui-edge) }
+#rcParty .ask small, #rcParty footer small, #rcParty .note { color:var(--ui-dim); font-size:12.5px }
+#rcParty .near .row { display:flex; align-items:center; gap:10px; padding:6px 2px; border-top:1px solid var(--rim) }
+#rcParty .near .row small { color:var(--ui-dim) }
+#rcParty .near .row button { margin-left:auto }
+#rcParty .msg { margin:0; color:var(--signal,#9edbff) }
+#rcParty footer { display:flex; align-items:center; gap:10px; padding:10px 20px 14px; border-top:1px solid var(--rim) }
+#rcParty footer small { margin-left:auto }
+#rcParty .raid .grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px }
+#rcParty .grp { display:grid; grid-template-columns:auto repeat(5,1fr); align-items:center; gap:3px; padding:6px; border-radius:var(--round,8px); background:var(--ui-slot,#ffffff0c); border:1px solid var(--rim) }
+#rcParty .grp em { font:700 12px Cinzel,serif; color:var(--ui-dim); width:18px; text-align:center }
+#rcParty .grp i { height:16px; border-radius:3px; background:#ffffff12; border:1px solid #ffffff14 }
+#rcParty .raid .note b { color:var(--ui-accent) }
+@media (max-width:600px) { #rcParty .mems { grid-template-columns:1fr } #rcParty .raid .grid { grid-template-columns:repeat(2,1fr) } }
+
+/* 受邀通知：畫面左側、角色資訊下方 */
+#rcPartyInv { position:fixed; left:14px; top:calc(var(--rc-feed-top,176px) + var(--party-offset,0px)); z-index:83; display:grid; gap:8px; width:min(330px,80vw) }
+#rcPartyInv .card { display:flex; align-items:center; gap:8px; padding:10px 12px; color:var(--ui-text,#eef2f8); border-radius:var(--round,10px);
+  background:linear-gradient(120deg,#102034ee,#121a26e6); border:1px solid var(--ui-edge,#f2c25a); box-shadow:0 8px 26px #000a, 0 0 14px var(--ui-glow,#f2c25a44); animation:rcInvIn .35s ease-out }
+#rcPartyInv .card > div { flex:1; min-width:0; line-height:1.4 }
+#rcPartyInv .card b { color:var(--ui-accent,#f2c25a) }
+#rcPartyInv .card small { display:block; color:var(--ui-dim,#aab4c3); font-size:12px }
+#rcPartyInv .seal { width:20px; height:20px; flex:none; background:var(--ui-accent,#f2c25a); -webkit-mask:var(--seal) center/contain no-repeat; mask:var(--seal) center/contain no-repeat }
+#rcPartyInv button { cursor:pointer; padding:5px 10px; border-radius:6px; font:inherit; color:var(--ui-text,#eef2f8); background:#ffffff14; border:1px solid #ffffff33 }
+#rcPartyInv button[data-acc] { color:#1d160c; background:linear-gradient(180deg,#f6d68a,#c9963f); border-color:#f6d68a }
+@keyframes rcInvIn { from { opacity:0; transform:translateX(-14px) } to { opacity:1; transform:none } }
+
+/* 隊伍成員框：畫面左側 */
+#rcPartyFrame { position:fixed; left:14px; top:var(--rc-feed-top,176px); z-index:11; display:grid; gap:4px; min-width:150px; padding:8px 10px; color:var(--ui-text,#eef2f8);
+  border-radius:var(--round,10px); background:linear-gradient(120deg,#102034c4,#121a26b8); border:1px solid var(--rim,#ffffff2e); font-size:13px; pointer-events:none }
+#rcPartyFrame[hidden] { display:none }
+#rcPartyFrame em { font:700 12px var(--pm-serif,serif); color:var(--ui-accent,#f2c25a); letter-spacing:.1em }
+#rcPartyFrame div { display:flex; align-items:center; gap:6px }
+#rcPartyFrame .me { color:var(--ui-accent,#f2c25a) }

@@ -126,3 +126,37 @@ test('舊自訂鍵優先；被占用的新預設另找空鍵，清空的不復�
   assert.equal(p.label('skill3'), '—')
   for (const id of ['skills', 'view', 'heavy']) assert.equal(p.action(p.code(id, 0)), id)
 })
+
+test('中鍵組合放開順序不誤觸鎖定、攻擊或格擋，設定仍可綁定中鍵', async t => {
+  const { attachInput, input } = await import('./input.mjs')
+  const canvas = new EventTarget(), events = []
+  globalThis.window = canvas
+  globalThis.document = new EventTarget()
+  const menu = { open: false, captureMouse: code => events.push(code) }
+  const off = attachInput(canvas, {
+    menu, ready: () => true, clearDrag() {},
+    freeLook: on => events.push(on), pointAct: () => events.push('invite'),
+  })
+  const hooks = ['lock', 'attack', 'guard'].map(id => input.onPress(id, () => events.push(id)))
+  t.after(() => {
+    off()
+    hooks.forEach(unsub => unsub())
+    delete globalThis.window
+    delete globalThis.document
+  })
+  function mouse(...keys) {
+    events.length = 0
+    for (const k of keys) {
+      const type = k[0] === '+' ? 'mousedown' : 'mouseup'
+      canvas.dispatchEvent(Object.assign(new Event(type), { button: Number(k[1]) }))
+    }
+    return events
+  }
+  assert.deepEqual(mouse('+1', '+0', '-0', '-1'), [true, false])
+  assert.deepEqual(mouse('+1', '+0', '-1', '-0'), [true, false])
+  assert.deepEqual(mouse('+1', '+2', '-2', '-1'), ['invite'])
+  assert.deepEqual(mouse('+1', '+2', '-1', '-2'), ['invite'])
+  assert.deepEqual(mouse('+1', '-1', '+2', '-2', '+0', '-0'), ['lock', 'guard', 'attack'])
+  menu.open = true
+  assert.deepEqual(mouse('+1', '-1'), ['Mouse1'])
+})

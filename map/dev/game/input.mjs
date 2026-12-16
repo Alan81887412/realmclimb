@@ -20,6 +20,7 @@ export const actions = [
   ['heal', '使用回復道具', 'KeyR'],
   ['skills', '技能面板', 'KeyK'],
   ['equip', '當前裝備', 'KeyE'],
+  ['party', '隊伍／攻略團', 'KeyP'],
   ['view', '第一／第三人稱', 'KeyV'],
   ['menu', '遊戲選單', 'Escape'],
   ['skillPage', '切換技能組', 'Backquote'],
@@ -257,17 +258,28 @@ export const input = createInput(store)
 export const { isDown, justPressed, onPress, onRelease, label } = input
 
 const editing = (el) => el?.isContentEditable || el?.matches?.('input,textarea,select,[role=textbox]')
-export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack, pointer }) {
+export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack, pointer, freeLook, pointAct }) {
   const controller = new AbortController(),
     opts = { capture: true, signal: controller.signal }
   let attackButton = null,
     x = 0,
-    y = 0
+    y = 0,
+    // 12-17 製作人：按住滾輪＋左鍵轉視角（看得到臉）。中鍵改成放開才送出（鎖定目標），按住期間再按左鍵就進入轉視角，不出招也不鎖定。
+    mid = false,
+    midUsed = false,
+    looking = false
   // Alt 是組合鍵前綴。短按放開才送跳躍，組合成功後吞掉對應鍵的放開事件。
   const alts = new Set(),
     chords = new Map()
   let altUsed = false
+  function endLook() {
+    if (!looking) return
+    looking = false
+    freeLook?.(false)
+  }
   function reset() {
+    mid = false
+    endLook()
     alts.clear()
     chords.clear()
     altUsed = false
@@ -353,13 +365,54 @@ export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack
     if (e.button > 2 || e.sourceCapabilities?.firesTouchEvents) return
     const code = 'Mouse' + e.button
     if (e.type === 'mousedown' && globalThis.RC_MODAL) return
-    if (e.type === 'mouseup') {
-      if (code === attackButton) attackButton = null
+    if (e.type === 'mousedown' && menu.open) {
+      if (menu.captureMouse(code, e.target)) e.preventDefault()
+      return
+    }
+    if (freeLook && e.button === 1) {
+      if (e.type === 'mousedown') {
+        if (!ready() || e.target !== canvas || editing(document.activeElement)) return
+        e.preventDefault()
+        mid = true
+        midUsed = false
+        if (e.buttons & 1) {
+          if (attackButton) attackButton = null
+          input.release('Mouse0')
+          midUsed = looking = true
+          freeLook(true)
+        }
+        return
+      }
+      if (!mid) return
+      mid = false
+      // 左鍵先放只結束視角。中鍵放開時仍須記得這次已經使用過組合鍵。
+      if (midUsed || menu.open || globalThis.RC_MODAL) return endLook()
+      input.press(code)
       input.release(code)
       return
     }
-    if (menu.open) {
-      if (menu.captureMouse(code, e.target)) e.preventDefault()
+    // 12-17 製作人：指著其他玩家按滾輪＋右鍵＝直接邀請組隊（不格擋）
+    if (pointAct && e.button === 2 && mid) {
+      if (e.type === 'mousedown') {
+        e.preventDefault()
+        midUsed = true
+        input.release('Mouse2')
+        const lock = document.pointerLockElement
+        pointAct(lock ? innerWidth / 2 : e.clientX, lock ? innerHeight / 2 : e.clientY)
+      }
+      return
+    }
+    if (freeLook && e.button === 0 && (looking || (mid && e.type === 'mousedown'))) {
+      if (e.type === 'mousedown') {
+        e.preventDefault()
+        midUsed = looking = true
+        freeLook(true)
+      } else endLook()
+      return
+    }
+    if (e.type === 'mouseup') {
+      if (code === attackButton) attackButton = null
+      input.release(code)
       return
     }
     if (!ready() || e.target !== canvas || editing(document.activeElement)) return

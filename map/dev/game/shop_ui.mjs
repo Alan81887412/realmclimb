@@ -6,7 +6,7 @@ import { ITEMS } from '../../../js/core.js'
 import { TIERS, TIER_MAX, CHARMS, CHARM_IDS, CHARM_FEE, CHARM_TIER, CLOAKS } from '../../../js/data06.js'
 import { SHOPS, sellable, npcText } from './inventory.mjs'
 import { ORIGINAL, SWORDS, swordStyle } from './sword_styles.mjs'
-import { itemIcon } from './item_icons.mjs'
+import { itemIcon, weaponIcon } from './item_icons.mjs'
 
 // NPC 職能（照 rebuild/design：布洛克＝鐵匠鋪、瑟琳＝藥草屋、卡斯帕＝費瑞商會）
 export const ROLES = {
@@ -33,6 +33,7 @@ const CSS = `
 #rcFeed div.off{opacity:0;transform:translateX(-12px)}
 #rcPanel{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:41;width:min(820px,94vw);max-height:calc(100vh - 112px);display:flex;flex-direction:column;background:linear-gradient(112deg,rgba(24,42,54,.97),rgba(11,24,36,.95));border:1px solid var(--brass);border-radius:9px;box-shadow:0 6px 24px #03122066}
 #rcPanel[hidden]{display:none}
+#rcPanel.npc{left:auto;right:3vw;transform:none;width:min(600px,50vw)}
 #rcPanel header{display:flex;align-items:center;gap:12px;padding:12px 20px 10px;border-bottom:1px solid #cda86555;font-size:21px}
 #rcPanel header strong{color:var(--gold);letter-spacing:.04em}
 #rcPanel header .g{margin-left:auto;color:var(--gold);font-size:16px;font-variant-numeric:tabular-nums}
@@ -98,11 +99,9 @@ const glyph = (id) => {
   const ic = itemIcon(id, it) // 12-16 道具圖示；沒畫到的道具維持原本的字
   return ic ? `<span class="gl ic">${ic}</span>` : `<span class="gl" style="background:${it.color || '#999'}">${esc(it.glyph || '？')}</span>`
 }
-const swordIcon = s => `<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" stroke="#342a23" stroke-width="1.5" stroke-linejoin="round">
-  <path fill="#${s.tint.toString(16)}" d="M10 24 28 6 37 3 34 12 16 30Z"/>
-  <path stroke="#fff" d="M14 26 32 8"/><path stroke-width="5" d="M14 26 5 35"/>
-  <path stroke="#e3ad53" stroke-width="3" d="M8 32 5 35"/>
-  <path fill="#e3ad53" d="M6 19 10 20 20 30 21 34 17 33 7 23Z"/></svg>`
+// 12-17 製作人否決過填色、Q 版的道具圖：劍圖示統一用能力值那套線條畫法，依款式換色（調淡）
+const paleTint = (t) => '#' + [16, 8, 0].map((k) => Math.round(((t >> k) & 255) + (255 - ((t >> k) & 255)) * 0.35).toString(16).padStart(2, '0')).join('')
+const swordIcon = (s) => weaponIcon('sword', s.tint === 0xffffff ? '#dfe6ee' : paleTint(s.tint))
 const swordNote = '所有單手劍共用整備階級與獸飾。'
 const desc = (id) => CLOAKS[id] ? `受到的傷害 −${Math.round(CLOAKS[id].dr * 100)}%。一次穿一件。` : esc(npcText((ITEMS[id] && ITEMS[id].desc) || ''))
 const tierName = (t) => (t > 0 ? `${'一二三四五'[t - 1]}階「${TIERS[t].name}」` : '基礎款')
@@ -161,7 +160,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     const cells = ids.map(id => {
       const sword = P.swords.includes(id), it = sword ? swordStyle(id) : ITEMS[id]
       const icon = sword ? swordIcon(it) : itemIcon(id, it) || esc(it.glyph || '？')
-      return `<button class="cell${id === sel ? ' sel' : ''}" data-sel="${id}" style="background:${it.color || '#eadbbb'}" title="${esc(it.name)}">${icon}<u>${sword ? 1 : P.inv[id]}</u></button>`
+      return `<button class="cell${id === sel ? ' sel' : ''}" data-sel="${id}" style="background:${sword ? '#34404f' : it.color || '#eadbbb'}" title="${esc(it.name)}">${icon}<u>${sword ? 1 : P.inv[id]}</u></button>`
     }).join('')
     let det = '<p class="empty">點一格看說明。</p>'
     if (P.swords.includes(sel)) {
@@ -208,7 +207,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     panel.innerHTML =
       head('當前裝備') +
       `<div class="body"><div class="eqv">` +
-      `<div class="slot"><span class="gl" style="background:#eadbbb">${swordIcon(swordStyle(P.style))}</span><div><h4>武器</h4><b>${esc(w.name)}</b>　${tierName(w.t)}<small>傷害 +${Math.round(w.dmg * 100)}%</small>${choices}</div><div class="tier">${bar}</div></div>` +
+      `<div class="slot"><span class="gl ic">${swordIcon(swordStyle(P.style))}</span><div><h4>武器</h4><b>${esc(w.name)}</b>　${tierName(w.t)}<small>傷害 +${Math.round(w.dmg * 100)}%</small>${choices}</div><div class="tier">${bar}</div></div>` +
       `<div class="slot${w.c || charmOn ? '' : ' off'}">${charm}</div>` +
       `<div class="slot">${ck}</div></div>` +
       `<div class="eqs"><span>造成的傷害<b>×${G.dmg.toFixed(2)}</b></span><span>重擊<b>×${G.heavy.toFixed(2)}</b></span><span>暴擊<b>+${Math.round(G.crit * 100)}%</b></span><span>耗體力<b>×${G.act.toFixed(2)}</b></span><span>減傷<b>${Math.round(G.dr * 100)}%</b></span></div>` +
@@ -264,7 +263,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
   function purchaseRows() {
     const swords = SWORDS.map(s => {
       const own = inv.P.swords.includes(s.id)
-      return `<div class="row"><span class="gl" style="background:#eadbbb">${swordIcon(s)}</span>
+      return `<div class="row"><span class="gl ic">${swordIcon(s)}</span>
         <div><b>單手劍・${s.name}</b><small>限購一把</small></div>
         <div class="bt"><button class="go" data-a="buySword" data-id="${s.id}" ${own || inv.P.gold < s.price ? 'disabled' : ''}>${own ? '已擁有' : '購買　' + s.price + ' 金'}</button></div></div>`
     }).join('')
@@ -285,7 +284,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     else if (tab === 'tier') {
       const I = inv.upgradeInfo()
       const bar = Array.from({ length: TIER_MAX }, (_, i) => `<span class="${i < w.t ? 'on' : ''}">${TIERS[i + 1].name}</span>`).join('')
-      body = `<div class="row"><span class="gl" style="background:#c9ccd2">劍</span><div><b>${esc(w.name)}</b>　${tierName(w.t)}<small>目前傷害 +${Math.round(w.dmg * 100)}%</small></div><div></div></div><div class="tier">${bar}</div>`
+      body = `<div class="row"><span class="gl ic">${swordIcon(swordStyle(inv.P.style))}</span><div><b>${esc(w.name)}</b>　${tierName(w.t)}<small>目前傷害 +${Math.round(w.dmg * 100)}%</small></div><div></div></div><div class="tier">${bar}</div>`
       if (I.max) body += '<p class="empty">已經整備到最高階了。</p>'
       else if (w.t >= inv.DEMO_TIER) body += '<p class="empty">試玩版只開放到一階，二階以上在正式版開放。</p>'
       else {
@@ -331,6 +330,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     openEv = window.event || null
     mode = m
     npc = id || ''
+    panel.classList.toggle('npc', !!npc) // 12-17：跟 NPC 交易時面板靠右，左半邊留給拉近的 NPC
     line = id ? talkLine(id) || '' : ''
     if (m === 'forge') tab = 'tier'
     panel.hidden = false
@@ -474,6 +474,10 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
   return {
     open,
     close,
+    // 12-17：跟 NPC 交易時（鐵匠、商店），遊戲用這個判斷要不要拉近對話鏡頭
+    get npc() {
+      return panel.hidden ? '' : npc
+    },
     toggleBag,
     toggleEquip,
     talk,

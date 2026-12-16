@@ -124,8 +124,13 @@ const CAST_SFX={fire:'cast/fire',blink:'cast/blink',missile:'cast',nova:'boom/ma
 const STP={d:0,x:null,y:null};
 // 12-16 製作人：橋上、碼頭走路沒腳步聲 → 原本只看「比地形高 0.25 m」，貼近地面的橋頭、碼頭、棧道都判斷成草地。改成找腳下那塊板面（deck 登記時記木板或石板）
 function deckSurf(X,Y,y){if(y<gridH(X,Y)+.04)return null;for(const w of WALK){if(!w.sf)continue;const dx=X-w.x,dy=Y-w.y,u=dx*w.c+dy*w.s,v=-dx*w.s+dy*w.c;if(Math.abs(u)>w.hl+.05||Math.abs(v)>w.hw)continue;const top=w.ta===undefined?w.top:L(w.ta,w.tb,(u+w.hl)/(2*w.hl));if(Math.abs(top-y)<.3)return w.sf}return null}
-function stepSfx(){if(!RCA||!RCA.ready||document.body.classList.contains('ccm'))return;const x=P.X,y=P.Y;if(STP.x===null){STP.x=x;STP.y=y;return}const dd=Math.hypot(x-STP.x,y-STP.y);STP.x=x;STP.y=y;if(dd>2.5||!P.onG||P.swim){STP.d=0;return}STP.d+=dd;if(STP.d<1.3)return;STP.d=0;
- const g=gridH(x,y),w=waterAt(x,y);let k='step/grass';const ds=deckSurf(x,y,P.y);if(ds)k='step/'+ds;else if(w>g&&w>P.y-.02)k='step/water';else if(P.y>g+.25)k='step/plank';else if((window.__rcZone||'')==='艾柏城')k='step/stone';else if(ROUTES.ring&&near(ROUTES.ring.P,x,y).d<=ROUTES.ring.w/2)k='step/gravel';   /* 12-16：只有艾柏城算石板；艾柏環道是路線（ROUTES.ring）不是區域，照路寬判斷碎石（Astra T114） */rca(k,.32)}
+// 12-17：有主角落腳偵測（hero_contact）時，腳步聲跟著實際落地（左右腳各一聲、跑步較響）；沒有時才退回每 1.3 m 一聲
+STP.feet=0;
+function stepFoot(f){if(!RCA||!RCA.ready||document.body.classList.contains('ccm')||!P.onG||P.swim)return;STP.feet=performance.now();stepPlay(sprintOn()?.4:.3)}
+function sprintOn(){return !!(gameInput&&gameInput.isDown('sprint'))}
+function stepSfx(){if(!RCA||!RCA.ready||document.body.classList.contains('ccm'))return;const x=P.X,y=P.Y;if(STP.x===null){STP.x=x;STP.y=y;return}const dd=Math.hypot(x-STP.x,y-STP.y);STP.x=x;STP.y=y;if(dd>2.5||!P.onG||P.swim){STP.d=0;return}STP.d+=dd;if(performance.now()-STP.feet<1200){STP.d=0;return}if(STP.d<1.3)return;STP.d=0;stepPlay(.32)}
+function stepPlay(vol){const x=P.X,y=P.Y;
+ const g=gridH(x,y),w=waterAt(x,y);let k='step/grass';const ds=deckSurf(x,y,P.y);if(ds)k='step/'+ds;else if(w>g&&w>P.y-.02)k='step/water';else if(P.y>g+.25)k='step/plank';else if((window.__rcZone||'')==='艾柏城')k='step/stone';else if(ROUTES.ring&&near(ROUTES.ring.P,x,y).d<=ROUTES.ring.w/2)k='step/gravel';   /* 12-16：只有艾柏城算石板；艾柏環道是路線（ROUTES.ring）不是區域，照路寬判斷碎石（Astra T114） */rca(k,vol)}
 {let mo=false;setInterval(()=>{const v=!!(window.RC_MODAL||document.getElementById('rcSettings')?.open)&&!document.body.classList.contains('ccm');   /* Astra T98：Esc 選單用 dialog，不設 RC_MODAL */if(v!==mo){mo=v;rca(v?'win/open':'win/close',.5)}},120)}
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('button');if(b&&!b.disabled)rca('click',.4)},true);
 function sfx(kind,vol=1,rate=1){if(!sfxOn())return;if(RCA&&RCA.ready&&SFX_EV[kind]&&RCA.play(SFX_EV[kind],vol,rate))return;const a=acx();if(!a)return;const t0=a.currentTime,out=a.createGain();out.gain.value=.55*vol;out.connect(a.destination);
@@ -1965,7 +1970,7 @@ function skwRender(){if(skw.hidden)return;const [title,list]=SKW_TABS[skwTab];
   const e=HB.indexOf(null);if(e>=0&&!HB.some(q=>q&&q.t==='sk'&&q.id===k))hbSet(e,{t:'sk',id:k});else hbRender();skwRender()});
  skw.querySelectorAll('.row.got').forEach(r=>r.addEventListener('pointerdown',ev=>{if(ev.target.closest('button'))return;ev.preventDefault();const q=r.dataset.k?{t:'sk',id:r.dataset.k}:{t:'it',id:r.dataset.it};hbDragStart(ev,q,-1)}))}
 addEventListener('rc:open-skills',e=>{e.preventDefault();skwToggle()});
-addEventListener('keydown',e=>{if(!skw.hidden&&e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();skwToggle(false)}},true);
+addEventListener('keydown',e=>{if(skw.hidden||e.repeat&&e.code!=='Escape')return;const k=e.code==='Escape'||(gameInput?gameInput.action(e.code)==='skills':e.code==='KeyK');   /* 12-17 製作人：K 開技能面板，再按 K 要關（面板開著時 RC_MODAL 擋住一般按鍵） */if(k&&!(window.RC_TYPING||e.target?.matches?.('input,textarea'))){e.preventDefault();e.stopImmediatePropagation();skwToggle(false)}},true);
 hbLoad();skPageSet(0);
 // ---------- 畫面上的條：生命／體力／魔力、目標生命 ----------
 // 12-15 晚 製作人：下方三條太細太小看不清楚 → 每條都標名稱與數字（粗細、寬度在 theme_parchment.css）

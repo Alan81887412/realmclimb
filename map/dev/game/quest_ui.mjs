@@ -39,7 +39,9 @@ export function mountQuestUI(
     y,
     timer,
     marker,
-    focusBefore
+    focusBefore,
+    // 12-17 製作人：隨意的互動對話（不是任務）也要有拉近的對話感 → 閒聊也用同一個對話框（標題為 NPC 名字）
+    talk = null // { speaker, lines }
   const code = () => (typeof journalCode === 'function' ? journalCode() : journalCode)
   function notify(text) {
     toast.textContent = text
@@ -70,7 +72,25 @@ export function mountQuestUI(
     render()
     return true
   }
+  function endTalk() {
+    if (!talk) return false
+    talk = null
+    typed = null
+    renderModal()
+    return true
+  }
+  function chat(speaker, lines) {
+    if (active || !lines?.length) return false
+    journal = false
+    talk = { speaker, lines: lines.filter(Boolean) }
+    line = 0
+    typed = null
+    renderModal()
+    return true
+  }
+  const dlg = () => active || talk
   function close() {
+    if (talk) return endTalk()
     if (active) return q.cancel()
     if (journal) return toggleJournal()
     return false
@@ -89,7 +109,7 @@ export function mountQuestUI(
     return true
   }
   function prev() {
-    if (!active || line === 0) return false
+    if (!dlg() || line === 0) return false
     finishTyping()
     line--
     typed = null
@@ -97,19 +117,22 @@ export function mountQuestUI(
     return true
   }
   function next() {
-    if (!active) return false
+    const D = dlg()
+    if (!D) return false
     if (finishTyping()) return true
     if (typed && performance.now() - typed.at < 350) return true
-    if (line + 1 < active.lines.length) {
+    if (line + 1 < D.lines.length) {
       line++
       renderModal()
       return true
     }
+    if (talk) return endTalk()
     if (active.choices.length) return false
     return q.confirm()
   }
   function renderModal() {
-    const open = !!active || journal
+    const D = dlg()
+    const open = !!D || journal
     tracker.hidden = open
     if (!open) {
       if (modal.open) {
@@ -120,12 +143,13 @@ export function mountQuestUI(
       return
     }
     const v = q.view(),
-      title = active ? active.speaker : '任務日誌'
+      title = D ? D.speaker : '任務日誌'
     modal.classList.toggle('rcq-book', journal)
+    modal.classList.toggle('rcq-chat', !!talk)
     modal.setAttribute('aria-label', title)
     const top = make('header', '')
     top.append(make('strong', '', title))
-    if (!active?.required) top.append(button(journal ? '關閉' : '稍後', close))
+    if (!active?.required) top.append(button(journal || talk ? '關閉' : '稍後', close))
     box.replaceChildren(top)
     const actions = make('footer', '')
     if (journal) {
@@ -157,9 +181,9 @@ export function mountQuestUI(
       if (!v.quest) detail.append(make('small', '', '第一幕'), make('h2', '', '信落艾柏'), make('p', '', '主線已完成'))
       box.append(list, detail)
     } else {
-      box.append(make('small', '', v.title + '　' + (line + 1) + ' / ' + active.lines.length))
-      const full = active.lines[line]
-      const key = v.title + '|' + line + '|' + full
+      if (active) box.append(make('small', '', v.title + '　' + (line + 1) + ' / ' + active.lines.length))
+      const full = D.lines[line]
+      const key = (active ? v.title : 'talk:' + talk.speaker) + '|' + line + '|' + full
       const body = make('p', '', '')
       body.onclick = next
       box.append(body)
@@ -176,8 +200,9 @@ export function mountQuestUI(
       typed.el = body
       body.textContent = full.slice(0, typed.shown)
       if (line > 0) actions.append(button('‹　上一句', prev, 'rcq-back'))
-      const last = line === active.lines.length - 1
-      if (last && active.choices.length) {
+      const last = line === D.lines.length - 1
+      if (talk) actions.append(button(last ? '再見' : '下一句　›', next, 'rcq-go'))
+      else if (last && active.choices.length) {
         active.choices.forEach((label, i) =>
           actions.append(button(i + 1 + '　' + label, () => q.confirm(i), 'rcq-choice')),
         )
@@ -205,7 +230,10 @@ export function mountQuestUI(
       active = v.dialog
       line = 0
     }
-    if (active) journal = false
+    if (active) {
+      journal = false
+      talk = null
+    }
     chapter.textContent = v.quest ? '主線 ' + v.quest : '第一幕'
     heading.textContent = v.quest ? v.title : '信落艾柏'
     task.textContent = v.quest
@@ -229,8 +257,8 @@ export function mountQuestUI(
     if (key === 'Tab') return false
     if (e.repeat) return true
     if (key === 'Escape') close()
-    else if (active && (key === 'ArrowLeft' || key === 'Backspace')) prev()
-    else if (active && key === 'ArrowRight') next()
+    else if (dlg() && (key === 'ArrowLeft' || key === 'Backspace')) prev()
+    else if (dlg() && key === 'ArrowRight') next()
     else if (key === 'Enter' || key === 'Space' || key === 'NumpadEnter') {
       if (modal.contains(document.activeElement) && document.activeElement.tagName === 'BUTTON')
         document.activeElement.click()
@@ -265,6 +293,10 @@ export function mountQuestUI(
   if (q.view().error) notify('任務紀錄讀取失敗，請檢查儲存空間')
   return {
     update,
+    chat,
+    get talking() {
+      return !!talk
+    },
     toggleJournal,
     handleKey,
     next,

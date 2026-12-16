@@ -121,7 +121,9 @@ float cloud(vec2 uv){
 void main(){
   float x=abs(p.x);
   float y=p.y+50.; // 雲底海拔 900 m
-  if((y< -148. || y>355.) && x>630.) discard;
+  // 12-17 製作人：遠看塔有像摺痕的線條 → 原本 x>630 以外硬裁掉 y<-148、y>355，雲跨過裁切線時出現階梯狀邊界。改成兩個方向都平滑淡出。
+  float keep=mix(1.,smoothstep(-230.,-148.,y)*(1.-smoothstep(355.,440.,y)),smoothstep(540.,720.,x));
+  if(keep<.002) discard;
   float t=clock*.019;
   float bank=1.-smoothstep(600.,1400.,x);
   float edge=1.-smoothstep(1260.,1410.,x);
@@ -197,7 +199,7 @@ void main(){
     a=max(a,min(.9,swirl));
   #endif
   veil=(1.-a)*min(.84,veil)*smoothstep(-388.,-319.,y)*(1.-smoothstep(360.,460.,y));
-  gl_FragColor=vec4((color*a+glow*veil)/max(.001,a+veil),a+veil);
+  gl_FragColor=vec4((color*a+glow*veil)/max(.001,a+veil),(a+veil)*keep);
 }`
 
 export function duskTower(T, scene, load, quality, sky, sunDir, lit) {
