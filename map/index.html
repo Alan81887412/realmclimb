@@ -5745,7 +5745,21 @@ function drawMinimap(){
  for(const r of REG){const sx=212+(r.cx*MS-px)*k,sy=212+((1100-r.cy)*MS-py)*k,dx=sx-212,dy=sy-212;if(dx*dx+dy*dy>180*180)continue;const t=r.mmN||(r.mmN=r.n.split('・')[0]);let tx=sx,ty=sy;const hw=mx.measureText(t).width/2+6,ox=tx-212,oy=ty-212,far=Math.max(Math.hypot(ox-hw,oy),Math.hypot(ox+hw,oy)),RR=192;if(far>RR){const sc=Math.max(0,(RR-hw)/Math.max(1,Math.hypot(ox,oy)));if(Math.hypot(ox,oy)+hw>RR){tx=212+ox*sc;ty=212+oy*sc}}mx.strokeText(t,tx,ty);mx.fillText(t,tx,ty)   /* Astra 審 #128：圓框邊的地名往內挪，整個字留在圓內 */}
  mmNpcs((X,Y)=>{const sx=212+(X*MS-px)*k,sy=212+((1100-Y)*MS-py)*k;return (sx-212)**2+(sy-212)**2<176*176?[sx,sy]:null},17,0);
  {const ms=window.RC_PARTY?window.RC_PARTY.mates(MATES):MATES;if(ms.length){mx.lineWidth=3;mx.strokeStyle='#123';for(const r of ms){let sx=(r.x*MS-px)*k,sy=((1100-r.y)*MS-py)*k;const d=Math.hypot(sx,sy);if(d>186){sx*=186/d;sy*=186/d}mx.beginPath();mx.arc(212+sx,212+sy,9,0,7);mx.fillStyle='#5ec8ff';mx.fill();mx.stroke()}}}   /* 12-17 組隊：隊友藍點（圓外貼邊指方向） */
- {const b=mmBagGet();if(b){let sx=(b.x*MS-px)*k,sy=((1100-b.y)*MS-py)*k;const d=Math.hypot(sx,sy);if(d>186){sx*=186/d;sy*=186/d}if(qMX===qMX){let qx=(qMX*MS-px)*k,qy=((1100-qMY)*MS-py)*k;const qd=Math.hypot(qx,qy);if(qd>186){qx*=186/qd;qy*=186/qd}if(Math.hypot(qx-sx,qy-sy)<28){const r=Math.hypot(sx,sy)||1,a=Math.atan2(sy,sx)+(Math.atan2(sy,sx)>=Math.atan2(qy,qx)?.17:-.17)*(186/Math.max(60,r));sx=Math.cos(a)*r;sy=Math.sin(a)*r}}   /* T129 P2：和任務「!」擠在同一處時沿圓周錯開 */mmBag(212+sx,212+sy,3.4,null)}}   /* 12-17 T119 A11：倒下掉的錢袋（圓外貼邊指方向） */
+ {const b=mmBagGet();if(b){let sx=(b.x*MS-px)*k,sy=((1100-b.y)*MS-py)*k;const d=Math.hypot(sx,sy);if(d>186){sx*=186/d;sy*=186/d}if(qMX===qMX){let qx=(qMX*MS-px)*k,qy=((1100-qMY)*MS-py)*k;const qd=Math.hypot(qx,qy);if(qd>186){qx*=186/qd;qy*=186/qd}
+   // 兩圖示含外框的半徑和約 43，觸控版錢袋放大後約 55。用叉積選側，避免正西方跨過 ±π 時反向。
+   const gap=document.body.classList.contains('rc-touch')?57:45;
+   if(Math.hypot(qx-sx,qy-sy)<gap){
+    const side=qx*sy-qy*sx<0?-1:1,r=Math.min(qd,186);
+    if(r>=gap){ // 沿任務所在圓周移動，弦長恰為 gap
+     const a=Math.atan2(qy,qx)+side*2*Math.asin(gap/(2*r));
+     sx=Math.cos(a)*r;sy=Math.sin(a)*r
+    }else{ // 靠近圓心時沿切線排開
+     const a=Math.atan2(qy,qx);
+     sx=qx-side*gap*Math.sin(a);sy=qy+side*gap*Math.cos(a)
+    }
+   }
+  }
+  mmBag(212+sx,212+sy,3.4,null)}}   /* 12-17 T119 A11：倒下掉的錢袋（圓外貼邊指方向） */
  /* 任務目標：圓內畫在原位，圓外貼在圓邊、指向目標方向 */
  if(qMX===qMX){let sx=(qMX*MS-px)*k,sy=((1100-qMY)*MS-py)*k;const d=Math.hypot(sx,sy),R0=186;if(d>R0){sx*=R0/d;sy*=R0/d}mmQuest(212+sx,212+sy,3)}
  mmArrow(212,212,2.2)}
