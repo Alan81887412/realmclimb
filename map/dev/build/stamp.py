@@ -11,6 +11,12 @@ h = lambda p: hashlib.md5(p.read_bytes()).hexdigest()[:10]
 table=MAP/'dev/render/model_versions.json'
 assets={p.relative_to(MAP).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()[:16]
         for p in sorted((MAP/'m').rglob('*')) if p.suffix.lower() in {'.bin','.json','.jpg','.png','.ktx2','.webp'}}
+# 首屏共用的角色、動作和地表也依內容失效，避免只因 HTTP 快取被遠景擠掉就整批重抓。
+for asset in ('cc/face.json','c/hero.json','c/hero_swim.json','c/hero_combat.json','c/hero_meshy.json'):
+    assets[asset]=hashlib.sha256((MAP/asset).read_bytes()).hexdigest()[:16]
+for p in sorted((MAP/'tex').iterdir()):
+    if p.suffix in {'.jpg','.png'} and not p.name.startswith('veg_') and p.name!='lily.png':
+        assets[p.relative_to(MAP).as_posix()]=hashlib.sha256(p.read_bytes()).hexdigest()[:16]
 manifest=json.dumps(assets,indent=1)+'\n'
 if '--check' in sys.argv:
     if not table.exists() or table.read_text()!=manifest:
