@@ -948,7 +948,7 @@ function takePack(m,a){
  else PACK=m
 }
 function freePack(m){
- if(m.cb){m.cb.via=0;m.cb.aimKey=null}
+ if(m.cb){m.cb.jam=0;m.cb.route=null;m.cb.aimKey=null}
  const a=m.net?.packBy;
  if(a){if(a.pack===m){a.pack=null;a.next=performance.now()+AI.packGap*1000}m.net.packBy=null}
  if(PACK===m){PACK=null;PACK_T=AI.packGap}}
@@ -964,7 +964,7 @@ function mobFlash(m,dt){const c=m.cb;c.flash=Math.max(0,c.flash-dt*7);const k=c.
 // 站立高度：檢查和擺放都用 walkTop（從目前腳底高度算可以踏上的面），平台、台階和畫面一致。
 const MOBPTS=[0,.5,-.5,1,-1];
 function mobHalf(m){return Math.max(0,(m.spec.len||1)*.4-.35)}   // 頭尾檢查點到中心的距離（身長 40%，扣掉 PR 膨脹）
-function mobSupport(x,y,m,cur){return walkTop(x,y,cur!==undefined?cur:(m&&m.y!==undefined?m.y:gridH(x,y))+.05)}
+function mobSupport(x,y,m,cur,near){return walkTop(x,y,cur!==undefined?cur:(m&&m.y!==undefined?m.y:gridH(x,y))+.05,near)}
 // 植被只擋三種戰鬥獸。沿用地圖植被格網，頭尾中線與兩側一起檢查。
 function wildCover(x,y,fx,fy,half,w){
  const test=WOLFMOD.R.brushBlocked
@@ -981,8 +981,8 @@ function wildBlock(m,x,y,fx,fy,half,g){
  }
  return false
 }
-function mobFree(x,y,m,h,cur){const hh=h===undefined?(m?m.head:0):h,fx=Math.sin(hh),fy=Math.cos(hh),half=m?mobHalf(m):0;
- const sy=mobSupport(x,y,m,cur),y0=m&&cur===undefined?mobSupport(m.X,m.Y,m):sy;if(sy-y0>STEP)return false;   // 一步最多踏上 0.6 m（同主角）
+function mobFree(x,y,m,h,cur,near){const hh=h===undefined?(m?m.head:0):h,fx=Math.sin(hh),fy=Math.cos(hh),half=m?mobHalf(m):0;
+ const sy=mobSupport(x,y,m,cur,near),y0=m&&cur===undefined?mobSupport(m.X,m.Y,m):sy;if(sy-y0>STEP)return false;   // 一步最多踏上 0.6 m（同主角）
  for(const k of MOBPTS){const px=x+fx*half*k,py=y+fy*half*k;if(blocked(px,py,sy,true))return false}
  if(wildBlock(m,x,y,fx,fy,half,sy))return false
  if(m&&mobBodyBlock(m,x,y,hh))return false   // 12-15 body-col：生物之間改用膠囊（不能更深地疊進另一隻；已經重疊時允許分開）
@@ -1060,7 +1060,7 @@ function mobPose(m,dt){const h=m.head,fx=Math.sin(h),fy=Math.cos(h),L=m.cb?Math.
  const pit=Math.atan2(gridH(m.X+fx*L,m.Y+fy*L)-gridH(m.X-fx*L,m.Y-fy*L),2*L);const yr=ang(h-(m.ph===undefined?h:m.ph))/Math.max(dt,1e-3);m.ph=h;
  const tp=CL(pit,-.35,.35)+(m.cb&&m.cb.lp||0),tl=m.cb?CL(-yr*(m.va||0)*.035,-.22,.22):0,k=1-Math.exp(-dt*10);
  m.pp=(m.pp||0)+(tp-(m.pp||0))*k;m.pl=(m.pl||0)+(tl-(m.pl||0))*k;m.g.rotation.order='YXZ';m.g.rotation.x=-m.pp;m.g.rotation.z=-m.pl;   /* 12-14 Codex PR#10：局部 +Z 朝前時 rotation.x 正值＝低頭、rotation.z 正值＝向右傾；pp（坡度、起跳 lp）正值要抬頭，pl 依右轉為負要改成向內傾，兩者取負 */m.g.position.y-=mobSnap(m)}
-// 只探前方一小段，接近障礙才選繞行點。樹和石頭要提早繞，等鼻尖貼上去才轉已經太遲。
+// 直線追擊與出招共用通道檢查。
 function chaseClear(m,x,y,tx,ty,swipe=false){
  const d=Math.hypot(tx-x,ty-y),n=Math.ceil(d/.3)
  for(let i=1;i<=n;i++){
@@ -1080,30 +1080,173 @@ function detour(m,A,d,dt){
   if(M.boar_spin)close=back?M.boar_kick:M.boar_spin
   if(close&&d>=(close.min||0)&&d<=close.max&&chaseClear(m,x,y,A.X,A.Y,true)){
    if(M.wolf_snap&&d>=M.wolf_bite.min&&!chaseClear(m,x,y,A.X,A.Y))c.aimKey='wolf_snap'
-   c.via=0;c.side=0;return false
+   c.route=null;c.jam=0;return false
   }
  }
- if(c.via>0&&Math.hypot(A.X-c.goalX,A.Y-c.goalY)<2){
-  c.via-=dt
-  if(Math.hypot(x-c.vx1,y-c.vy1)>.55&&c.via>0)return true
+ if(d<.01||chaseClear(m,x,y,A.X,A.Y)){
+  // 中線暢通但頭尾或同伴擋路時，仍先讓原本的出招邏輯判斷。
+  if(!c.jam)c.route=null
+  return false
  }
- if(d<.01)return false
- const u=(A.X-x)/d,v=(A.Y-y)/d,len=Math.min(d,11)
- if(chaseClear(m,x,y,x+u*len,y+v*len)){c.side=0;return false}
- // 左右試走，優先能接回追擊線的短路。需沿牆繼續時保持同一邊，避免每幀反向。
- let best=-Infinity
- for(let i=1;i<=8;i++)for(let s=-1;s<=1;s+=2){
-  const a=i*Math.PI/12*s,co=Math.cos(a),si=Math.sin(a),dx=u*co+v*si,dy=v*co-u*si
-  const r=Math.min(5,Math.max(2,d*.65))
-  if(!chaseClear(m,x,y,x+dx*r,y+dy*r))continue
-  const tx=x+dx*(r-.55),ty=y+dy*(r-.55)
-  const score=co+(s===c.side ? .3 : 0)+(chaseClear(m,tx,ty,x+u*len,y+v*len)?3:0)
-  if(score>best){best=score;c.vx1=tx;c.vy1=ty}
+ c.jam=0
+ return navFollow(m,A.X,A.Y,dt)
+}
+// T116：共用一份 48 m 工作區，依序處理；每隻只保留拉直後的路點。
+// 由 cbUpdate 在所有野獸移動後推進，跟隨端與已退出追擊者不會續算。
+const NAV_N=97*97,navQueue=[],navHeap=new Uint16Array(NAV_N),navPos=new Int16Array(NAV_N),
+ navCost=new Float64Array(NAV_N),navRank=new Float64Array(NAV_N),navPrev=new Int16Array(NAV_N),
+ navFloor=new Float64Array(NAV_N),navOpen=new Int8Array(NAV_N)
+let navSize=0
+function navPut(i){
+ let k=navPos[i]||++navSize
+ while(k>1){
+  const p=k>>1,j=navHeap[p]
+  if(navRank[j]<=navRank[i])break
+  navHeap[k]=j;navPos[j]=k;k=p
  }
- if(best===-Infinity){
-  c.vx1=x+v*(c.side||1)-u*.6;c.vy1=y-u*(c.side||1)-v*.6
+ navHeap[k]=i;navPos[i]=k
+}
+function navPop(){
+ const first=navHeap[1],i=navHeap[navSize--]
+ navPos[first]=-1
+ if(navSize){
+  let k=1
+  while(k*2<=navSize){
+   let p=k*2
+   if(p<navSize&&navRank[navHeap[p+1]]<navRank[navHeap[p]])p++
+   const j=navHeap[p]
+   if(navRank[j]>=navRank[i])break
+   navHeap[k]=j;navPos[j]=k;k=p
+  }
+  navHeap[k]=i;navPos[i]=k
  }
- c.side=Math.sign((c.vx1-x)*v-(c.vy1-y)*u);c.via=.85;c.goalX=A.X;c.goalY=A.Y
+ return first
+}
+const navNear={pl:[],wk:[]}
+function* navSearch(m,r){
+ const sx=m.X,sy=m.Y,tx=r.tx,ty=r.ty
+ // 格心對齊起點，兩端各留 9 m 繞行空間。
+ const w=Math.min(97,37+Math.ceil(Math.abs(tx-sx)*2)),h=Math.min(97,37+Math.ceil(Math.abs(ty-sy)*2))
+ const ix=Math.round((w-1)*.5+sx-tx),iy=Math.round((h-1)*.5+sy-ty),start=iy*w+ix
+ const X=i=>sx+(i%w-ix)*.5,Y=i=>sy+((i/w|0)-iy)*.5
+ walkNear((X(0)+X(w-1))/2,(Y(0)+Y(w*h-1))/2,Math.hypot(w,h)*.25,navNear)
+ function open(i){
+  if(!navOpen[i]){
+   const x=X(i),y=Y(i),g=gridH(x,y),z=navFloor[i]=mobSupport(x,y,m,g+.4,navNear)
+   navOpen[i]=slopeAt(x,y)<.75&&waterAt(x,y)-g<.5&&!blocked(x,y,z,true)?1:-1
+  }
+  return navOpen[i]>0
+ }
+ navSize=0;navPos.fill(0,0,w*h);navOpen.fill(0,0,w*h)
+ navCost[start]=0;navRank[start]=0;navPrev[start]=-1;navPut(start)
+ navFloor[start]=mobSupport(sx,sy,m);navOpen[start]=1
+ let best=start,near=Infinity
+ while(navSize){
+  const i=navPop(),x=X(i),y=Y(i),d=Math.hypot(tx-x,ty-y)
+  if(d<near){near=d;best=i}
+  // 封閉區可能要搜完整個窗口；先沿目前最近格的父鏈前進，不必等到佇列清空。
+  if(best!==start&&r.age>.15&&!r.points.length){
+   for(let j=best;j!==start;j=navPrev[j])r.points.push(Y(j),X(j))
+   r.points.reverse()
+  }
+  if(d<.36)break
+  for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){
+   const j=i+b*w+a,g=navCost[i]+(a&&b?Math.SQRT2:1)
+   if(i%w+a<0||i%w+a>=w||j<0||j>=w*h||navPos[j]<0||navPos[j]&&g>=navCost[j])continue
+   if(!open(j)||navFloor[j]-navFloor[i]>STEP||a&&b&&(!open(i+a)||!open(i+b*w)))continue
+   const angle=Math.atan2(a,b),u=X(j),v=Y(j)
+   if(!mobFree(u,v,m,angle,navFloor[i]+.05,navNear))continue
+   const mx=(x+u)/2,my=(y+v)/2
+   if(slopeAt(mx,my)>=.75||waterAt(mx,my)-gridH(mx,my)>=.5||!mobFree(mx,my,m,angle,navFloor[i]+.05,navNear))continue
+   navCost[j]=g;navRank[j]=g+2*Math.hypot(tx-u,ty-v);navPrev[j]=i;navPut(j)
+  }
+  yield
+ }
+ // 已站在最近格但目標仍被封住時，沿邊找能換角度的落腳點。只用搜過的可達格。
+ if(best===start&&near>.36){
+  let score=Infinity
+  for(let i=0;i<w*h;i++){
+   if((i&255)===0)yield
+   if(navPos[i]!==-1||i===start)continue
+   const dx=X(i)-sx,dy=Y(i)-sy
+   if(dx*dx+dy*dy>2.25)continue
+   const f=Math.hypot(X(i)-tx,Y(i)-ty)-.25*Math.hypot(dx,dy)
+   if(f<score){score=f;best=i}
+  }
+ }
+ // 逆推最近可達格，再從起點拉直；限制單次視探長度。
+ const chain=[]
+ for(let i=best;i!==-1;i=navPrev[i])chain.push(i)
+ // 搜尋期間若已沿暫定路線前進，從身旁的格子接回。
+ let k=chain.length-1
+ if(r.i){
+  let gap=Infinity
+  for(let j=k;j>=0;j--){
+   const d=Math.hypot(X(chain[j])-m.X,Y(chain[j])-m.Y)
+   if(d<gap){gap=d;k=j}
+  }
+  if(gap>.8){r.points.length=0;r.i=0;r.retry=true;return}
+ }
+ r.points.length=0;r.i=0
+ while(k>0){
+  const x=X(chain[k]),y=Y(chain[k])
+  let j=Math.max(0,k-16)
+  for(;j<k-1;j++){
+   yield
+   if(navLine(m,x,y,X(chain[j]),Y(chain[j]),navFloor[chain[k]]))break
+  }
+  k=j;r.points.push(X(chain[k]),Y(chain[k]))
+ }
+}
+function navLine(m,x,y,u,v,z){
+ const h=Math.atan2(u-x,v-y),n=Math.ceil(Math.hypot(u-x,v-y)/.25)
+ for(let i=1;i<=n;i++){
+  const a=L(x,u,i/n),b=L(y,v,i/n)
+  if(slopeAt(a,b)>=.75||waterAt(a,b)-gridH(a,b)>=.5||!mobFree(a,b,m,h,z+.05))return false
+  const next=mobSupport(a,b,m,z+.05)
+  if(next-z>STEP)return false
+  z=next
+ }
+ return true
+}
+function navTick(){
+ if(!navQueue.length)return
+ const end=performance.now()+2
+ do{
+  const r=navQueue[0],m=r.mob,c=m.cb
+  if(c?.route!==r||c.st!=='chase'||m.net?.follow){navQueue.shift();continue}
+  if(r.job.next().done){r.job=null;r.still=0;r.age=0;navQueue.shift()}
+ }while(navQueue.length&&performance.now()<end)
+}
+function navFollow(m,tx,ty,dt,orbit=false){
+ const c=m.cb,x=m.X,y=m.Y
+ let r=c.route
+ if(r){
+  r.age+=dt
+  if(Math.hypot(x-r.x,y-r.y)>.2){r.x=x;r.y=y;r.still=0}
+  else r.still+=dt
+ }
+ // 每 0.4 秒重新驗前方路段；有效的路線繼續沿用。
+ let blockedAhead=false
+ if(r&&!r.job&&r.age>=.4&&r.i<r.points.length){
+  r.age=0
+  blockedAhead=!navLine(m,x,y,r.points[r.i],r.points[r.i+1],mobSupport(x,y,m))
+ }
+ if(!r||r.mob!==m||r.retry||r.orbit!==orbit||blockedAhead||Math.hypot(r.tx-tx,r.ty-ty)>1.5||!r.job&&(r.still>.32||r.age>.4&&r.i>=r.points.length)){
+  r=c.route={mob:m,tx,ty,orbit,x,y,points:[],age:0,i:0,still:0}
+  r.job=navSearch(m,r);navQueue.push(r)
+ }
+ const p=r.points
+ while(r.i<p.length&&Math.hypot(p[r.i]-x,p[r.i+1]-y)<.36)r.i+=2
+ if(r.i<p.length){c.vx1=p[r.i];c.vy1=p[r.i+1]}
+ else if(r.job&&r.age>.05&&navQueue[0]!==r){
+  // 其他野獸正在算路，先朝安全的短路段靠近；輪到自己才固定搜尋起點。
+  if(r.waitUntil>r.age)return true
+  r.waitUntil=r.age+.2
+  const f=Math.min(1,1.5/Math.max(.01,Math.hypot(tx-x,ty-y))),u=L(x,tx,f),v=L(y,ty,f)
+  const clear=navLine(m,x,y,u,v,mobSupport(x,y,m))
+  c.vx1=clear?u:x;c.vy1=clear?v:y
+ }else{c.vx1=x;c.vy1=y}
  return true
 }
 // 預警前與爪擊追蹤共用轉身檢查，不能把頭尾掃進障礙物或貼身玩家。
@@ -1160,7 +1303,7 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
   if(c.rcP<.004)c.rcP=c.rcV=0
  }
  if(m.net?.follow){
-  m.bfOk=false;
+  c.route=null;c.jam=0;m.bfOk=false;
   if(!m.net.seen)m.g.visible=false;
   else{m.net.view(m,dt);separateLocalHero(m)}
   return true
@@ -1187,18 +1330,33 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
  if(c.st==='stag'){m.v1=0;if(c.t>=c.stagD){c.st='chase';c.t=0;c.cd=Math.max(c.cd,.25)}return true}
  if(c.st==='chase'){if(m===PACK&&PACK.cb.st==='chase')PACK=null;
   const mine=focus?.remote?!focus.pack&&!(focus.next>performance.now()):!PACK&&PACK_T<=0;
-  if(!mine){c.aimKey=null;c.via=0}
+  if(!mine){c.jam=0;c.aimKey=null}
   if(mine&&detour(m,A,d,dt)){mobMoveTo(m,dt,c.vx1,c.vy1,c.speed*(d>AI.far?AI.rush:1));locoAnim(m);return true}
   if(mine&&c.cd<=0){const k=chooseMove(m,d,A);if(k){const M=c.moves[k];
     if(!aimMove(m,M,face,dt))return true
     c.aimKey=null
     if(c.force?.length)c.force.shift()
-    takePack(m,focus);if(m.net)m.net.attack++;c.mv=k;c.st='wind';c.t=0;c.hitDone=false;mobAnim(m,M.clip,.1,true,enr?1/.72:1,M.off||0);
+    c.jam=0;c.route=null;takePack(m,focus);if(m.net)m.net.attack++;c.mv=k;c.st='wind';c.t=0;c.hitDone=false;mobAnim(m,M.clip,.1,true,enr?1/.72:1,M.off||0);
     c.wind=Math.max(.4,M.wind*(enr?.72:1));   /* 12-14 共同決議：敵人預備時間（含狂暴）下限 0.4 秒 */if(M.shape==='leap'){const L=mobReach(m.X,m.Y,face,leapLen(c,M,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L}placeTel(m,k);c.tel[k].material.uniforms.uF.value=0;c.tel[k].material.uniforms.uA.value=0;if(!m.net||Math.hypot(P.X-m.X,P.Y-m.Y)<28)mobWind(m);return true}}
   if(mine||PACK===m||focus?.pack===m){c.orbitDir=c.orbitDir||(Math.random()<.5?1:-1);const mm=c.mmin!==undefined?c.mmin:(c.mmin=Math.min(...Object.values(c.moves).filter(M=>!M.behind).map(M=>M.min||0))+.3),want=Math.max(mm,c.capW?Math.min(2.2,c.capF+c.capW+HERO_R):2.2);   /* 12-15 小體型（夜鉤猞）追到身體快碰到才停，爪擊不會隔空 1.5 m 揮 */   /* 12-15 Codex PR#41：最近的招也要 2.8 m（夜鉤猞）時，太近就退開到出招距離，不會貼著主角永遠不出招 */
-   if(d>want+.3)mobMoveTo(m,dt,A.X,A.Y,c.speed*(d>AI.far?AI.rush:1)*(d<5?.6:1));else if(d<want-.4&&d>1e-3)mobMoveTo(m,dt,m.X-dx/d*2,m.Y-dy/d*2,c.speed*.5);else{mobAccel(m,dt,0);if(m.v1<1)mobTurn(m,CL(ang(face-m.head),-dt*5,dt*5))}locoAnim(m)}
+   if(d>want+.3){
+    const speed=c.speed*(d>AI.far?AI.rush:1)*(d<5?.6:1)
+    if(c.jam>.25){
+     navFollow(m,A.X,A.Y,dt)
+     mobMoveTo(m,dt,c.vx1,c.vy1,speed)
+     if(c.route.i>=c.route.points.length&&!c.route.job)c.jam=0
+    }else{
+     mobMoveTo(m,dt,A.X,A.Y,speed)
+     c.jam=m.v1>.4?0:(c.jam||0)+dt
+    }
+   }else if(d<want-.4&&d>1e-3)mobMoveTo(m,dt,m.X-dx/d*2,m.Y-dy/d*2,c.speed*.5);else{mobAccel(m,dt,0);if(m.v1<1)mobTurn(m,CL(ang(face-m.head),-dt*5,dt*5))}locoAnim(m)}
   else{const R=c.orbit+.0,a=Math.atan2(m.X-A.X,m.Y-A.Y)+(c.orbitDir||1)*dt*.5,tx=A.X+Math.sin(a)*R,ty=A.Y+Math.cos(a)*R;const far=Math.hypot(tx-m.X,ty-m.Y)>2;
-   mobMoveTo(m,dt,tx,ty,far?c.speed*.8:2.4,far?7:4);if((m.v1||0)<.6)mobTurn(m,CL(ang(face-m.head),-dt*3,dt*3));locoAnim(m)}   /* 繞圈：身體朝前進方向走弧線（不再盯著主角橫著滑），停下來才轉頭看主角 */
+   // 等待輪攻也要繞過障礙。以自己的環繞點分流，保留膠囊分離與攻擊名額。
+   if(far&&!chaseClear(m,m.X,m.Y,tx,ty)){
+    navFollow(m,tx,ty,dt,true)
+    mobMoveTo(m,dt,c.vx1,c.vy1,c.speed*.8)
+   }else{c.route=null;mobMoveTo(m,dt,tx,ty,far?c.speed*.8:2.4,far?7:4)}
+   if((m.v1||0)<.6)mobTurn(m,CL(ang(face-m.head),-dt*3,dt*3));locoAnim(m)}   /* 繞圈：身體朝前進方向走弧線（不再盯著主角橫著滑），停下來才轉頭看主角 */
   return true}
  const M=c.moves[c.mv],T=c.tel[c.mv],oldX=m.X,oldY=m.Y;
  if(c.st==='wind'){const u=c.t/c.wind;if(M.shape!=='leap')mobAccel(m,dt,0,28);else m.v1=0;   /* 起手前順著衝勢滑一小段才停（有重量），撲擊則是站定蓄力 */
@@ -1362,7 +1520,7 @@ function mobSep(){
   if(a.net){a.g.position.x=a.X-600;a.g.position.z=550-a.Y}
   if(b.net){b.g.position.x=b.X-600;b.g.position.z=550-b.Y}
  }}
-function cbUpdate(dt,gdt){mobSep();stepSfx();PACK_T-=gdt;stepLockFx(dt);stepProj(gdt);stepBuffs(gdt);stepVig(dt);stepPunch(dt);stepSparks(dt);stepFlash(dt);stepNums(dt);stepRings(dt);stepFx2(gdt);stepSpears(dt);stepHud();stepSkBar();cbHeroFx(dt);
+function cbUpdate(dt,gdt){navTick();mobSep();stepSfx();PACK_T-=gdt;stepLockFx(dt);stepProj(gdt);stepBuffs(gdt);stepVig(dt);stepPunch(dt);stepSparks(dt);stepFlash(dt);stepNums(dt);stepRings(dt);stepFx2(gdt);stepSpears(dt);stepHud();stepSkBar();cbHeroFx(dt);
  window.__mobSync?.shots(gdt);stepSkillFX(gdt);
  const A=CB.atk?CB.atk.A:null,t=CB.atk?CB.atk.t:0;trailPush((!!A&&!CB.atk.fx&&A.fx!=='p'&&t>=(A.fx==='s'?.04:A.hit-.07)&&t<=A.hit+(A.fx==='s'?.14:.1))||(!CB.cast?.fx&&!!CB.trailOn),CB.cast?CB.cast.S.col:A&&(A.heavy||CB.counter>0?0xffd27a:0xdff6ff),gdt);
  contactFX?.step(dt,camera);
