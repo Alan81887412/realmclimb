@@ -122,7 +122,7 @@ const CAST_SFX={fire:'cast/fire',blink:'cast/blink',missile:'cast',nova:'boom/ma
 const STP={d:0,x:null,y:null};
 function stepSfx(){if(!RCA||!RCA.ready||document.body.classList.contains('ccm'))return;const x=P.X,y=P.Y;if(STP.x===null){STP.x=x;STP.y=y;return}const dd=Math.hypot(x-STP.x,y-STP.y);STP.x=x;STP.y=y;if(dd>2.5||!P.onG||P.swim){STP.d=0;return}STP.d+=dd;if(STP.d<1.3)return;STP.d=0;
  const g=gridH(x,y),w=waterAt(x,y);let k='step/grass';if(w>g&&w>P.y-.02)k='step/water';else if(P.y>g+.25)k='step/plank';else if(/艾柏/.test(window.__rcZone||''))k='step/stone';rca(k,.32)}
-{let mo=false;setInterval(()=>{const v=!!window.RC_MODAL&&!document.body.classList.contains('ccm');if(v!==mo){mo=v;rca(v?'win/open':'win/close',.5)}},120)}
+{let mo=false;setInterval(()=>{const v=!!(window.RC_MODAL||document.getElementById('rcSettings')?.open)&&!document.body.classList.contains('ccm');   /* Astra T98：Esc 選單用 dialog，不設 RC_MODAL */if(v!==mo){mo=v;rca(v?'win/open':'win/close',.5)}},120)}
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('button');if(b&&!b.disabled)rca('click',.4)},true);
 function sfx(kind,vol=1,rate=1){if(!sfxOn())return;if(RCA&&RCA.ready&&SFX_EV[kind]&&RCA.play(SFX_EV[kind],vol,rate))return;const a=acx();if(!a)return;const t0=a.currentTime,out=a.createGain();out.gain.value=.55*vol;out.connect(a.destination);
  const nz=(dur,f0,f1,q,g0,type='bandpass')=>{const s=a.createBufferSource();s.buffer=noiseBuf(a);const f=a.createBiquadFilter();f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t0);f.frequency.exponentialRampToValueAtTime(f1,t0+dur);
