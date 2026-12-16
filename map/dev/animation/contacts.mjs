@@ -18,16 +18,17 @@ export function wolfPads(T, root, skin, species = wolf) {
     const hip = spec.hip ? bone(root, spec.hip) : knee.parent
     return { name: spec.toe, front, toe, wrist, link, knee, hip, probes: [], low: Infinity }
   })
-  const point = new V()
   function vertex(sample, out) {
-    out.setScalar(0)
-    // 每次量掌面都會走訪所有蒙皮權重，直接索引初始化時保留的陣列，避免反覆建立迭代器。
+    // 骨骼世界矩陣為仿射，依原權重順序累加，省去每筆權重來回寫入暫存向量。
     const weights = sample.weights
+    let x = 0, y = 0, z = 0
     for (let i = 0; i < weights.length; i++) {
-      const b = weights[i]
-      out.addScaledVector(point.copy(b.p).applyMatrix4(b.bone.matrixWorld), b.w)
+      const b = weights[i], e = b.bone.matrixWorld.elements, p = b.p
+      x += (e[0] * p.x + e[4] * p.y + e[8] * p.z + e[12]) * b.w
+      y += (e[1] * p.x + e[5] * p.y + e[9] * p.z + e[13]) * b.w
+      z += (e[2] * p.x + e[6] * p.y + e[10] * p.z + e[14]) * b.w
     }
-    return out
+    return out.set(x, y, z)
   }
   for (let i = 0; i < position.count; i++) {
     const p = new V().fromBufferAttribute(position, i).applyMatrix4(skin.bindMatrix)
