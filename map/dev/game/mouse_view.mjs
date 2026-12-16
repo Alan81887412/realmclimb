@@ -77,7 +77,7 @@ export function mouseView(canvas, { blocked, turn, escape, notify }) {
     const observer = new MutationObserver(sync)
     // 帳號／存檔確認視窗由多人模組直接掛到 body。
     observer.observe(document.body, { childList: true })
-    for (const id of ['mm', 'rcSettings', 'chPanel']) {
+    for (const id of ['mm', 'rcSettings', 'chPanel', 'skWin']) {
       const el = document.getElementById(id)
       if (el) observer.observe(el, { attributes: true, attributeFilter: ['open', 'hidden', 'class'] })
     }
