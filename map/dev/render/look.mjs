@@ -198,7 +198,8 @@ export function createLook(
   let mode = 'A',
     land = null,
     level = 0
-  const style = new URLSearchParams(location.search).get('look')
+  // 12-16 製作人選定光色 C（鮮明高對比）為預設；?look=a／b 仍可切換
+  const style = new URLSearchParams(location.search).get('look') || 'c'
   const hero = { value: new T.Vector3() },
     filters = new Map()
   const maxA = Math.min(8, renderer.capabilities.getMaxAnisotropy())

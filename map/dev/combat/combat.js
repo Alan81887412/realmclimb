@@ -1565,7 +1565,7 @@ function skPageSet(p){CB.skPage=p;const list=p?SK_B:SK_KEYS;skBar.innerHTML=list
 skPageSet(0);
 // ---------- 畫面上的條：生命／體力／魔力、目標生命 ----------
 // 12-15 晚 製作人：下方三條太細太小看不清楚 → 每條都標名稱與數字（粗細、寬度在 theme_parchment.css）
-const hud=document.createElement('div');hud.id='cbHud';hud.className='v2';{const q=new URLSearchParams(location.search).get('ui');let u='a';try{if(q&&/^[abc]$/.test(q))localStorage.setItem('rc_ui',q);u=localStorage.getItem('rc_ui')||'a'}catch(e){u=q||'a'}document.body.dataset.ui=/^[abc]$/.test(u)?u:'a'}   /* 12-16 製作人：血／魔改到左上一顆圓（中線分開，左血右魔），體力做成外圈，經驗條壓扁拉長貼齊畫面最下方 */
+const hud=document.createElement('div');hud.id='cbHud';hud.className='v2';{const q=new URLSearchParams(location.search).get('ui');let u='c';try{if(q&&/^[abc]$/.test(q))localStorage.setItem('rc_ui2',q);u=localStorage.getItem('rc_ui2')||'c'}catch(e){u=q||'c'}document.body.dataset.ui=/^[abc]$/.test(u)?u:'c'}   /* 12-16 製作人選定介面 C（清透玻璃）為預設；改用 rc_ui2，舊的選樣紀錄不再蓋過預設 */   /* 12-16 製作人：血／魔改到左上一顆圓（中線分開，左血右魔），體力做成外圈，經驗條壓扁拉長貼齊畫面最下方 */
 hud.innerHTML='<div class="vit"><div class="orb"><div class="fill hp"><i></i></div><div class="fill mp"><i></i></div><div class="gloss"></div><div class="split"></div>'+
  '<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" class="rb"/><circle cx="50" cy="50" r="46" class="rf"/></svg><div class="lvb" id="vLv">1</div></div>'+
  '<div class="plate"><div class="row hp"><em>生命</em><b></b></div><div class="row mp"><em>魔力</em><b></b></div><div class="row st"><em>體力</em><span class="sbar"><i></i></span><b></b></div></div></div>'+

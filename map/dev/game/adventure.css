@@ -408,3 +408,9 @@ body[data-ui]:has(> #cbTgt[style*="display: block"]) .rcq-toast { top:134px }
 @media (min-width:1001px) and (min-height:611px) and (max-height:660px) {
   body[data-ui] #rcQuest .rcq-track { top:78px; padding-block:9px }
 }
+
+/* 12-16 介面 C 改為預設後：背包左欄（武器／獸飾／披肩標題、裝備名、加成總計）和道具說明標題，原本沿用羊皮紙的深褐、深紅字，在深色面板上看不清 */
+body[data-ui] #rcPanel .eq .slot h4 { color:var(--ui-dim) !important }
+body[data-ui] #rcPanel :is(.eq .slot b, .det > b) { color:var(--ui-accent) !important }
+body[data-ui] #rcPanel .eq :is(.slot, .sum) { color:var(--ui-text) !important }
+body[data-ui] #rcPanel .eq .sum { opacity:.86 }
