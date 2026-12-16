@@ -179,9 +179,22 @@ void main(){
   #elif STYLE == 3
     // 透出雲隙的光環，頂部與雲層相交。
     float ring=abs(length(vec2(p.x,y+74.))-300.);
-    float arc=(.54*exp(-ring*.164)+.31*exp(-ring*.022))*smoothstep(-380.,-130.,y);
+    // 12-16 製作人：月環燈光閃爍 → 整圈不規則明滅（兩個不同步的慢波＋偶發的亮閃），再加一顆沿環緩慢繞行的亮點。
+    float flick=.74+.16*sin(clock*2.3)*sin(clock*5.1+1.3)+.10*sin(clock*11.7+field(vec2(clock*.9,2.))*6.);
+    flick+=.55*smoothstep(.86,1.,field(vec2(clock*.31,7.)));
+    float ang=atan(p.x,y+74.);
+    float spark=exp(-pow(mod(ang-clock*.21+3.1416,6.2832)-3.1416,2.)*18.)*exp(-ring*.09);
+    float arc=(.54*exp(-ring*.164)+.31*exp(-ring*.022))*smoothstep(-380.,-130.,y)*flick+spark*.9;
     veil+=arc;
     glow=mix(glow,vec3(.88,1.,1.),min(1.,arc*2.));
+    // 12-16 製作人：塔頂雲霧繚繞 → 繞塔頂旋轉的薄霧帶（極座標噪聲隨時間轉動，越近塔軸越濃），受月環光染成冷青。
+    vec2 c95=vec2(p.x*.55,y-118.);
+    float r95=length(c95),a95=atan(c95.x,c95.y);
+    float sw=cloud(vec2(a95*1.9+clock*.06+r95*.0065,r95*.011-clock*.02)*vec2(2.2,3.));
+    float swirl=smoothstep(.40,.70,sw)*exp(-r95*.0042)*smoothstep(10.,60.,r95)*1.15;
+    vec3 mistC=mix(vec3(.5,.6,.8),vec3(.86,1.,1.),.35+.65*flick*exp(-ring*.012));
+    color=mix(color,mistC,swirl*(1.-a)*1.2);
+    a=max(a,min(.9,swirl));
   #endif
   veil=(1.-a)*min(.84,veil)*smoothstep(-388.,-319.,y)*(1.-smoothstep(360.,460.,y));
   gl_FragColor=vec4((color*a+glow*veil)/max(.001,a+veil),a+veil);

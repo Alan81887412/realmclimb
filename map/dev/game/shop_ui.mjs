@@ -372,6 +372,12 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       return render()
     }
     if (a === 'close') return close()
+    // 12-16 晚 製作人：傳送卷軸改成開大地圖點亮區傳送
+    if (a === 'tpPick' && tp && tp.openMap) {
+      close()
+      tp.openMap()
+      return
+    }
     if (a === 'tpPick' || a === 'back' || a === 'toBag') {
       mode = a === 'tpPick' ? 'tp' : 'bag'
       return render()

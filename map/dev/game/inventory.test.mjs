@@ -64,7 +64,7 @@ test('回復道具冷卻與倒下掉金幣（5 分鐘內不重複）', () => {
   assert.equal(inv.use('potion', 1), false) // 生命已滿
   assert.ok(inv.use('potion', 0.5))
   assert.equal(inv.use('potion', 0.5), false)
-  t += 12000
+  t += 15000 // 12-16 晚 治療藥水冷卻 15 秒
   assert.ok(inv.use('potion', 0.5))
   assert.equal(inv.died(10, 20), 30)
   assert.equal(inv.P.gold, 970)
@@ -72,4 +72,19 @@ test('回復道具冷卻與倒下掉金幣（5 分鐘內不重複）', () => {
   assert.equal(inv.bagCheck(15, 20), 0)
   assert.equal(inv.bagCheck(10.5, 20), 30)
   assert.equal(inv.P.gold, 1000)
+})
+
+test('12-16 晚 速效藥水：立刻回、不會被打斷、冷卻和治療藥水分開', () => {
+  let t = 1e6
+  const calls = []
+  const inv = createInventory({ store: mem(), now: () => t, heal: (f, d, b, u, done) => (calls.push([f, u, b]), done && done(), true) })
+  inv.gain(1000, [['qpot', 2], ['potion', 1]])
+  assert.ok(inv.use('qpot', 0.5))
+  assert.deepEqual(calls[0], [0.25, 0, false])
+  assert.equal(inv.use('qpot', 0.5), false) // 冷卻中
+  assert.ok(inv.use('potion', 0.5)) // 冷卻各算各的
+  assert.deepEqual(calls[1], [0.6, 1, false])
+  t += 10000
+  assert.ok(inv.use('qpot', 0.5))
+  assert.equal(inv.count('qpot'), 0)
 })
