@@ -1067,11 +1067,16 @@ function mobPose(m,dt){const h=m.head,fx=Math.sin(h),fy=Math.cos(h),L=m.cb?Math.
  const tp=CL(pit,-.35,.35)+(m.cb&&m.cb.lp||0),tl=m.cb?CL(-yr*(m.va||0)*.035,-.22,.22):0,k=1-Math.exp(-dt*10);
  m.pp=(m.pp||0)+(tp-(m.pp||0))*k;m.pl=(m.pl||0)+(tl-(m.pl||0))*k;m.g.rotation.order='YXZ';m.g.rotation.x=-m.pp;m.g.rotation.z=-m.pl;   /* 12-14 Codex PR#10：局部 +Z 朝前時 rotation.x 正值＝低頭、rotation.z 正值＝向右傾；pp（坡度、起跳 lp）正值要抬頭，pl 依右轉為負要改成向內傾，兩者取負 */m.g.position.y-=mobSnap(m)}
 // 直線追擊與出招共用通道檢查。
-function chaseClear(m,x,y,tx,ty,swipe=false){
+function chaseClear(m,x,y,tx,ty,swipe=false,bite=false){
  const d=Math.hypot(tx-x,ty-y),n=Math.ceil(d/.3)
+ // T121：短咬用整段膠囊驗植被，岩石不豁免。衝刺、撲擊和移動仍走原判定。
+ if(bite){
+  const test=WOLFMOD.R.brushBlocked,mx=(x+tx)/2,my=(y+ty)/2,u=(tx-x)/d,v=(ty-y)/d
+  if(test(CVG,CVS,mx,my,u,v,d/2,PR,tx,ty)||test(rockGrid,CVS,mx,my,u,v,d/2,PR))return false
+ }
  for(let i=1;i<=n;i++){
   const X=L(x,tx,i/n),Y=L(y,ty,i/n),g=gridH(X,Y)
-  if((m.rig&&wildCover(X,Y,0,0,0,swipe?PR:m.sp==='lynx'?.78:.52))||blocked(X,Y,g,true)||slopeAt(X,Y)>.75||waterAt(X,Y)-g>.5)return false
+  if((!bite&&m.rig&&wildCover(X,Y,0,0,0,swipe?PR:m.sp==='lynx'?.78:.52))||blocked(X,Y,g,true)||slopeAt(X,Y)>.75||waterAt(X,Y)-g>.5)return false
  }
  return true
 }
@@ -1081,6 +1086,8 @@ function contactClear(m,x,y,tx,ty,d){
  if(chaseClear(m,x,y,tx,ty,true))return true
  if(!m.rig||d<=PR||!wildCover(tx,ty,0,0,0,PR))return false
  if(WOLFMOD.R.brushBlocked(rockGrid,CVS,tx,ty,0,0,0,PR))return false
+ if(m.sp==='wolf'&&d<=m.cb.moves.wolf_snap.max&&wildCover(tx,ty,0,0,0,0))
+  return chaseClear(m,x,y,tx,ty,true,true)
  const u=(x-tx)/d,v=(y-ty)/d,g=gridH(tx,ty)
  if(blocked(tx,ty,g,true)||slopeAt(tx,ty)>.75||waterAt(tx,ty)-g>.5||
     wildCover(tx+u*PR/2,ty+v*PR/2,u,v,PR/2,0))return false
@@ -1158,6 +1165,7 @@ function* navFlank(m,r){
   const d=Math.hypot(tx-x,ty-y),face=Math.atan2(tx-x,ty-y)
   if(i!==start&&d<=reach&&capDistance(m,tx-x,ty-y,face)>=0&&
      mobFree(x,y,m,face,navFloor[i]+.05)&&contactClear(m,x,y,tx,ty,d)){
+   // 由終點回溯，先存 (y,x)，整列反轉後就是從起點往前走的 (x,y) 路點。
    for(let j=i;j!==start;j=navPrev[j])r.points.push(sy+((j/w|0)-mid)*.25,sx+(j%w-mid)*.25)
    r.points.reverse()
    return true

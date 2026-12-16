@@ -13,7 +13,7 @@ const grid=new Map([[0,[shrub]]]),rocks=new Map()
 const {MOBCB,detour,aimMove,chooseMove,chaseClear}=runInNewContext(config+code+';({MOBCB,detour,aimMove,chooseMove,chaseClear})',{
   PR:.35, L:(a,b,t)=>a+(b-a)*t, CL:(x,a,b)=>Math.min(b,Math.max(a,x)),ang:a=>Math.atan2(Math.sin(a),Math.cos(a)),
   gridH:()=>0,blocked:()=>false,slopeAt:()=>0,waterAt:()=>0,
-  WOLFMOD:{R:{brushBlocked}},rockGrid:rocks,CVS:16,
+  WOLFMOD:{R:{brushBlocked}},rockGrid:rocks,CVG:grid,CVS:16,
   wildCover:(...args)=>brushBlocked(grid,16,...args)||brushBlocked(rocks,16,...args),
   mobFree:()=>false,mobSweep:()=>0,locoAnim:()=>{}
 })
@@ -65,4 +65,21 @@ test('灌木只碰到玩家遠側時能用爪擊，不能低撲。換到另一�
   assert.equal(detour(m,target,4.3,1/30),true)
   c.route=null;shrub.y=8.8
   assert.equal(detour(m,target,4.3,1/30),true)
+})
+test('灰狼只能短咬玩家所在的灌木，鄰叢實體及岩石仍擋',()=>{
+  const c={moves:MOBCB.wolf.moves,cd:0,mcd:{}}
+  const m={sp:'wolf',rig:{},cb:c,X:8,Y:8,head:0}
+  const target={X:8,Y:10.5}
+  shrub.x=8;shrub.y=10.5
+  assert.equal(chaseClear(m,8,8,8,10.5),false)
+  assert.equal(detour(m,target,2.5,1/30),false)
+  assert.equal(chooseMove(m,2.5,target),'wolf_snap')
+  grid.get(0).push({x:8,y:9.4,s:1,t:'sb'})
+  assert.equal(detour(m,target,2.5,1/30),true)
+  grid.get(0).pop()
+  c.route=null;rocks.set(0,[shrub])
+  assert.equal(detour(m,target,2.5,1/30),true)
+  rocks.clear()
+  c.route=null;m.Y=7.5
+  assert.equal(detour(m,target,3,1/30),true)
 })

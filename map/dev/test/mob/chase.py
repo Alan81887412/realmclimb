@@ -55,5 +55,5 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         page.close()
     browser.close()
     server.shutdown()
-assert all(0 < r['attack'] <= 8 and r['stall'] <= .8 for r in data['rows'] + data['cape'])
-assert len(data['cape']) == 7
+assert all(0 < r['attack'] <= 8 and r['stall'] <= .8 for r in data['rows'] + data['cape'] + data['meadow'])
+assert len(data['cape']) == len(data['meadow']) == 7

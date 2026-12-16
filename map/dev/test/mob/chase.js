@@ -92,6 +92,35 @@ window.runChase=async label=>{
    }
   }
  }
+ // T121 四區 23 個實景端點中，六點落在 wildCover。另保留製作組回報的兩位小數座標。
+ const meadow=[]
+ const wolf=all.find(o=>o.sp==='wolf')
+ for(const [x,y] of [
+  [261.92,220.65],
+  [256.56953716583996,259.9900316446973],
+  [535.4304227826327,414.5827683688061],
+  [261.9221819035547,220.6536547833701],
+  [263.1160387220402,220.76280132879634],
+  [262.30823021978523,222.42530393038192],
+  [204.8503953343492,646.5820930253631]
+ ]){
+  MOBS.length=0;MOBS.push(wolf)
+  PACK=null;PACK_T=0
+  P.X=x;P.Y=y;P.y=gridH(x,y)
+  Object.assign(wolf,{X:x-13,Y:y,y:gridH(x-13,y),head:Math.PI/2,v1:0,hide:false,bfOk:false,net:null,uT:1})
+  const c=wolf.cb
+  Object.assign(c,{st:'chase',jam:0,agg:true,t:0,cd:.5,mcd:{},aimKey:null,route:null,capT:0})
+  if(mobClipN(wolf.X,y,wolf,wolf.head)||blocked(x,y,P.y,true)||!wildCover(x,y,0,0,0,PR))
+   throw Error('T121 植被或碰撞改變 '+[x,y])
+  const {attack,stall}=await measure(wolf)
+  if(attack&&label==='after'){
+   if(c.mv!=='wolf_snap'||chaseClear(wolf,wolf.X,wolf.Y,x,y))throw Error('隔灌木撲擊 '+[x,y,c.mv])
+   if(mobClipN(wolf.X,wolf.Y,wolf,wolf.head))throw Error('灰狼出招時穿模 '+[x,y])
+  }
+  meadow.push({x,y,attack,stall,move:attack?c.mv:null})
+  if(attack)hideTel(wolf)
+  c.route=null
+ }
  const base=600
  gridH=walkTop=slopeAt=()=>0;waterAt=()=>-10
  CB.dead=false;P.X=base+6;P.Y=base
@@ -138,6 +167,6 @@ window.runChase=async label=>{
  await new Promise(resolve=>setTimeout(resolve,150))
  observer.disconnect()
  times.sort((a,b)=>a-b)
- return {rows,cape,remote,frames:times.length,p95:times[Math.floor(times.length*.95)],max:times.at(-1),
+ return {rows,cape,meadow,remote,frames:times.length,p95:times[Math.floor(times.length*.95)],max:times.at(-1),
   long:longs.filter(e=>e.startTime<end&&e.startTime+e.duration>begin).length}
 }
