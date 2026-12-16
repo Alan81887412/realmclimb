@@ -71,6 +71,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Local, directory=str(ROOT))) 
     p.evaluate('window.RC_MODAL=false')
     for name in ['forward', 'back']:
         result[name] = p.evaluate('walk', name)
+    result['wall'] = p.evaluate('nearWall()')
     result['view'] = p.evaluate('view()')
     shot('down')
     result['fall'] = p.evaluate('fall()')
@@ -87,6 +88,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Local, directory=str(ROOT))) 
     if not opt.before:
         assert result['wrist'] < .005 and min(result['shoes']) >= 0 and max(result['shoes']) < .01
         assert .005 < result['rack'] < .03 and result['fall'][-1][2] < .2
+        assert result['wall'] == [True, False, True]
         assert result['view'] == [True, False, False, True, False]
         assert result['wait'] == [True, True, 1] and result['revive'] == [False, True, 470, 243, 1]
         for name in ['forward', 'back']:

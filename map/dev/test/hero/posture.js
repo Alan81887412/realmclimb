@@ -106,6 +106,16 @@ function walk(name) {
   keys[name] = false
   return { frames, count, gap, low, slip: sum / count, speed: (Math.abs(P.Y - y0) * 60) / frames }
 }
+// 1 m 是防撞縮距下限。固定等效鏡距，不依賴測試位置附近的道具是否已串流。
+function nearWall() {
+  d.teleport(558, 238)
+  cam.pitch = 1.45
+  return [2.5, 1, 2.5].map(distance => {
+    cam.dist = distance
+    tick(30)
+    return hero.visible
+  })
+}
 function view() {
   d.teleport(558, 238)
   cam.dist = 2.5
