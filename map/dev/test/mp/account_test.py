@@ -204,6 +204,7 @@ def play(b, mode):
             assert p.evaluate('RCMP.uid') == guest
             assert p.inner_text('#bStart') == '開始試玩（訪客）'
             assert p.locator('#googleLogout').is_hidden()
+            assert p.evaluate("id=>JSON.parse(localStorage['realm.map.local.'+id]).rc_cid", other) == 'cloud'
             assert p.evaluate("!localStorage['realm.map.signout'] && (!localStorage.mp_pos || JSON.parse(localStorage.mp_pos).X!==1)")
             assert p.evaluate("!localStorage.rc_name && !localStorage.rc_cid && !localStorage['realm.map.owner'] || localStorage['realm.map.owner']===" + json.dumps(guest))
         assert p.url == url and not api.errors, (p.url, api.errors)

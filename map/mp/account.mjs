@@ -180,7 +180,10 @@ export async function startAccount() {
       localStorage.setItem(SIGNOUT, '1')
       const put = Storage.prototype.setItem
       Storage.prototype.setItem = function (k, v) { if (this === localStorage && ownKey(String(k))) return; return put.call(this, k, v) }
-      for (const k of Object.keys(localCopy(localStorage))) localStorage.removeItem(k)
+      // 標題畫面時存檔器還沒啟動，本機可能有上次沒存到雲端的進度：清除前照切換帳號的方式備份（不含登入憑證）
+      const mine = localCopy(localStorage), uid = localStorage.getItem(OWNER) || (await session())?.id
+      if (uid && Object.keys(mine).length) try { put.call(localStorage, BACKUP + uid, JSON.stringify(mine)) } catch (e) {}
+      for (const k of Object.keys(mine)) localStorage.removeItem(k)
       localStorage.removeItem(OWNER)
       localStorage.removeItem(SWITCH)
       sessionStorage.removeItem('mp_reload')
