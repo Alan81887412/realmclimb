@@ -293,7 +293,7 @@ export function contacts(T, rig) {
 }
 
 // 野豬與猞猁的支撐解算。野豬沒有獨立肩胛，使用每腳各自的上肢起點。
-export function meshContacts(T, r) {
+export function meshContacts(T, r, fixed = false) {
   const V = T.Vector3,
     Q = T.Quaternion
   const a = new V(),
@@ -334,7 +334,7 @@ export function meshContacts(T, r) {
     let d = T.MathUtils.clamp(dir.length(), Math.abs(l - m) + 0.0003, l + m - 0.0003)
     // 同灰狼 F 先讓整條腿接近落點，快伸直時以小量肩胛滑移補足。
     const excess = dir.length() - l - m + 0.004
-    if (excess > 0) {
+    if (!fixed && excess > 0) {
       const scale = r.root.scale.x
       const shift = Math.min(excess, Math.max(0, (f.front ? 0.1 : 0.07) + f.allowance - f.slide))
       f.slide += shift
@@ -423,7 +423,7 @@ export function meshContacts(T, r) {
       damp(f.knee, state.lastKnee, cap)
       damp(f.hip, state.lastHip, cap)
       f.hip.updateMatrixWorld(true)
-      f.hip.position.addScaledVector(
+      if (!fixed) f.hip.position.addScaledVector(
         endPoint.sub(pos(f.link, v)).applyQuaternion(f.hip.parent.getWorldQuaternion(parent).invert()),
         1 / r.root.scale.x,
       )
