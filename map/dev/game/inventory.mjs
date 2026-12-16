@@ -246,11 +246,14 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       return true
     },
     // 快速回復（本體 quickHeal）：戰鬥中喝藥水（沒有才吃肉）；沒在戰鬥先吃肉
-    quick(hp01 = 0) {
+    quickId() {
       // 戰鬥中先用速效藥水（不會被打斷）；冷卻中或沒有就用治療藥水，再沒有才吃肉
       const qok = P.inv.qpot > 0 && api.qLeft() <= 0
       const pot = P.inv.potion > 0 ? 'potion' : ''
-      const id = inCombat() && qok ? 'qpot' : pot && (inCombat() || !(P.inv.meat > 0)) ? pot : P.inv.meat > 0 ? 'meat' : qok ? 'qpot' : pot
+      return inCombat() && qok ? 'qpot' : pot && (inCombat() || !(P.inv.meat > 0)) ? pot : P.inv.meat > 0 ? 'meat' : qok ? 'qpot' : pot
+    },
+    quick(hp01 = 0) {
+      const id = api.quickId()
       if (!id) {
         say('toast', '沒有可用的回復道具')
         return false

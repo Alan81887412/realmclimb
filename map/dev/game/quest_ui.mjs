@@ -67,7 +67,10 @@ export function mountQuestUI(
       label =
         marker.name +
         ' · ' +
-        (r == null ? Math.round(d) + ' m' : d <= r ? (marker.on === 'talk' ? '可交談' : '可調查') : d <= r + 2.5 ? '再靠近一點' : Math.round(d) + ' m')
+        (r == null || d > r + 2.5 ? Math.round(d) + ' m'
+          : d >= r ? '再靠近一點'
+          : waiting ? '等待' + TIDE_NAME[waiting]
+          : marker.on === 'talk' || marker.speaker ? '可交談' : '可調查')
     }
     if (distance.textContent !== label) distance.textContent = label
   }
@@ -229,18 +232,21 @@ export function mountQuestUI(
     ;(actions.querySelector('.rcq-go,.rcq-choice') ?? actions.firstElementChild ?? top.lastElementChild).focus({ preventScroll: true })
   }
   // 12-17 T119 A7：等潮的步驟直接顯示倒數（「距低潮 04:41」），每秒更新；不再只寫「中潮 1 分後轉潮」讓玩家自己推算
-  let waiting = false
+  let waiting = null
   const TIDE_NAME = { low: '低潮', mid: '中潮', high: '高潮' }
   function tideLine(v) {
-    const eta = tideEta && tideEta(v.waitTide)
-    return eta == null ? '' : '距' + TIDE_NAME[v.waitTide] + ' ' + String(Math.floor(eta / 60)).padStart(2, '0') + ':' + String(Math.floor(eta % 60)).padStart(2, '0')
+    const seconds = tideEta?.(v.waitTide)
+    if (seconds == null) return ''
+    const eta = Math.max(1, Math.ceil(seconds))
+    return '距' + TIDE_NAME[v.waitTide] + ' ' + String(Math.floor(eta / 60)).padStart(2, '0') + ':' + String(Math.floor(eta % 60)).padStart(2, '0')
   }
   function taskText(v) {
     if (!v.quest) return '已完成 · 查看任務日誌'
-    if (v.waitTide && tideLine(v)) return v.objective + '　（' + tideLine(v) + '）'
+    const line = v.waitTide && tideLine(v)
+    if (line) return v.objective + '　（' + line + '）'
     return (v.hint || v.objective) + (v.total > 1 ? '　' + v.count + '/' + v.total : '')
   }
-  setInterval(() => {
+  const tideTimer = setInterval(() => {
     if (waiting) task.textContent = taskText(q.view())
   }, 1000)
   function render() {
@@ -257,7 +263,7 @@ export function mountQuestUI(
     chapter.textContent = v.quest ? '主線 ' + v.quest : '第一幕'
     heading.textContent = v.quest ? v.title : '信落艾柏'
     task.textContent = taskText(v)
-    waiting = !!v.waitTide
+    waiting = v.waitTide
     tracker.title = '任務日誌 ' + (code() || '')
     update(x, y)
     renderModal()
@@ -307,7 +313,8 @@ export function mountQuestUI(
     if (e.type === 'completed') notify('已完成　' + e.title + '　＋' + e.amount + ' XP')
     if (e.type === 'hint') {
       const v = q.view()
-      notify(v.waitTide && tideLine(v) ? '潮水還沒退到能讀碑的位置：' + tideLine(v) + '。到了會提醒你。' : e.text)
+      const line = v.waitTide && tideLine(v)
+      notify(line ? '潮水還沒退到能讀碑的位置：' + line + '。到了會提醒你。' : e.text)
     }
     if (e.type === 'saveError') notify('任務進度無法儲存')
   })
@@ -329,6 +336,7 @@ export function mountQuestUI(
     },
     destroy() {
       off()
+      clearInterval(tideTimer)
       clearTimeout(timer)
       if (modal.open) {
         modal.close()
