@@ -1,3 +1,5 @@
+import { input } from './input.mjs'
+
 // UI 只讀任務狀態，遊戲自行提供位置、按鍵設定與暫停策略。
 export function mountQuestUI(
   q,
@@ -24,7 +26,7 @@ export function mountQuestUI(
   const chapter = make('em', 'rcq-chapter')
   const shortcut = make('kbd', 'rcq-shortcut')
   tracker.append(chapter, heading, task, distance, shortcut)
-  const toast = make('div', 'rcq-toast')
+  const toast = make('span', 'rcq-toast')
   toast.hidden = true
   toast.setAttribute('role', 'status')
   const modal = make('dialog', 'rcq-modal')
@@ -43,11 +45,17 @@ export function mountQuestUI(
     // 12-17 製作人：隨意的互動對話（不是任務）也要有拉近的對話感 → 閒聊也用同一個對話框（標題為 NPC 名字）
     talk = null // { speaker, lines }
   const code = () => (typeof journalCode === 'function' ? journalCode() : journalCode)
-  function notify(text) {
+  function notify(text, use = '') {
+    // 觸控的補給提示暫借追蹤卡的目標欄，避免遮住教學、隊伍或整備通知。
+    const inline = use && document.body.classList.contains('rc-touch')
+    toast.className = inline ? 'rcq-supply' : use ? 'rcq-toast rcq-supply' : 'rcq-toast'
+    const parent = inline ? tracker : host
+    if (toast.parentNode !== parent) parent.append(toast)
     toast.textContent = text
+    if (use) toast.append(make('span', '', use))
     toast.hidden = false
     clearTimeout(timer)
-    timer = setTimeout(() => (toast.hidden = true), 3600)
+    timer = setTimeout(() => (toast.hidden = true), use ? 6800 : 3600)
   }
   function update(X, Y, TX, TY) {
     x = X
@@ -317,7 +325,13 @@ export function mountQuestUI(
   if (listen) window.addEventListener('keydown', keydown, true)
   const off = q.subscribe((e) => {
     if (e.type === 'change') render()
-    if (e.type === 'accepted') notify('已接取　' + e.title)
+    if (e.type === 'accepted') {
+      if (e.qpot) {
+        const key = input.label('heal')
+        const use = key === '—' || 'ontouchstart' in window ? '背包選藥水，點「使用」' : '交戰時按 ' + key + ' 優先使用'
+        notify('瑟琳送來速效藥水 × ' + e.qpot, use + '，立即回復 25% 生命。')
+      } else notify(e.qpot === 0 ? '速效藥水已達上限，無法再放入。' : '已接取　' + e.title)
+    }
     if (e.type === 'completed') notify('已完成　' + e.title + '　＋' + e.amount + ' 經驗')
     if (e.type === 'hint') {
       const v = q.view()

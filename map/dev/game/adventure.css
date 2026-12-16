@@ -803,3 +803,13 @@ body[data-ui] #rcQuest .rcq-modal:has(#rcPartyInv .card) { backdrop-filter:none 
   body[data-ui]:not(.rc-touch) #rcSettings #rcHome { gap: 4px }
   body[data-ui]:not(.rc-touch) #rcSettings .rcQInfo { margin-block: 0 }
 }
+
+/* 手機接取 04 時保留任務標題與日誌入口，補給提示結束就恢復目標和距離。 */
+body[data-ui] #rcQuest .rcq-toast.rcq-supply {
+  padding:10px 20px; font-size:18px; line-height:1.55;
+  background:var(--ui-panel-solid) !important; color:var(--ui-accent) !important;
+}
+.rcq-supply span { display:block; font:500 15px/1.6 var(--pm-sans,system-ui); color:var(--ui-text) }
+body[data-ui] #rcQuest .rcq-track:has(> .rcq-supply:not([hidden])) > :is(span:not(.rcq-supply),small) { display:none }
+.rcq-track > .rcq-supply { color:var(--ui-accent); font-weight:700; margin:0 }
+.rcq-track .rcq-supply span { font-size:13px; line-height:1.45 }
