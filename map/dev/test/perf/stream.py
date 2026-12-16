@@ -79,7 +79,7 @@ planner = planner[planner.index("  const dist =") : planner.index("  const trace
 walk = (
     """async single => {
  const d=__dbg,{P,cam,renderer,walkTop,waterAt,blocked}=d,deck=0
- renderer.render=()=>{}
+ renderer.render=()=>{};renderer.initTexture=()=>{}
  window.track=[]
  """
     + planner
@@ -129,7 +129,13 @@ args.add_argument(
     "--paired", action="store_true", help="兩步合併執行，重現第一輪壓力測試"
 )
 args.add_argument("--cold-only", action="store_true", help="只測冷啟動與走測")
+args.add_argument("--profile", action="store_true", help="記錄主執行緒同步區間")
+args.add_argument(
+    "--draw-every", type=int, default=0, help="歸因時每 N 步實繪並讀回一個像素"
+)
 options = args.parse_args()
+if options.draw_every < 0 or (options.draw_every and not options.profile):
+    args.error("--draw-every 必須是非負數，實繪需搭配 --profile")
 mode = options.prefix
 files = {"/" + f.name: f for f in scripts().values()}
 
@@ -185,6 +191,31 @@ html = (
     .replace("z.st=2;", 'z.st=2;events.push(["lazy/"+z.n,0,performance.now()]);')
 )
 html = html.replace("window.__dbg={", "window.__dbg={nearDist,houseModels,")
+if options.profile:
+    probe = Path(__file__).with_name("stalls.js").read_text()
+    walk = walk.replace(
+        " renderer.render=()=>{};renderer.initTexture=()=>{}",
+        f" sampleGL(renderer,{options.draw_every})",
+    )
+    html = html.replace(
+        "window.__dbg={",
+        """
+    updGrass=timed('grass',updGrass);updCover=timed('cover',updCover);
+    updTrees=timed('tree',updTrees);toPhong=timed('phong',toPhong)
+    stepMobs=timed('mob',stepMobs);cbUpdate=timed('combat',cbUpdate)
+    if(detail)detail.update=timed('detail',detail.update)
+    loader.register(parser=>{
+      for(const k of ['assignFinalMaterial','loadAccessor','loadMesh','loadGeometries'])
+        if(parser[k])parser[k]=timed('assembly',parser[k])
+      return {name:'T106'}
+    })
+    window.__dbg={""",
+    )
+    html = html.replace(
+        "mdl(z.n).then(t=>{", "mdl(z.n).then(timed('assembly',t=>{"
+    ).replace("}).finally(()=>{lazyBusy--", "})).finally(()=>{lazyBusy--")
+    if "timed('assembly',t=>" not in html or "sampleGL(renderer" not in walk:
+        raise RuntimeError("找不到近模組裝或實繪量測位置")
 print("instrument", html.count('events.push(["lazy/'))
 with (
     ThreadingHTTPServer(("127.0.0.1", 0), partial(Server, directory=str(ROOT))) as srv,
@@ -232,6 +263,8 @@ with (
     if(d?.creaturesReady&&!ts.mobs)ts.mobs=now
     if(ts.ready&&RC_HQ.ready&&!ts.hq)ts.hq=now
    },12)""")
+            if options.profile:
+                p.add_init_script(probe)
             p.goto(
                 f"http://127.0.0.1:{srv.server_port}/map/index.html?q={q}&mp=0",
                 wait_until="domcontentloaded",
@@ -239,7 +272,7 @@ with (
 
             def save(p=p, tag=tag):
                 out = p.evaluate(
-                    """()=>({events,stage,longs,ts,now:performance.now(),q:window.__dbg?.quality,hq:window.RC_HQ,route:window.track,req:performance.getEntriesByType('navigation').concat(performance.getEntriesByType('resource')).filter(a=>a.name.startsWith(location.origin)).map(a=>[a.name.split(location.origin)[1].split('?')[0],a.startTime,a.responseEnd,a.transferSize,a.encodedBodySize])})"""
+                    """()=>({spans:window.spans,events,stage,longs,ts,now:performance.now(),q:window.__dbg?.quality,hq:window.RC_HQ,route:window.track,req:performance.getEntriesByType('navigation').concat(performance.getEntriesByType('resource')).filter(a=>a.name.startsWith(location.origin)).map(a=>[a.name.split(location.origin)[1].split('?')[0],a.startTime,a.responseEnd,a.transferSize,a.encodedBodySize])})"""
                 )
                 Path(tag + ".json").write_text(json.dumps(out))
                 print(tag, out["ts"], out["q"], len(out["req"]), out["now"])
