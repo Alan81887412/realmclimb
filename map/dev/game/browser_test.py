@@ -50,11 +50,6 @@ def check(p, url, dev=False):
         p.wait_for_function('!document.pointerLockElement && (' + condition + ')', timeout=4000)
         p.wait_for_timeout(180)  # 面板會忽略 150 毫秒內的重複切換
         key(k)
-        if k == 'k':
-            p.wait_for_function('skWin.hidden && !window.RC_MODAL', timeout=4000)
-            # 技能窗關閉後可能要再點場景才能捕捉滑鼠。
-            if not get('!!document.pointerLockElement'):
-                p.mouse.click(430, 290)
         p.wait_for_function('!!document.pointerLockElement && !(' + condition + ')', timeout=4000)
 
     panel('Alt+s', '!chPanel.hidden')
