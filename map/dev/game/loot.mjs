@@ -9,8 +9,8 @@
 // 地上的掉落物 15 分鐘後消失（照本體錢袋的時間），存在 localStorage rc_loot。
 import { MON, ITEMS } from '../../../js/core.js'
 
-// 地圖物種 → 本體 MON 種類（同 combat.js 的 GMON）；第一幕只有這三種
-export const SPECIES = { wolf: 'wolf', boar: 'boar', lynx: 'tiger' }
+// 地圖物種 → 本體 MON 種類（同 combat.js 的 GMON）
+export const SPECIES = { deer: 'deer', wolf: 'wolf', boar: 'boar', lynx: 'tiger' }
 const ELITE = { lynx: true } // 夜鉤猞一定是菁英（combat.js GMON）
 export const PICK_R = 1.8
 export const LIFE = 15 * 60000

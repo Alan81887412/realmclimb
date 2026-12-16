@@ -9,11 +9,13 @@
    - 連不上（沒網路、伺服器擋、Supabase 掛了）：遊戲照常單機玩；本機 localStorage 照舊，重整一樣接續。
    presence 欄位：
      g：'m1'｜n：名字｜k：外觀設定碼（rc_look；room.js 只送有變的欄位，所以名字與外觀只在加入時（快照）與改變時送）
+     style：單手劍款式（獨立於 k，缺值視為原劍）
      s：[X, Y, 高度, 朝向(弧度，就是 hero.rotation.y), 動作片段名, 片段時間, 播放倍率, 只播一次(0/1), 重播序號, 拔劍進度（千分比，收劍為負）]
    網址參數：?mp=0 關閉｜?mp=1 自動化瀏覽器也開（預設 navigator.webdriver 時不連線，冒煙測試不受影響）｜?relay=wss://… 換中繼（room.js 原有）｜
      ?sbfake=… 假後端（client.js 原有，測試用）｜?nopos 進遊戲不回到上次位置。
    每幀執行的 tick() 不新建物件或陣列（字串、物件只在收到訊息、約每秒 10 次的送出時才建）。 */
 
+import { swordStyle } from '../dev/game/sword_styles.mjs';
 import { createSaver, decide, KEY as SAVE_KEY, PKEY, K } from './save.js';   /* 事件式存檔佇列（版本、合併、重試、防過期覆蓋） */
 
 const Q = new URLSearchParams(location.search);
@@ -277,7 +279,7 @@ async function netInit() {
   idSync(true);
 }
 let idT = 0;
-function idSync(force) { if (!room) return; const n = myName(), k = myLook(); room.presence({ g: GAME, n, k }); }
+function idSync(force) { if (!room) return; const n = myName(), k = myLook(); room.presence({ g: GAME, n, k, style: window.__inv?.INV?.P.style || 'plain' }); }
 setInterval(() => { if (room) idSync(); }, 1500);   /* 名字、外觀改了（創角、貼設定碼）才會真的送出；沒變 room.js 會略過 */
 function hudUpd() {
   if (OFF) return;
@@ -450,6 +452,13 @@ function onPeers(list) {
     r.seenAt = performance.now();
     if (pr.n !== r.name) { r.name = String(pr.n || '旅人').slice(0, 16); if (r.lab) r.lab.d.textContent = r.name; }
     if ((pr.k || '') !== r.look) { r.look = pr.k || ''; r.err = ''; r.gen++; r.retry = 0; }
+    // 款式獨立於創角碼，換劍時不重建角色。未知款式也不擴充材質快取。
+    const style = swordStyle(pr.style);
+    if (style !== r.style) {
+      r.style = style;
+      const m = r.sword?.children[0];
+      if (m?.name === 'SW1') m.material = swordMaterial(m, style, true);
+    }
     if (pr.s !== r.lastS) { r.lastS = pr.s; ingest(r, pr.s); }
     r.pty = pr.pty; 
     { const sy = pr.say; if (sy && typeof sy.t === 'string' && sy.n !== r.sayN) { r.sayN = sy.n; const t = sy.t.slice(0, 80); chatLine(r.name, t, false); sayBubble(r.lab, t) } }
@@ -570,7 +579,7 @@ async function pump() {
       r.g.add(r.root);
       buildActs(r); setupGrip(r); attachSword(r);
       playAnim(r, true);
-      r.mix.update(0); gripTick(r); remoteBlade(r, performance.now()); syncHair(r, 0);
+      r.mix.update(0); remoteBlade(r, performance.now()); syncHair(r, 0);
     }
     if (r.sword) for (const o of r.sword.children) o.castShadow = r.cc.size === 512;
     r.err = '';
@@ -602,7 +611,7 @@ function disposeCC(r) {
 /* 動作：跟主角 heroSet 同一套片段與轉接（舊測試身體片段＋骨頭方向修正、Meshy 片段、女性轉接、髖高換算）。
    解析好的片段依「性別＋髖高（0.01 為單位）」快取，同樣身形的人共用（AnimationClip 可以給多個 mixer 共用） */
 const CLIPC = {};
-function clipSet(sex, k, NN) {
+function clipSet(sex, k, NN, root) {
   const key = sex + Math.round(k * 100); if (CLIPC[key]) return CLIPC[key];
   const ready = !!(H.HCJ && H.heroActs && H.heroActs.Idle);   /* 主角動作還沒載完：這次照建，但不快取 */
   const THREE = H.THREE, out = {}, RT = H.RTC[sex];
@@ -614,6 +623,7 @@ function clipSet(sex, k, NN) {
     const f = k * .71327 / .4316;
     for (const n in MHJ) { try { const c = sex === 'f' ? MHF(MHJ[n]) : THREE.AnimationClip.parse(MHJ[n]); keep(c); if (sex === 'm') for (const t of c.tracks) if (/Hips\.position$/.test(t.name)) for (let i = 0; i < t.values.length; i++) t.values[i] *= f; out[n] = c; } catch (e) {} }
     if (out.MH_WALK) H.prepareWalk(out.MH_WALK, sex);
+    for (const name of ['MH_IDLE0','MH_WALK','MH_RUN']) if (out[name]) H.balanceArms?.(THREE, root, out[name], sex);
     if (out.MH_ROLL) H.alignRoll(out.MH_ROLL);
     for (const kk in H.MHMAP) if (out[H.MHMAP[kk]]) out[kk] = out[H.MHMAP[kk]];
   }
@@ -624,7 +634,7 @@ function buildActs(r) {
   const THREE = H.THREE, root = r.root;
   if (root.userData.hipK == null) { let hb = null; root.traverse(o => { if (o.isBone && /Hips$/.test(o.name) && !hb) hb = o; }); root.userData.hipK = hb ? hb.position.y / .71327 : 1; }
   const NN = new Set(); root.traverse(o => NN.add(o.name));
-  r.clips = clipSet(r.sex, Math.round(root.userData.hipK * 100) / 100, NN);
+  r.clips = clipSet(r.sex, Math.round(root.userData.hipK * 100) / 100, NN, root);
   r.mix = new THREE.AnimationMixer(root); r.acts = Object.create(null);
   prepareAction(r, 'Idle'); prepareAction(r, r.anim.n);
   const q = r.aq;
@@ -637,23 +647,34 @@ function prepareAction(r, n) {
 /* 右手握劍（同主角 gripSetup：四指繞劍柄方向彎、拇指扣過來） */
 const GRIPA = [1.25, 1.45, .95], GRIPT = [.35, .45, .35];
 function setupGrip(r) {
-  if (!GQ) GQ = new H.THREE.Quaternion();
   const THREE = H.THREE, root = r.root; r.grip = null;
   const RT = H.RTC[r.sex]; r.handc = RT && RT.mixamorigRightHand ? new THREE.Quaternion().fromArray(RT.mixamorigRightHand) : new THREE.Quaternion();
   let h = null; const by = {}; root.traverse(o => { if (o.isBone) { by[o.name] = o; if (/RightHand$/.test(o.name) && !h) h = o; } }); if (!h) return; r.hand = h;
   root.updateMatrixWorld(true);
   const hq = h.getWorldQuaternion(new THREE.Quaternion()).invert(), bq = new THREE.Quaternion(), L = [];
-  const add = (b, axH, ang) => { bq.copy(hq).multiply(b.getWorldQuaternion(new THREE.Quaternion())); const ax = axH.clone().applyQuaternion(bq.clone().invert()).normalize(); L.push({ b, rest: b.quaternion.clone(), ax, ang }); };
+  const add = (b, axH, ang) => { bq.copy(hq).multiply(b.getWorldQuaternion(new THREE.Quaternion())); const ax = axH.clone().applyQuaternion(bq.clone().invert()).normalize(); L.push({ b, rest: b.quaternion.clone(), ax, ang, left: by[b.name.replace('Right', 'Left')] }); };
   const AX = new THREE.Vector3(0, 0, 1).applyQuaternion(r.handc.clone().invert());
   for (const F of ['Index', 'Middle', 'Ring', 'Pinky']) for (let j = 1; j <= 3; j++) { const b = by['mixamorigRightHand' + F + j]; if (b) add(b, AX, GRIPA[j - 1]); }
   for (let j = 1; j <= 3; j++) { const b = by['mixamorigRightHandThumb' + j]; if (b) add(b, new THREE.Vector3(0, 1, 0), GRIPT[j - 1]); }
   r.grip = L.length ? L : null;
 }
-let GQ = null;
-function gripTick(r) { if (!r.grip) return; for (let i = 0; i < r.grip.length; i++) { const g = r.grip[i]; GQ.setFromAxisAngle(g.ax, g.ang); g.b.quaternion.copy(g.rest).multiply(GQ); } }
+
 /* 劍：複製主角手上那把（同模型、共用材質），照 cbHeroReady 的方法掛到右手 */
 /* 本機蓄力會改寫劍的自發光。遠端共用另一份材質，幾何和貼圖仍沿用 SW1。 */
 const swordMaterials = new WeakMap();
+function swordMaterial(o, style, first) {
+  let variants = swordMaterials.get(o.geometry);
+  if (!variants) swordMaterials.set(o.geometry, variants = new Map());
+  const variant = o.name === 'SW1' ? style : null;
+  let m = variants.get(variant);
+  if (!m) {
+    m = o.material.clone();
+    if (first && H.CB.bem0) m.emissive.copy(H.CB.bem0);
+    if (variant) m.color.setHex(variant.tint);
+    variants.set(variant, m);
+  }
+  return m;
+}
 function needsSword(r) {
   const src = H.CB && H.CB.sword;
   return r.hand && src && src.children[0] && (!r.sword || r.sword.children[0].geometry !== src.children[0].geometry);
@@ -663,13 +684,7 @@ function attachSword(r) {
   r.bladeRig?.restore(); if (r.sword?.parent) r.sword.parent.remove(r.sword);
   const sw = src.clone(true);
   for (const o of sw.children) {
-    let m = swordMaterials.get(o.geometry);
-    if (!m) {
-      m = o.material.clone();
-      if (o === sw.children[0] && H.CB.bem0) m.emissive.copy(H.CB.bem0);
-      swordMaterials.set(o.geometry, m);
-    }
-    o.material = m;
+    o.material = swordMaterial(o, r.style, o === sw.children[0]);
   }
   sw.position.set(0, 0, 0); sw.quaternion.identity(); sw.rotation.set(Math.PI / 2, 0, 0);
   r.g.updateMatrixWorld(true); const ws = h.getWorldScale(new THREE.Vector3()), hs = r.g.getWorldScale(new THREE.Vector3());
@@ -689,6 +704,7 @@ function remoteBlade(r, now) {
       p += (to - p) * Math.max(0, Math.min(1, (now - INTERP_MS - a.at) / dt));
     }
   }
+  H.gripTick(r.grip, r.bladeRig ? p / 1000 : 1, 1);
   r.bladeRig?.pose(p / 1000, reverse);
 }
 
@@ -752,7 +768,7 @@ function tick(dt) {
     if (r.mix) {
       r.acc += dt;
       if (d < NEAR || ++r.skip >= (d < MID ? 3 : 6)) {
-        r.skip = 0; r.bladeRig?.restore(); r.mix.update(r.acc); gripTick(r); remoteBlade(r, now); syncHair(r, r.acc); r.acc = 0;
+        r.skip = 0; r.bladeRig?.restore(); r.mix.update(r.acc); remoteBlade(r, now); syncHair(r, r.acc); r.acc = 0;
       }
     }
   }
