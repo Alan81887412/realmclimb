@@ -148,8 +148,8 @@ def main():
 
 # 同名片段可能仍套用男性旋轉，或在 heroSet 又把髖位移乘了一次。直接比對播放器資料。
 VERIFY_FEMALE = """async () => {
-  const [mod, male, female, clips] = await Promise.all([
-    import('./dev/animation/hero_retarget.mjs'),
+  const [mod, stride, male, female, clips] = await Promise.all([
+    import('./dev/animation/hero_retarget.mjs'), import('./dev/animation/hero_stride.mjs'),
     ...['cc/base_m.json','cc/base_f.json','c/hero_meshy.json'].map(path => fetch(path).then(r => r.json()))
   ])
   const parse = mod.femaleMeshyParser(THREE, male, female)
@@ -157,7 +157,10 @@ VERIFY_FEMALE = """async () => {
     const clip = window.__dbg.heroActs[name]?.getClip()
     if (!clip) throw Error('缺少女性片段 ' + name)
     const reference = parse(raw)
-    if (name === 'MH_WALK') window.__mpHost.prepareWalk(reference, 'f')
+    // T109 與本機播放器相同，重定向後再平滑雙臂與解鞋底承重，所有軌道仍逐值比對。
+    if (name === 'MH_IDLE0') stride.smoothRest(THREE, reference, 'f')
+    if (name === 'MH_WALK' && !stride.bakeStride(THREE, window.__dbg.heroRoot, reference))
+      throw Error('女性步幅校正失敗')
     if (name === 'MH_ROLL') window.__mpHost.alignRoll(reference)
     for (const track of reference.tracks) {
       const v = clip.tracks.find(t => t.name === track.name)?.values

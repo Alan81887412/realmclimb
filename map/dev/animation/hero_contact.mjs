@@ -1,3 +1,4 @@
+export { bakeStride, smoothRest } from './hero_stride.mjs'
 // 僅處理創角 Meshy 的顯示模型。每次換身體重新建立，舊模型卸下前先 reset。
 const gait = (name) => name === 'MH_WALK' || name === 'MH_RUN'
 
@@ -13,7 +14,7 @@ export function matchPhase(prev, next) {
   }
 }
 
-export function heroContacts(T, hero, root, sex) {
+export function heroContacts(T, hero, root, sex, surface) {
   let body
   root.traverse((o) => {
     if (o.isSkinnedMesh && o.name === 'Mesh_0') body = o
@@ -54,7 +55,7 @@ export function heroContacts(T, hero, root, sex) {
     timer = dx = dz = 0
     tracking = false
   }
-  function update(dt, name, grounded) {
+  function update(dt, name, grounded, terrain) {
     if (!grounded) {
       reset()
       return
@@ -70,7 +71,8 @@ export function heroContacts(T, hero, root, sex) {
               : 0
       last = name
     }
-    const walk = gait(name)
+    const step = name === 'MH_WALK' || name === 'Walking_Backwards'
+    const walk = gait(name) || step
     root.position.copy(base)
     let lift = 0
     if (walk || name === 'MH_ROLL' || timer > 0) {
@@ -78,6 +80,8 @@ export function heroContacts(T, hero, root, sex) {
       world.multiplyMatrices(body.matrixWorld, body.bindMatrixInverse)
       for (let i = 0; i < bones.length; i++)
         mats[i].multiplyMatrices(world, bones[i].matrixWorld).multiply(boneInverses[i])
+      // 只對接近腳底的點查地形，不把橋下的河床當支撐面。
+      const slope = step && terrain && surface
       let low = Infinity
       for (let f = 0; f < 2; f++) {
         const foot = feet[f]
@@ -88,16 +92,19 @@ export function heroContacts(T, hero, root, sex) {
           for (let j = k; j < k + 4; j++)
             if (w[j]) p.addScaledVector(v.copy(rest).applyMatrix4(mats[idx[j]]), w[j])
           p.y -= hero.position.y
+          if (slope && p.y < .22)
+            p.y -= Math.max(-.16, Math.min(.16, surface(p.x + dx, p.z + dz) - hero.position.y))
           low = Math.min(low, p.y)
         }
       }
-      // 只墊穿地部分，保留跑步騰空。地面接刀與落地淡入按混合後足底取值。
-      lift = Math.min(0.085, Math.max(0, 0.001 - low))
+      // 走路上下貼地，跑步只墊穿地部分，保留騰空。地面接刀與落地淡入按混合後足底取值。
+      lift = step ? Math.max(-.16, Math.min(.16, .002 - low)) : Math.min(0.085, Math.max(0, 0.001 - low))
       timer = Math.max(0, timer - dt)
       let x = 0,
         z = 0,
         n = 0
       if (walk) {
+        const band = step ? .008 : .02
         for (let f = 0; f < 2; f++) {
           let sx = 0,
             sz = 0,
@@ -106,7 +113,7 @@ export function heroContacts(T, hero, root, sex) {
           for (let i = 0; i < foot.length; i++) {
             const { p, old } = foot[i]
             p.y += lift
-            if (tracking && p.y <= 0.02 && old.y <= 0.02) {
+            if (tracking && p.y <= band && old.y <= band) {
               sx += p.x - old.x
               sz += p.z - old.z
               m++

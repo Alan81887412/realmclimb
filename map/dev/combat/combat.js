@@ -178,8 +178,14 @@ function swordRig(root,sw,draw,sheathe,look){
  const hand=sw.parent,back=root.getObjectByName('mixamorigSpine2');
  if(!hand||!back)return null;
  const V=THREE.Vector3,Q=THREE.Quaternion,grip=sw.position.clone(),held=sw.quaternion.clone();
- const baseRest=new V(-.168,.08,-.235),axis=new V(0,1,0),q=new Q(),inv=new Q(),v=new V(),tip=new V();
- const baseRack=new Q().setFromUnitVectors(axis,new V(.67,-.71,-.24).normalize());
+ const baseRest=new V(-.165,.097,-.135),axis=new V(0,1,0),q=new Q(),inv=new Q(),v=new V(),tip=new V();
+ // 背架沿肩胛到腰，刃面平貼背部。握住後才轉回出劍方向。
+ const flat=new Q().setFromAxisAngle(axis,-Math.PI/2),roll=new Q(),identity=new Q();
+ const across=new V(.738,-.675,.02).normalize(),baseRack=new Q().setFromUnitVectors(axis,across).multiply(flat);
+ // 肩胛擺動時讓出手肘掃過的空間，沿混合器權重過渡。握住前回到同一掛點。
+ const walkSlot=new V(-.12,.085,-.137),walkRack=new Q().setFromUnitVectors(axis,new V(.808,-.59,-.025).normalize()).multiply(flat);
+ const runSlot=new V(-.125,.087,-.146),runRack=new Q().setFromUnitVectors(axis,new V(.808,-.59,-.21).normalize()).multiply(flat);
+ const weightOf=a=>a?.isRunning()?a.getEffectiveWeight():0;
  // 長髮沿髮束外緣掛劍，握柄、背掛和拔劍起點共用同一組偏移。造型切換不必重建骨架。
  const longRest=new V(),longRack=new Q();
  let rest=baseRest,rack=baseRack,rackZ=-.24;
@@ -232,7 +238,13 @@ function swordRig(root,sw,draw,sheathe,look){
   }
   if(p<DRAW_GRIP){
    if(sw.parent!==back)back.add(sw);
-   sw.position.copy(rest);sw.quaternion.copy(rack);return
+   sw.position.copy(rest);sw.quaternion.copy(rack);
+   if(!long&&root===heroRoot){
+    const carry=1-SS(0,.27,p),walk=carry*(weightOf(heroActs.MH_WALK)+weightOf(heroActs.Walking_Backwards)),run=carry*weightOf(heroActs.MH_RUN);
+    if(walk){sw.position.lerp(walkSlot,walk);sw.quaternion.slerp(walkRack,walk)}
+    if(run){sw.position.lerp(runSlot,run);sw.quaternion.slerp(runRack,run)}
+   }
+   return
   }
   if(sw.parent!==hand)hand.add(sw);
   sw.position.copy(grip);sw.quaternion.copy(held);
@@ -242,8 +254,12 @@ function swordRig(root,sw,draw,sheathe,look){
   const pick=SS(DRAW_GRIP,.62,p);
   back.localToWorld(v.copy(rest));hand.worldToLocal(v);
   sw.position.lerpVectors(v,grip,pick);
-  tip.set(.67,-.71,rackZ-.38*SS(.46,.55,p)*(1-SS(.62,.72,p))).lerp(v.set(-.52,-.83,-.32),SS(.46,.77,p)).normalize();
-  sw.quaternion.setFromUnitVectors(axis,tip.lerp(v.set(-.34,.22,.91),SS(.74,.89,p)).normalize()).premultiply(q).slerp(held,SS(.87,1,p))
+  if(long)tip.set(.67,-.71,rackZ);else tip.copy(across);
+  tip.z-=(long?.38:.64)*SS(.46,.55,p)*(1-SS(.62,.72,p));
+  tip.lerp(v.set(-.52,-.83,-.32),SS(.46,.77,p)).normalize();
+  sw.quaternion.setFromUnitVectors(axis,tip.lerp(v.set(-.34,.22,.91),SS(.74,.89,p)).normalize());
+  if(!long)sw.quaternion.multiply(roll.copy(flat).slerp(identity,SS(.46,.68,p)));
+  sw.quaternion.premultiply(q).slerp(held,SS(.87,1,p))
   // 劍軸盡量垂直握拳方向，避免轉腕時柄尾掃進前臂。
   if(p>.78){
    v.copy(grip).normalize();tip.copy(axis).applyQuaternion(sw.quaternion);
@@ -599,8 +615,8 @@ function lockMove(v){
  const md=moveDir();
  if(v<=.1||md===null){heroPlay('Sword_Idle');return}
  const rel=ang(md-P.head),ar=Math.abs(rel);
- if(ar<.8)heroPlay(heroActs.MH_WALK?'MH_WALK':'Running_A',heroActs.MH_WALK?v/WALK_RATE:.85);
- else if(ar>2.35)heroPlay('Walking_Backwards',v/BACK_RATE);
+ if(ar<.8)heroPlay(heroActs.MH_WALK?'MH_WALK':'Running_A',heroActs.MH_WALK?v/stepRate('MH_WALK',WALK_RATE):.85);
+ else if(ar>2.35)heroPlay('Walking_Backwards',v/stepRate('Walking_Backwards',BACK_RATE));
  else heroPlay(rel<0?'Running_Strafe_Left':'Running_Strafe_Right',v/SIDE_RATE)
 }
 // ---------- 主角動作（招式時間對齊：片段裡劍經過正前方的那一格＝招式的 hit） ----------
@@ -617,7 +633,7 @@ function splitPose(upper,time,fd=.1){splitInit();if(!SPL)return;if(SPL.cur!==upp
 function splitSpeed(v){
  if(!SPL||!SPL.cur||!SPL.leg||SPL.leg==='L_Stand')return;
  const leg=SPL.leg;if(leg==='L_f'&&!heroActs.MH_WALK)return;
- SPL[leg].timeScale=v/(leg==='L_f'?WALK_RATE:leg==='L_b'?BACK_RATE:SIDE_RATE)
+ SPL[leg].timeScale=v/(leg==='L_f'?stepRate('MH_WALK',WALK_RATE):leg==='L_b'?stepRate('Walking_Backwards',BACK_RATE):SIDE_RATE)
 }
 function hPlay(n,fd=.08,ts=1,loop=false){if(!heroMix||!heroActs[n])return null;splitOff(fd);const a=heroActs[n];const prev=heroActs[heroCur];if(prev&&prev!==a)prev.fadeOut(fd);
  a.reset();a.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce);a.clampWhenFinished=!loop;a.timeScale=ts;a.fadeIn(fd).play();heroCur=n;return a}
@@ -724,7 +740,14 @@ function cbMove(dt){if(!heroMix)return null;
  if(Math.abs(CB.kx)+Math.abs(CB.ky)>.02){tryMoveSwept(P.X+CB.kx*dt,P.Y+CB.ky*dt);const f=Math.exp(-9*dt);CB.kx*=f;CB.ky*=f}else CB.kx=CB.ky=0;
  if(sprinting()&&!CB.atk&&!CB.guard)CB.sprintT+=dt;else if(!sprinting())CB.sprintT=0;
  stepBlade(dt);
- if(CB.dead){CB.deadT+=dt;if(CB.deadT>3.6){CB.dead=false;CB.hp=D.maxHp;CB.st=D.maxSt;CB.guard=false;CB.guardHeld=false;if(window.RC_DEV){teleport(P.X-6,P.Y-6);toast('倒下了：在附近重新站起來（測試版不扣東西）')}else{teleport(GROW.home[0],GROW.home[1]);toast(CB.deathMsg||'倒下了：回到西門外')}hPlay('Idle',.2,1,true)}return{lock:true,anim:true}}
+ if(CB.dead){
+  CB.deadT+=dt;
+  // 原片尾段髖部會再次升高。停在第二次落地，讓玩家看完倒地再選擇重生。
+  const fall=heroActs.Death_A;
+  if(fall&&fall===heroActs.MH_DEAD&&fall.time+dt>=2.6)hHold('Death_A',2.6);
+  if(CB.deadT>=CB.reviveAt&&!reviveBox.open)showRevive();
+  return deathPose
+ }
  if(CB.stun>0)return{lock:true,anim:true};
  if(CB.hurt){CB.hurt.t+=dt;if(CB.hurt.t<CB.hurt.lock)return{lock:true,anim:true};CB.hurt=null;afterAction()}
  if(CB.cast)return stepCast(dt);
@@ -864,7 +887,41 @@ function perfectDodge(m){CB.dodgeI=Math.max(CB.dodgeI,.12);CB.counter=PERFECT.co
 function parry(m,bp){CB.counter=PERFECT.counter;CB.st=Math.min(D.maxSt,CB.st+12);CB.mp=Math.min(D.maxMp,CB.mp+PERFECT.mp);CB.iframe=.3;CB.stats.parry++;CB.hs=Math.max(CB.hs,.1);CB.shake=Math.max(CB.shake,.25*.12);
  dmgNum(headPos(2.5),'精準格擋','pf');vignette(.55,'255,225,150');punch(1.6);contactFX?.emit(bp,1.4,true,true,camera);if(skillFX)skillFX.feedback('parry',bp);else{ringFx(bp,3,0xffe9a8);burst(bp,22,0xffe9a8,7,.35);flash(bp,1.0,0xfff2c0,.14);}sfx('parry');
  feelHit(m,FEEL.parry,m.X-P.X,m.Y-P.Y,false);if(m.net?.follow)m.net.parry();else if(m.cb){mobStagger(m,m.cb.elite?.7:1.3)}CB.cwin=COUNTER.win;hPlay('Sword_BlockHit',.03,1,false);CB.blkT=.3;cbLog(['parry'])}
-function heroDie(){CB.hp=0;CB.dead=true;CB.deadT=0;CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;CB.guardHeld=false;HOT.t=0;hPlay('Death_A',.08,1,false);sfx('down');heroDeathSettle()}
+const deathPose={lock:true,anim:true};
+const reviveBox=document.createElement('dialog');
+reviveBox.id='rcRevive';
+reviveBox.setAttribute('aria-label','角色倒下');
+reviveBox.style.cssText='margin:auto auto 15vh;padding:16px 36px;text-align:center;color:#fff4d9;background:#0b1926ed;border:1px solid #bca87f;border-radius:12px;font:inherit';
+reviveBox.innerHTML='<div style="letter-spacing:.2em;font-size:20px">你倒下了</div><button type="button" autofocus style="font:inherit;margin-top:12px;padding:8px 24px;color:#251b0d;background:#edbc60;border:0;border-radius:6px;cursor:pointer"></button>';
+reviveBox.oncancel=e=>e.preventDefault();
+document.body.append(reviveBox);
+function showRevive(){
+ const button=reviveBox.querySelector('button');
+ button.textContent=window.RC_DEV?'在附近重生':'返回西門外重生';
+ button.onclick=reviveHero;
+ reviveBox.showModal()
+}
+function reviveHero(){
+ if(!CB.dead||!reviveBox.open)return;
+ reviveBox.close();
+ CB.dead=false;CB.hp=D.maxHp;CB.st=D.maxSt;CB.guard=CB.guardHeld=false;
+ if(window.RC_DEV){teleport(P.X-6,P.Y-6);toast('倒下了：在附近重新站起來（測試版不扣東西）')}
+ else{teleport(GROW.home[0],GROW.home[1]);toast(CB.deathMsg||'倒下了：回到西門外')}
+ hPlay('Idle',.2,1,true);
+ if(CB.returnFirst&&!first)toggleView(true);
+ window.RC_MODAL=false;gameInput?.reset();pointer?.sync()
+}
+function heroDie(){
+ if(CB.dead)return;
+ CB.hp=0;CB.dead=true;CB.deadT=0;CB.atk=CB.dodge=CB.charge=CB.hurt=CB.cast=CB.queued=CB.lock=null;
+ CB.guard=CB.guardHeld=false;CB.visYaw=CB.hop=HOT.t=0;P.climb=null;cancelBlade();
+ window.RC_MODAL=true;gameInput?.reset();pointer?.sync();
+ if(mmBig)toggleMm();
+ CB.returnFirst=first;if(first)toggleView(true);
+ const fall=hPlay('Death_A',.08,1,false);
+ CB.reviveAt=Math.max(3.6,(fall?.getClip().duration||0)+.6);
+ sfx('down');heroDeathSettle()
+}
 // 12-15 倒下結算（Astra 審查 #100）：倒下當下就結算一次（照本體 game.js die），不等 3.6 秒復活；倒地中重整也不會漏扣。
 //   經驗與金幣用同一個保護判定：復活後 5 分鐘內再倒，兩者都不扣（保護期的時間記在背包存檔 lastDeath）。復活時只傳送、顯示結果。
 function heroDeathSettle(){CB.deathMsg='';if(window.RC_DEV)return;const inv=window.__inv&&window.__inv.INV,grace=!!(inv&&inv.inGrace&&inv.inGrace());
