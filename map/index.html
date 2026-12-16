@@ -2684,16 +2684,21 @@ function mobPose(m,dt){const h=m.head,fx=Math.sin(h),fy=Math.cos(h),L=m.cb?Math.
  const tp=CL(pit,-.35,.35)+(m.cb&&m.cb.lp||0),tl=m.cb?CL(-yr*(m.va||0)*.035,-.22,.22):0,k=1-Math.exp(-dt*10);
  m.pp=(m.pp||0)+(tp-(m.pp||0))*k;m.pl=(m.pl||0)+(tl-(m.pl||0))*k;m.g.rotation.order='YXZ';m.g.rotation.x=-m.pp;m.g.rotation.z=-m.pl;   /* 12-14 Codex PR#10：局部 +Z 朝前時 rotation.x 正值＝低頭、rotation.z 正值＝向右傾；pp（坡度、起跳 lp）正值要抬頭，pl 依右轉為負要改成向內傾，兩者取負 */m.g.position.y-=mobSnap(m)}
 // 只探前方一小段，接近障礙才選繞行點。樹和石頭要提早繞，等鼻尖貼上去才轉已經太遲。
-function chaseClear(m,x,y,tx,ty){
+function chaseClear(m,x,y,tx,ty,swipe=false){
  const d=Math.hypot(tx-x,ty-y),n=Math.ceil(d/.3)
  for(let i=1;i<=n;i++){
   const X=L(x,tx,i/n),Y=L(y,ty,i/n),g=gridH(X,Y)
-  if((m.rig&&wildCover(X,Y,0,0,0,m.sp==='lynx'?.78:.52))||blocked(X,Y,g,true)||slopeAt(X,Y)>.75||waterAt(X,Y)-g>.5)return false
+  if((m.rig&&wildCover(X,Y,0,0,0,swipe?PR:m.sp==='lynx'?.78:.52))||blocked(X,Y,g,true)||slopeAt(X,Y)>.75||waterAt(X,Y)-g>.5)return false
  }
  return true
 }
 function detour(m,A,d,dt){
  const c=m.cb,x=m.X,y=m.Y
+ // T104：貼身只剩原地爪擊時，側邊草叢可能擋住整隻獸的通道，卻沒有擋住爪擊。
+ // 只縮窄這次選招的植被探測，仍檢查牆、樹、坡和水。轉身和位移照舊檢查全身。
+ if(m.sp==='lynx'&&c.cd<=0&&d<c.moves.tiger_lunge.min&&d<=c.moves.tiger_swipe.max&&chaseClear(m,x,y,A.X,A.Y,true)){
+  c.via=0;c.side=0;return false
+ }
  if(c.via>0&&Math.hypot(A.X-c.goalX,A.Y-c.goalY)<2){
   c.via-=dt
   if(Math.hypot(x-c.vx1,y-c.vy1)>.55&&c.via>0)return true
