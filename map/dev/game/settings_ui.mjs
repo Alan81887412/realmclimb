@@ -1,7 +1,7 @@
 import { mouse, saveMouse } from './mouse_view.mjs'
 import { actions, input, keyName, valid } from './input.mjs'
 
-export function settingsUI({ account, skillName, quality, setQuality, refresh, clearDrag, qualityInfo = null }) {
+export function settingsUI({ account, quality, setQuality, refresh, clearDrag, qualityInfo = null }) {
   const sheet = document.createElement('link')
   sheet.rel = 'stylesheet'
   sheet.href = new URL('./settings.css?v=1217a', import.meta.url).href
@@ -26,7 +26,7 @@ export function settingsUI({ account, skillName, quality, setQuality, refresh, c
  <button id="rcHelp">操作說明 <span>›</span></button>
  <p>選單開啟時，遊戲世界仍會繼續運作。</p></section>
  <section id="rcBindings" hidden>
- <p>點選鍵位，再按鍵盤或滑鼠。兩組技能共用相同格位。</p>
+ <p>點選鍵位，再按鍵盤或滑鼠。技能格對應下方按鍵列，技能和道具都能拖上去。</p>
  <div class="rcGrid"><b>動作</b><b>主鍵</b><b>副鍵</b></div>
  <div id="rcList"></div>
  <div class="rcRow"><button id="rcDefaults">恢復預設</button><button id="rcDone" class="primary">完成</button></div></section>
@@ -108,8 +108,7 @@ export function settingsUI({ account, skillName, quality, setQuality, refresh, c
     row.className = 'rcGrid'
     row.dataset.skill = /^skill[1-8]$/.test(id) ? '1' : '0'
     const title = document.createElement('span')
-    title.textContent =
-      /^skill[1-8]$/.test(id) && skillName ? name + '　' + skillName(+id.slice(-1) - 1) : name
+    title.textContent = name
     row.append(title)
     for (const slot of [0, 1]) {
       const b = document.createElement('button')
@@ -155,7 +154,7 @@ export function settingsUI({ account, skillName, quality, setQuality, refresh, c
         .join('　'),
       k('interact') + '　互動／攀繩　　' + k('map') + '　地圖　　' + k('journal') + '　日誌',
       k('char') + '　能力值　　' + k('skills') + '　技能　　' + k('equip') + '　裝備',
-      k('bag') + '　背包　　' + k('heal') + '　喝藥　　' + k('view') + '　切換人稱',
+      k('bag') + '　背包　　' + k('heal') + '　使用回復道具　　' + k('view') + '　切換人稱',
       k('party') + '　隊伍／攻略團　　指著玩家按 滾輪＋右鍵　邀請組隊',
       '點一下場景，移動滑鼠轉視角。按住 滾輪＋左鍵 可繞著角色轉鏡頭（看得到臉）。第三人稱可滾輪調整距離。' +
         (['AltLeft', 'AltRight'].some((code) => input.action(code) === 'jump')
@@ -208,7 +207,7 @@ export function settingsUI({ account, skillName, quality, setQuality, refresh, c
     $('Heading').textContent = {
       Home: '遊戲選單',
       Bindings: '按鍵設定',
-      Skills: '技能鍵位　A 組／B 組',
+      Skills: '按鍵列鍵位',
       Guide: '操作說明',
     }[page]
     $('Back').textContent = page === 'Home' || skills ? '關閉' : '返回'
