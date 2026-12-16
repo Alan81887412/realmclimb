@@ -14,6 +14,7 @@ sys.path.insert(0, str(HERE.parent / 'smoke'))
 import smoke
 
 parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--quality', choices=['low', 'mid', 'high'], default='low')
 parser.add_argument('--compare')
 parser.add_argument('--out', type=Path)
 args = parser.parse_args()
@@ -23,7 +24,7 @@ handler = partial(smoke.Local, directory=str(smoke.ROOT))
 with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     browser = pw.chromium.launch(executable_path=which('chromium'), args=['--enable-unsafe-swiftshader'])
-    url = f'http://127.0.0.1:{server.server_port}/map/index.html?go&q=low'
+    url = f'http://127.0.0.1:{server.server_port}/map/index.html?go&q={args.quality}'
     for rev in ([args.compare, None] if args.compare else [None]):
         page = browser.new_page(viewport={'width': 1080, 'height': 700})
         src = html
@@ -45,6 +46,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
           d.manual(true)
           return d.heroActs?.Idle && d.creaturesReady && d.sceneryReady
         }""", polling=100, timeout=120000)
+        assert page.evaluate('__dbg.quality') == args.quality
         label = 'before' if rev else 'after'
         data = page.evaluate('runChase', label)
         print(label, data, flush=True)
@@ -53,4 +55,5 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         page.close()
     browser.close()
     server.shutdown()
-assert all(0 < r['attack'] <= 8 and r['stall'] <= .8 for r in data['rows'])
+assert all(0 < r['attack'] <= 8 and r['stall'] <= .8 for r in data['rows'] + data['cape'] + data['meadow'])
+assert len(data['cape']) == len(data['meadow']) == 7
