@@ -88,3 +88,55 @@ test('12-16 晚 速效藥水：立刻回、不會被打斷、冷卻和治療藥�
   assert.ok(inv.use('qpot', 0.5))
   assert.equal(inv.count('qpot'), 0)
 })
+
+test('單手劍限購、換裝、存讀檔與共用整備獸飾', () => {
+  const store = mem()
+  store.d.rc_inv = JSON.stringify({ gold: 19, h6: { w: [[0, 2, 1, 0, 0]], td: 6 } })
+  let combat = false, tint
+  const inv = createInventory({ store, inCombat: () => combat, onStyle: v => { tint = v } })
+  assert.equal(tint, 0xffffff)
+  const before = inv.weapon(), original = inv.P.wps[0]
+  assert.ok(before.c)
+  assert.equal(inv.buySword('steel'), false)
+  assert.equal(inv.buySword('plain'), false)
+  assert.equal(inv.equipSword('steel'), false)
+  inv.gain(36)
+  assert.ok(inv.buySword('steel'))
+  assert.equal(inv.buySword('steel'), false)
+  assert.equal(inv.P.gold, 35)
+  assert.ok(inv.buySword('copper'))
+  assert.equal(inv.P.gold, 0)
+  assert.equal(inv.P.style, 'plain')
+  combat = true
+  assert.equal(inv.equipSword('steel'), false)
+  combat = false
+  assert.ok(inv.equipSword('steel'))
+  assert.equal(tint, 0x65c3e8)
+  assert.ok(inv.equipSword('copper'))
+  assert.equal(tint, 0xff8154)
+  assert.equal(inv.P.wps[0], original)
+  const again = createInventory({ store })
+  assert.equal(again.P.style, 'copper')
+  assert.equal(again.weapon().c, before.c)
+  assert.equal(again.weapon().t, 2)
+  assert.equal(again.P.td, 6)
+  assert.ok(again.equipSword('plain'))
+  assert.deepEqual(again.weapon(), before)
+  for (const style of ['copper', 'unknown', ['steel'], null]) {
+    store.d.rc_inv = JSON.stringify({ swords: ['unknown', 'steel', 'steel'], style })
+    const loaded = createInventory({ store })
+    assert.deepEqual(loaded.P.swords, ['steel'])
+    assert.equal(loaded.P.style, 'plain')
+  }
+})
+
+test('鹿皮照本體 45% 邊界，披肩不能從一般商店買到', () => {
+  const pelt = n => rollKill('deer', 1, false, 1, () => n).items.some(([id]) => id === 'pelt_deer')
+  assert.ok(pelt(.44999))
+  assert.equal(pelt(.45), false)
+  const inv = createInventory({ store: mem() })
+  inv.gain(100, [['pelt_wolf', 4], ['pelt_deer', 2]])
+  assert.equal(inv.buy('cloak_wolf'), false)
+  assert.equal(inv.P.gold, 100)
+  assert.equal(inv.gear.dr, 0)
+})

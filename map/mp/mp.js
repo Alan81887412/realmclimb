@@ -9,11 +9,13 @@
    - 連不上（沒網路、伺服器擋、Supabase 掛了）：遊戲照常單機玩；本機 localStorage 照舊，重整一樣接續。
    presence 欄位：
      g：'m1'｜n：名字｜k：外觀設定碼（rc_look；room.js 只送有變的欄位，所以名字與外觀只在加入時（快照）與改變時送）
+     style：單手劍款式（獨立於 k，缺值視為原劍）
      s：[X, Y, 高度, 朝向(弧度，就是 hero.rotation.y), 動作片段名, 片段時間, 播放倍率, 只播一次(0/1), 重播序號, 拔劍進度（千分比，收劍為負）]
    網址參數：?mp=0 關閉｜?mp=1 自動化瀏覽器也開（預設 navigator.webdriver 時不連線，冒煙測試不受影響）｜?relay=wss://… 換中繼（room.js 原有）｜
      ?sbfake=… 假後端（client.js 原有，測試用）｜?nopos 進遊戲不回到上次位置。
    每幀執行的 tick() 不新建物件或陣列（字串、物件只在收到訊息、約每秒 10 次的送出時才建）。 */
 
+import { swordStyle } from '../dev/game/sword_styles.mjs';
 import { createSaver, decide, KEY as SAVE_KEY, PKEY, K } from './save.js';   /* 事件式存檔佇列（版本、合併、重試、防過期覆蓋） */
 
 const Q = new URLSearchParams(location.search);
@@ -277,7 +279,7 @@ async function netInit() {
   idSync(true);
 }
 let idT = 0;
-function idSync(force) { if (!room) return; const n = myName(), k = myLook(); room.presence({ g: GAME, n, k }); }
+function idSync(force) { if (!room) return; const n = myName(), k = myLook(); room.presence({ g: GAME, n, k, style: window.__inv?.INV?.P.style || 'plain' }); }
 setInterval(() => { if (room) idSync(); }, 1500);   /* 名字、外觀改了（創角、貼設定碼）才會真的送出；沒變 room.js 會略過 */
 function hudUpd() {
   if (OFF) return;
@@ -340,6 +342,13 @@ function onPeers(list) {
     r.seenAt = performance.now();
     if (pr.n !== r.name) { r.name = String(pr.n || '旅人').slice(0, 16); if (r.lab) r.lab.d.textContent = r.name; }
     if ((pr.k || '') !== r.look) { r.look = pr.k || ''; r.err = ''; r.gen++; r.retry = 0; }
+    // 款式獨立於創角碼，換劍時不重建角色。未知款式也不擴充材質快取。
+    const style = swordStyle(pr.style);
+    if (style !== r.style) {
+      r.style = style;
+      const m = r.sword?.children[0];
+      if (m?.name === 'SW1') m.material = swordMaterial(m, style, true);
+    }
     if (pr.s !== r.lastS) { r.lastS = pr.s; ingest(r, pr.s); }
     { const sy = pr.say; if (sy && typeof sy.t === 'string' && sy.n !== r.sayN) { r.sayN = sy.n; const t = sy.t.slice(0, 80); chatLine(r.name, t, false); sayBubble(r.lab, t) } }
   }
@@ -541,6 +550,19 @@ function setupGrip(r) {
 /* 劍：複製主角手上那把（同模型、共用材質），照 cbHeroReady 的方法掛到右手 */
 /* 本機蓄力會改寫劍的自發光。遠端共用另一份材質，幾何和貼圖仍沿用 SW1。 */
 const swordMaterials = new WeakMap();
+function swordMaterial(o, style, first) {
+  let variants = swordMaterials.get(o.geometry);
+  if (!variants) swordMaterials.set(o.geometry, variants = new Map());
+  const variant = o.name === 'SW1' ? style : null;
+  let m = variants.get(variant);
+  if (!m) {
+    m = o.material.clone();
+    if (first && H.CB.bem0) m.emissive.copy(H.CB.bem0);
+    if (variant) m.color.setHex(variant.tint);
+    variants.set(variant, m);
+  }
+  return m;
+}
 function needsSword(r) {
   const src = H.CB && H.CB.sword;
   return r.hand && src && src.children[0] && (!r.sword || r.sword.children[0].geometry !== src.children[0].geometry);
@@ -550,13 +572,7 @@ function attachSword(r) {
   r.bladeRig?.restore(); if (r.sword?.parent) r.sword.parent.remove(r.sword);
   const sw = src.clone(true);
   for (const o of sw.children) {
-    let m = swordMaterials.get(o.geometry);
-    if (!m) {
-      m = o.material.clone();
-      if (o === sw.children[0] && H.CB.bem0) m.emissive.copy(H.CB.bem0);
-      swordMaterials.set(o.geometry, m);
-    }
-    o.material = m;
+    o.material = swordMaterial(o, r.style, o === sw.children[0]);
   }
   sw.position.set(0, 0, 0); sw.quaternion.identity(); sw.rotation.set(Math.PI / 2, 0, 0);
   r.g.updateMatrixWorld(true); const ws = h.getWorldScale(new THREE.Vector3()), hs = r.g.getWorldScale(new THREE.Vector3());
