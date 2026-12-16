@@ -44,7 +44,8 @@ export function skinGap(T, skin) {
         y = 0,
         z = 0
       while (j < end[i]) {
-        const b = data[j++],
+        // 權重表用 Float32 儲存，骨矩陣偏移量是非負整數。
+        const b = data[j++] | 0,
           u = data[j++],
           v = data[j++],
           w = data[j++],
