@@ -19,6 +19,12 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
   frame.id = 'rcPartyFrame'
   frame.hidden = true
   document.body.append(panel, inv, frame)
+  // 教學佔用同一欄。隊員人數改變時讓邀請卡排在名單下方。
+  const layout = new ResizeObserver(() => {
+    inv.style.setProperty('--party-offset', frame.hidden ? '0px' : Math.ceil(frame.getBoundingClientRect().height + 8) + 'px')
+  })
+  layout.observe(frame)
+  let openEv = null
   let tab = 'party', msg = '', timer = 0, typed = ''
 
   function say(t) {
@@ -30,6 +36,7 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
     const o = v ?? panel.hidden
     if (o === !panel.hidden) return
     if (o && window.RC_MODAL) return
+    openEv = o ? window.event : null
     panel.hidden = !o
     onModal(o)
     if (o) render()
@@ -137,7 +144,8 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
     inv.addEventListener(t, (e) => e.stopPropagation())
   }
   addEventListener('keydown', (e) => {
-    if (panel.hidden || e.repeat) return
+    // 輸入模組可能先收到同一次 P 鍵，避免剛開啟又立刻關閉。
+    if (panel.hidden || e === openEv || e.repeat) return
     if (e.code !== 'Escape' && (!isKey(e.code) || e.target?.matches?.('input,textarea'))) return
     e.preventDefault()
     e.stopImmediatePropagation()

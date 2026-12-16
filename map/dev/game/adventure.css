@@ -615,7 +615,7 @@ body[data-ui=c] #rcParty { background:linear-gradient(120deg,#102034d6,#121a26c7
 @media (max-width:600px) { #rcParty .mems { grid-template-columns:1fr } #rcParty .raid .grid { grid-template-columns:repeat(2,1fr) } }
 
 /* 受邀通知：畫面左側、角色資訊下方 */
-#rcPartyInv { position:fixed; left:14px; top:230px; z-index:83; display:grid; gap:8px; width:min(330px,80vw) }
+#rcPartyInv { position:fixed; left:14px; top:calc(var(--rc-feed-top,176px) + var(--party-offset,0px)); z-index:83; display:grid; gap:8px; width:min(330px,80vw) }
 #rcPartyInv .card { display:flex; align-items:center; gap:8px; padding:10px 12px; color:var(--ui-text,#eef2f8); border-radius:var(--round,10px);
   background:linear-gradient(120deg,#102034ee,#121a26e6); border:1px solid var(--ui-edge,#f2c25a); box-shadow:0 8px 26px #000a, 0 0 14px var(--ui-glow,#f2c25a44); animation:rcInvIn .35s ease-out }
 #rcPartyInv .card > div { flex:1; min-width:0; line-height:1.4 }
@@ -627,7 +627,7 @@ body[data-ui=c] #rcParty { background:linear-gradient(120deg,#102034d6,#121a26c7
 @keyframes rcInvIn { from { opacity:0; transform:translateX(-14px) } to { opacity:1; transform:none } }
 
 /* 隊伍成員框：畫面左側 */
-#rcPartyFrame { position:fixed; left:14px; top:176px; z-index:11; display:grid; gap:4px; min-width:150px; padding:8px 10px; color:var(--ui-text,#eef2f8);
+#rcPartyFrame { position:fixed; left:14px; top:var(--rc-feed-top,176px); z-index:11; display:grid; gap:4px; min-width:150px; padding:8px 10px; color:var(--ui-text,#eef2f8);
   border-radius:var(--round,10px); background:linear-gradient(120deg,#102034c4,#121a26b8); border:1px solid var(--rim,#ffffff2e); font-size:13px; pointer-events:none }
 #rcPartyFrame[hidden] { display:none }
 #rcPartyFrame em { font:700 12px var(--pm-serif,serif); color:var(--ui-accent,#f2c25a); letter-spacing:.1em }
