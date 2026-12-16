@@ -5644,8 +5644,8 @@ function mmBagGet(){const b=window.__inv&&window.__inv.INV&&window.__inv.INV.P.b
 function mmBag(x,y,s,b){mx.save();mx.translate(x,y);mx.scale(s,s);mx.beginPath();mx.arc(0,0,5.5,0,7);mx.fillStyle='#f2c25a';mx.fill();mx.lineWidth=1.6;mx.strokeStyle='#4a2e0c';mx.stroke();
  mx.fillStyle='#4a2e0c';mx.font='700 7px '+MAPF;mx.textAlign='center';mx.textBaseline='middle';mx.fillText('金',0,.4);
  if(b){const t='錢袋 '+b.gold+' 金・剩 '+Math.max(1,Math.ceil((b.until-Date.now())/60000))+' 分';mx.font='700 8px '+MAPF;mx.lineWidth=3;mx.strokeStyle='rgba(240,226,190,.95)';mx.strokeText(t,0,-11);mx.fillStyle='#5a2a08';mx.fillText(t,0,-11)}
- mx.restore()}const NFACE_NONE=new Set(['sid','oren']);   /* 快照沒拍到的先用名字首字 */
-const NFACE=new Image();let nfaceOk=false;NFACE.onload=()=>{nfaceOk=true};NFACE.src='ui/npc_faces.png?v=b8e712dc46';
+ mx.restore()}const NFACE_NONE=new Set();   /* 12-17 sid、oren 補拍完成（模型離玩家遠時隱藏，要暫時打開才拍得到） */
+const NFACE=new Image();let nfaceOk=false;NFACE.onload=()=>{nfaceOk=true};NFACE.src='ui/npc_faces.png?v=cd82221177';
 function mmNpcs(map,r,names){const S=64;for(const n of NPCS){let X=n[1],Y=n[2];const id=n[0];if(NPCS.filter(q=>q[0]===id).length===1){for(const w of WALKERS)if(w.n===id){X=w.X;Y=w.Y;break}}
   const pt=map(X,Y);if(!pt)continue;const [x0,y0]=pt,i=NFACE_IDS.indexOf(id);
   mx.save();mx.beginPath();mx.arc(x0,y0,r,0,7);mx.fillStyle='#e9dcc0';mx.fill();
