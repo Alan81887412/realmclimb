@@ -458,7 +458,7 @@ async function pump() {
       r.g.add(r.root);
       buildActs(r); setupGrip(r); attachSword(r);
       playAnim(r, true);
-      r.mix.update(0); gripTick(r); remoteBlade(r, performance.now()); syncHair(r, 0);
+      r.mix.update(0); remoteBlade(r, performance.now()); syncHair(r, 0);
     }
     if (r.sword) for (const o of r.sword.children) o.castShadow = r.cc.size === 512;
     r.err = '';
@@ -490,7 +490,7 @@ function disposeCC(r) {
 /* 動作：跟主角 heroSet 同一套片段與轉接（舊測試身體片段＋骨頭方向修正、Meshy 片段、女性轉接、髖高換算）。
    解析好的片段依「性別＋髖高（0.01 為單位）」快取，同樣身形的人共用（AnimationClip 可以給多個 mixer 共用） */
 const CLIPC = {};
-function clipSet(sex, k, NN) {
+function clipSet(sex, k, NN, root) {
   const key = sex + Math.round(k * 100); if (CLIPC[key]) return CLIPC[key];
   const ready = !!(H.HCJ && H.heroActs && H.heroActs.Idle);   /* 主角動作還沒載完：這次照建，但不快取 */
   const THREE = H.THREE, out = {}, RT = H.RTC[sex];
@@ -502,6 +502,7 @@ function clipSet(sex, k, NN) {
     const f = k * .71327 / .4316;
     for (const n in MHJ) { try { const c = sex === 'f' ? MHF(MHJ[n]) : THREE.AnimationClip.parse(MHJ[n]); keep(c); if (sex === 'm') for (const t of c.tracks) if (/Hips\.position$/.test(t.name)) for (let i = 0; i < t.values.length; i++) t.values[i] *= f; out[n] = c; } catch (e) {} }
     if (out.MH_WALK) H.prepareWalk(out.MH_WALK, sex);
+    for (const name of ['MH_IDLE0','MH_WALK','MH_RUN']) if (out[name]) H.balanceArms?.(THREE, root, out[name]);
     if (out.MH_ROLL) H.alignRoll(out.MH_ROLL);
     for (const kk in H.MHMAP) if (out[H.MHMAP[kk]]) out[kk] = out[H.MHMAP[kk]];
   }
@@ -512,7 +513,7 @@ function buildActs(r) {
   const THREE = H.THREE, root = r.root;
   if (root.userData.hipK == null) { let hb = null; root.traverse(o => { if (o.isBone && /Hips$/.test(o.name) && !hb) hb = o; }); root.userData.hipK = hb ? hb.position.y / .71327 : 1; }
   const NN = new Set(); root.traverse(o => NN.add(o.name));
-  r.clips = clipSet(r.sex, Math.round(root.userData.hipK * 100) / 100, NN);
+  r.clips = clipSet(r.sex, Math.round(root.userData.hipK * 100) / 100, NN, root);
   r.mix = new THREE.AnimationMixer(root); r.acts = Object.create(null);
   prepareAction(r, 'Idle'); prepareAction(r, r.anim.n);
   const q = r.aq;
@@ -525,20 +526,18 @@ function prepareAction(r, n) {
 /* 右手握劍（同主角 gripSetup：四指繞劍柄方向彎、拇指扣過來） */
 const GRIPA = [1.25, 1.45, .95], GRIPT = [.35, .45, .35];
 function setupGrip(r) {
-  if (!GQ) GQ = new H.THREE.Quaternion();
   const THREE = H.THREE, root = r.root; r.grip = null;
   const RT = H.RTC[r.sex]; r.handc = RT && RT.mixamorigRightHand ? new THREE.Quaternion().fromArray(RT.mixamorigRightHand) : new THREE.Quaternion();
   let h = null; const by = {}; root.traverse(o => { if (o.isBone) { by[o.name] = o; if (/RightHand$/.test(o.name) && !h) h = o; } }); if (!h) return; r.hand = h;
   root.updateMatrixWorld(true);
   const hq = h.getWorldQuaternion(new THREE.Quaternion()).invert(), bq = new THREE.Quaternion(), L = [];
-  const add = (b, axH, ang) => { bq.copy(hq).multiply(b.getWorldQuaternion(new THREE.Quaternion())); const ax = axH.clone().applyQuaternion(bq.clone().invert()).normalize(); L.push({ b, rest: b.quaternion.clone(), ax, ang }); };
+  const add = (b, axH, ang) => { bq.copy(hq).multiply(b.getWorldQuaternion(new THREE.Quaternion())); const ax = axH.clone().applyQuaternion(bq.clone().invert()).normalize(); L.push({ b, rest: b.quaternion.clone(), ax, ang, left: by[b.name.replace('Right', 'Left')] }); };
   const AX = new THREE.Vector3(0, 0, 1).applyQuaternion(r.handc.clone().invert());
   for (const F of ['Index', 'Middle', 'Ring', 'Pinky']) for (let j = 1; j <= 3; j++) { const b = by['mixamorigRightHand' + F + j]; if (b) add(b, AX, GRIPA[j - 1]); }
   for (let j = 1; j <= 3; j++) { const b = by['mixamorigRightHandThumb' + j]; if (b) add(b, new THREE.Vector3(0, 1, 0), GRIPT[j - 1]); }
   r.grip = L.length ? L : null;
 }
-let GQ = null;
-function gripTick(r) { if (!r.grip) return; for (let i = 0; i < r.grip.length; i++) { const g = r.grip[i]; GQ.setFromAxisAngle(g.ax, g.ang); g.b.quaternion.copy(g.rest).multiply(GQ); } }
+
 /* 劍：複製主角手上那把（同模型、共用材質），照 cbHeroReady 的方法掛到右手 */
 /* 本機蓄力會改寫劍的自發光。遠端共用另一份材質，幾何和貼圖仍沿用 SW1。 */
 const swordMaterials = new WeakMap();
@@ -577,6 +576,7 @@ function remoteBlade(r, now) {
       p += (to - p) * Math.max(0, Math.min(1, (now - INTERP_MS - a.at) / dt));
     }
   }
+  H.gripTick(r.grip, r.bladeRig ? p / 1000 : 1, 1);
   r.bladeRig?.pose(p / 1000, reverse);
 }
 
@@ -640,7 +640,7 @@ function tick(dt) {
     if (r.mix) {
       r.acc += dt;
       if (d < NEAR || ++r.skip >= (d < MID ? 3 : 6)) {
-        r.skip = 0; r.bladeRig?.restore(); r.mix.update(r.acc); gripTick(r); remoteBlade(r, now); syncHair(r, r.acc); r.acc = 0;
+        r.skip = 0; r.bladeRig?.restore(); r.mix.update(r.acc); remoteBlade(r, now); syncHair(r, r.acc); r.acc = 0;
       }
     }
   }
