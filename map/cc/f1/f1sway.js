@@ -81,9 +81,9 @@
   }
   F1.capsDef = capsDef;
   /* 初始化（setHair 拿到網格後呼叫）：h＝頭髮 Mesh（掛在 C.head 下） */
-  // 地圖背架。各角色共用程式，不共用掛點。換手前逐漸放開髮束。
+  // 地圖背架。各角色共用程式，不共用掛點。握柄離開背架後才逐漸放開髮束。
   const racks = new WeakMap();
-  F1.setRack = (back, sword) => racks.set(back, sword);
+  F1.setRack = (back, sword) => racks.set(back, { sword, slot: M4(), seen: false, delta: V() });
   F1.init = function (C, h, sway, hairShade) {
     const sk = C.sk, bones = sk.skeleton.bones, bi = n => bones.findIndex(b => new RegExp('(^|:|mixamorig)' + n + '$').test(b.name));
     const NB = sway.bones, rigid = sway.rigid.map(bi);
@@ -167,12 +167,28 @@ transformed+=uOuter*(.5*(into+sqrt(into*into+.0009))*layer*edge*span);
     const sk = C.sk, u = S.u, bones = sk.skeleton.bones, SW = F1.SW;
     C.root.updateMatrixWorld(true); h.updateMatrixWorld(true);
     _Mhi.copy(h.matrixWorld).invert();
-    const back = bones[S.back], sword = racks.get(back);
-    if (sword && sword.parent === back && sword.userData.hairWeight) {
-      _T.multiplyMatrices(_Mhi, sword.matrixWorld);
-      u.uRack.value.copy(_T).invert();
-      u.uOuter.value.setFromMatrixColumn(_T, 0).multiplyScalar(-sword.userData.hairWeight);
-    } else u.uOuter.value.set(0, 0, 0);
+    const back = bones[S.back], rack = racks.get(back);
+    u.uOuter.value.set(0, 0, 0);
+    if (rack) {
+      const { sword, slot, delta } = rack;
+      // 換手後沿用背架座標，避免旋轉的劍把頭髮帶走。收劍時同一路徑反向靠近。
+      if (sword.parent === back) {
+        slot.copy(sword.matrix);
+        rack.seen = true;
+      }
+      if (rack.seen) {
+        _T.multiplyMatrices(back.matrixWorld, slot);
+        const pos = sword.matrixWorld.elements;
+        delta.setFromMatrixPosition(_T);
+        delta.x -= pos[12]; delta.y -= pos[13]; delta.z -= pos[14];
+        const weight = 1 - THREE.MathUtils.smoothstep(delta.length(), .005, .15);
+        if (weight) {
+          _T.premultiply(_Mhi);
+          u.uRack.value.copy(_T).invert();
+          u.uOuter.value.setFromMatrixColumn(_T, 0).multiplyScalar(-weight);
+        }
+      }
+    }
     for (let k = 0; k < S.rigid.length; k++) {
       boneT(sk, S.rigid[k], S.T[k]);
       u.uL.value[k].multiplyMatrices(_Mhi, S.T[k]);
