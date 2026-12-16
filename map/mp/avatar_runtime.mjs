@@ -107,7 +107,7 @@ function bodyShader(sh, gain, face) {
  vec4 baseTex=texture2D(map,vUv);
  vec3 skinRGB=clamp(baseTex.rgb*mix(vec3(1.),skinGain,baseTex.a),0.,1.);
  vec4 headTex=texture2D(faceMap,vUv);
- skinRGB=mix(skinRGB,headTex.rgb,headTex.a);
+ skinRGB=skinRGB*(1.-headTex.a)+headTex.rgb;
  diffuseColor*=mapTexelToLinear(vec4(skinRGB,1.));`,
     )
 }
@@ -265,6 +265,8 @@ export async function createAvatarRuntime(H, withTimeout) {
     cv.width = cv.height = size
     cv.getContext('2d').drawImage(src, 0, 0, size, size)
     const tex = new T.CanvasTexture(cv)
+    // 臉部 UV 遮罩外是透明黑。先預乘再線性取樣、建 mip，邊緣只乘一次 alpha。
+    tex.premultiplyAlpha = true
     tex.flipY = false
     tex.encoding = T.sRGBEncoding
     face.value?.dispose()

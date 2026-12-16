@@ -564,7 +564,7 @@ function attachSword(r) {
   sw.scale.set(hs.x / ws.x, hs.y / ws.y, hs.z / ws.z); sw.position.set(0, .08 * hs.y / ws.y, .02 * hs.z / ws.z);
   const qi = r.handc.clone().invert(); sw.quaternion.premultiply(qi); sw.position.applyQuaternion(qi);
   h.add(sw); r.sword = sw;
-  r.bladeRig = H.swordRig(r.root, sw, r.clips.MH_DRAW, r.clips.MH_SHEATHE);
+  r.bladeRig = H.swordRig(r.root, sw, r.clips.MH_DRAW, r.clips.MH_SHEATHE, r.cc.look);
 }
 // 和位置共用 150 ms 緩衝。只在相鄰的連續取樣間內插，避免長時間站立後提早拔劍。
 function remoteBlade(r, now) {
@@ -579,6 +579,38 @@ function remoteBlade(r, now) {
   }
   r.bladeRig?.pose(p / 1000, reverse);
 }
+
+// 與畫面相同的插值位置。走路、翻滾共用 tryMove，只擋會加深重疊的小步。
+// 斷線、創角、尚無模型、倒地與不同樓層不擋。整段只透過地圖的安全小步移動本機。
+function solidPeer(r, h, height) {
+  return r.vis && r.ns && r.cc && r.anim.n !== 'Death_A' && Math.abs(h - r.h) < height;
+}
+function blocks(x, y, h, width, height) {
+  if (!connected || !H || H.ccMode || H.CB.dead) return false;
+  const P = H.P;
+  for (let i = 0; i < RL.length; i++) {
+    const r = RL[i], dx = x - r.x, dy = y - r.y;
+    if (Math.abs(dx) >= width || Math.abs(dy) >= width || !solidPeer(r, h, height)) continue;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < width * width && d2 < (P.X - r.x) ** 2 + (P.Y - r.y) ** 2 - 1e-9) return true;
+  }
+  return false;
+}
+function separate(dt, step, width, height) {
+  if (!connected || !H || dt <= 0) return;
+  const P = H.P;
+  for (let i = 0; i < RL.length; i++) {
+    const r = RL[i], dx = P.X - r.x, dy = P.Y - r.y;
+    if (Math.abs(dx) >= width || Math.abs(dy) >= width || !solidPeer(r, P.y, height)) continue;
+    const d = Math.hypot(dx, dy);
+    if (d >= width - 1e-5) continue;
+    // 同一出生點重合，兩端依 peer 順序往反方向退。限制全幀總推量，避免人群連推。
+    const u = d > 1e-6 ? dx / d : room.peerId < r.peer ? -1 : 1, v = d > 1e-6 ? dy / d : 0;
+    const a = Math.min(width - d, dt * 3, .1);
+    if (step(P.X + u * a, P.Y + v * a)) return;
+  }
+}
+if (!OFF) window.__mpBodies = { blocks, separate };
 
 /* ============================== 每格 ============================== */
 let tAcc = 0;

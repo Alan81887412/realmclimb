@@ -1,4 +1,4 @@
-"""T49。沿用 avatar_test.py 的假中繼、環境變數與輸出目錄參數。"""
+"""T49、T110。FAKE_SAVEV=1 模擬正式存檔。沿用 avatar_test.py 的假中繼、環境變數與輸出目錄參數。"""
 
 import base64, json, subprocess, threading, statistics, os
 from functools import partial
@@ -47,6 +47,55 @@ def measure(p, cdp, n):
     (t.OUT / f"{n}.json").write_text(json.dumps(info))
 
 
+def contact(p):
+    # T110，對同一個假玩家測移動小步、被擠開及樓層差。不能靠改遠端的座標來通過。
+    print("玩家間距", p.evaluate("""()=>{
+      const d=__dbg,P=d.P,r=peers()[1],{x,y,h}=r
+      const start=[P.X,P.Y,P.y]
+      P.X=x;P.Y=y-1.5;P.y=h
+      for(let i=0;i<30;i++)d.tryMove(x,P.Y+.1)
+      const front=y-P.Y
+      P.Y=y-.1;d.frame(25)
+      const gap=Math.hypot(x-P.X,y-P.Y)
+      if(Math.abs(front-.7)>.001 || gap<.699 || r.x!==x || r.y!==y)throw Error([front,gap,r.x-x,r.y-y])
+      if(__mpBodies.blocks(x,y,h+2,.7,1.55))throw Error('不同樓層互擋')
+      ;[P.X,P.Y,P.y]=start
+      return [front,gap]
+    }"""))
+    # 在劍座標量髮絲進入劍刃和護手近似包圍盒的幀數。抽取跑步完整週期，保留原先翻滾測試。
+    print("冠編長髮", p.evaluate("""()=>{
+      const r=crowns()[0],h=r.cc.hairObj,s=h.userData.f1
+      const v=new THREE.Vector3(),w=new THREE.Vector3(),iv=new THREE.Matrix4()
+      const idx=Uint32Array.from({length:h.geometry.attributes.position.count},(_,i)=>i)
+      const xyz=new Float32Array(idx.length*3)
+      let touches=0,peak=0
+      if(!r.cc.face.value.premultiplyAlpha)throw Error('缺少臉部遮罩預乘')
+      for(const name of ['Idle','MH_WALK','MH_RUN']){
+        r.mix.stopAllAction()
+        r.mix.clipAction(r.clips[name]).reset().play()
+        F1.resetSim(h)
+        for(let j=0;j<60;j++){
+          r.mix.update(1/30);r.bladeRig.pose(0,false);r.g.updateMatrixWorld(true)
+          F1.update(r.cc,h,1/30)
+          for(let k=0;k<5;k++){
+            const c=s.chains[k]
+            peak=Math.max(peak,w.copy(c.J[3]).applyMatrix4(s.A[k]).distanceTo(c.x[3]))
+          }
+          F1.skinCPU(r.cc,h,idx,xyz)
+          iv.copy(r.sword.matrixWorld).invert()
+          for(let i=0;i<idx.length;i++){
+            v.fromArray(xyz,3*i).applyMatrix4(iv)
+            if(v.y<-.18 || v.y>.76 || Math.abs(v.z)>=.021)continue
+            if(Math.abs(v.x)<(Math.abs(v.y-.14)<.04 ? .115 : .037)){touches++;break}
+          }
+        }
+      }
+      r.mix.stopAllAction();r.cur.reset().play();F1.resetSim(h);__dbg.frame()
+      if(touches || !(peak>0 && peak<.065))throw Error([touches,peak])
+      return {touches,peak}
+    }"""))
+
+
 def run(p):
     cdp = p.context.new_cdp_session(p)
     requests = []
@@ -72,6 +121,7 @@ def run(p):
             timeout=45000,
             polling=100,
         )
+    contact(p)
     measure(p, cdp, 4)
     shot(p, "group")
     print(p.evaluate("""()=>{

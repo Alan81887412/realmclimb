@@ -172,18 +172,21 @@ function sw1Apply(g){sw1Load().then(m=>{if(!m||!g.parent)return;const c=m.clone(
  while(g.children.length)g.remove(g.children[0]);g.add(c);g.userData.tipY=(.951-SW1GRIP)*SW1K;g.userData.baseY=(-.308-SW1GRIP)*SW1K+.02;CB.bem0=null})}
 // T82：獨立取樣上半身，保留原本走跑、轉向和混合器時間。遠端也用同一套掛點。
 const DRAW_GRIP=24/54,DRAW_TIME=.46,SHEATHE_TIME=.69,STOW_DELAY=4;
-function swordRig(root,sw,draw,sheathe){
+function swordRig(root,sw,draw,sheathe,look){
  const hand=sw.parent,back=root.getObjectByName('mixamorigSpine2');
  if(!hand||!back)return null;
  const V=THREE.Vector3,Q=THREE.Quaternion,grip=sw.position.clone(),held=sw.quaternion.clone();
- const rest=new V(-.165,.097,-.135),axis=new V(0,1,0),q=new Q(),inv=new Q(),v=new V(),tip=new V();
+ const baseRest=new V(-.165,.097,-.135),axis=new V(0,1,0),q=new Q(),inv=new Q(),v=new V(),tip=new V();
  // 背架沿肩胛到腰，刃面平貼背部。握住後才轉回出劍方向。
  const flat=new Q().setFromAxisAngle(axis,-Math.PI/2),roll=new Q(),identity=new Q();
- const across=new V(.738,-.675,.02).normalize(),rack=new Q().setFromUnitVectors(axis,across).multiply(flat);
+ const across=new V(.738,-.675,.02).normalize(),baseRack=new Q().setFromUnitVectors(axis,across).multiply(flat);
  // 肩胛擺動時讓出手肘掃過的空間，沿混合器權重過渡。握住前回到同一掛點。
  const walkSlot=new V(-.12,.085,-.137),walkRack=new Q().setFromUnitVectors(axis,new V(.808,-.59,-.025).normalize()).multiply(flat);
  const runSlot=new V(-.125,.087,-.146),runRack=new Q().setFromUnitVectors(axis,new V(.808,-.59,-.21).normalize()).multiply(flat);
  const weightOf=a=>a?.isRunning()?a.getEffectiveWeight():0;
+ // 長髮沿髮束外緣掛劍，握柄、背掛和拔劍起點共用同一組偏移。造型切換不必重建骨架。
+ const longRest=new V(),longRack=new Q();
+ let rest=baseRest,rack=baseRack,rackZ=-.24;
  // 原片拿的是箭。短暫調整右上臂、前臂，使握柄中心對上不同身形的背架。
  const goal=new V(),end=new V(),pivot=new V(),target=new V(),current=new V(),jointQ=new Q();
  function reach(p){
@@ -215,6 +218,13 @@ function swordRig(root,sw,draw,sheathe){
   posed=false
  }
  function pose(p,reverse){
+  const style=look||CCH?.api?.S,long=style?.sex==='f'&&(style.hair===10||style.hair===8);
+  if(long){
+   const crown=style.hair===10;
+   rackZ=crown ? .06 : -.09;
+   rest=longRest.set(-.168,.08,(crown?-.485:-.37)-Math.max(0,(style.head||1)-1)*.32);
+   rack=longRack.setFromUnitVectors(axis,v.set(.67,-.71,rackZ).normalize())
+  }else{rest=baseRest;rack=baseRack;rackZ=-.24}
   if(p>0&&p<1){
    const weight=SS(0,.23,p)*(1-SS(.76,1,p));
    for(let i=0;i<tracks.length;i++){
@@ -227,7 +237,7 @@ function swordRig(root,sw,draw,sheathe){
   if(p<DRAW_GRIP){
    if(sw.parent!==back)back.add(sw);
    sw.position.copy(rest);sw.quaternion.copy(rack);
-   if(root===heroRoot){
+   if(!long&&root===heroRoot){
     const carry=1-SS(0,.27,p),walk=carry*(weightOf(heroActs.MH_WALK)+weightOf(heroActs.Walking_Backwards)),run=carry*weightOf(heroActs.MH_RUN);
     if(walk){sw.position.lerp(walkSlot,walk);sw.quaternion.slerp(walkRack,walk)}
     if(run){sw.position.lerp(runSlot,run);sw.quaternion.slerp(runRack,run)}
@@ -242,8 +252,12 @@ function swordRig(root,sw,draw,sheathe){
   const pick=SS(DRAW_GRIP,.62,p);
   back.localToWorld(v.copy(rest));hand.worldToLocal(v);
   sw.position.lerpVectors(v,grip,pick);
-  tip.copy(across);tip.z-=.64*SS(.46,.55,p)*(1-SS(.62,.72,p));tip.lerp(v.set(-.52,-.83,-.32),SS(.46,.77,p)).normalize();
-  sw.quaternion.setFromUnitVectors(axis,tip.lerp(v.set(-.34,.22,.91),SS(.74,.89,p)).normalize()).multiply(roll.copy(flat).slerp(identity,SS(.46,.68,p))).premultiply(q).slerp(held,SS(.87,1,p))
+  if(long)tip.set(.67,-.71,rackZ);else tip.copy(across);
+  tip.z-=(long?.38:.64)*SS(.46,.55,p)*(1-SS(.62,.72,p));
+  tip.lerp(v.set(-.52,-.83,-.32),SS(.46,.77,p)).normalize();
+  sw.quaternion.setFromUnitVectors(axis,tip.lerp(v.set(-.34,.22,.91),SS(.74,.89,p)).normalize());
+  if(!long)sw.quaternion.multiply(roll.copy(flat).slerp(identity,SS(.46,.68,p)));
+  sw.quaternion.premultiply(q).slerp(held,SS(.87,1,p))
   // 劍軸盡量垂直握拳方向，避免轉腕時柄尾掃進前臂。
   if(p>.78){
    v.copy(grip).normalize();tip.copy(axis).applyQuaternion(sw.quaternion);
@@ -1050,10 +1064,17 @@ function chaseClear(m,x,y,tx,ty,swipe=false){
 }
 function detour(m,A,d,dt){
  const c=m.cb,x=m.X,y=m.Y
- // T104：貼身只剩原地爪擊時，側邊草叢可能擋住整隻獸的通道，卻沒有擋住爪擊。
- // 只縮窄這次選招的植被探測，仍檢查牆、樹、坡和水。轉身和位移照舊檢查全身。
- if(m.sp==='lynx'&&c.cd<=0&&d<c.moves.tiger_lunge.min&&d<=c.moves.tiger_swipe.max&&chaseClear(m,x,y,A.X,A.Y,true)){
-  c.via=0;c.side=0;return false
+ // 近招只探玩家寬的植被通道，轉身與位移仍走全身掃掠。牆、樹、坡、水不放寬。
+ // 灰狼 2.4–2.6 m 可選兩招，只有全寬被擋時才鎖短咬，不能從窄縫發動直線撲咬。
+ if(c.cd<=0&&!c.force?.length){
+  const M=c.moves,back=M.boar_kick&&Math.abs(ang(Math.atan2(A.X-x,A.Y-y)-m.head))>Math.PI/2
+  let close=M.wolf_snap
+  if(M.tiger_swipe&&d<M.tiger_lunge.min)close=M.tiger_swipe
+  if(M.boar_spin)close=back?M.boar_kick:M.boar_spin
+  if(close&&d>=(close.min||0)&&d<=close.max&&chaseClear(m,x,y,A.X,A.Y,true)){
+   if(M.wolf_snap&&d>=M.wolf_bite.min&&!chaseClear(m,x,y,A.X,A.Y))c.aimKey='wolf_snap'
+   c.via=0;c.side=0;return false
+  }
  }
  if(c.via>0&&Math.hypot(A.X-c.goalX,A.Y-c.goalY)<2){
   c.via-=dt
@@ -1093,8 +1114,8 @@ function aimMove(m,M,face,dt){
   if(Math.abs(delta)<=dt*7+1e-6)return true
   m.v1=0;locoAnim(m);return false
  }
- // 玩家一直往前貼會抵消後退。轉不開但已在爪擊扇形中央一半內，就用當下朝向預警。
- if(m.sp==='lynx'&&M.shape==='cone'&&Math.abs(delta)<M.arc*.5){m.v1=0;return true}
+ // 原地旋身不需朝向。扇形轉不開但已對準中央一半時，就用當下朝向預警。
+ if(M.shape==='circle'||M.shape==='cone'&&Math.abs(delta)<M.arc*.5){m.v1=0;return true}
  // 正後方若被灌木擋住，沿兩側試退。只走第一條通過身體與地形掃掠的路。
  const a=face+Math.PI,s=dt*2
  for(let i=0;i<=12;i++){
@@ -1177,7 +1198,7 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
   if(M.shape==='leap'){if(u<.7){const L=mobReach(m.X,m.Y,face,leapLen(c,M,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L}const fa=Math.atan2(c.lx-m.X,c.ly-m.Y);mobTurn(m,CL(ang(fa-m.head),-dt*7,dt*7))}
   else if(M.track!==0&&!M.behind){
    const turn=CL(ang(face-m.head),-dt*(u<.7?5:.6),dt*(u<.7?5:.6))
-   if(m.sp==='lynx'&&M.shape==='cone')tryAimTurn(m,m.head+turn)
+   if(M.shape==='cone')tryAimTurn(m,m.head+turn)
    else mobTurn(m,turn)
   }   /* 12-15 Astra T18：起手不再瞬間轉向（夜鉤猞一格轉 180°）；後蹬保持朝向，飛撲沿最短弧轉向落點 */
   placeTel(m,c.mv);T.material.uniforms.uF.value=Math.min(1,u);if(c.t>=c.wind){c.st='strike';c.lstop=0;c.dsum=0;if(enr&&m.acts[M.clip])m.acts[M.clip].timeScale=1;c.t=0;c.hitDone=false;c.miss=false;c.dodged=false;c.sx=m.X;c.sy=m.Y;T.material.uniforms.uA.value=1;if(!m.net||Math.hypot(P.X-m.X,P.Y-m.Y)<28)sfx(M.shape==='leap'?'swingH':'bite',.6)}return true}
