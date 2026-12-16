@@ -160,7 +160,8 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
   addEventListener('keydown', (e) => {
     // 輸入模組可能先收到同一次 P 鍵，避免剛開啟又立刻關閉。
     if (panel.hidden || e === openEv || e.repeat) return
-    if (e.code !== 'Escape' && (!isKey(e.code) || e.target?.matches?.('input,textarea'))) return
+    const combo = e.altKey && !/^Alt/.test(e.code) ? 'Alt+' + e.code : e.code   // T137 P2：Alt 組合鍵也能同鍵關窗
+    if (e.code !== 'Escape' && (!isKey(combo) || e.target?.matches?.('input,textarea'))) return
     e.preventDefault()
     e.stopImmediatePropagation()
     open(false)

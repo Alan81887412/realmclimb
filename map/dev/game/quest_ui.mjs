@@ -277,7 +277,16 @@ export function mountQuestUI(
     renderModal()
   }
   function handleKey(e) {
-    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return false
+    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey) return false
+    // T137 P2：改成 Alt 組合鍵時，開著的日誌也要能用同一組鍵關掉
+    const combo = e.altKey && !/^Alt/.test(e.code) ? 'Alt+' + e.code : e.code
+    if (e.altKey) {
+      if (modal.open && journalKey && journalKey(combo)) {
+        if (!e.repeat) toggleJournal()
+        return true
+      }
+      return false
+    }
     if (!modal.open && (e.target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)))
       return false
     const key = e.code
