@@ -5,6 +5,7 @@ const FLOW = 'realm.map.oauth'
 const OWNER = 'realm.map.owner'
 const SWITCH = 'realm.map.switch'
 const BACKUP = 'realm.map.local.'
+const SIGNOUT = 'realm.map.signout'
 const syncKeys = ['mp_uid','mp_pos','mp_post','mp_saveT','mp_sv','mp_svc','mp_svh','mp_svt','mp_yield']
 const ownKey = k => k.startsWith('rc_') || syncKeys.includes(k)
 const conflict = e => /identity_already_exists|identity_already_linked|email_exists|already (?:exists|linked|registered)/i.test([e?.code,e?.message].join(' '))
@@ -97,6 +98,10 @@ function choose(text, ok = '改用 Google 帳號的角色') {
 
 export async function startAccount() {
   const $ = id => document.getElementById(id)
+  if (localStorage.getItem(SIGNOUT)) {
+    for (const k of Object.keys(localCopy(localStorage))) localStorage.removeItem(k)
+    for (const k of [OWNER, SWITCH, SESSION_KEY, SIGNOUT]) localStorage.removeItem(k)
+  }
   const title = $('accountStatus'), login = $('googleLogin')
   const cb = callback(location.href)
   if (cb.returned) history.replaceState(history.state,'',cb.url)
@@ -171,6 +176,10 @@ export async function startAccount() {
         return
       }
       stopSync()
+      // 離頁前還有位置（每 5 秒、pagehide）、探索紀錄等寫入：清掉後擋住 rc_／mp_ 寫入，下次開啟時遊戲讀資料前再清一次
+      localStorage.setItem(SIGNOUT, '1')
+      const put = Storage.prototype.setItem
+      Storage.prototype.setItem = function (k, v) { if (this === localStorage && ownKey(String(k))) return; return put.call(this, k, v) }
       for (const k of Object.keys(localCopy(localStorage))) localStorage.removeItem(k)
       localStorage.removeItem(OWNER)
       localStorage.removeItem(SWITCH)

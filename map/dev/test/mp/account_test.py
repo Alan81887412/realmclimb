@@ -198,11 +198,13 @@ def play(b, mode):
             assert p.locator('#googleLogout').is_visible()
             p.click('#googleLogout')
             p.click('#accountChoice [value=switch]')
+            p.evaluate("addEventListener('pagehide',()=>localStorage.setItem('mp_pos','{\"X\":1,\"Y\":1}'))")
             p.wait_for_function("window.RCMP?.id && !bStart.disabled && !document.querySelector('#googleLogin').hidden", timeout=20000)
             assert api.logouts == [other], api.logouts
             assert p.evaluate('RCMP.uid') == guest
             assert p.inner_text('#bStart') == '開始試玩（訪客）'
             assert p.locator('#googleLogout').is_hidden()
+            assert p.evaluate("!localStorage['realm.map.signout'] && (!localStorage.mp_pos || JSON.parse(localStorage.mp_pos).X!==1)")
             assert p.evaluate("!localStorage.rc_name && !localStorage.rc_cid && !localStorage['realm.map.owner'] || localStorage['realm.map.owner']===" + json.dumps(guest))
         assert p.url == url and not api.errors, (p.url, api.errors)
         print('通過', mode, flush=True)
