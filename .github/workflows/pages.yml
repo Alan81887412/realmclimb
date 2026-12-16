@@ -1,0 +1,57 @@
+# 網站部署：把 map/ 的內容放到網站根目錄，網址不再有 /map/。
+# 用法：倉庫 Settings → Pages → Build and deployment → Source 選「GitHub Actions」。
+# 倉庫名稱為 realmclimb.github.io（放在 realmclimb 組織下）時，網址就是 https://realmclimb.github.io/
+# map/ 裡往上一層的引用（../js/sb、../assets/audio）在網站根目錄會停在根目錄，所以 js/、assets/ 一起放到根目錄。
+name: Deploy site (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 組網站（遊戲放根目錄）
+        run: |
+          set -e
+          test ! -e map/js && test ! -e map/assets   # 避免和根目錄的 js/、assets/ 撞名
+          mkdir _site
+          cp -r map/. _site/
+          cp -r js _site/js
+          cp -r assets _site/assets
+          rm -rf _site/dev/docs _site/dev/test _site/dev/out   # 截圖、測試不上網站
+          touch _site/.nojekyll
+          # 舊書籤 /map/ 自動轉到新網址（保留 ?參數）
+          mkdir -p _site/map
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><title>登界 REALMCLIMB</title>' \
+            '<script>location.replace("/"+location.search+location.hash)</script>' \
+            '<a href="/">登界 REALMCLIMB</a>' > _site/map/index.html
+          du -sh _site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
