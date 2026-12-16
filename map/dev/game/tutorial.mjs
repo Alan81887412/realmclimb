@@ -138,7 +138,8 @@ export function mountTutorial({
     return document.hidden || !!document.querySelector('body.mmbig,dialog[open],#load,#chPanel:not([hidden]),#rcPanel:not([hidden])')
   }
   function tick() {
-    if (paused()) return
+    // 觸控邀請卡、選單等會隱藏提示。只計算玩家看得到的秒數。
+    if (paused() || !panel.getClientRects().length || getComputedStyle(panel).visibility !== 'visible') return
     age++
     if (age >= duration[active]) finish(active)
   }
