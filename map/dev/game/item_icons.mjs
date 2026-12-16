@@ -43,6 +43,8 @@ const P = {
   orb: 'M12 3.6a8.4 8.4 0 1 0 .01 0M12 7.6l1.2 3.2 3.2 1.2-3.2 1.2L12 16.4l-1.2-3.2L7.6 12l3.2-1.2Z',
   // 寶箱
   chest: 'M3.6 11h16.8v8.4a1.2 1.2 0 0 1-1.2 1.2H4.8a1.2 1.2 0 0 1-1.2-1.2ZM3.6 11C3.6 7 6.6 4.6 12 4.6S20.4 7 20.4 11M7.6 5.4v15.2M16.4 5.4v15.2M10.6 10h2.8v3.6h-2.8Z',
+  // 披肩
+  cloak: 'M8 4Q12 2 16 4L19 7 21 19Q12 22 3 19L5 7ZM8 4Q8 9 12 9T16 4M10 10 8 17M14 10 16 17',
   // 獸飾墜子
   charm: 'M5 3.6c2.4 3 4.6 4.2 7 4.2s4.6-1.2 7-4.2M12 7.8v1.4M12 9.2c-2.6 3.2-3.4 7.2-1.6 11.6.8-1.6 1.8-2.6 3.4-3.4 1.6-3 .8-6-1.8-8.2Z',
   // 藥劑試管
@@ -73,6 +75,7 @@ export function itemIcon(id, it) {
   if (!it) return ''
   const own = BY_ID[id]
   if (own) return svg(P[own[0]], own[1])
+  if (it.kind === 'cloak') return svg(P.cloak, pale(it.color))
   if (/^orb_/.test(id)) return svg(P.orb, pale(it.color))
   const k = /tiger/.test(id) ? 'tiger' : BY_GLYPH[it.glyph]
   return k ? svg(P[k], pale(it.color)) : ''

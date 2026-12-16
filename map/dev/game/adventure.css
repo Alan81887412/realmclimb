@@ -414,3 +414,24 @@ body[data-ui] #rcPanel .eq .slot h4 { color:var(--ui-dim) !important }
 body[data-ui] #rcPanel :is(.eq .slot b, .det > b) { color:var(--ui-accent) !important }
 body[data-ui] #rcPanel .eq :is(.slot, .sum) { color:var(--ui-text) !important }
 body[data-ui] #rcPanel .eq .sum { opacity:.86 }
+
+/* 裝備、鍛造與 Esc 選單也會讀取羊皮紙版的文字變數。 */
+body[data-ui] :is(#rcPanel, #rcSettings),
+body[data-ui] #rcSettings article {
+  --gold:var(--ui-accent);
+  --amb:var(--ui-accent);
+  --mut:var(--ui-dim);
+  --muted:var(--ui-dim);
+}
+body[data-ui] #rcSettings article { background:var(--ui-panel-solid) }
+body[data-ui] #rcPanel .eqv .slot.off { opacity:1 }
+body[data-ui] #rcPanel .mats .ok { color:#b9f5bd }
+body[data-ui] #rcPanel .mats .no { color:#ffb8a7 }
+/* 拿掉原本覆在圖示上的米色內陰影，讓淡色線條在亮景也有深底。 */
+body[data-ui] #rcPanel .gl {
+  background:rgba(8,12,18,.65) !important;
+  color:var(--ui-text);
+  border-color:var(--ui-edge-dim);
+  box-shadow:none;
+  text-shadow:none;
+}
