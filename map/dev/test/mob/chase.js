@@ -66,7 +66,10 @@ window.runChase=async label=>{
    const m=all.find(o=>o.sp===sp),c=m.cb
    const cases=[[604.68,351.2],[590,344]]
    if(sp==='lynx')cases.push([597.976051119169,349.8775590902768,-2.34])
-   for(const [x,y,h] of cases){
+   // T129：玩家被擊退至灌木邊緣後停手。原地可用爪尖碰到玩家，不能撲。
+   if(sp==='lynx')cases.push([598.2868382775745,349.1433173220485,-1.8355048460549719,true])
+   for(const [x,y,h,edge] of cases){
+    P.X=edge?595.7155107861399:597.3;P.Y=edge?349.16464045301285:347.9;P.y=gridH(P.X,P.Y)
     MOBS.length=0;MOBS.push(m)
     PACK=null;PACK_T=0
     Object.assign(m,{X:x,Y:y,y:gridH(x,y),head:h??Math.atan2(P.X-x,P.Y-y),v1:0,hide:false,bfOk:false,net:null,uT:1})
@@ -75,7 +78,12 @@ window.runChase=async label=>{
      CAPS.lynx={W:.6,F:2.51932,B:1.19}
      Object.assign(c,{capW:.6,capF:1.91932,capB:1.19,capT:10})
     }
-    if(h!==undefined){
+    if(edge){
+     c.capF=1.8118610575026364;c.capB=1.2000874463592708
+     CAPS.lynx={W:c.capW,F:c.capF+c.capW,B:c.capB}
+     if(chaseClear(m,x,y,P.X,P.Y)||contactClear(m,P.X,P.Y+4,P.X,P.Y,4))
+      throw Error('萊特岬不可隔灌木突進或從灌木背面爪擊')
+    }else if(h!==undefined){
      // 舊路點 (596.476,348.378) 方向的第一小步，確實會更深地撞入玩家。
      if(mobSweep(m,x-.05,y-.05)!==0||!c.capBlk)throw Error('原路點未觸發玩家碰撞')
      c.capBlk=false
