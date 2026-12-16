@@ -695,7 +695,8 @@ function buildWater(){
  {const g=new THREE.PlaneGeometry(6000,3000);g.rotateX(-Math.PI/2);g.translate(600,0,550+1500-170);flatWater(worldUV(g),0,1)}
  {const g=new THREE.PlaneGeometry(48,113);g.rotateX(-Math.PI/2);g.translate(925-600,0,550-1028.5);flatWater(worldUV(g),8.4,0)}
 }
-function setTide(t,quiet){tide=t;const o=TIDE[t];if(QST)QST.tide(t);
+let syncMailBoat=null;
+function setTide(t,quiet){tide=t;syncMailBoat?.();const o=TIDE[t];if(QST)QST.tide(t);
  for(const w of waters){if(w.base){const a=w.m.geometry.attributes.position;for(let i=0;i<w.base.length;i++)a.setY(i,w.base[i]+o*w.fac[i]);a.needsUpdate=true}else w.m.position.y=w.y0+o*w.f}
  document.querySelectorAll('#tide button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
  if(!quiet)toast({low:'低潮：退潮石碑路、克雷渡、河口灘地、瑞德灣灘地都能走',mid:'中潮：踏石要跳、灘地涉水減速',high:'高潮：受潮的灘地與渡口都斷，只剩棧道和替代路'}[t])}
@@ -3867,7 +3868,7 @@ function wallLOD(force){const c=camera.position,CX=c.x+600,CY=550-c.z;camera.get
 let A13R=null;
 const TOWN_MODELS=['A07','A08','A18','A18P','A35','A35P','P14','P26','W3','W3f','A21C','A21Cf','A21A','A21Af','A21B','A21Bf',
   'A09','A09f','A10','A10f','A14','A14f','A15','A15f','A16','P4','P4f','A30','A30f','A36','A36f','P1','P1f','P3','P3f','P7','P7f','A38L','A38Lf',
-  'P2','P2f','P5','P5f','P6','P6f','P8','P8f','P15','P15f','P32','P32f','P33','P33f','P34','P34f','P35','P35f','S1W','S1Wf','P11','P11f','P9','P9f','P19','P19f','MB1','MB1f','A24a','A24af','A24b','A24bf','A24c','A24cf','S5','S5f','P20','P20f','P36','P36f','A13','A13f','A17','A17f','A23','A23f','P28','P28f','P25a','P25af','P25b','P25bf','A38S','A38Sf','A31','A31f','P13','P13f'];
+  'P2','P2f','P5','P5f','P6','P6f','P8','P8f','P15','P15f','P32','P32f','P33','P33f','P34','P34f','P35','P35f','S1W','S1Wf','P11','P11f','P9','P9f','P19','P19f','MB1','MB1f','A24a','A24af','A24b','A24bf','A24c','A24cf','S5','S5f','P20','P20f','P36','P36f','A47','A47f','A13','A13f','A17','A17f','A23','A23f','P28','P28f','P25a','P25af','P25b','P25bf','A38S','A38Sf','A31','A31f','P13','P13f'];
 async function placeModels(){
  const got={};await Promise.all(TOWN_MODELS.map(n=>planModel(n).then(t=>got[n]=t).catch(e=>console.log('model fail',n,e.message))));
  const CG={};await Promise.all(['A07','A08','A18','A21C','A21A','A21B','W3','A18P','A09','A10','A13','A14','A15','A16','A17','A23','P4','A30','A36','P1','P3','P7','A38L','P2','P5','P6','P8','A24a','A24b','A24c','P25a','P25b'].map(n=>cgrid(n).then(g=>CG[n]=g)));
@@ -4047,6 +4048,17 @@ async function placeModels(){
    DP(636,208.5,1);DP(643.5,215.5,-1);DP(636,239.5,-1);DP(643.5,232.5,1)}
   // 12-16 P36 舵輪絞盤（製作人 02:12 給的模型 Rustic Ship's Wheel Winch）：放在北碼頭，舵輪朝碼頭中線；高 1.5 m，碰撞圓半徑 0.7 m
   {const t=gridH(626,228)+.2;if(PM('P36',{X:640.5,Y:211.2,rot:Math.PI/2,h:1.5,y:t,cg:null,col:null},18,55,150))colCircle(640.5,211.2,.7,t+1.5)}
+  // 12-16 A47 露米的郵船（製作人 Meshy 建模；近 2.4 萬／中 6000／遠 1500 面）：停在南碼頭外段旁（X 645～650 才是河道深處，岸邊退潮會露出泥灘），
+  //   船頭朝岸（西）、左舷（救生繩圈那面）朝碼頭；全長 6 m（設計 5 m，實拍比碼頭木桶顯小，放大到 6 m；模型長 1.902 → 3.15 倍），吃水約 0.95 m，
+  // 水面只在 setTide 切換。移動共用根節點與近模距離基準，串流替換子模型時保留當下水位。
+  {const X=647.5,Y=241.7,K=3.15,DR=.95,G=gridH(X,Y),fl=()=>Math.max(waterAt(X,Y)-DR,G);
+   const r=PM('A47',{X,Y,rot:0,s:K,y:fl(),cg:null,col:null},25,70,170);
+   if(r){
+    // 船不能登上。碰撞頂面高於甲板起跳最高點，避免跳進甲板與船舷之間的水縫。
+    colBox(X,Y,0,.951*K*.92,.448*K*.9,DKSEG[1][5]+1.6);
+    const foot=FOOT.find(o=>o.root===r.root),slot=LAZY.A47n?.slots.find(o=>o.X===X&&o.Y===Y);
+    syncMailBoat=()=>{const h=fl();r.root.position.y=h;if(foot)foot.base=h;if(slot)slot.y=h}
+   }}
   // 12-11 A13 外牆樓梯：P28 樓梯段 8 段，沿西牆往北爬到西北角平台，轉向沿背牆往東爬到頂平台，再走木板跨過屋簷進欄杆缺口
   //  樓梯離牆 0.8 m（避開石基座 0.57 m、屋簷外伸 0.71–0.79 m，頭不會撞屋簷）；每段 6 階，總共 6×8＋轉角平台＋上觀景台＝50 級
   //  P28 量測：踏面 y −0.612…0.381（6 階，平均級高 0.1986）、第一階離底 0.34、長 1.40、寬 1.096、扶手在模型 −z 側 → 鏡射讓扶手朝外
@@ -5117,7 +5129,7 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  account=await accountReady;import('./mp/mp.js').catch(e=>console.log('mp 載入失敗',e&&e.message))
  await titleGate();await setupControls();
  try{
-  const [api,versions]=await bounded(Promise.all([import('./dev/render/model_cache.mjs'),fetch('./dev/render/model_versions.json?v=f154c29dc0').then(r=>r.json())]),'模型版本');
+  const [api,versions]=await bounded(Promise.all([import('./dev/render/model_cache.mjs'),fetch('./dev/render/model_versions.json?v=031d8d1526').then(r=>r.json())]),'模型版本');
   models=await api.modelCache(versions)
  }catch(e){console.warn('略過模型快取',e.message)}
  if(qualityChoice()==='auto')await prepareTextures();
