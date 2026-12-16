@@ -1,10 +1,10 @@
 import { mouse, saveMouse } from './mouse_view.mjs'
 import { actions, input, keyName, valid } from './input.mjs'
 
-export function settingsUI({ account, skillName, quality, setQuality, refresh, clearDrag }) {
+export function settingsUI({ account, skillName, quality, setQuality, refresh, clearDrag, qualityInfo = null }) {
   const sheet = document.createElement('link')
   sheet.rel = 'stylesheet'
-  sheet.href = new URL('./settings.css', import.meta.url).href
+  sheet.href = new URL('./settings.css?v=1217a', import.meta.url).href
   document.head.append(sheet)
   const dialog = document.createElement('dialog')
   dialog.id = 'rcSettings'
@@ -18,6 +18,7 @@ export function settingsUI({ account, skillName, quality, setQuality, refresh, c
  <small id="accountMenu" role="status"></small>
  <button id="rcKeys">按鍵設定 <span>›</span></button>
  <div class="rcRow">畫質<div><button data-quality="auto">自動</button><button data-quality="low">低</button><button data-quality="mid">中</button><button data-quality="high">高</button></div></div>
+ <p class="rcQInfo" data-qinfo></p>
  <label class="rcRow">滑鼠靈敏度<input type="range" id="rcSensitivity" min="20" max="300" step="5"><output id="rcPercent"></output></label>
  <label class="rcRow">反轉 Y 軸<input id="rcInvert" type="checkbox"></label>
  <label class="rcRow">音樂音量<input type="range" id="rcVolume" min="0" max="100"><output></output></label>
@@ -92,6 +93,12 @@ export function settingsUI({ account, skillName, quality, setQuality, refresh, c
         paintQuality()
       }
     }
+    // 12-17 T119 A5：寫出目前實際生效的級別與各級差異，卡頓時知道降一級少了什麼
+    const info = dialog.querySelector('[data-qinfo]')
+    if (info) {
+      info.textContent = qualityInfo ? qualityInfo() : ''
+      info.hidden = !info.textContent
+    }
   }
   let page = 'Home',
     waiting = null
@@ -141,7 +148,7 @@ export function settingsUI({ account, skillName, quality, setQuality, refresh, c
       k('attack') + '　點按普攻，按住蓄力，放開劈斬',
       k('heavy') + '　直接重擊或接續連招　　' + k('guard') + '　按住格擋',
       k('lock') + '　鎖定或解除　　' + k('nextTarget') + '　下一個目標',
-      k('skillPage') + '　切換技能組，技能格依序為',
+      '按鍵列 8 格依序為（技能和回復道具都能拖上去）',
       actions
         .slice(-8)
         .map(([id]) => k(id))

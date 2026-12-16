@@ -76,6 +76,7 @@ export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, o
       dialog,
       tide: water,
       hint: step?.tide && step.tide !== water ? step.hint : null,
+      waitTide: step?.tide && step.tide !== water ? step.tide : null,
       error,
     }
   }
