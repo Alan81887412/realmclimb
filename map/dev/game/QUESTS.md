@@ -80,13 +80,13 @@ onEvent 收到的 e.type 有 accepted、completed（quest、title）、giveXP（
 |signalNorth、signalFlash × 3|朝北固定鏡座，依 e.count 為 1、2、3 逐次閃光。每次按下才算一次。|
 |firstLightReply → lynxImpact → gavinInjured|第三閃後同一輪依序送出。遠岸只閃 LAMPS[0] (702,352)，隨後菁英撞台，呼叫 window.__act1.obsBroken(true)，蓋文輕傷。此刻自動顯示露米的抉擇對話。暫勿開放傷害，若演出有時長，將後續開戰排在演出後。|
 |lynxFight|選完才開戰，沿用同一隻任務菁英。e.flags.reply 為 clear（守燈）或 partial（救人）。在 combat.js 共用死亡入口 mobDie(m,dir) 僅對任務個體送 q.kill('lynx')，不要讓其他野外夜鉤猞代交。|
-|escortGavin → act1Complete|擊敗後提示扶回北門，入城再找瑟琳。交件後結束護送，保留蓋文輕傷外觀。act1Complete 先於 giveXP 與 completed，勿在此同步換頁或清存檔。|
+|lumiTakesGavin → act1Complete|擊敗後露米帶蓋文回城，玩家經北門找瑟琳報信。沒有接人或跟隨判定。act1Complete 先於 giveXP 與 completed，勿在此同步換頁或清存檔。|
 
 ### 讀檔
 
 每次有效進度（含每閃）存 localStorage。q.view() 提供 quest、step、count、flags、completed、marker、objective、hint、dialog。未確認一般對話重談，強制選項開機自動恢復。潮位由地圖同步，sync 不補發 XP 或演出。新角色別共用預設 key。重開試玩需一起重置該角色任務與經驗，不清整站儲存。
 
-- 等觀測台模型實際載好後，依 flags.obsBroken 還原撞壞版，依 flags.injured 顯示傷勢。04 在 choice 等選擇，kill 則補回可打的任務菁英，enter 或最後 talk 則還原護送。戰鬥失敗重生同樣依 kill 補怪，別要求重新閃燈。避免同場出現兩隻任務菁英。
+- 等觀測台模型實際載好後，依 flags.obsBroken 還原撞壞版，依 flags.injured 顯示傷勢。04 在 choice 等選擇，kill 則補回可打的任務菁英，enter 或最後 talk 則還原北門或瑟琳的報信目標。戰鬥失敗重生同樣依 kill 補怪，別要求重新閃燈。避免同場出現兩隻任務菁英。
 - flags.letter 為 file 或 keep，flags.mapNote 為 warning 或 route，flags.reply 留給第二幕。quest 為 null 表示試玩結束。進度與角色 XP 分開寫入，遊戲端請依角色與任務 ID 去重，讀檔以 completed 核對漏發。儲存空間不足時顯示警示，當次仍可在記憶體推進。
 
 ## 製作人確認與待補

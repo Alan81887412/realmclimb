@@ -249,15 +249,15 @@
           "target": "lynxArea",
           "id": "lynx",
           "text": "擊敗撞毀觀測台的菁英夜鉤猞",
-          "events": ["escortGavin"]
+          "events": ["lumiTakesGavin"]
         },
-        { "on": "enter", "target": "north", "text": "扶蓋文經北門回城" },
+        { "on": "enter", "target": "north", "text": "露米帶蓋文回城。你先經北門去藥草屋報信" },
         {
           "on": "talk",
           "target": "selene",
-          "text": "到藥草屋照護廊，請瑟琳照看蓋文",
+          "text": "到藥草屋照護廊，告訴瑟琳蓋文受了傷",
           "lines": [
-            "把他扶穩。這道口子不深，包好就能走。蓋文，明天不准去巡山。",
+            "露米已經扶蓋文回來了。這道口子不深，包好就能走。蓋文，明天不准去巡山。",
             "露米把回信夾在你的地圖裡。郵管站又落下了一批信，這一回，爐房在求修。"
           ],
           "variant": {
