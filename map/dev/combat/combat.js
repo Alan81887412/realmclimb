@@ -1992,7 +1992,7 @@ const SK_FX={
  fire:S=>'射出火球，命中後周圍 '+S.r+' m 內的敵人一起受傷。',
  heal:S=>'立刻回復 '+S.heal+' 生命。',
  warcry:S=>S.dur+' 秒內造成的傷害 ×'+S.mul+'。',
- blink:S=>'瞬間移到 '+S.range+' m 內目標的背後（沒有目標就往前 6 m），之後 '+S.dur+' 秒內攻擊必定暴擊。',
+ blink:S=>'瞬間移到 '+S.range+' m 內目標的背後（沒有目標就往前 6 m），之後 '+S.dur+' 秒內的下一擊必定暴擊。',
  missile:S=>'連發 '+S.n+' 枚追蹤魔彈，射程 '+S.range+' m。'};
 function skwDesc(k){const S=SK[k];const a=[];const fx=SK_FX[k];if(S.dmg)a.push('傷害 '+Math.round(S.dmg*(S.n||1)));if(S.heal&&!fx)a.push('治療 '+S.heal);a.push('魔力 '+S.mp,'冷卻 '+S.cd+' 秒');return (fx?fx(S):'')+a.join('　')}
 function skwRender(){if(skw.hidden)return;const [title,list]=SKW_TABS[skwTab];

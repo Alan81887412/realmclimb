@@ -3743,7 +3743,7 @@ const SK_FX={
  fire:S=>'射出火球，命中後周圍 '+S.r+' m 內的敵人一起受傷。',
  heal:S=>'立刻回復 '+S.heal+' 生命。',
  warcry:S=>S.dur+' 秒內造成的傷害 ×'+S.mul+'。',
- blink:S=>'瞬間移到 '+S.range+' m 內目標的背後（沒有目標就往前 6 m），之後 '+S.dur+' 秒內攻擊必定暴擊。',
+ blink:S=>'瞬間移到 '+S.range+' m 內目標的背後（沒有目標就往前 6 m），之後 '+S.dur+' 秒內的下一擊必定暴擊。',
  missile:S=>'連發 '+S.n+' 枚追蹤魔彈，射程 '+S.range+' m。'};
 function skwDesc(k){const S=SK[k];const a=[];const fx=SK_FX[k];if(S.dmg)a.push('傷害 '+Math.round(S.dmg*(S.n||1)));if(S.heal&&!fx)a.push('治療 '+S.heal);a.push('魔力 '+S.mp,'冷卻 '+S.cd+' 秒');return (fx?fx(S):'')+a.join('　')}
 function skwRender(){if(skw.hidden)return;const [title,list]=SKW_TABS[skwTab];
@@ -5569,7 +5569,16 @@ function mmNpcs(map,r,names){const S=64;for(const n of NPCS){let X=n[1],Y=n[2];c
   mx.save();mx.beginPath();mx.arc(x0,y0,r,0,7);mx.fillStyle='#e9dcc0';mx.fill();
   if(nfaceOk&&i>=0&&!NFACE_NONE.has(id)){mx.clip();mx.drawImage(NFACE,i*S,0,S,S,x0-r*1.12,y0-r*1.05,r*2.24,r*2.24)}else{mx.fillStyle='#4a2e16';mx.font='700 '+Math.round(r*1.1)+'px "Noto Serif TC",serif';mx.textAlign='center';mx.textBaseline='middle';mx.fillText((NPCNAME[id]||'?')[0],x0,y0+.5)}
   mx.restore();mx.beginPath();mx.arc(x0,y0,r,0,7);mx.lineWidth=Math.max(1.5,r*.16);mx.strokeStyle='#b88a3c';mx.stroke();mx.lineWidth=Math.max(.8,r*.06);mx.strokeStyle='#3b2614';mx.beginPath();mx.arc(x0,y0,r+mx.lineWidth*1.6,0,7);mx.stroke();
-  if(names){const t=(NPCNAME[id]||id)+(names===2&&NROLE[id]?'・'+NROLE[id]:'');mx.font='700 '+Math.round(r*.95)+'px "Noto Sans TC",sans-serif';mx.textAlign='center';mx.textBaseline='top';mx.lineWidth=4;mx.strokeStyle='rgba(240,226,190,.95)';mx.strokeText(t,x0,y0+r+3);mx.fillStyle='#2e1c0d';mx.fillText(t,x0,y0+r+3)}}}
+  if(names)LBL.push([(NPCNAME[id]||id)+(names===2&&NROLE[id]?'・'+NROLE[id]:''),x0,y0])}
+ if(!names)return;
+ /* 12-17 名字避讓：先畫完頭像，再依序放名字；和已放的名字或頭像重疊時，改放上方、右側、左側，再往下錯開（城裡 NPC 擠在一起時字不會疊成一團） */
+ const fs=Math.round(r*.95),H=fs+2,used=LBL.map(([,x,y])=>[x-r,y-r,x+r,y+r]);mx.font='700 '+fs+'px "Noto Sans TC",sans-serif';mx.textAlign='center';mx.textBaseline='top';mx.lineWidth=4;mx.strokeStyle='rgba(240,226,190,.95)';mx.fillStyle='#2e1c0d';
+ const hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+ for(const[t,x0,y0]of LBL){const w=mx.measureText(t).width+4;let best=null;
+  for(const[dx,dy]of[[0,r+3],[0,-r-3-H],[r+3+w/2,-H/2],[-r-3-w/2,-H/2],[0,r+3+H],[0,-r-3-2*H],[0,r+3+2*H]]){const R=[x0+dx-w/2,y0+dy,x0+dx+w/2,y0+dy+H];if(!used.some(u=>hit(u,R))){best=R;break}}
+  if(!best)best=[x0-w/2,y0+r+3,x0+w/2,y0+r+3+H];used.push(best);const cx=(best[0]+best[2])/2;mx.strokeText(t,cx,best[1]);mx.fillText(t,cx,best[1])}
+ LBL.length=0}
+const LBL=[];
 /* 12-17 大地圖左上角：艾柏城放大框（城裡 NPC 擠在一小塊，放大才看得清誰在哪、是做什麼的） */
 let NTB=null;
 function mmTownInset(){if(!NTB){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(const n of NPCS){if(n[1]<470||n[1]>720||n[2]<140||n[2]>340)continue;a=Math.min(a,n[1]);b=Math.max(b,n[1]);c=Math.min(c,n[2]);d=Math.max(d,n[2])}NTB=[a-14,b+14,c-12,d+16]}
@@ -5748,7 +5757,7 @@ async function questInit(){try{
  const[{createQuestEngine},{mountQuestUI},data]=await Promise.all([import('./dev/game/quest.mjs'),import('./dev/game/quest_ui.mjs'),fetch('./dev/game/quests_act1.json?v=02884ca1ee').then(r=>{if(!r.ok)throw Error('任務資料 '+r.status);return r.json()})]);
  let cid=localStorage.getItem('rc_cid');if(!cid){cid=Math.random().toString(36).slice(2,10);try{localStorage.setItem('rc_cid',cid)}catch(e){}}
  QST=createQuestEngine(data,{key:'rc_quest_act1_'+cid,onEvent:qEvent});
- QUI=mountQuestUI(QST,{reach:m=>m.on==='talk'&&qIsNpc(m.target)?2.6:QINT[m.target]?null:Math.max(2.6,Math.min(m.radius||3,6)),tideEta:t=>{if(window.RC_DEV||t!=='low')return null;const u=(Date.now()/1000)%480;return u<120?0:480-u},journalCode:()=>gameInput?gameInput.label('journal'):'Q',journalKey:c=>gameInput?.action(c)==='journal',onModal(open){window.RC_MODAL=open;window.RC_SAFE=open;pointer?.sync();if(open){if(gameInput)gameInput.reset();jv.x=jv.y=0;knob.style.transform='';drag=null}}});   /* 開窗：清鍵盤、滑鼠拖曳與觸控搖桿 */
+ QUI=mountQuestUI(QST,{reach:m=>m.on!=='talk'&&m.on!=='interact'?null:m.on==='talk'&&qIsNpc(m.target)?2.6:QINT[m.target]?null:Math.max(2.6,Math.min(m.radius||3,6)),   /* Codex #189：擊殺、進入區域等步驟照舊顯示距離 */tideEta:t=>{if(window.RC_DEV||t!=='low')return null;const u=(Date.now()/1000)%480;return u<120?0:480-u},journalCode:()=>gameInput?gameInput.label('journal'):'Q',journalKey:c=>gameInput?.action(c)==='journal',onModal(open){window.RC_MODAL=open;window.RC_SAFE=open;pointer?.sync();if(open){if(gameInput)gameInput.reset();jv.x=jv.y=0;knob.style.transform='';drag=null}}});   /* 開窗：清鍵盤、滑鼠拖曳與觸控搖桿 */
  lbBox.appendChild(qLab.d);LB.push(qLab);
  window.__quest=QST;window.__questUI=QUI;QST.tide(tide);QST.sync();qRestore();QUI.update(P.X,P.Y);console.log('quest ok');
  import('./dev/game/npc_talk.mjs').then(m=>{SMALL=m}).catch(e=>console.log('npc talk fail',e.message));
