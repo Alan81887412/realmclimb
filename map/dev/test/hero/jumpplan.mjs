@@ -29,7 +29,8 @@ function number(pattern) {
   assert(match && +match[1] > 0, '地圖物理程式已變更，請重新核對 ' + pattern)
   return +match[1]
 }
-const v0 = number(/function jump\(\)[^\n]*?P\.vy\s*=\s*([\d.]+);P\.onG=false/)
+assert.match(html, /function jump\(\)[^\n]*?P\.vy=JV0;P\.onG=false/)
+const v0 = number(/const JV0=([\d.]+),/)
 const g = number(/P\.vy\s*-=\s*([\d.]+)\s*\*\s*dt;\{const ny=P\.y\+P\.vy\*dt/)
 const maxDt = number(/dt=Math\.min\(([\d.]+),raw\/1000\)/)
 const apex = v0 / g
