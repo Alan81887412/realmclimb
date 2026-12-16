@@ -1033,8 +1033,12 @@ function aimMove(m,M,face,dt){
   m.head=prev
  }
  // 貼身、貼牆轉不開時先退一步，仍走膠囊掃掠。
- const a=face+Math.PI
- mobSweep(m,m.X+Math.sin(a)*dt*2,m.Y+Math.cos(a)*dt*2)
+ // 正後方若被灌木擋住，沿兩側試退。只走第一條通過身體與地形掃掠的路。
+ const a=face+Math.PI,s=dt*2
+ for(let i=0;i<=12;i++){
+  const b=a+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/12
+  if(mobSweep(m,m.X+Math.sin(b)*s,m.Y+Math.cos(b)*s)>0)break
+ }
  m.v1=0;locoAnim(m);return false
 }
 // 準備轉身時保留同一招，避免野豬在後蹬與旋身之間反覆換向。超出招式距離才重選。
