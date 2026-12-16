@@ -361,6 +361,10 @@ function safeTop(x,w){
  return guideRect&&guideRect.height&&x+w>guideRect.left&&x-w<guideRect.right?guideRect.bottom+6:4
 }
 function dmgNum(pos,txt,cls,peer=false){
+ // 12-16 製作人：「Lv.4 學會」這類警訊會亂飄 → 主角自己的警訊只在頭頂出一個：同一句還在顯示就不再生新的，換句話就沿用同一格重播；位置每格跟著頭頂走。
+ if(cls==='warn'&&!peer&&Math.hypot(pos.x-hero.position.x,pos.z-hero.position.z)<.6){
+  for(let j=0;j<numLive;j++){const w=DN[(numFirst+j)%DN.length];if(w.warnSelf&&w.t<w.L){if(w.e.textContent===txt&&w.t<.55)return;w.e.textContent=txt;w.t=0;w.w=w.h*txt.length+8;return}}
+ }
  const numeric=!cls||cls==='hv'||cls==='big'||cls==='hurt'||cls==='arm'||cls==='blk';
  let lane=0;
  for(let j=0;j<numLive;j++){
@@ -374,6 +378,7 @@ function dmgNum(pos,txt,cls,peer=false){
  d.h=numeric?(cls==='big'?46:cls==='hv'||cls==='hurt'?39:32):24;
  d.w=d.h*(numeric?.6:1)*txt.length+8;
  d.dx=lane?(lane%2?-1:1)*(48+14*(lane%4)):0
+ d.warnSelf=cls==='warn'&&!peer&&Math.hypot(pos.x-hero.position.x,pos.z-hero.position.z)<.6;if(d.warnSelf){d.dx=0;d.L=1.1}
 }
 function stepNums(dt){
  if(!guideEl&&window.__tut){
@@ -386,6 +391,7 @@ function stepNums(dt){
   const d=DN[(numFirst+i)%DN.length],e=d.e;
   d.draw=false;d.t+=dt;
   if(d.t>=d.L){if(!e.hidden)e.hidden=true;continue}
+  if(d.warnSelf)d.p.copy(hero.position).y+=2.25;
   numV.copy(d.p).project(camera);
   // 第一人稱的自身受擊點可能在鏡頭後，近身數字移入視野後仍走共用避讓與排版。
   const outside=!Number.isFinite(numV.x+numV.y+numV.z)||Math.abs(numV.z)>1||Math.abs(numV.x)>1.1||Math.abs(numV.y)>1.1;
@@ -1538,7 +1544,7 @@ function refreshSkillKeys(){
   el.title=el.textContent
  }
 }
-function stepSkBar(){skBar.classList.toggle('on',!window.RC_DEV||inCombat());   /* 12-15 試玩版：血條與技能列常駐（MMORPG 慣例） */{const t=skBar.querySelector('.tier strong'),v=TIER_TX[tierOf('cleave')];if(t&&t.textContent!==v)t.textContent=v}for(const e of skEls){const u=e.querySelector('u'),v=tierOf(e.dataset.k)>1?TIER_TX[tierOf(e.dataset.k)]:'';if(u&&u.textContent!==v)u.textContent=v}for(const e of skEls){const k=e.dataset.k,S=SK[k],cd=CB.skCd[k]||0;e.querySelector('i').style.background=cd>0?`conic-gradient(rgba(0,0,0,.65) ${cd/S.cd*360}deg,transparent 0)`:'';e.classList.toggle('nomp',CB.mp<S.mp)}}
+function stepSkBar(){if(+skBar.dataset.lv!==(GROW.lv||1))skPageSet(CB.skPage||0);   /* 12-16 製作人：未學會的技能卻亮著 → 重新創角／讀雲端存檔改了等級時立刻重畫鎖 */skBar.classList.toggle('on',!window.RC_DEV||inCombat());   /* 12-15 試玩版：血條與技能列常駐（MMORPG 慣例） */{const t=skBar.querySelector('.tier strong'),v=TIER_TX[tierOf('cleave')];if(t&&t.textContent!==v)t.textContent=v}for(const e of skEls){const u=e.querySelector('u'),v=tierOf(e.dataset.k)>1?TIER_TX[tierOf(e.dataset.k)]:'';if(u&&u.textContent!==v)u.textContent=v}for(const e of skEls){const k=e.dataset.k,S=SK[k],cd=CB.skCd[k]||0;e.querySelector('i').style.background=cd>0?`conic-gradient(rgba(0,0,0,.65) ${cd/S.cd*360}deg,transparent 0)`:'';e.classList.toggle('nomp',CB.mp<S.mp)}}
 // ---------- 其餘技能（照遊戲 SKILLS；主角拿單手劍能用的七招：鐵壁、飛刃、火球術、治癒之光、戰吼、影步、魔法飛彈） ----------
 Object.assign(SK,{
  wall:{name:'鐵壁',col:0xe8c25c,mp:18,cd:14,cast:.3,at:.1,dur:4,cut:.7,r:10,clip:'Sword_Block'},
@@ -1604,8 +1610,10 @@ function castB(c,dt){const S=c.S,id=c.id,t=c.t,T=c.T;const imp=HCLIP[S.clip]||S.
    magic.blink(ox-600,oh,550-oy,P.X-600,P.y,550-P.Y)
   }else{crack(ox,oy,Math.atan2(P.X-ox,P.Y-oy),Math.hypot(P.X-ox,P.Y-oy),.3,S.col,.35);
   dust(E(P.X,P.Y,gridH(P.X,P.Y)+.6),T>=2?6:3,.4,1.6,.6,0x4a3a6a,1.5,.7);burst(headPos(1),16,S.col,3,.35);}sfx('perfect',.6)}}
+// 12-16 製作人：技能組那格看不到要按哪個鍵 → 反引號太細，顯示成「~」。
+const skPgKey=()=>{const k=gameInput?gameInput.label('skillPage'):'`';return k==='`'?'~':k};
 // 技能列兩頁共用八個鍵位，空格不綁定施放事件。
-function skPageSet(p){CB.skPage=p;const list=p?SK_B:SK_KEYS;skBar.innerHTML=list.map((k,i)=>skLocked(k)?`<div class="sk locked" data-k="${k}" title="${SK[k].name}：Lv.${SK_UNLOCK[k]} 學會">${skIc(k)}<b></b><span>Lv.${SK_UNLOCK[k]}</span></div>`:`<div class="sk" data-k="${k}">${skIc(k)}<i></i><b></b><u></u><span>${SK[k].name}</span></div>`).join('')+`<div class="sk tier"><em>段數</em><strong>${TIER_TX[tierOf('cleave')]}</strong></div><div class="sk pg" title="切換技能組（${gameInput?gameInput.label('skillPage'):'`'}）"><em>技能組</em><strong>${p?'B':'A'}</strong><small>${gameInput?gameInput.label('skillPage'):'`'}</small></div>`;
+function skPageSet(p){CB.skPage=p;skBar.dataset.lv=GROW.lv||1;const list=p?SK_B:SK_KEYS;skBar.innerHTML=list.map((k,i)=>skLocked(k)?`<div class="sk locked" data-k="${k}" title="${SK[k].name}：Lv.${SK_UNLOCK[k]} 學會">${skIc(k)}<b></b><span>Lv.${SK_UNLOCK[k]}</span></div>`:`<div class="sk" data-k="${k}">${skIc(k)}<i></i><b></b><u></u><span>${SK[k].name}</span></div>`).join('')+`<div class="sk tier"><em>段數</em><strong>${TIER_TX[tierOf('cleave')]}</strong></div><div class="sk pg" title="切換技能組（按 ${skPgKey()}）"><em>技能組</em><strong>${p?'B':'A'}</strong><small>${skPgKey()}</small></div>`;
  for(let i=list.length;i<8;i++)skBar.querySelector('.tier').insertAdjacentHTML('beforebegin','<div class="sk empty"><b></b><span>空</span></div>')
  refreshSkillKeys()
  skEls.length=0;skBar.querySelectorAll('.sk[data-k]:not(.locked)').forEach(e=>{skEls.push(e);e.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();trySkill(e.dataset.k)})});

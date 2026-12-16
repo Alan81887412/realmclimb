@@ -435,3 +435,30 @@ body[data-ui] #rcPanel .gl {
   box-shadow:none;
   text-shadow:none;
 }
+
+/* 12-16 晚 製作人試玩：
+   - 技能格的按鍵數字擠在左上角、被遮住看不清 → 放大、加金邊底牌，離開格子邊緣一點。
+   - 技能組那格看不到要按哪個鍵 → 同樣的鍵帽樣式放在右上角。
+   - 還沒學會的技能不該像能用的樣子 → 未學會的格子不顯示技能圖，只留鎖和解鎖等級。 */
+body[data-ui] #skBar .sk b:not(:empty),body[data-ui] #skBar .sk.pg small {
+  top:3px; left:3px; right:auto; padding:1px 6px; min-width:12px;
+  font:800 15px/18px system-ui,sans-serif; color:#fff; text-shadow:0 1px 2px #000;
+  background:linear-gradient(#1d2230f2,#0a0c12f2); border:1px solid var(--ui-accent,#d9b35c);
+  border-radius:5px; box-shadow:0 1px 3px #000a; z-index:3; opacity:1;
+}
+body[data-ui] #skBar .sk.pg small { left:auto; right:3px; position:absolute }
+body[data-ui] #skBar .sk.locked .ic { display:none }
+body[data-ui] #skBar .sk.locked { background:var(--ui-slot) !important; opacity:.78 }
+body[data-ui] #skBar .sk.locked b:not(:empty) { opacity:.55; border-color:#ffffff33 }
+
+/* 12-16 晚 製作人：對話時背景名牌穿透 → 對話期間淡出世界名牌（含其他玩家） */
+body.rc-talk #labels { opacity:0 !important }
+/* 12-16 晚 製作人：「F 對話」的 F 鍵不明顯 → 做成會微微發光的金色鍵帽 */
+body[data-ui] #prompt { font-size:17px; padding:8px 16px 8px 10px }
+body[data-ui] #prompt b {
+  display:inline-block; min-width:28px; margin-right:8px; padding:2px 8px; text-align:center;
+  font:800 19px/26px system-ui,sans-serif; color:#1b1306 !important;
+  background:linear-gradient(#fff0b8,#e3ab3e); border-radius:7px;
+  box-shadow:0 0 0 2px #fff7,0 2px 0 #8a5c12,0 0 12px #f2c25a; animation:rcKeyPulse 1.3s ease-in-out infinite;
+}
+@keyframes rcKeyPulse { 50% { box-shadow:0 0 0 2px #fffb,0 2px 0 #8a5c12,0 0 22px #ffd56d } }
