@@ -32,6 +32,10 @@ try:
         ctx = b.new_context(viewport={'width': width or 1280, 'height': {390:844,844:390}.get(width,720)},
                             is_mobile=bool(width), has_touch=bool(width))
         ctx.add_init_script("if(!localStorage.getItem('rc_name'))localStorage.setItem('rc_name','阿蘭測試');")
+        perf = os.getenv('PARTY_PERF')
+        if perf:
+            if perf not in ('full', 'sync', 'logic'): raise ValueError('PARTY_PERF=full、sync 或 logic')
+            ctx.add_init_script(path=HERE/'party_perf.js')
         A = ctx.new_page(); errs = []
         A.on('pageerror', lambda e: errs.append(e.stack or str(e)))
         A.on('console', lambda m: errs.append(m.text[:300]) if m.type == 'error' and 'Failed to load' not in m.text else None)
@@ -42,9 +46,43 @@ try:
         A.goto(f'http://127.0.0.1:{port}/map/index.html?go&q=low&mp=1&nopos&relay=ws://127.0.0.1:{PORT}/room/realmclimb-08&sbfake=http://127.0.0.1:{PORT}', wait_until='domcontentloaded')
         A.wait_for_function("()=>window.__dbg&&window.__dbg.heroActs&&window.__dbg.heroActs.Idle&&window.__mpHost&&window.RC_PARTY", polling=300, timeout=300000)
         A.evaluate("()=>{const L=document.getElementById('load');if(L)L.remove();const d=window.__dbg;d.teleport(560,240);d.P.head=Math.PI/2;d.cam.yaw=Math.PI/2;d.cam.dist=6;d.cam.pitch=.18}")
-        if width or os.getenv('NO_RENDER'):
+        # 一般測試保留 3D。量測時先讓背景資產載入，三組從同一個場景開始。
+        if perf:
+            A.evaluate("()=>{window.savedRender=__dbg.renderer.render;__dbg.renderer.render=()=>{}}")
+            A.wait_for_function("window.rcParty && __dbg.sceneryReady", polling=200, timeout=150000)
+            A.evaluate("mode=>{__dbg.renderer.render=savedRender;monitorParty(mode)}", perf)
+            A.wait_for_function("partyPerf.frames.length>=6", polling=300, timeout=90000)
+        elif width or os.getenv('NO_RENDER'):
             # 與 mobsync 一樣，保留實際更新和網路同步，避免軟體繪圖延誤邀請時限。
             A.evaluate('__dbg.renderer.render=()=>{}')
+
+        def dump():
+            if perf:
+                data = A.evaluate('partyPerf')
+                (OUT/'perf.json').write_text(json.dumps(data))
+                print(time.strftime('%X'), '幀數', len(data['frames']), '事件', len(data['events']), flush=True)
+
+        def shot(name):
+            # 截圖期間保留上一張 3D 畫面，讓合成器有空讀回畫面。更新、DOM 和網路都照常跑。
+            A.evaluate("""name=>{
+                const r=__dbg.renderer
+                window.resumeDraw=r.render
+                r.render=()=>{}
+                window.partyPerf?.shots.push({name,start:performance.now()})
+            }""", name)
+            t = time.perf_counter()
+            try:
+                A.screenshot(path=OUT/name)
+            finally:
+                elapsed = time.perf_counter() - t
+                A.evaluate("""()=>{
+                    __dbg.renderer.render=resumeDraw
+                    delete window.resumeDraw
+                    if (window.partyPerf) partyPerf.shots.at(-1).end=performance.now()
+                }""")
+                print(name, round(elapsed, 2), '秒', flush=True)
+                dump()
+        dump()
         bot = subprocess.Popen(['node', str(HERE / 'bot.mjs'), f'ws://127.0.0.1:{PORT}/room/realmclimb-08', '小美測試', ''], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={**os.environ})
         rx = queue.Queue(); threading.Thread(target=lambda: [rx.put(l) for l in bot.stdout], daemon=True).start()
         def bsend(d): bot.stdin.write(json.dumps(d, ensure_ascii=False) + '\n'); bot.stdin.flush()
@@ -52,19 +90,20 @@ try:
         bsend({'s': [565, 240, round(h0, 2), -1.57, 'Idle', 0, 1, 0, 0]})
         A.wait_for_function("()=>window.RC_PARTY.online&&window.RC_PARTY.nearby().length===1", polling=300, timeout=150000)
         me = A.evaluate("()=>window.__mpRoom.peerId"); bp = A.evaluate("()=>window.RC_PARTY.nearby()[0].peer")
-        def last_rx(key, until=8):
-            t0 = time.time(); got = None
-            while time.time() - t0 < until:
+        def last_rx(key, until=8, match=None):
+            t0 = time.monotonic()
+            while time.monotonic() - t0 < until:
                 try: l = rx.get(timeout=0.3)
                 except queue.Empty: continue
                 if not l.startswith('RX '): continue
                 d = json.loads(l[3:]).get('d') or {}
-                if key in d: got = d[key]; break
-            return got
+                if key in d and (match is None or match(d[key])):
+                    return d[key]
+            return None
         # 1. 桌面用名稱邀請，手機點附近名單
         if width:
             A.tap('#rcPartyOpen')
-            A.screenshot(path=str(OUT / '0_near.png'))
+            shot('0_near.png')
             A.tap('#rcParty [data-inv]')
             A.tap('#rcParty [data-x]')
             check(A.evaluate("RC_PARTY.state().invited[0]?.peer") == bp, '點附近名單邀請 B')
@@ -80,7 +119,7 @@ try:
         st = A.evaluate("()=>window.RC_PARTY.state()")
         check(st['isLeader'] and [m['name'] for m in st['members']] == ['阿蘭測試', '小美測試'], 'B 接受後 A 是隊長、名單 2 人')
         check(A.evaluate("()=>!document.getElementById('rcPartyFrame').hidden"), '左側顯示隊伍框')
-        pty = last_rx('pty')
+        pty = last_rx('pty', match=lambda v: v.get('id') == pid and bp in v.get('m', []))
         check(bool(pty) and bp in (pty.get('m') or []), 'A 廣播的隊伍名單含 B')
         assert A.evaluate("RCMP.save()")
         uid = A.evaluate("JSON.parse(localStorage.getItem('fake-sb-session')).user.id")
@@ -92,11 +131,11 @@ try:
         else: A.keyboard.press('KeyP')
         A.wait_for_timeout(700)
         check(A.evaluate("()=>!document.getElementById('rcParty').hidden"), '打開隊伍面板')
-        A.screenshot(path=str(OUT / '1_party.png'))
+        shot('1_party.png')
         if width: A.tap('#rcParty [data-tab=raid]')
         else: A.evaluate("()=>document.querySelector('#rcParty [data-tab=raid]').click()")
         A.wait_for_timeout(400)
-        A.screenshot(path=str(OUT / '2_raid.png'))
+        shot('2_raid.png')
         if width: A.tap('#rcParty [data-x]')
         else: A.keyboard.press('KeyP')
         A.wait_for_timeout(500)
@@ -105,15 +144,16 @@ try:
         bsend({'pinv': [{'to': me, 'id': bp + '.x', 'n': 9, 't': int(time.time() * 1000)}]})
         A.wait_for_function("()=>document.querySelectorAll('#rcPartyInv .card').length===1", polling=200, timeout=8000)
         A.wait_for_timeout(400)  # 等邀請卡淡入
-        A.screenshot(path=str(OUT / '3_invite.png'))
+        shot('3_invite.png')
         check('小美測試' in A.inner_text('#rcPartyInv'), '受邀時出現「小美測試 邀請你加入隊伍」')
         (A.tap if width else A.click)('#rcPartyInv [data-dec]')
         pans = last_rx('pans')
         check(any(v['to'] == bp and v['ok'] == 0 for v in (pans if isinstance(pans, list) else [pans] if pans else [])), 'A 婉拒，B 收到 ok:0')
         # 4. 移出 B
-        A.evaluate(f"()=>window.RC_PARTY.kick({json.dumps(bp)})")
-        pty = last_rx('pty')
-        check(bool(pty) and bp not in (pty.get('m') or []), 'A 把 B 移出後，名單不含 B')
+        # 慢速繪圖期間佇列可能累積舊名單。驗證本機移出成功，並等 B 實際收到更新或解散。
+        kicked = A.evaluate("peer=>RC_PARTY.kick(peer)", bp)
+        pty = last_rx('pty', match=lambda v: v.get('id') in (pid, '') and 'm' in v and bp not in v['m'])
+        check(kicked and bool(pty), 'A 把 B 移出後，名單不含 B')
         # 5. B 離開（pty 清空）後 A 的隊伍只剩自己 → 解散
         bsend({'pty': {'id': '', 'ld': '', 'm': []}, 'pinv': []})
         A.wait_for_function("()=>!window.RC_PARTY.state().id", polling=300, timeout=8000)
@@ -122,7 +162,7 @@ try:
         if not width:
             pt = A.evaluate("()=>{const H=window.__mpHost,r=[...RCMP.remotes.values()][0],v=new H.THREE.Vector3(r.x-600,r.h+1.2,550-r.y).project(H.camera);return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]}")
             A.mouse.move(pt[0], pt[1]); A.mouse.down(button='middle'); A.mouse.down(button='right'); A.mouse.up(button='right'); A.mouse.up(button='middle')
-            inv = last_rx('pinv')
+            inv = last_rx('pinv', match=lambda v: v and v[-1]['to'] == bp and v[-1]['id'] != pid)
             check(bool(inv) and inv[-1]['to'] == bp, f'滾輪＋右鍵指著 B 就送出邀請（游標 {pt[0]:.0f},{pt[1]:.0f}）')
             check(not A.evaluate("()=>window.__dbg.CB.lock"), '滾輪＋右鍵不會鎖定目標')
         # 7. 第二個假玩家 C：撤回的邀請卡要撤下；同一個送出週期內接受 B、婉拒 C，兩筆回覆都要送到（Astra #185 審查 P1）
@@ -171,6 +211,7 @@ try:
         check(ok, '隊長確認前離線：A 在 20 秒內退出等待、可以再邀人')
         for e in errs[:10]: print('ERR', e)
         check(not [e for e in errs if 'party' in e.lower() or '組隊' in e], '沒有組隊相關錯誤')
+        dump()
         b.close()
 finally:
     srv.kill()
