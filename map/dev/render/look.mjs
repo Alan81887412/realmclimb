@@ -1,4 +1,4 @@
-import { surfaces, surfaceKind } from './surfaces.mjs'
+import { surfaces, surfaceKind, skyClouds } from './surfaces.mjs'
 import { landscape } from './landscape.mjs'
 // three r128。A 完整沿用原版，其他方案直接在既有材質輸出，不另建畫面緩衝。
 const tone = '#include <tonemapping_fragment>'
@@ -155,6 +155,7 @@ function finish(sh, m, land, level, style, hero, world, sun, kind) {
     )
   }
   if (level === 2) s = surfaces(sh, s, sun, kind, land)
+  else if (level === 1 && u.sd) s = skyClouds(u, s, land)
   applyColor(sh, s, style)
 }
 

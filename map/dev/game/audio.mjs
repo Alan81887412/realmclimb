@@ -85,7 +85,10 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
           (V.master ?? 0.8) * (V.sfx ?? 0.9) * (g.vol || 1) * (gseg || 1) * vol * (1 + (Math.random() * 2 - 1) * (g.vj || 0))
         s.connect(gn).connect(output(a))
         s.onended = () => { voices-- }
-        s.start(0, off + (sp.cal || 0), dur)
+        // 12-16 製作人：橋上、城內走路沒有腳步聲。Chrome 解碼後的時間軸和音效表一致（石板第一步實測 19.504 s／表上 19.504 s），
+        // 原本再加 cal 0.05 s 會跳過短音效的起音：石板 0.064 s、木板 0.08 s、按鈕 0.043 s 整段只剩尾巴的靜音。
+        // 照表播放，不加 cal：加長尾端會播到下一段（Astra T114：608 段中 352 段會超過下一段起點）。
+        s.start(0, off, dur)
         voices++
       })
       .catch(() => {})
