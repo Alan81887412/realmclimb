@@ -55,10 +55,13 @@ const rooms = new Map();
    同一條線按序交付，連線關閉後不讓排隊中的訊息復活已離線的玩家。 */
 const weak = process.env.MP_WEAK === '1';
 const blocked = new Map();
-let count = 0, seed = Number(process.env.MP_SEED || 138) >>> 0;
+let count = 0, lostChat = false, seed = Number(process.env.MP_SEED || 138) >>> 0;
 function forward(ws, x, out, msg) {
-  if (++count % 25 === 0) {
-    console.log('DROP', count, msg.e, Object.keys(msg.d?.d || {}).join(','));
+  /* 週期丟包未必碰到聊天。另丟一次含第八句的連發更新，驗證後續能補齊。 */
+  const burst = !lostChat && msg.d?.d?.say?.q?.length === 7;
+  if (++count % 25 === 0 || burst) {
+    if (burst) lostChat = true;
+    console.log('DROP', count, msg.e, Object.keys(msg.d?.d || {}).join(','), burst ? 'burst' : '');
     return;
   }
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;

@@ -247,9 +247,9 @@ def main():
             assert relay.poll() is None, '假中繼啟動失敗，請檢查 MPPORT'
             check(pages, relay)
             assert not errors, errors
-            drops = (OUT / 'server.log').read_text().count('DROP ')
-            assert drops > 0
-            print('中繼捨棄訊息數', drops)
+            trace = (OUT / 'server.log').read_text()
+            assert ' burst' in trace, '未觸發連發第八句丟包'
+            print('中繼捨棄訊息數', trace.count('DROP '), '（含一次連發第八句）')
         except Exception:
             print(errors[:5])
             for p in pages:
