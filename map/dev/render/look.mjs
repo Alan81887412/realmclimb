@@ -155,6 +155,11 @@ function finish(sh, m, land, level, style, hero, world, sun, kind) {
     )
   }
   if (level === 2) s = surfaces(sh, s, sun, kind, land)
+  applyColor(sh, s, style)
+}
+
+// low 只共用輸出調色，不載入地景細節、陰影與反射。
+function applyColor(sh, s, style) {
   const color =
     style === 'b'
       ? 'mix(vec3(y),c,.81)*vec3(.942,1.,1.05)+vec3(.017,.018,.022)*(1.-y)'
@@ -198,7 +203,8 @@ export function createLook(
   let mode = 'A',
     land = null,
     level = 0
-  const style = new URLSearchParams(location.search).get('look')
+  // 12-16 製作人選定光色 C（鮮明高對比）為預設；?look=a／b 仍可切換
+  const style = new URLSearchParams(location.search).get('look') || 'c'
   const hero = { value: new T.Vector3() },
     filters = new Map()
   const maxA = Math.min(8, renderer.capabilities.getMaxAnisotropy())
@@ -321,7 +327,7 @@ export function createLook(
     const id = rec.key.call(m)
     const kind = surfaceKind(m)
     rec.lookKey = () =>
-      id + (level === 2 ? kind : '') + (mode === 'D' ? '|lookD' : '|lookB') + level + (m.userData.farProp ? 'far' : '')
+      id + (level === 2 ? kind : '') + '|look' + mode + level + (m.userData.farProp ? 'far' : '')
     rec.apply = function (sh, r) {
       // 地圖會在編譯時重建草的風場時鐘和地形分區開關，切方案時沿用當格狀態。
       const previous = this.userData.sh?.uniforms
@@ -338,6 +344,7 @@ export function createLook(
         }
       compile(T, this, sh, mode === 'D', inv)
       if (level) finish(sh, this, land, level, style, hero, world, sun, kind)
+      else if (mode === 'C') applyColor(sh, sh.fragmentShader, style)
     }
     mats.set(m, rec)
     m.addEventListener('dispose', forgetMaterial)
@@ -412,7 +419,7 @@ export function createLook(
     hemi.color.setHex(soft ? 0xcaddff : 0xdfeeff)
     hemi.groundColor.setHex(soft ? 0x777688 : 0x5a4a34)
     sun.intensity = soft ? 0.78 : 0.9
-    if (old === 'D' || mode === 'D') for (const m of mats.keys()) m.needsUpdate = true
+    if (old !== 'A') for (const m of mats.keys()) m.needsUpdate = true
   }
   return {
     set,
