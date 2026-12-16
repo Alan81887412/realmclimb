@@ -2,10 +2,10 @@
 import { input as gameInput } from './input.mjs'
 
 const key = 'rc_tut'
-const steps = ['move', 'camera', 'elaine', 'journal', 'combat', 'skills', 'level', 'tide']
+const steps = ['move', 'camera', 'elaine', 'journal', 'combat', 'skills', 'risk', 'level', 'tide']
 const skillKeys = Array.from({ length: 8 }, (_, i) => 'skill' + (i + 1))
 const movement = ['forward', 'left', 'back', 'right']
-const duration = { journal: 12, combat: 8, skills: 12, level: 12, tide: 14 }
+const duration = { journal: 12, combat: 8, skills: 12, risk: 12, level: 12, tide: 14 }
 
 function copy(id) {
   if ('ontouchstart' in window) {
@@ -55,6 +55,9 @@ function copy(id) {
         { action: 'skills' },
         ' 打開技能窗學新技能。',
       ]
+    // 12-17 T119 A10：第一次交戰時就先講倒下的代價，不要等倒下才知道
+    case 'risk':
+      return ['倒下的代價', '倒下會失去部分經驗，身上 3% 的金幣會留在原地成為錢袋（15 分鐘內回去撿，地圖有標記）。倒下後 5 分鐘內再倒下不會重複扣。']
     case 'level':
       return ['升級了', '按 ', { action: 'char' }, ' 開啟角色面板，分配新獲得的能力點數。']
     case 'tide':
@@ -142,7 +145,7 @@ export function mountTutorial({
   function render() {
     // 遇敵須即時說明。其餘一次只顯示一張，已觸發的提示保留到輪到它。
     const next =
-      steps.find((id) => !done.has(id) && ready.has(id) && ['combat', 'skills'].includes(id)) ??
+      steps.find((id) => !done.has(id) && ready.has(id) && ['combat', 'skills', 'risk'].includes(id)) ??
       ['level', 'tide'].find((id) => ready.has(id)) ??
       ['move', 'camera', 'elaine'].find((id) => !done.has(id)) ??
       (ready.has('journal') ? 'journal' : undefined)
@@ -247,10 +250,10 @@ export function mountTutorial({
     },
     true,
   )
-  listen(window, 'rc:combat', () => unlock('combat', 'skills'))
+  listen(window, 'rc:combat', () => unlock('combat', 'skills', 'risk'))
   listen(window, 'rc:kill', () => {
     if (active === 'combat') finish('combat')
-    else unlock('combat', 'skills')
+    else unlock('combat', 'skills', 'risk')
   })
   listen(window, 'rc:level', () => unlock('level'))
   function tideHint() {
