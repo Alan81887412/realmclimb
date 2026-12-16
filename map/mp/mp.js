@@ -335,9 +335,10 @@ window.RC_CHAT = {
    不改伺服器：跟聊天一樣放在 presence。
    - pty：{id, ld, m}——隊長帶完整名單 m（peer id），隊員只帶 id 與 ld（表示自己在哪一隊）。名單以隊長為準。
    - pinv：[{to, id, n, t}]——我送出、還沒回覆的邀請（最多 5 筆，60 秒過期）。
-   - pans：{to, id, ok, n}——我對某個邀請的回覆。隊長看到 ok 才把人加進名單。 */
-const PARTY_MAX = 6, INV_MS = 60000
-const PT = { id: '', ld: '', m: [], inv: [], n: 0, ans: 0, incoming: new Map(), seen: new Set(), done: new Set(), wait: 0 }
+   - pans：[{to, id, ok, n, t}]——我對邀請的回覆清單（保留 15 秒）。逐筆帶序號，同一個送出週期內接受又婉拒別人也不會互相覆蓋（Astra #185 審查）。隊長看到 ok 才把人加進名單。
+   - 到期清理（邀請 60 秒、等待隊長確認 8 秒、隊長離線）由本機每秒計時器處理，不依賴別人的 presence 事件。 */
+const PARTY_MAX = 6, INV_MS = 60000, ANS_MS = 15000
+const PT = { id: '', ld: '', m: [], inv: [], n: 0, ans: 0, answers: [], last: null, timer: 0, incoming: new Map(), seen: new Set(), done: new Set(), wait: 0 }
 const myPeer = () => (room && room.peerId) || ''
 function ptEmit(type, extra) { window.dispatchEvent(new CustomEvent('rc:party', { detail: Object.assign({ type }, extra || {}) })) }
 function ptSend() {
@@ -345,6 +346,22 @@ function ptSend() {
   const me = myPeer(), now = Date.now()
   PT.inv = PT.inv.filter(v => now - v.t < INV_MS)
   room.presence({ pty: { id: PT.id, ld: PT.ld, m: PT.ld === me ? PT.m.slice() : [] }, pinv: PT.inv.map(v => ({ ...v })) })
+}
+function ptAnswer(to, id, ok) {
+  const now = Date.now()
+  PT.answers = PT.answers.filter(v => now - v.t < ANS_MS).concat({ to, id, ok, n: ++PT.ans, t: now }).slice(-8)
+  if (room) room.presence({ pans: PT.answers.map(v => ({ ...v })) })
+}
+/* 本機計時器：連線中每秒用最後一份名單重跑一次（seen／done 保證邀請與回覆不會重複處理），讓逾時與隊長離線不必等別人的事件 */
+function ptTick() {
+  if (!room || !connected) {
+    if (PT.incoming.size) { PT.incoming.clear(); ptEmit('change') }
+    if (!room) { clearInterval(PT.timer); PT.timer = 0 }
+    return
+  }
+  const now = Date.now()
+  if (PT.answers.some(v => now - v.t >= ANS_MS)) { PT.answers = PT.answers.filter(v => now - v.t < ANS_MS); room.presence({ pans: PT.answers.map(v => ({ ...v })) }) }
+  if (PT.last) try { partyPeers(PT.last) } catch (e) { LOG('組隊同步失敗', e && e.message) }
 }
 function ptReset(msg) { PT.id = ''; PT.ld = ''; PT.m = []; PT.inv = []; PT.wait = 0; ptSend(); ptEmit('change', msg ? { msg } : null) }
 function ptName(peer) { if (peer === myPeer()) return myName(); const r = remotes.get(peer); return r ? r.name : '（已離線）' }
@@ -378,6 +395,7 @@ window.RC_PARTY = {
   },
   accept(from) {
     const v = PT.incoming.get(from); if (!v || !room) return false
+    if (!connected) { ptEmit('change', { msg: '目前沒有連線，無法組隊' }); return false }
     // 已經有隊友：照一般 MMORPG 做法，要先離開目前的隊伍才能接受別人的邀請（避免接受後原隊伍被解散）
     if (PT.id && PT.m.length > 1) { ptEmit('change', { msg: '你已經在隊伍裡，請先離開目前的隊伍再接受邀請' }); return false }
     // 對方已撤回或過期的邀請不能接受（Astra #185 審查）
@@ -386,11 +404,11 @@ window.RC_PARTY = {
     if (!live || Date.now() - v.at > INV_MS) { ptEmit('change', { msg: '這個邀請已經失效' }); return false }
     if (PT.id && PT.ld === myPeer()) PT.inv = []
     PT.id = v.id; PT.ld = from; PT.m = []; PT.wait = Date.now()
-    room.presence({ pans: { to: from, id: v.id, ok: 1, n: ++PT.ans } }); ptSend(); ptEmit('change', { msg: '已接受 ' + v.name + ' 的邀請，等待隊長確認…' }); return true
+    ptAnswer(from, v.id, 1); ptSend(); ptEmit('change', { msg: '已接受 ' + v.name + ' 的邀請，等待隊長確認…' }); return true
   },
   decline(from) {
     const v = PT.incoming.get(from); if (!v) return false
-    PT.incoming.delete(from); if (room) room.presence({ pans: { to: from, id: v.id, ok: 0, n: ++PT.ans } }); ptEmit('change'); return true
+    PT.incoming.delete(from); if (room && connected) ptAnswer(from, v.id, 0); ptEmit('change'); return true
   },
   leave() { if (!PT.id) return false; const lead = PT.ld === myPeer(); ptReset(lead ? '已解散隊伍' : '已離開隊伍'); return true },
   kick(peer) { if (!PT.id || PT.ld !== myPeer() || peer === myPeer()) return false; PT.m = PT.m.filter(q => q !== peer); ptSend(); ptEmit('change', { msg: '已將 ' + ptName(peer) + ' 移出隊伍' }); return true },
@@ -409,6 +427,7 @@ window.RC_PARTY = {
 /* 每次收到 presence：處理邀請、回覆、名單同步 */
 function partyPeers(list) {
   const me = myPeer(); if (!me) return
+  PT.last = list; if (!PT.timer) PT.timer = setInterval(ptTick, 1000)
   const now = Date.now(); let dirty = false
   for (const p of list) {
     if (p.isMe) continue
@@ -421,8 +440,11 @@ function partyPeers(list) {
       const size = Array.isArray(pr.pty?.m) ? pr.pty.m.length : 1
       PT.incoming.set(from, { from, name: r.name || '旅人', id: v.id, at: now, size }); ptEmit('invite', { from, name: r.name || '旅人' })
     }
-    const a = pr.pans
-    if (a && a.to === me && !PT.done.has(from + ':' + a.n)) {
+    // 撤回或過期的邀請：對方的 pinv 已經沒有給我的這一筆，就把卡片撤下
+    const iv = PT.incoming.get(from)
+    if (iv && !(Array.isArray(pr.pinv) && pr.pinv.some(q => q && q.to === me && q.id === iv.id))) { PT.incoming.delete(from); ptEmit('change') }
+    for (const a of Array.isArray(pr.pans) ? pr.pans : pr.pans ? [pr.pans] : []) {   // 舊版用戶端送單筆物件
+      if (!a || a.to !== me || PT.done.has(from + ':' + a.n)) continue
       PT.done.add(from + ':' + a.n)
       const i = PT.inv.findIndex(v => v.to === from && v.id === a.id && now - v.t < INV_MS)   // 過期的邀請不算（Astra #185 審查）
       if (i >= 0) {

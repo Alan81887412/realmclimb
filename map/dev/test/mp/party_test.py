@@ -83,7 +83,7 @@ try:
         check('小美測試' in A.inner_text('#rcPartyInv'), '受邀時左側出現「小美測試 邀請你加入隊伍」')
         A.click('#rcPartyInv [data-dec]')
         pans = last_rx('pans')
-        check(bool(pans) and pans['to'] == bp and pans['ok'] == 0, 'A 婉拒，B 收到 ok:0')
+        check(any(v['to'] == bp and v['ok'] == 0 for v in (pans if isinstance(pans, list) else [pans] if pans else [])), 'A 婉拒，B 收到 ok:0')
         # 4. 移出 B
         A.evaluate(f"()=>window.RC_PARTY.kick({json.dumps(bp)})")
         pty = last_rx('pty')
@@ -98,10 +98,42 @@ try:
         inv = last_rx('pinv')
         check(bool(inv) and inv[-1]['to'] == bp, f'滾輪＋右鍵指著 B 就送出邀請（游標 {pt[0]:.0f},{pt[1]:.0f}）')
         check(not A.evaluate("()=>window.__dbg.CB.lock"), '滾輪＋右鍵不會鎖定目標')
+        # 7. 第二個假玩家 C：撤回的邀請卡要撤下；同一個送出週期內接受 B、婉拒 C，兩筆回覆都要送到（Astra #185 審查 P1）
+        botc = subprocess.Popen(['node', str(HERE / 'bot.mjs'), f'ws://127.0.0.1:{PORT}/room/realmclimb-08', '阿強測試', '', '2'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={**os.environ})
+        def csend(d): botc.stdin.write(json.dumps(d, ensure_ascii=False) + '\n'); botc.stdin.flush()
+        threading.Thread(target=lambda: [None for l in botc.stdout], daemon=True).start()
+        csend({'s': [566, 242, round(h0, 2), -1.57, 'Idle', 0, 1, 0, 0]})
+        A.wait_for_function("()=>window.RC_PARTY.nearby().length===2", polling=300, timeout=60000)
+        cp = A.evaluate("()=>window.RC_PARTY.nearby().find(v=>v.name==='阿強測試').peer")
+        now = int(time.time() * 1000)
+        csend({'pinv': [{'to': me, 'id': cp + '.y', 'n': 1, 't': now}]})
+        A.wait_for_function("()=>window.RC_PARTY.state().incoming.some(v=>v.name==='阿強測試')", polling=200, timeout=8000)
+        csend({'pinv': []})
+        try:
+            A.wait_for_function("()=>!window.RC_PARTY.state().incoming.some(v=>v.name==='阿強測試')", polling=200, timeout=6000); ok = True
+        except Exception: ok = False
+        check(ok, 'C 撤回邀請後，A 的邀請卡跟著撤下')
+        while not rx.empty(): rx.get_nowait()
+        bsend({'pinv': [{'to': me, 'id': bp + '.z', 'n': 10, 't': now}], 'pty': {'id': bp + '.z', 'ld': bp, 'm': [bp]}})
+        csend({'pinv': [{'to': me, 'id': cp + '.w', 'n': 2, 't': now}]})
+        A.wait_for_function("()=>window.RC_PARTY.state().incoming.length===2", polling=200, timeout=8000)
+        A.evaluate(f"()=>{{window.RC_PARTY.accept({json.dumps(bp)});window.RC_PARTY.decline({json.dumps(cp)})}}")
+        pans = last_rx('pans')
+        lst = pans if isinstance(pans, list) else [pans] if pans else []
+        check(any(a['to'] == bp and a['ok'] == 1 for a in lst) and any(a['to'] == cp and a['ok'] == 0 for a in lst), '同一週期接受 B、婉拒 C：兩筆回覆都在 pans 裡')
+        check(A.evaluate("()=>window.RC_PARTY.state().pending"), 'A 等待隊長 B 確認')
+        # 8. 隊長 B 在確認前離線、之後沒有任何玩家事件：A 要靠本機計時器自己退出等待
+        bot.kill(); botc.kill()
+        try:
+            A.wait_for_function("()=>{const s=window.RC_PARTY.state();return !s.id&&!s.pending}", polling=500, timeout=20000); ok = True
+        except Exception: ok = False
+        check(ok, '隊長確認前離線：A 在 20 秒內退出等待、可以再邀人')
         for e in errs[:10]: print('ERR', e)
         check(not [e for e in errs if 'party' in e.lower() or '組隊' in e], '沒有組隊相關錯誤')
-        bot.kill(); b.close()
+        b.close()
 finally:
     srv.kill()
+    for x in ('bot', 'botc'):
+        if x in globals(): globals()[x].kill()
 print('結果：', '全部通過' if not fails else f'{len(fails)} 項失敗：{fails}')
 sys.exit(1 if fails else 0)
