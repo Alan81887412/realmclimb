@@ -26,13 +26,16 @@ void main(){
   float l=dot(texture2D(albedo,tex).rgb,vec3(.3,.6,.1));
   float d=dot(normalize(norm),sunDir);
   vec3 c=mix(vec3(.105,.155,.245),vec3(.69,.765,.86),clamp(l*(.70+.55*d),0.,1.));
-  float air=clamp(.125+length(cameraPosition-base)*.00014,0.,.60);
-  c=mix(c,sky,air);
+  // 遠山的藍霧在低處最濃，往上逐漸露出石材明暗。
+  float haze=1.-smoothstep(.07,.86,h);
+  float air=min(.60,.07+length(cameraPosition-base)*.000083+.33*haze);
+  c=mix(c,mix(sky,vec3(.74,.86,1.),haze),air);
   // 五段玻璃位於外廊。高度、徑向、深色遮罩一起篩掉塔心、簷口與石柱。
   float bulbs=lamp(h,r,1.,.178,.175)+lamp(h,r,2.,.308,.141)+lamp(h,r,3.,.535,.096)
              +lamp(h,r,4.,.699,.064)+lamp(h,r,5.,.86,.058);
   c=mix(c,vec3(1.,.79,.43),bulbs*(1.-smoothstep(.31,.62,l))*.79);
-  gl_FragColor=vec4(c,1.);
+  // 山脊已遮住塔腳。自山脊附近起，用塔高的 18.5% 漸變，透出實際背景。
+  gl_FragColor=vec4(c,smoothstep(.135,.32,h));
 }`
 
 // 以塔軸為中心的雲帶。每個視角都朝鏡頭，投影保持原尺寸，略向前拉以蓋過圓塔前緣。
@@ -55,16 +58,23 @@ float billow(vec2 uv){
   return .52*noise(uv)+.27*noise(uv*2.1)+.14*noise(uv*4.3)+.07*noise(uv*9.1);
 }
 void main(){
-  vec2 q=p/vec2(355.,99.);
-  vec2 uv=p*.014+vec2(clock*.024,0.);
+  // 海拔 900 m 是水平雲底。上下緣分別變化，避免沿著塔軸隆起。
+  float x=abs(p.x);
+  // 雲帶外側只剩中央的微光，略過空白區的雜訊取樣。
+  if((p.y< -70. || p.y>175.) && x>260.) discard;
+  float spread=1.-smoothstep(650.,1410.,x);
+  vec2 uv=p*vec2(.005,.018)+vec2(clock*.018,0.);
   float f=billow(uv);
-  float fine=billow(uv*3.1-vec2(clock*.042,0.));
-  float body=1.-length(q)+.74*(f-.5)+.28*(fine-.5);
-  float core=1.-length(p/vec2(140.,74.));
-  float a=smoothstep(-.11,.18,max(body,core));
-  float top=smoothstep(-.8,.95,q.y+f*.9+fine*.55-.68);
-  vec3 c=mix(vec3(.48,.57,.72),vec3(1.,.985,.94),top);
-  c+=.13*(fine-.5)+.08*(f-.5);
+  float fine=billow(uv*3.1-vec2(clock*.04,0.));
+  float bottom=-50.+(fine-.5)*12.;
+  float top=bottom+spread*(115.+(f-.5)*94.+(fine-.5)*43.);
+  float a=spread*smoothstep(bottom-14.,bottom+15.,p.y)
+                *(1.-smoothstep(top-15.,top+28.,p.y));
+  // 中央雲層須遮住近側圓簷，雲下仍保留微光。
+  a=max(a,(1.-smoothstep(110.,220.,x))*smoothstep(-66.,-36.,p.y)*(1.-smoothstep(64.,93.,p.y)));
+  float light=smoothstep(bottom-5.,top+12.,p.y+45.*(fine-.5)+34.*(f-.5));
+  vec3 c=mix(vec3(.49,.60,.76),vec3(1.,.986,.95),light);
+  c+=.15*(fine-.5)+.1*(f-.5);
   float line=abs(p.x);
   float shaft=exp(-line*.023)+.52*exp(-line*.13);
   float ray=shaft*smoothstep(-195.-lit*43.,-15.,p.y)*(1.-smoothstep(80.,240.,p.y));
@@ -112,7 +122,7 @@ export function duskTower(T, scene, load, quality, sky, sunDir, lit) {
   noiseMap.wrapS = noiseMap.wrapT = T.RepeatWrapping
   noiseMap.needsUpdate = true
   const clock = {value:0}
-  const cap = new T.Mesh(new T.PlaneGeometry(1040,880), new T.ShaderMaterial({
+  const cap = new T.Mesh(new T.PlaneGeometry(2840,880), new T.ShaderMaterial({
     uniforms:{clock,lit,noiseMap:{value:noiseMap}}, vertexShader:capVS,fragmentShader:capFS,
     transparent:true,depthWrite:false,toneMapped:false,fog:false
   }))
@@ -136,8 +146,9 @@ export function duskTower(T, scene, load, quality, sky, sunDir, lit) {
         const k = 900/(bounds.max.y-bounds.min.y)
         const tower = new T.Mesh(src.geometry,new T.ShaderMaterial({
           uniforms:{base:{value:base},sky:{value:sky},sunDir:{value:sunDir},lit,albedo:{value:src.material.map}},
-          vertexShader:stoneVS,fragmentShader:stoneFS,toneMapped:false,fog:false
+          vertexShader:stoneVS,fragmentShader:stoneFS,toneMapped:false,fog:false,transparent:true
         }))
+        tower.renderOrder = -10 // 先於半透明的遠山（-9）和雲帶（-8）
         tower.name = key
         tower.applyMatrix4(src.matrixWorld)
         tower.position.y -= bounds.min.y
