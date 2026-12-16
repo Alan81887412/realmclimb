@@ -75,7 +75,7 @@ const DEMO_EXP_K=1.75,needOf=lv=>Math.round(GROW.core.expNeed(lv)*DEMO_EXP_K);
 function growNeed(){return GROW.core?needOf(GROW.lv):1}
 function growExp(n,why){const C=GROW.core;if(!C||!(n>0))return;if(GROW.lv>=C.LV_CAP)return;GROW.exp+=Math.round(n);let up=0;
  while(GROW.lv<C.LV_CAP&&GROW.exp>=needOf(GROW.lv)){GROW.exp-=needOf(GROW.lv);GROW.lv++;GROW.pts+=10;up++}
- if(up){growApply();CB.hp=D.maxHp;CB.st=D.maxSt;CB.mp=D.maxMp;rca('levelup',1)||sfx('perfect',.8);toast('升級！Lv.'+GROW.lv+'（能力點數 +'+(10*up)+'，按 '+(gameInput?.label('char')||'Alt+S')+' 分配）');window.dispatchEvent(new CustomEvent('rc:level',{detail:{lv:GROW.lv}}));GROW.orb+=up;setTimeout(()=>toast('獲得天賦球 ×'+up+'：'+skillOpenHint()+'學新技能'),1400);skPageSet(CB.skPage||0)}
+ if(up){growApply();CB.hp=D.maxHp;CB.st=D.maxSt;CB.mp=D.maxMp;rca('levelup',1)||sfx('perfect',.8);toast('升級！Lv.'+GROW.lv+'（能力點數 +'+(10*up)+'，'+(gameInput?.label('char')==='—'||'ontouchstart' in window?'點經驗條':('按 '+(gameInput?.label('char')||'Alt+S')))+' 分配）');window.dispatchEvent(new CustomEvent('rc:level',{detail:{lv:GROW.lv}}));GROW.orb+=up;setTimeout(()=>toast('獲得天賦球 ×'+up+'，'+skillOpenHint()+'學習技能'),1400);skPageSet(CB.skPage||0)}
  dmgNum(headPos(2.4),'+'+Math.round(n)+' 經驗','heal');growSave(up?'level':'exp');growHud()}
 function growKill(m){const c=m.cb,C=GROW.core;window.dispatchEvent(new CustomEvent('rc:kill',{detail:{sp:m.sp,lv:c.lv,elite:!!c.elite,x:m.net?.deathX??m.X,y:m.net?.deathY??m.Y}}));if(!C)return;
  const g=GMON[m.sp];if(!g)return;try{const k=m.sp,n=GROW.kc[k]||0;GROW.kc[k]=n+1;const x=C.killExp(C.monStats(g[0],c.lv||1,!!g[1]).exp,c.lv||1,GROW.lv,n,!!g[1]);if(x>0)growExp(x,'kill');else growSave('kill')}catch(e){}}
@@ -85,7 +85,7 @@ function growDeath(){const C=GROW.core;if(!C||GROW.lv>=C.LV_CAP)return 0;const l
 function growHud(){const e=document.getElementById('lv');if(e)e.textContent='Lv.'+GROW.lv;const v=document.getElementById('vLv');if(v)v.textContent=GROW.lv;const b=document.getElementById('xpI');if(b)b.style.width=(100*GROW.exp/growNeed()).toFixed(1)+'%';const t=document.getElementById('xpT');if(t)t.textContent='Lv.'+GROW.lv+'　'+GROW.exp+' / '+growNeed()}
 function growLoad(){try{const j=JSON.parse(localStorage.getItem('rc_grow')||'null');if(j&&j.st){GROW.lv=Math.max(1,j.lv|0);GROW.exp=Math.max(0,j.exp|0);GROW.pts=Math.max(0,j.pts|0);if(j.kc&&typeof j.kc==='object')for(const k in j.kc)GROW.kc[k]=Math.max(0,j.kc[k]|0);for(const k in GROW.st)GROW.st[k]=Math.max(5,(j.st[k]|0)||5);if(Array.isArray(j.sk)){GROW.sk=j.sk.filter(k=>typeof k==='string');GROW.orb=Math.max(0,j.orb|0)}else{GROW.sk=[];GROW.orb=GROW.lv}}}catch(e){}}   /* 舊存檔沒有 sk：給和等級一樣多的天賦球，自己學 */
 function growAlloc(k,n){if(!(k in GROW.st)||n<1||n>GROW.pts)return false;GROW.st[k]+=n;GROW.pts-=n;growApply();growSave('alloc');return true}
-import('../js/core.js').then(async m=>{await accountReady;hbLoad();GROW.core=m;growLoad();growApply();try{skPageSet(CB.skPage||0)}catch(e){}setTimeout(()=>{if(GROW.orb>0&&!GROW.sk.length&&!CCMODE)toast('你有 '+GROW.orb+' 顆天賦球：'+skillOpenHint()+'，學會技能後會自動放入空格')},9000);   /* 12-16 讀檔後依等級重畫技能列的鎖 */   /* 12-15 T47：Google 登入回跳時先等帳號就緒（雲端進度讀回）再載入成長，避免讀到舊訪客的 rc_grow */
+import('../js/core.js').then(async m=>{await accountReady;hbLoad();GROW.core=m;growLoad();growApply();try{skPageSet(CB.skPage||0)}catch(e){}setTimeout(firstSkillHint,9000);   /* 12-16 讀檔後依等級重畫技能列的鎖 */   /* 12-15 T47：Google 登入回跳時先等帳號就緒（雲端進度讀回）再載入成長，避免讀到舊訪客的 rc_grow */
 CB.hp=D.maxHp;CB.mp=D.maxMp;CB.st=D.maxSt}).catch(e=>console.log('core.js 載入失敗，成長系統停用',e&&e.message));
 // 給任務系統、介面用（任務給經驗：__grow.exp(n)）
 window.__grow={get:()=>({lv:GROW.lv,exp:GROW.exp,need:growNeed(),st:{...GROW.st},pts:GROW.pts,derived:GROW.core?GROW.core.derive(GROW.st,GROW.lv):null}),exp:(n,why)=>growExp(n,why),alloc:growAlloc,stats:()=>GROW.core&&GROW.core.STATS};      // 遊戲 Lv.1 基礎值附近（實際由能力值算）；這裡只當測試
@@ -907,8 +907,8 @@ function showRevive(){
  const button=reviveBox.querySelector('button');
  /* 12-17 T119 A10：倒下框直接列這次的代價、錢袋在哪、多久要撿、保護期，不用等重生後的浮字 */
  const I=CB.deathInfo,info=reviveBox.querySelector('.info'),L=[];
- if(I&&!window.RC_DEV){if(I.grace)L.push('上次倒下後 5 分鐘內再次倒下：這次不扣經驗、不掉金幣。');
-  else{L.push(I.lost?'失去 '+I.lost+' 經驗。':'這次沒有扣經驗。');L.push(I.gold?'掉了 '+I.gold+' 金：錢袋留在倒下的地方 15 分鐘，大地圖和小地圖有標記，走過去就會撿回來。':'這次沒有掉金幣。');L.push('從倒下起算 5 分鐘內再倒下，不會重複扣除。')}}
+ if(I&&!window.RC_DEV){if(I.grace)L.push('仍在倒下後的 5 分鐘保護期內，這次不扣經驗，也不掉落金幣。');
+  else{L.push(I.lost?'失去 '+I.lost+' 經驗。':'這次沒有扣經驗。');L.push(I.gold?'掉落 '+I.gold+' 金。錢袋已標在大地圖和小地圖上，請在 15 分鐘內回到原地撿回。':'這次沒有掉落金幣。');L.push('從這次倒下起算，5 分鐘內再倒下不會重複扣除。')}}
  info.innerHTML=L.map(t=>'・'+t).join('<br>');info.hidden=!L.length;
  button.textContent=window.RC_DEV?'在附近重生':'返回西門外重生';
  button.onclick=reviveHero;
@@ -918,8 +918,8 @@ function reviveHero(){
  if(!CB.dead||!reviveBox.open)return;
  reviveBox.close();
  CB.dead=false;CB.hp=D.maxHp;CB.st=D.maxSt;CB.guard=CB.guardHeld=false;
- if(window.RC_DEV){teleport(P.X-6,P.Y-6);toast('倒下了：在附近重新站起來（測試版不扣東西）')}
- else{teleport(GROW.home[0],GROW.home[1]);toast(CB.deathMsg||'倒下了：回到西門外')}
+ if(window.RC_DEV){teleport(P.X-6,P.Y-6);toast('倒下了：在附近重新站起來（測試模式不扣經驗和金幣）')}
+ else{teleport(GROW.home[0],GROW.home[1]);toast(CB.deathMsg||'倒下了：已在西門外重生')}
  hPlay('Idle',.2,1,true);
  if(CB.returnFirst&&!first)toggleView(true);
  window.RC_MODAL=false;gameInput?.reset();pointer?.sync()
@@ -940,7 +940,7 @@ function heroDie(){
 function heroDeathSettle(){CB.deathMsg='';if(window.RC_DEV)return;const inv=window.__inv&&window.__inv.INV,grace=!!(inv&&inv.inGrace&&inv.inGrace());
  const before=inv?.P.gold||0,lost=grace?0:growDeath();window.dispatchEvent(new CustomEvent('rc:death',{detail:{x:P.X,y:P.Y,grace}}));
  const gold=Math.max(0,before-(inv?.P.gold||0));CB.deathInfo={lost,gold,grace};
- CB.deathMsg='倒下了：回到西門外'+(gold?'。錢袋 '+gold+' 金在倒下的地方（地圖上有標記，15 分鐘內撿回）':'')+(grace?'（5 分鐘內再次倒下，不重複扣除）':lost?'（失去 '+lost+' 經驗）':'');if(window.__save&&window.__save.now)window.__save.now('death')}
+ CB.deathMsg='倒下了：已在西門外重生'+(gold?'。錢袋 '+gold+' 金留在原地（地圖上有標記，請在 15 分鐘內撿回）':'')+(grace?'（5 分鐘內再次倒下，不重複扣除）':lost?'（失去 '+lost+' 經驗）':'');if(window.__save&&window.__save.now)window.__save.now('death')}
 // ---------- 敵人 AI（照遊戲：預備→出招→收招、狼群輪流出手、撲空踉蹌、狂暴） ----------
 let PACK=null,PACK_T=0;
 function mobInit(m){const C=MOBCB[m.sp];if(!C||m.cb)return;m.cb={...C,st:'roam',t:0,hp:C.hp,max:C.hp,flash:0,ftone:0,vx:0,vy:0,cd:.5+Math.random()*.5,mcd:{},orbit:Math.random()<.5?1:-1,immune:0,neck:m.g.getObjectByName("neck_01")||m.g.getObjectByName("neck1"),baseQ:new THREE.Quaternion(),basePos:new THREE.Vector3(),posed:false,rcV:0,rcP:0,rcX:0,rcY:0};
@@ -1993,27 +1993,28 @@ function hbLoad(){hbCid=hbKey();HB.length=0;try{const j=JSON.parse(localStorage.
 function hbSave(){if(window.RCMP?.writable===false||hbCid!==hbKey())return;try{localStorage.setItem(hbCid,JSON.stringify(HB));window.__save?.now('hotbar')}catch(e){}}
 function hbFlash(i){const el=skBar.querySelector('.sk[data-i="'+i+'"]');if(!el)return;el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2600)}
 /* 12-17 T119 A1／A12：目前真的能用的回復手段（按鍵列上已學會的治癒之光、背包裡的回復藥），提示只列這些 */
-function skillOpenHint(){const key=gameInput?.label('skills')||'K';return key==='—'?'點按鍵列的技能鈕':'按 '+key+' 打開技能窗'}
+function firstSkillHint(){if(GROW.orb>0&&!GROW.sk.length&&!CCMODE)toast('你有 '+GROW.orb+' 顆天賦球。'+skillOpenHint()+'，新技能會自動放入按鍵列的空格')}
+function skillOpenHint(){const key=gameInput?.label('skills')||'K';return key==='—'||'ontouchstart' in window?'點按鍵列的「技能」':'按 '+key+' 開啟技能窗'}
 function healAdvice(){const out=[];const hi=HB.findIndex(q=>q&&q.t==='sk'&&q.id==='heal'&&!skLocked('heal'));
  const key=hi>=0?(gameInput?.label('skill'+(hi+1))||String(hi+1)):null;
- if(key&&key!=='—'&&!(CB.skCd.heal>0))out.push('魔力足夠時按 '+key+' 施放治癒之光');
+ if(hi>=0&&!(CB.skCd.heal>0))out.push('魔力足夠時'+(key==='—'||'ontouchstart' in window?'點按鍵列第 '+(hi+1)+' 格':'按 '+key)+' 施放治癒之光');
  const I=hbInv(),id=I?.quickId(),use=gameInput?.label('heal')||'R';
- if(id&&use!=='—'&&(id==='qpot'||I.potLeft()<=0))out.push('按 '+use+(id==='meat'?' 吃獸肉':id==='qpot'?' 喝速效藥水':' 喝治療藥水'));
+ if(id&&(id==='qpot'||I.potLeft()<=0))out.push((use==='—'||'ontouchstart' in window?'開啟背包，':'按 '+use+' ')+(id==='meat'?'吃獸肉':id==='qpot'?'喝速效藥水':'喝治療藥水'));
  return out}
 window.__healAdvice=healAdvice;
 /* 12-17 T119 A9：接下「遠岸的第一盞燈」時依身上的錢和藥給整備提示（0 金時照舊說去買藥，玩家白跑一趟） */
 function prepAdvice(){const I=hbInv(),T=GROW.core&&GROW.core.ITEMS;if(!I||!T)return'這一趟可能會遇上危險：出發前到藥草屋向瑟琳買藥水，到鐵匠鋪找布洛克整備武器。';
- const n=I.count('qpot')+I.count('potion'),meat=I.count('meat'),key=gameInput?.label('heal')||'R';
+ const fast=I.count('qpot'),slow=I.count('potion'),meat=I.count('meat'),key=gameInput?.label('heal')||'R';
  const cheap=['qpot','potion'].filter(id=>T[id]&&T[id].buy).sort((a,b)=>T[a].buy-T[b].buy)[0],price=cheap?T[cheap].buy:20,g=I.P.gold|0;
- if(n||meat){const stock=[n&&n+' 瓶回復藥水',meat&&meat+' 塊獸肉'].filter(Boolean).join('、');
-  return'這一趟可能會遇上危險：你身上有 '+stock+'（'+(key==='—'?'可從背包使用':'按 '+key+' 使用回復道具')+'）。出發前也可以到鐵匠鋪找布洛克整備武器。'}
+ if(fast||slow||meat){const stock=[fast&&fast+' 瓶速效藥水',slow&&slow+' 瓶治療藥水',meat&&meat+' 塊獸肉'].filter(Boolean).join('、');
+  return'這一趟可能會遇上危險：你身上有 '+stock+'（'+(key==='—'||'ontouchstart' in window?'可從背包使用':'按 '+key+' 使用回復道具')+'）。出發前也可以到鐵匠鋪找布洛克整備武器。'}
  if(g>=price)return'這一趟可能會遇上危險：你有 '+g+' 金，出發前到藥草屋向瑟琳買藥水（'+T[cheap].name+' '+price+' 金），也可以到鐵匠鋪找布洛克整備武器。';
  return'這一趟可能會遇上危險：你只有 '+g+' 金，藥草屋最便宜的'+(cheap?T[cheap].name:'藥水')+'要 '+price+' 金。可以先到梅朵原打幾隻野獸，把毛皮、獠牙賣給費瑞商會的卡斯帕，再去買藥。'}
 window.__prepAdvice=prepAdvice;
 function hbSet(i,q){if(i<0||i>7)return;for(let j=0;j<8;j++)if(j!==i&&q&&HB[j]&&HB[j].t===q.t&&HB[j].id===q.id)HB[j]=null;HB[i]=q;hbSave();hbRender()}
 function hbIcon(q){if(!q)return '';if(q.t==='sk')return skIc(q.id);const T=GROW.core&&GROW.core.ITEMS;return ITEMIC&&T?`<s class="ic it">${ITEMIC(q.id,T[q.id])}</s>`:`<s class="ic it">${(T&&T[q.id]&&T[q.id].glyph)||'？'}</s>`}
 function hbName(q){if(!q)return '';if(q.t==='sk')return SK[q.id]?SK[q.id].name:'';const T=GROW.core&&GROW.core.ITEMS;return T&&T[q.id]?T[q.id].name:q.id}
-function hbUse(i){const q=HB[i];if(!q){dmgNum(headPos(),'這格是空的（'+skillOpenHint()+'拖技能過來）','warn');return}
+function hbUse(i){const q=HB[i];if(!q){dmgNum(headPos(),'這格是空的（'+skillOpenHint()+'，再把技能拖到這一格）','warn');return}
  if(q.t==='sk'){trySkill(q.id);return}
  const I=hbInv();if(!I||CB.dead||window.RC_MODAL)return;if(!(I.count(q.id)>0)){dmgNum(headPos(),hbName(q)+' 用完了','warn');return}
  const T=GROW.core&&GROW.core.ITEMS;if(T&&T[q.id]&&T[q.id].tp){if(window.__tpMap)window.__tpMap();return}
@@ -2062,26 +2063,26 @@ function skwToggle(open){const o=open??skw.hidden;if(o===!skw.hidden)return;if(o
 /* 12-17 T119 A8：學之前就看得到效果（數值取技能資料，Ⅰ 階基礎值） */
 const SK_FX={
  cleave:S=>'朝前方 '+S.len+' m 直線重斬，路上的敵人都會被砍到。',
- quake:S=>'跳起踏地，周圍 '+S.r+' m 內的敵人受到傷害；耐力越高傷害越高。',
- flurry:S=>'向前連砍 '+S.n+' 刀，每刀基礎傷害 '+S.dmg+'，最後一刀乘以 1.6。',
+ quake:S=>'跳起踏地，周圍 '+S.r+' m 內的敵人受到傷害。耐力越高，傷害越高。',
+ flurry:S=>'向前連砍 '+S.n+' 刀，每刀基礎傷害 '+S.dmg+'，最後一刀的傷害為 1.6 倍。',
  pierce:S=>'向前突刺 '+S.lunge+' m，刺穿前方 '+S.len+' m 內的敵人。',
  kick:S=>'近身一腳破勢，打斷敵人正在預備的攻擊。',
  judge:S=>'向前躍進最多 '+S.leap+' m，落下光劍，落點周圍 '+S.r+' m 受到重擊。',
- reap:S=>'向前揮掃 '+S.range+' m，攻擊範圍約 '+Math.round(S.arc*360/Math.PI)+'°。',
+ reap:S=>'向前揮掃 '+S.range+' m，攻擊角度約 '+Math.round(S.arc*360/Math.PI)+'°。',
  wall:S=>S.dur+' 秒內受到的傷害減少 '+Math.round(S.cut*100)+'%，也不會被擊退。',
  blade:S=>'擲出飛刃，射程 '+S.range+' m。',
  fire:S=>'射出火球，命中後周圍 '+S.r+' m 內的敵人一起受傷。',
- heal:S=>'立刻回復 '+S.heal+' 生命。',
+ heal:S=>'回復 '+S.heal+' 點生命。',
  warcry:S=>S.dur+' 秒內造成的傷害 ×'+S.mul+'。',
  blink:S=>'瞬間移到 '+S.range+' m 內目標的背後（沒有目標就往前 6 m），之後 '+S.dur+' 秒內的下一擊必定暴擊。',
  missile:S=>'連發 '+S.n+' 枚追蹤魔彈，射程 '+S.range+' m。'};
 function skwDesc(k){const S=SK[k];const a=[];const fx=SK_FX[k];if(S.dmg&&k!=='flurry')a.push('基礎傷害 '+Math.round(S.dmg*(S.n||1)));if(S.heal&&!fx)a.push('治療 '+S.heal);a.push('魔力 '+S.mp,'冷卻 '+S.cd+' 秒');return (fx?fx(S):'')+a.join('　')}
 function skwRender(){if(skw.hidden)return;const [title,list]=SKW_TABS[skwTab];
  const rows=list?list.filter(k=>SK[k]).map(k=>{const got=!skLocked(k),ok=skLvOk(k);
-  return `<div class="row${got?' got':''}${hbPick&&hbPick.id===k?' pick':''}" data-k="${k}">${skIc(k)}<div class="tx"><b>${SK[k].name}</b><small>${k==='dash'?'衝到目標面前停下，第一刀必定暴擊並打斷牠的預備動作。':''}${skwDesc(k)}</small></div>`+
-  (got?`<span class="st">${(i=>i>=0?'在按鍵列第 '+(i+1)+' 格':'已學會・拖到按鍵列')(HB.findIndex(q=>q&&q.t==='sk'&&q.id===k))}</span>`:ok?`<button data-learn="${k}" ${GROW.orb>0?'':'disabled'}>學習（天賦球 1）</button>`:`<span class="st lock">Lv.${SK_UNLOCK[k]} 可學</span>`)+'</div>'}).join('')
-  :(hbItems().map(id=>{const q={t:'it',id};const I=hbInv();return `<div class="row got${hbPick&&hbPick.id===id?' pick':''}" data-it="${id}">${hbIcon(q)}<div class="tx"><b>${hbName(q)}　×${I?I.count(id):0}</b><small>${(GROW.core.ITEMS[id].desc||'').slice(0,60)}</small></div><span class="st">拖到按鍵列</span></div>`}).join('')||'<p class="note">背包裡沒有可以放上按鍵列的道具（回復藥水、傳送卷軸等）。</p>');
- skw.innerHTML=`<div class="hd"><strong>技能</strong><span class="orb">天賦球 ×${GROW.orb}</span><button class="x" data-x>關閉</button></div><div class="tabs">${SKW_TABS.map((t,i)=>`<button data-tab="${i}" class="${i===skwTab?'on':''}">${t[0]}</button>`).join('')}</div><div class="body">${rows}</div><p class="note">把已學會的技能或道具拖到下方按鍵列（或點一下、再點按鍵格）。按鍵格可互相拖曳交換；拖出按鍵列或按右鍵就清掉。升級會得到天賦球。</p>`;
+  return `<div class="row${got?' got':''}${hbPick&&hbPick.id===k?' pick':''}" data-k="${k}">${skIc(k)}<div class="tx"><b>${SK[k].name}</b><small>${k==='dash'?'衝到目標面前，命中目標時必定暴擊，並打斷牠的預備動作。沒有目標時向前短衝 3 m。':''}${skwDesc(k)}</small></div>`+
+  (got?`<span class="st">${(i=>i>=0?'在按鍵列第 '+(i+1)+' 格':'已學會・拖到按鍵列')(HB.findIndex(q=>q&&q.t==='sk'&&q.id===k))}</span>`:ok?`<button data-learn="${k}" ${GROW.orb>0?'':'disabled'}>學習（天賦球 ×1）</button>`:`<span class="st lock">Lv.${SK_UNLOCK[k]} 可學</span>`)+'</div>'}).join('')
+  :(hbItems().map(id=>{const q={t:'it',id};const I=hbInv();return `<div class="row got${hbPick&&hbPick.id===id?' pick':''}" data-it="${id}">${hbIcon(q)}<div class="tx"><b>${hbName(q)}　×${I?I.count(id):0}</b><small>${chEsc(GROW.core.ITEMS[id].desc||'')}</small></div><span class="st">拖到按鍵列</span></div>`}).join('')||'<p class="note">背包裡沒有可放入按鍵列的回復道具或傳送卷軸。</p>');
+ skw.innerHTML=`<div class="hd"><strong>技能</strong><span class="orb">天賦球 ×${GROW.orb}</span><button class="x" data-x>關閉</button></div><div class="tabs">${SKW_TABS.map((t,i)=>`<button data-tab="${i}" class="${i===skwTab?'on':''}">${t[0]}</button>`).join('')}</div><div class="body">${rows}</div><p class="note">每升一級可獲得 1 顆天賦球。將技能或道具拖到按鍵列，或先點選再點格子。拖曳可交換位置，拖出按鍵列或按右鍵可清除。</p>`;
  skw.querySelector('[data-x]').onclick=()=>skwToggle(false);
  skw.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{skwTab=+b.dataset.tab;skwRender()});
  skw.querySelectorAll('[data-learn]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const k=b.dataset.learn;if(GROW.orb<1||!skLvOk(k)||!skLocked(k))return;GROW.orb--;GROW.sk.push(k);growSave('learn');rca('levelup',.6)||sfx('perfect',.5);   /* 12-17 T119 A2：自動放進空格時直接說第幾格、按哪個鍵，格子閃一下；按鍵列滿了才教拖曳替換 */
@@ -2098,7 +2099,7 @@ const hud=document.createElement('div');hud.id='cbHud';hud.className='v2';{const
 hud.innerHTML='<div class="vit"><div class="orb"><div class="fill hp"><i></i></div><div class="fill mp"><i></i></div><div class="gloss"></div><div class="split"></div>'+
  '<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" class="rb"/><circle cx="50" cy="50" r="46" class="rf"/></svg><div class="lvb" id="vLv">1</div></div>'+
  '<div class="plate"><div class="row hp"><em>生命</em><b></b></div><div class="row mp"><em>魔力</em><b></b></div><div class="row st"><em>體力</em><span class="sbar"><i></i></span><b></b></div></div></div>'+
- '<div class="hpb xp" title="經驗（點一下開能力值）"><i id="xpI"></i><b id="xpT"></b></div><div class="cbtip"></div>';document.body.appendChild(hud);
+ '<div class="hpb xp" title="經驗（點一下開啟能力值面板）"><i id="xpI"></i><b id="xpT"></b></div><div class="cbtip"></div>';document.body.appendChild(hud);
 // 12-15 能力值面板（C、rc:open-char 事件或點經驗條）：版面照本體萬獸原野的角色視窗（可分配點數、六項能力列、重設／確認配點、戰鬥數值兩欄），外框用羊皮紙主題。
 // 製作人 22:04：先分配、再確認。＋／－只改暫存 chPend（－只能退回這次暫存的點數），能力與戰鬥數值即時預覽「原值 → 新值」；按「確認配點」才寫進 GROW 並存檔（growSave('alloc') → rc:grow）。
 // 有暫存沒確認就關閉：先問「要放棄嗎？」。面板開著時同背包一樣暫停遊戲按鍵（RC_MODAL）。
@@ -2115,7 +2116,7 @@ const CH_D=[['生命上限',d=>d.maxHp,v=>v,1],['體力上限',d=>d.maxSt,v=>v,1
 // 支撐不足的副作用：試玩版沒有接上的（命中不足→射箭與投擲出手變慢，地圖沒有 aimMul）就只寫支撐關係、不標紅
 const CH_NOSIDE={acc:1};
 function chRender(){const g=window.__grow.get(),C=GROW.core,S=C&&C.STATS;
- if(!S){chP.innerHTML='<div class="ct"><b>能力值</b><button data-x title="關閉（Esc）">✕</button></div><p>能力資料載入中…</p>';return}
+ if(!S){chP.innerHTML='<div class="ct"><b>能力值</b><button data-x title="關閉（Esc）">✕</button></div><p>能力值載入中……</p>';return}
  if(chSum()>g.pts)chClear();   // 點數被讀檔改少時，暫存作廢（不會扣超過）
  const keys=C.STAT_KEYS||Object.keys(S),st2={};for(const k of keys)st2[k]=GROW.st[k]+chPend[k];
  const D1=C.derive(GROW.st,GROW.lv),D2=C.derive(st2,GROW.lv),used=chSum(),left=g.pts-used,top=chP.scrollTop;
@@ -2125,12 +2126,12 @@ function chRender(){const g=window.__grow.get(),C=GROW.core,S=C&&C.STATS;
   const note=CH_NOSIDE[k]?`由「${sup}」支撐。`:k==='luk'?(bad?`${sup}不足（需要 ${need}，目前 ${have}）：超出的幸運不生效，實際只算 ${D2.lukEff}`:`由「${sup}」支撐。${sup}低於${s.name}的一半時，超出的部分不生效。`)
    :(bad?`${sup}不足（需要 ${need}，目前 ${have}）：${s.side}`:`由「${sup}」支撐。${sup}低於${s.name}的一半時：${s.side}`);
   h+=`<div class="cr"><span class="nm">${s.name}</span><span class="val">${chPend[k]?`${GROW.st[k]} → <i>${v}</i>`:v}</span><span class="eff">${s.eff}</span>`+
-   `<span class="btns"><button data-k="${k}" data-d="-1" ${chPend[k]?'':'disabled'} aria-label="減少${s.name}" title="退回暫存的${s.name}（Shift＋點：5 點）">－</button><button data-k="${k}" data-d="1" ${left>0?'':'disabled'} aria-label="增加${s.name}" title="增加${s.name}（Shift＋點：5 點）">＋</button></span>`+
+   `<span class="btns"><button data-k="${k}" data-d="-1" ${chPend[k]?'':'disabled'} aria-label="減少${s.name}" title="退回暫存的${s.name}（按住 Shift 點擊可調整 5 點）">－</button><button data-k="${k}" data-d="1" ${left>0?'':'disabled'} aria-label="增加${s.name}" title="增加${s.name}（按住 Shift 點擊可調整 5 點）">＋</button></span>`+
    `<small class="note${bad?' bad':''}">${note}</small></div>`}
  h+=`</div><div class="ca">${used?`<small>暫存 ${used} 點，按「確認配點」才生效</small>`:''}<button data-r ${used?'':'disabled'}>重設</button><button class="go" data-ok ${used?'':'disabled'}>確認配點</button></div><h3>戰鬥數值</h3><dl class="cd">`;
  for(const [n,f,fmt,dir] of CH_D){const a=f(D1),b=f(D2),ta=fmt(a),tb=fmt(b);h+=`<div><dt>${n}</dt><dd>${ta===tb?ta:`${ta} → <i class="${(b-a)*dir<0?'dn':'up'}">${tb}</i>`}</dd></div>`}
  h+='</dl>';
- if(chAsk)h+='<div class="cask"><div><p>有未確認的加點，要放棄嗎？</p><button data-giveup>放棄</button><button class="go" data-back>返回</button></div></div>';
+ if(chAsk)h+='<div class="cask"><div><p>有尚未確認的配點，要放棄嗎？</p><button data-giveup>放棄</button><button class="go" data-back>返回</button></div></div>';
  chP.innerHTML=h;chP.scrollTop=top;if(chAsk)chP.querySelector('[data-back]').focus()}
 function chOpen(){if(!chP.hidden)return true;
  if(window.RC_MODAL){const sh=window.__inv&&window.__inv.SHOP;if(sh&&sh.isOpen())sh.close();if(window.RC_MODAL)return false}   // 背包／裝備開著就換成能力值；任務對話、創角中不開
