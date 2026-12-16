@@ -6061,13 +6061,13 @@ function qPlay(e){const id=e.id;
    break
   }
   toast('菁英「夜鉤猞」現身！');setTimeout(()=>{const h=window.__healAdvice?window.__healAdvice():[];toast('提示：地面出現預警時翻滾閃開；牠撲空後有破綻。'+(h.length?'生命不足時'+h.join('，或')+'。':(gameInput?.label('guard')==='—'?'':'按住 '+(gameInput?.label('guard')||'右鍵')+' 格擋，')+'生命不足時先拉開距離。'))},2500)   /* 12-17 T119 A1／A12：只提示真的能用的回復（按鍵列上的治癒之光、背包裡的藥水），舊的「切技能組」已移除 */   /* 12-16 Astra T84 P2：治療要 Lv.4 才學會，依等級提示 */}   /* T36 建議：打菁英前提示閃避與治療 */
- else if(id==='escortGavin')toast('扶蓋文回北門。')
+ else if(id==='lumiTakesGavin')toast('露米扶著蓋文回城了。你先走北門，去藥草屋報信。')
  else if(id==='act1Complete'){QLYNX=false;setTimeout(()=>toast('第一幕〈信落艾柏〉完成，感謝試玩！'),1500)}}
 // 讀檔還原：觀測台撞壞、任務菁英
 function qRestore(){const v=QST.view();if(v.flags&&v.flags.obsBroken){const t=setInterval(()=>{if(window.__act1&&ACT1.obs){__act1.obsBroken(true);clearInterval(t)}},1000)}
  const m=v.marker;if(m&&m.on==='kill'){QLYNX=true;window.__demo.lynx(true,592,343)}}
 async function questInit(){try{
- const[{createQuestEngine},{mountQuestUI},data]=await Promise.all([import('./dev/game/quest.mjs'),import('./dev/game/quest_ui.mjs'),fetch('./dev/game/quests_act1.json?v=47180d3eff').then(r=>{if(!r.ok)throw Error('任務資料 '+r.status);return r.json()})]);
+ const[{createQuestEngine},{mountQuestUI},data]=await Promise.all([import('./dev/game/quest.mjs'),import('./dev/game/quest_ui.mjs'),fetch('./dev/game/quests_act1.json?v=bcc7859fba').then(r=>{if(!r.ok)throw Error('任務資料 '+r.status);return r.json()})]);
  let cid=localStorage.getItem('rc_cid');if(!cid){cid=Math.random().toString(36).slice(2,10);try{localStorage.setItem('rc_cid',cid)}catch(e){}}
  QST=createQuestEngine(data,{storage:progressStore,key:'rc_quest_act1_'+cid,onEvent:qEvent});
  QUI=mountQuestUI(QST,{reach:m=>m.on==='talk'||m.on==='interact'?qReach(m):null,tideEta:t=>{if(window.RC_DEV||t!=='low')return null;const u=(Date.now()/1000)%480;return u<120?0:480-u},journalCode:()=>gameInput?gameInput.label('journal'):'Q',journalKey:c=>gameInput?.action(c)==='journal',onModal(open){window.RC_MODAL=open;window.RC_SAFE=open;pointer?.sync();if(open){if(gameInput)gameInput.reset();jv.x=jv.y=0;knob.style.transform='';drag=null}}});   /* 開窗：清鍵盤、滑鼠拖曳與觸控搖桿 */
@@ -6087,7 +6087,7 @@ addEventListener('rc:interact',e=>{const id=e.detail.id;if(!QST||!qMk||id!==qMk.
  if(qMk.on==='talk')QST.talk(qMk.id);else QST.interact(qMk.id)});
 addEventListener('rc:kill',e=>{if(QST&&QLYNX&&e.detail.sp==='lynx'){QST.kill('lynx')}});
 // 12-15 QA：任務 02「到梅朵原巡守哨，把郵袋交給蓋文」時，蓋文本人站在巡守哨營火旁（原本只有哨台）；交完、玩家走遠看不到了才回西門照原路線走動。
-//   只在玩家離兩處都超過 45 m 時搬，不會在眼前瞬移；任務 04 受傷、扶回北門那段照任務資料，不動
+//   只在玩家離兩處都超過 45 m 時搬，不會在眼前瞬移；任務 04 受傷、露米帶回城那段照任務資料，不動
 const GAV_POST=[[263.4,325.2],[264.6,326.8],[262.2,324.2],[265.6,324.6]];let gavAt='gate',gavInit=false;
 function gavinTick(){const w=WALKERS.find(q=>q.n==='gavin');if(!w)return;const want=!!(qMk&&qMk.target==='post')?'post':'gate';const first=!gavInit;gavInit=true;if(want===gavAt)return;
  /* 第一次（載入 NPC、讀檔還原任務後）直接照進度放，不等玩家走遠（Codex PR#121） */

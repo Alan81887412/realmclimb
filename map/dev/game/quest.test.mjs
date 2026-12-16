@@ -64,8 +64,19 @@ for (const option of [0, 1])
     assert.ok(!q.kill('wolf'))
     assert.ok(q.kill('lynx'))
     assert.ok(!q.kill('lynx'))
+    q = load()
+    q.sync()
+    assert.equal(q.view().marker.target, 'north')
+    assert.match(q.view().objective, /露米.*北門.*報信/)
+    assert.ok(!q.talk('selene'))
+    assert.ok(!q.enter(575, 331))
     assert.ok(q.enter(575, 320))
-    talk('selene')
+    q = load()
+    assert.equal(q.view().marker.target, 'selene')
+    assert.ok(q.talk('selene'))
+    assert.match(q.view().dialog.lines[0], option ? /半句/ : /一字不漏/)
+    assert.match(q.view().dialog.lines[1], /露米已經扶蓋文回來/)
+    assert.ok(q.confirm())
     q = load()
     q.sync()
     assert.ok(!q.talk('selene'))
@@ -87,7 +98,7 @@ for (const option of [0, 1])
         'lynxImpact',
         'gavinInjured',
         'lynxFight',
-        'escortGavin',
+        'lumiTakesGavin',
         'act1Complete',
       ],
     )
