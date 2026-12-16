@@ -384,25 +384,8 @@ function water(s) {
     )
 }
 
-export function surfaces(sh, s, sun, kind, land) {
-  const u = sh.uniforms
-  if (u.tGr) return ground(sh, s, land)
-  if (u.tW) return waterShadow(sh, water(s), sun, land)
-  if (kind) return modelFinish(sh, s, kind, land)
-  if (u.uS && s.includes('varying vec3 vWP;'))
-    return (
-      relief +
-      s.replace(
-        'diffuseColor*=sRGBToLinear(tx);',
-        `
-    float grit=texture2D(map,(vWP.xz+vWP.y*vec2(.42,.87))*uS*3.7).r-.52;
-    float plane=relief83(vWP,normalize(vWN),tx.g*.063+grit*.012);
-    tx.rgb*=1.+grit*.58+plane*.73;
-    diffuseColor*=sRGBToLinear(tx);`,
-      )
-    )
-  if (u.fogK) return s.replace('hz,1.)).rgb,fogK', 'hz,1.)).rgb*vec3(.62,.79,.96),fogK*.69')
-  if (u.sd) {
+// 12-16 T112：中畫質（auto 常選到）原本沒套飄雲，天空仍是放大的雜訊貼圖 → 高、中畫質共用
+export function skyClouds(u, s, land) {
     u.seconds91 = land.seconds
     u.warm91 = land.warmth
     return (
@@ -442,7 +425,27 @@ export function surfaces(sh, s, sun, kind, land) {
     c=sRGBToLinear(vec4(c,1.)).rgb;`,
         )
     )
-  }
+}
+
+export function surfaces(sh, s, sun, kind, land) {
+  const u = sh.uniforms
+  if (u.tGr) return ground(sh, s, land)
+  if (u.tW) return waterShadow(sh, water(s), sun, land)
+  if (kind) return modelFinish(sh, s, kind, land)
+  if (u.uS && s.includes('varying vec3 vWP;'))
+    return (
+      relief +
+      s.replace(
+        'diffuseColor*=sRGBToLinear(tx);',
+        `
+    float grit=texture2D(map,(vWP.xz+vWP.y*vec2(.42,.87))*uS*3.7).r-.52;
+    float plane=relief83(vWP,normalize(vWN),tx.g*.063+grit*.012);
+    tx.rgb*=1.+grit*.58+plane*.73;
+    diffuseColor*=sRGBToLinear(tx);`,
+      )
+    )
+  if (u.fogK) return s.replace('hz,1.)).rgb,fogK', 'hz,1.)).rgb*vec3(.62,.79,.96),fogK*.69')
+  if (u.sd) return skyClouds(u, s, land)
   if (u.grassBand || (u.band && !u.atlas)) {
     u.seconds91 = land.seconds
     const coord = u.grassBand ? 'instanceMatrix[3].xz' : 'cell.xz'

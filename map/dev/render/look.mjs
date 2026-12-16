@@ -1,4 +1,4 @@
-import { surfaces, surfaceKind } from './surfaces.mjs'
+import { surfaces, surfaceKind, skyClouds } from './surfaces.mjs'
 import { landscape } from './landscape.mjs'
 // three r128。A 完整沿用原版，其他方案直接在既有材質輸出，不另建畫面緩衝。
 const tone = '#include <tonemapping_fragment>'
@@ -109,12 +109,13 @@ function finish(sh, m, land, level, style, hero, world, sun, kind) {
       )
   } else if (u.sd) {
     u.skyNoise = { value: world.noise }
+    u.seconds79 = land.seconds
     s =
-      'uniform sampler2D skyNoise;' +
+      'uniform sampler2D skyNoise;uniform float seconds79;' +
       s.replace(
         'c=sRGBToLinear(vec4(c,1.)).rgb;',
         `
-    vec2 uv79=vP.xz/(h+.12)*vec2(.055,.033);
+    vec2 uv79=vP.xz/(h+.12)*vec2(.055,.033);uv79+=seconds79*vec2(.00042,.00016);   // 12-16 T112：低畫質的雲也要飄
     float cloud=texture2D(skyNoise,uv79).r*.72+texture2D(skyNoise,uv79*2.83).r*.28;
     c=mix(vec3(.81,.88,.92),vec3(.22,.53,.83),pow(h,.48));
     c=mix(c,vec3(1.,.98,.94),smoothstep(.687,.77,cloud)*smoothstep(.012,.21,h)*.84);
@@ -155,6 +156,7 @@ function finish(sh, m, land, level, style, hero, world, sun, kind) {
     )
   }
   if (level === 2) s = surfaces(sh, s, sun, kind, land)
+  else if (level === 1 && u.sd) s = skyClouds(u, s, land)
   applyColor(sh, s, style)
 }
 
