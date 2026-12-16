@@ -712,7 +712,9 @@ function buildWater(){
  {const g=new THREE.PlaneGeometry(48,113);g.rotateX(-Math.PI/2);g.translate(925-600,0,550-1028.5);flatWater(worldUV(g),8.4,0)}
 }
 let syncMailBoat=null;
-function setTide(t,quiet){tide=t;syncMailBoat?.();towerLamps();const o=TIDE[t];if(QST)QST.tide(t);
+function setTide(t,quiet){tide=t;syncMailBoat?.();towerLamps();const o=TIDE[t];
+ // 自動轉潮與手動切潮共用同一處更新，讓互動提示與任務狀態同步。
+ if(QST?.tide(t)&&qMk?.on==='interact')qMarker(qMk);
  for(const w of waters){if(w.base){const a=w.m.geometry.attributes.position;for(let i=0;i<w.base.length;i++)a.setY(i,w.base[i]+o*w.fac[i]);a.needsUpdate=true}else w.m.position.y=w.y0+o*w.f}
  document.querySelectorAll('#tide button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
  if(!quiet)toast({low:'低潮：退潮石碑路、克雷渡、河口灘地、瑞德灣灘地都能走',mid:'中潮：踏石要跳、灘地涉水減速',high:'高潮：受潮的灘地與渡口都斷，只剩棧道和替代路'}[t])}
@@ -5922,7 +5924,7 @@ function gavinTick(){const w=WALKERS.find(q=>q.n==='gavin');if(!w)return;const w
  w.X=X;w.Y=Y;w.y=walkTop(X,Y,999);w.i=0;w.st='wait';w.t=want==='post'?1e9:3;w.v=0;gavAt=want;
  w.g.position.copy(E(X,Y,w.y));w.g.rotation.y=w.rot;w.m.X=X;w.m.Y=Y;if(w.lab){w.lab.X=X;w.lab.Y=Y;w.lab.y=w.y+w.lift}}   /* 模型、名牌、NPCMIX 座標一起搬（stepWalkers 只更新 110 m 內的，Codex PR#121） */
 function questTick(dt,t){
- if(!window.RC_DEV){qTT+=dt;if(qTT>1){qTT=0;const tn=tideNow();if(tn!==tide){const w=QST&&QST.view().waitTide===tn;setTide(tn);if(w){toast('低潮了：現在可以讀半埋石碑');window.RC_AUDIO?.play('quest/accept',.8)}if(qMk&&qMk.on==='interact')qMarker(qMk)}   /* 互動提示跟著潮況換字（查看潮況 ↔ 調查） */   /* 12-17 T119 A7：等潮的人到點提醒 */const tx=TIDE_NM[tide]+'　'+Math.ceil(tideLeft()/60)+' 分後轉潮';if(tx!==qTideTx){qTideTx=tx;tideEl.textContent=tx}}}   /* 每秒檢查一次（不在每幀建字串） */
+ if(!window.RC_DEV){qTT+=dt;if(qTT>1){qTT=0;const tn=tideNow();if(tn!==tide){const w=QST&&QST.view().waitTide===tn;setTide(tn);if(w){toast('低潮了：現在可以讀半埋石碑');window.RC_AUDIO?.play('quest/accept',.8)}}   /* 12-17 T119 A7：等潮的人到點提醒 */const tx=TIDE_NM[tide]+'　'+Math.ceil(tideLeft()/60)+' 分後轉潮';if(tx!==qTideTx){qTideTx=tx;tideEl.textContent=tx}}}   /* 每秒檢查一次（不在每幀建字串） */
  if(!QST)return;if(qMk){let x=qMk.x,y=qMk.y;if(qMk.on==='talk'&&qIsNpc(qMk.target)){const p=qNpcPos(qMk.target);if(p){x=p[0];y=p[1]}}
   const g=walkTop(x,y,999);qLab.X=x;qLab.Y=y;qMX=x;qMY=y;qLab.y=g+(qMk.on==='talk'&&qIsNpc(qMk.target)?2.9:qMk.target==='post'?9:3.4);if(qPin.visible){qPin.position.set(x-600,g+(qMk.target==='post'?8.2:2.6)+Math.sin(t/400)*.18,550-y);qPin.rotation.y=t/700}}
  qT+=dt;if(qT<.25||window.RC_MODAL)return;qT=0;gavinTick();QST.enter(P.X,P.Y);const qi=qMk&&QINT[qMk.target];QUI.update(P.X,P.Y,qi?qi[0]:qMX,qi?qi[1]:qMY);
