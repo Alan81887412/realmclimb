@@ -21,7 +21,7 @@ class LegacyPage(smoke.Local):
     # 用獨立的本機 HTTP 來源供應舊版差異檔，維持舊頁與本機假中繼的正常連線。
     def do_GET(self):
         path = self.path.partition('?')[0]
-        if path not in ('/map/index.html', '/map/mp/mobsync.mjs', '/map/dev/game/loot.mjs', '/map/dev/game/shop_ui.mjs'):
+        if path not in ('/map/index.html', '/map/mp/mp.js', '/map/mp/avatar_runtime.mjs', '/map/mp/mobsync.mjs', '/map/dev/game/loot.mjs', '/map/dev/game/shop_ui.mjs'):
             return super().do_GET()
         body = subprocess.check_output(['git', 'show', '7836838:' + path[1:]], cwd=HERE)
         self.send_response(200)
@@ -101,19 +101,24 @@ def mixed_room(b, port, legacy_port):
     old.wait_for_function('boar.cb.hp===149')
     send(mv=3,b72=[1,0,0,1],d72=[[0,1,21]])
     new.wait_for_function("document.getElementById('toast').textContent.includes('遊戲已更新')")
-    assert new.evaluate('boar.cb.hp===160 && __mobSync.host===__mobSync.me')
+    assert new.evaluate('boar.cb.hp===boar.cb.max && __mobSync.host===__mobSync.me')
     send(mv=2,b72=[2,0,0,1],d72=[[0,1,31]])
-    new.wait_for_function('boar.cb.hp===129')
+    new.wait_for_function('boar.cb.hp===boar.cb.max-31')
     time.sleep(1)
     assert old.evaluate('boar.cb.hp===149 && __mobSync.host===__mobSync.me')
-    assert new.evaluate('boar.cb.hp===129 && __mobSync.host===__mobSync.me')
+    assert new.evaluate('boar.cb.hp===boar.cb.max-31 && __mobSync.host===__mobSync.me')
     assert not errors,errors[:2]
-    print('舊版剩 149，新版剩 129，異版傷害隔離與更新通知通過')
+    print('舊版扣 11，新版扣 31，異版傷害隔離與更新通知通過')
 
 
 def run(b, port):
     a=open_game(b,port,'主控')
     z=open_game(b,port,'隊友')
+    # 震地踏在 Lv.3 解鎖。用角色的實際等級與雙端同一組怪的初始血量。
+    for page in (a,z):
+        page.evaluate("()=>{for(let i=0;i<2 && __grow.get().lv<3;i++)__grow.exp(__grow.get().need,'test')}")
+    full=a.evaluate('[boar.cb.max,wolf.cb.max]')
+    assert full==z.evaluate('[boar.cb.max,wolf.cb.max]')
     aid=a.evaluate('__mobSync.me')
     z.wait_for_function('id=>__mobSync.host===id&&boar.net.seen&&wolf.net.seen',arg=aid)
     assert groups(a,27)==groups(z,27)
@@ -152,7 +157,7 @@ def run(b, port):
     for p in (a,z): p.wait_for_function('__mobSync.hits>=1 && __mobSync.skills>=1 && boar.net.book.size===2',timeout=12000)
     h=a.evaluate('hp()')
     print('雙人命中',h,z.evaluate('hp()'))
-    assert h[0]==z.evaluate('boar.cb.hp')==160-h[2]-z.evaluate('boar.net.mine')
+    assert h[0]==z.evaluate('boar.cb.hp')==full[0]-h[2]-z.evaluate('boar.net.mine')
     # 每隻共享野獸一列（野豬＋灰狼數量隨 SPAWN 調整，12-15 加怪後 27 隻）
     shared=a.evaluate('__dbg.MOBS.filter(m=>m.net).length')
     assert packets and len(packets[-1])==shared==z.evaluate('__dbg.MOBS.filter(m=>m.net).length'),(len(packets[-1]),shared)
@@ -164,7 +169,10 @@ def run(b, port):
     time.sleep(.8)
     assert all(p.evaluate('boar.cb.hp')==h[0] for p in (a,z))
     print('十五招遠端特效不重扣血')
-    for i in range(5):
+    # 提高血量後至少需四輪。等動畫真的收完再按，避免軟體繪圖低幀時吞掉下一次施放。
+    for i in range(8):
+        for p in (a,z):
+            p.wait_for_function("boar.cb.st==='dead'||(!__dbg.CB.cast&&!__dbg.CB.blade.request)",timeout=10000)
         if a.evaluate("boar.cb.st==='dead'"): break
         for p in (a,z):
             p.evaluate('()=>{__dbg.CB.skCd.quake=0;__dbg.CB.mp=100;__dbg.CB.gcd=0;return attack()}')
@@ -187,7 +195,7 @@ def run(b, port):
         Object.assign(wolf,{X:250,Y:383.1,head:0,v1:0,y:__dbg.gridH(250,383.1)})
         Object.assign(wolf.cb,{agg:true,st:'chase',t:0,cd:1,force:['wolf_snap']})
     }""")
-    z.wait_for_function('boar.net.gen===2&&boar.cb.hp===160&&boar.net.mine===0')
+    z.wait_for_function('boar.net.gen===2&&boar.cb.hp===boar.cb.max&&boar.net.mine===0')
     z.wait_for_function('wolf.cb.st==="wind"&&wolf.cb.tel.wolf_snap.visible',timeout=8000)
     z.wait_for_function('__dbg.CB.log.some(e=>e[0]==="hurt")',timeout=6000)
     assert not a.evaluate('__dbg.CB.log.some(e=>e[0]==="hurt")')
@@ -195,12 +203,12 @@ def run(b, port):
     print('遠端預警、自己判受擊、重生清帳通過')
     # bot 模擬累計傷害重送與倒序，主控消失後保留這筆未擊殺的帳。
     def damage(v):
-        send(b72=[v,0,0,1],d72=[[100,1,v],[0,1,160]])
+        send(b72=[v,0,0,1],d72=[[100,1,v],[0,1,full[0]]])
         time.sleep(.7)
     damage(17)
-    z.wait_for_function('wolf.cb.hp===78', timeout=5000)
+    z.wait_for_function('wolf.cb.hp===wolf.cb.max-17', timeout=5000)
     damage(9)
-    assert a.evaluate('wolf.cb.hp===78 && boar.cb.hp===160')
+    assert a.evaluate('wolf.cb.hp===wolf.cb.max-17 && boar.cb.hp===boar.cb.max')
     # 在接管瞬間檢查，避免下一格 bodyFix 更新紀錄後把漏重設的錯誤遮住。
     z.evaluate("""()=>{
         const m=wolf,n=m.net
@@ -216,11 +224,11 @@ def run(b, port):
     z.wait_for_function('__mobSync.host===__mobSync.me&&!wolf.net.follow',timeout=10000)
     assert z.evaluate('window.resetOK===true'), '接管時未重設碰撞紀錄'
     damage(17)
-    assert z.evaluate('wolf.cb.hp')==78
+    assert z.evaluate('wolf.cb.hp')==full[1]-17
     damage(25)
-    z.wait_for_function('wolf.cb.hp===70',timeout=5000)
+    z.wait_for_function('wolf.cb.hp===wolf.cb.max-25',timeout=5000)
     gz=z.evaluate('__inv.INV.P.gold')
-    damage(95)
+    damage(full[1])
     z.wait_for_function('wolf.cb.st==="dead"',timeout=5000)
     time.sleep(.3)
     assert z.evaluate('kills.length===1 && piles.count()===0')
