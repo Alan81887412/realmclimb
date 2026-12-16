@@ -36,6 +36,28 @@ def check(p, url, dev=False):
         assert get("pad.label('skill1')==='1'")
         return
     p.wait_for_function('!!window.__quest && !!window.__inv')
+    # 單鍵與 Alt 組合鍵共用字母，兩個面板分別驗開、錯鍵不關、同鍵關。
+    p.wait_for_selector('#rcParty', state='attached')
+    opened = {'party': '!rcParty.hidden', 'journal': '__questUI.busy', 'skills': '!skWin.hidden'}
+    for action, letter, other in [('party','p','journal'), ('journal','q','skills'), ('skills','k','party')]:
+        code = 'Key' + letter.upper()
+        get(f"pad.restore();pad.bind('{action}',0,'Alt+{code}');pad.bind('{other}',0,'{code}')")
+        alt = 'Alt+' + letter
+        if action == 'skills':
+            assert get("document.querySelector('#skBar .pg').textContent.split('Alt+K').length===2")
+        for target, shortcut, wrong in [(action,alt,letter), (other,letter,alt)]:
+            key(shortcut)
+            assert get(opened[target]), shortcut
+            key(wrong)
+            assert get(opened[target]), wrong
+            for ime in ['isComposing:true', 'keyCode:229']:
+                get(f"""document.activeElement.dispatchEvent(new KeyboardEvent('keydown',
+                    {{bubbles:true,cancelable:true,altKey:{str(target==action).lower()},code:'{code}',{ime}}}))""")
+                assert get(opened[target]), (target,ime)
+            key(shortcut)
+            assert get('!window.RC_MODAL') and not get(opened[target])
+    assert get("events.join()==='journal,journal'")
+    get('events.length=0;pad.restore()')
     p.mouse.move(420, 290)
     p.mouse.down()
     p.mouse.move(460, 290)
@@ -64,6 +86,23 @@ def check(p, url, dev=False):
         p.wait_for_function('m => __inv.SHOP.mode() === m && !!document.pointerLockElement === !m', arg=mode, timeout=4000)
     panel('m', 'mmc.width > 424')
     print('E、I 開關互切與 M 通過')
+    # 單機模式沒有邀請對象，暫時啟用真正的名稱欄以測試輸入焦點。
+    get("pad.bind('party',0,'Alt+KeyK')")
+    get("window.released=false;document.addEventListener('pointerlockchange',()=>window.released=true,{once:true})")
+    key('Alt+k')
+    p.wait_for_function('rcParty.hidden===false && !document.pointerLockElement && released', timeout=4000)
+    get("const field=rcParty.querySelector('input');field.disabled=false;field.focus()")
+    key('k')
+    key('Alt+k')
+    assert get("!rcParty.hidden && document.activeElement.value==='k'")
+    get("""document.activeElement.dispatchEvent(new KeyboardEvent('keydown',
+        {bubbles:true,cancelable:true,code:'Escape',isComposing:true}))""")
+    assert get("!rcParty.hidden && document.activeElement.matches('#rcParty input')")
+    key('Escape')
+    assert get("rcParty.hidden && !rcParty.contains(document.activeElement) && !window.RC_TYPING")
+    p.wait_for_function('!!document.pointerLockElement',timeout=4000)
+    get('pad.restore()')
+    print('隊伍、日誌、技能窗單鍵與 Alt 同字母、輸入焦點與組字通過')
     panel('k', '!skWin.hidden')
     panel('q', 'window.__questUI.busy')
     key('v')
@@ -194,6 +233,19 @@ def check(p, url, dev=False):
     key('h')
     p.wait_for_function('!!document.pointerLockElement && rcPanel.hidden')
     print("Alt+S 配點、放棄確認、返回、游標、副鍵 C 與裝備改鍵通過")
+    get("__inv.INV.gain(100,[]);d.teleport(603.7,286.2);d.frame(3)")
+    assert p.is_visible('#prompt')
+    key('f')
+    get('d.frame(2)')
+    assert get("__inv.SHOP.npc==='brock'") and not p.is_visible('#prompt')
+    click('#rcPanel [data-tab=purchase]')
+    click('#rcPanel [data-a=buySword][data-id=steel]')
+    assert '青鋼已放入背包' in p.inner_text('#rcPanel .say')
+    assert '青鋼' not in p.inner_text('#rcFeed')
+    key('Escape')
+    p.wait_for_function('rcPanel.hidden && !!document.pointerLockElement')
+    get('d.frame(2)')
+    assert p.is_visible('#prompt')
     get("d.teleport(584,226);d.frame(3)")
     key("f")
     p.wait_for_function("window.RC_MODAL && !document.pointerLockElement",timeout=5000)
