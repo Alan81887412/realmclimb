@@ -1,11 +1,21 @@
 """T105，從 map 執行 python3 -B dev/test/perf/stream.py /tmp/run high auto。
 同 loading.py。只在本機回應加時間戳，不改工作樹。輸出每種畫質兩份 JSON，0 為冷啟動與走測，1 為同環境熱啟動。
+
+T113 連打走測，需同 smoke.py 的 THREE 與假中繼用的 WS_PATH。
+python3 -B dev/test/perf/stream.py /tmp/route high --bot-port 18877
+python3 -B dev/test/perf/stalls.py /tmp/routehigh0.json
+--bot-port 自動啟用 --input，記錄同名 .cpu 呼叫堆疊，僅跑冷啟動。
+預設走測略過實繪，--draw-every 1100 可另測軟體繪製與同步讀回。
+
 """
 
 import io
 import json
 import re
 import threading
+import subprocess
+import time
+from contextlib import contextmanager
 from argparse import ArgumentParser
 from functools import partial
 from http.server import ThreadingHTTPServer
@@ -21,7 +31,7 @@ def summarize(data):
 
     t = data["ts"]
     start = t.get("walk", data["now"])
-    for label, end in (("可操作", t["ready"]), ("背景完成", start)):
+    for label, end in (("可操作", t["ready"]), ("開始走測", start)):
         size = sum(b for _, _, e, b, _ in data["req"] if e <= end)
         print(label, round(end / 1000, 2), "s", round(size / 1e6, 2), "MB")
     if "walk" not in t:
@@ -69,6 +79,11 @@ def summarize(data):
         sum(tasks),
         max(tasks, default=0),
     )
+    if "keys" in t:
+        pauses = [(round(a), ms) for a, ms in data["longs"] if t["ready"] <= a < t["end"] and ms > 100]
+        print("可操作起超過 100 ms", len(pauses), "起點與耗時", pauses)
+        if not t["cast"] or not t["opens"]:
+            raise RuntimeError("沒有成功施放技能或開啟技能窗")
     print("近距仍未到齊", {name for row in data["route"] for name in row[3:]})
 
 
@@ -133,11 +148,65 @@ args.add_argument("--profile", action="store_true", help="記錄主執行緒同�
 args.add_argument(
     "--draw-every", type=int, default=0, help="歸因時每 N 步實繪並讀回一個像素"
 )
+args.add_argument("--input", action="store_true", help="從可操作起連打技能與移動，涵蓋背景載入")
+args.add_argument("--bot-port", type=int, help="開本機假雲端與中繼，加入每秒更新十次的 bot，需 WS_PATH")
 options = args.parse_args()
+if options.bot_port:
+    options.input = True
+if options.input:
+    options.cold_only = options.profile = True
+    walk = walk.replace("d.frame(12)", "let presses=0;ts.keys=0;ts.cast=0;ts.opens=0").replace(
+        "const begin=performance.now()", """
+    const begin=performance.now()
+    if(presses++%8===0){
+     key('KeyW',false);key('KeyW',true)
+     const prev=d.CB.cast
+     key('Digit1',true);key('Digit1',false);ts.keys++
+     if(d.CB.cast&&prev!==d.CB.cast)ts.cast++
+    }
+    if(presses%120===1){key('KeyK',true);key('KeyK',false);if(!skWin.hidden)ts.opens++;key('Escape',true);key('Escape',false)}
+    """
+    ).replace("ts.end=performance.now()", "ts.inputs=presses;ts.end=performance.now()")
 if options.draw_every < 0 or (options.draw_every and not options.profile):
     args.error("--draw-every 必須是非負數，實繪需搭配 --profile")
 mode = options.prefix
 files = {"/" + f.name: f for f in scripts().values()}
+
+
+@contextmanager
+def relay(port):
+    if not port:
+        yield "mp=0"
+        return
+    mp = Path(__file__).resolve().parents[1] / "mp"
+    url = f"ws://127.0.0.1:{port}/room/realmclimb-08"
+    with subprocess.Popen(["node", mp / "fake_server.mjs", str(port)]) as server:
+        try:
+            time.sleep(0.5)
+            if server.poll() is not None:
+                raise RuntimeError("假中繼啟動失敗")
+            with subprocess.Popen(["node", mp / "bot.mjs", url, "同行者", ""],
+                                  stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True) as bot:
+                stop = threading.Event()
+
+                def send():
+                    i = 0
+                    while not stop.wait(0.1) and bot.poll() is None:
+                        i = (i + 1) % 10
+                        print(json.dumps({"s":[565+i/10,240,0,0,"Idle",0,1,0,0]}),file=bot.stdin,flush=True)
+
+                writer = threading.Thread(target=send, daemon=True)
+                writer.start()
+                try:
+                    yield f"mp=1&relay={url}&sbfake=http://127.0.0.1:{port}&nopos"
+                    if bot.poll() is not None:
+                        raise RuntimeError("bot 已離線")
+                finally:
+                    stop.set()
+                    writer.join()
+                    bot.terminate()
+        finally:
+            server.terminate()
 
 
 class Server(Broadband):
@@ -149,14 +218,23 @@ class Server(Broadband):
         super().end_headers()
 
     def send_head(self):
-        if self.path.startswith("/map/index.html"):
+        if self.path.startswith("/test/fake-supabase/client.js"):
+            self.path = "/map/dev/test/mp/fake_client.js"
+        if options.bot_port and self.path.startswith("/map/mp/mp.js"):
+            data = (ROOT / "map/mp/mp.js").read_text().replace(
+                "window.__mpTick = tick;", "window.__mpTick = timed('mp',tick);"
+            ).replace("collect: collectLS,", "collect: timed('cloud',collectLS),").encode()
+            mime = "application/javascript"
+        elif self.path.startswith("/map/index.html"):
             data = html.encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html;charset=utf-8")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            return io.BytesIO(data)
-        return super().send_head()
+            mime = "text/html;charset=utf-8"
+        else:
+            return super().send_head()
+        self.send_response(200)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        return io.BytesIO(data)
 
     def translate_path(self, path):
         return str(files[path]) if path in files else super().translate_path(path)
@@ -192,6 +270,10 @@ html = (
 )
 html = html.replace("window.__dbg={", "window.__dbg={nearDist,houseModels,")
 if options.profile:
+    if options.input:
+        walk = walk.replace(
+            "avoid=[]", "console.log('route',X,Y,performance.now(),P.X,P.Y);avoid=[]"
+        ).replace("const path=plan(", "const path=timed('plan',plan)(")
     probe = Path(__file__).with_name("stalls.js").read_text()
     walk = walk.replace(
         " renderer.render=()=>{};renderer.initTexture=()=>{}",
@@ -209,6 +291,11 @@ if options.profile:
         if(parser[k])parser[k]=timed('assembly',parser[k])
       return {name:'T106'}
     })
+    wolfRigMake=timed('rig',wolfRigMake);THREE.AnimationClip.parse=timed('clip',THREE.AnimationClip.parse)
+    THREE.SkeletonUtils.clone=timed('skeleton',THREE.SkeletonUtils.clone)
+    mergeStatic=timed('merge',mergeStatic);stepSkBar=timed('bar',stepSkBar)
+    seenSave=timed('seen',seenSave);skwRender=timed('skills',skwRender)
+    fogCull=timed('fog',fogCull);frame=timed('frame',frame);updLazy=timed('lazy',updLazy)
     window.__dbg={""",
     )
     html = html.replace(
@@ -218,6 +305,7 @@ if options.profile:
         raise RuntimeError("找不到近模組裝或實繪量測位置")
 print("instrument", html.count('events.push(["lazy/'))
 with (
+    relay(options.bot_port) as multiplayer,
     ThreadingHTTPServer(("127.0.0.1", 0), partial(Server, directory=str(ROOT))) as srv,
     sync_playwright() as pw,
 ):
@@ -246,7 +334,7 @@ with (
                 "console",
                 lambda m: (
                     print(m.text[:130])
-                    if m.type == "error" or "解碼" in m.text or "fail" in m.text
+                    if m.type == "error" or m.text.startswith("route ") or "解碼" in m.text or "fail" in m.text
                     else None
                 ),
             )
@@ -265,8 +353,18 @@ with (
    },12)""")
             if options.profile:
                 p.add_init_script(probe)
+            if options.input:
+                p.add_init_script("""localStorage.rc_cid='bench'
+                localStorage.rc_grow=JSON.stringify({lv:1,exp:0,st:{str:5,agi:5,acc:5,int:5,luk:5,end:5},pts:0,kc:{},sk:['cleave'],orb:0})
+                localStorage.rc_hotbar_bench=JSON.stringify([{t:'sk',id:'cleave'},{t:'it',id:'potion'},{t:'it',id:'qpot'},{t:'it',id:'tpscroll'}])
+                for(const k of ['getItem','setItem'])Storage.prototype[k]=timed(k,Storage.prototype[k])
+                """)
+                cpu = ctx.new_cdp_session(p)
+                cpu.send("Performance.enable")
+                cpu.send("Profiler.enable")
+                cpu.send("Profiler.start")
             p.goto(
-                f"http://127.0.0.1:{srv.server_port}/map/index.html?q={q}&mp=0",
+                f"http://127.0.0.1:{srv.server_port}/map/index.html?q={q}&{multiplayer}",
                 wait_until="domcontentloaded",
             )
 
@@ -278,10 +376,11 @@ with (
                 print(tag, out["ts"], out["q"], len(out["req"]), out["now"])
 
             p.wait_for_function("ts.ready", polling=100)
-            save()
-            p.wait_for_function(
-                "ts.bg&&ts.mobs&&ts.hq&&!__gate().LN&&!__gate().LQ", polling=160
-            )
+            if not options.input:
+                save()
+                p.wait_for_function(
+                    "ts.bg&&ts.mobs&&ts.hq&&!__gate().LN&&!__gate().LQ", polling=160
+                )
             save()
             if i == 0:
                 try:
@@ -289,6 +388,18 @@ with (
                 finally:
                     p.wait_for_timeout(1500)
                     save()
+            if options.bot_port:
+                status = p.evaluate("RCMP.dbg()")
+                print("多人與存檔", status)
+                if not status["connected"] or not status["sv"]["ready"] or not any(
+                    r["cc"] and not r["err"] for r in status["remotes"]
+                ):
+                    raise RuntimeError("多人角色或假存檔尚未就緒")
+            if options.input:
+                profile = cpu.send("Profiler.stop")["profile"]
+                metrics = cpu.send("Performance.getMetrics")["metrics"]
+                profile["navigation"] = next(x["value"] for x in metrics if x["name"] == "NavigationStart")
+                Path(tag + ".cpu").write_text(json.dumps(profile))
             summarize(json.loads(Path(tag + ".json").read_text()))
             p.close()
         b.close()
