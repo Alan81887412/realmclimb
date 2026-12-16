@@ -45,8 +45,8 @@ export function heroContacts(T, hero, root, sex, surface) {
       old: new T.Vector3(),
     })
   }
-  // 12-17 腳步聲依落腳觸發：每隻腳最低點離地超過 5 cm 視為抬起，回到 1.5 cm 內視為落地（Astra T118 建議）
-  const up = [true, true]
+  // 12-17 腳步聲依落腳觸發：每隻腳最低點離地超過 5 cm 視為抬起，走路回到 1.5 cm 內視為落地。男角跑步左腳最低仍離地約 1.9 cm，跑步才放寬到 3 cm。
+  const up = [false, false]
   let last = '',
     timer = 0,
     dx = 0,
@@ -57,7 +57,7 @@ export function heroContacts(T, hero, root, sex, surface) {
     last = ''
     timer = dx = dz = 0
     tracking = false
-    up[0] = up[1] = true
+    up[0] = up[1] = false
   }
   function update(dt, name, grounded, terrain, onStep) {
     if (!grounded) {
@@ -77,6 +77,8 @@ export function heroContacts(T, hero, root, sex, surface) {
     }
     const step = name === 'MH_WALK' || name === 'Walking_Backwards'
     const walk = gait(name) || step
+    // 靜止時兩腳已著地，下一次起步要先看到抬腳才播聲，避免同格雙響。
+    if (!walk) up[0] = up[1] = false
     root.position.copy(base)
     let lift = 0
     if (walk || name === 'MH_ROLL' || timer > 0) {
@@ -126,7 +128,7 @@ export function heroContacts(T, hero, root, sex, surface) {
             }
           }
           if (fl > 0.05) up[f] = true
-          else if (up[f] && fl < 0.015) {
+          else if (up[f] && fl < (step ? 0.015 : 0.03)) {
             up[f] = false
             if (onStep) onStep(f)
           }
