@@ -109,13 +109,12 @@ function finish(sh, m, land, level, style, hero, world, sun, kind) {
       )
   } else if (u.sd) {
     u.skyNoise = { value: world.noise }
-    u.seconds79 = land.seconds
     s =
-      'uniform sampler2D skyNoise;uniform float seconds79;' +
+      'uniform sampler2D skyNoise;' +
       s.replace(
         'c=sRGBToLinear(vec4(c,1.)).rgb;',
         `
-    vec2 uv79=vP.xz/(h+.12)*vec2(.055,.033);uv79+=seconds79*vec2(.00042,.00016);   // 12-16 T112：低畫質的雲也要飄
+    vec2 uv79=vP.xz/(h+.12)*vec2(.055,.033);
     float cloud=texture2D(skyNoise,uv79).r*.72+texture2D(skyNoise,uv79*2.83).r*.28;
     c=mix(vec3(.81,.88,.92),vec3(.22,.53,.83),pow(h,.48));
     c=mix(c,vec3(1.,.98,.94),smoothstep(.687,.77,cloud)*smoothstep(.012,.21,h)*.84);
