@@ -462,3 +462,40 @@ body[data-ui] #prompt b {
   box-shadow:0 0 0 2px #fff7,0 2px 0 #8a5c12,0 0 12px #f2c25a; animation:rcKeyPulse 1.3s ease-in-out infinite;
 }
 @keyframes rcKeyPulse { 50% { box-shadow:0 0 0 2px #fffb,0 2px 0 #8a5c12,0 0 22px #ffd56d } }
+
+/* 12-16 晚 製作人：按鍵列＋技能窗（K）＋天賦球 */
+body[data-ui] #skBar .sk.item .ic.it { display:flex; align-items:center; justify-content:center; inset:4px 4px 14px; background:none }
+body[data-ui] #skBar .sk.item .ic.it svg { width:78%; height:78% }
+body[data-ui] #skBar .sk.item em.n { position:absolute; right:3px; bottom:16px; font:700 12px/14px system-ui; color:#fff; text-shadow:0 1px 2px #000; z-index:3 }
+body[data-ui] #skBar .sk.item.none { filter:grayscale(1) brightness(.5) }
+body[data-ui] #skBar .sk.empty span { opacity:.35 }
+body.hb-drag #skBar .sk[data-i] { outline:1px dashed var(--ui-accent,#d9b35c); outline-offset:-3px }
+#hbGhost { position:fixed; z-index:60; width:46px; height:46px; margin:-23px 0 0 -23px; pointer-events:none; border-radius:8px; overflow:hidden; box-shadow:0 0 14px #f6c45a; opacity:.9 }
+#hbGhost .ic { position:absolute; inset:0; background:url(../../ui/skills.png) no-repeat; background-size:1500% 100% }
+#hbGhost .ic.it { background:#151a24; display:flex; align-items:center; justify-content:center }
+#hbGhost .ic.it svg { width:80%; height:80% }
+#skWin { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:40; width:min(560px,94vw); max-height:min(640px,86vh);
+  display:flex; flex-direction:column; color:#eef2f8; background:linear-gradient(#141a28f5,#0b0f18f7); border:1px solid var(--rim,#ffffff33);
+  border-radius:14px; box-shadow:0 18px 50px #000a; backdrop-filter:blur(10px); font:14px/1.45 var(--pm-sans,system-ui) }
+#skWin[hidden] { display:none }
+#skWin .hd { display:flex; align-items:center; gap:12px; padding:12px 16px 8px }
+#skWin .hd strong { font:700 20px Cinzel,var(--pm-serif,serif) }
+#skWin .hd .orb { padding:2px 10px; border-radius:999px; background:#f2c25a22; border:1px solid #f2c25a88; color:#ffe2a0 }
+#skWin .hd .x { margin-left:auto }
+#skWin .tabs { display:flex; gap:6px; padding:0 16px 8px }
+#skWin button { cursor:pointer; color:inherit; background:#ffffff14; border:1px solid #ffffff2e; border-radius:7px; padding:5px 12px; font:inherit }
+#skWin button.on, #skWin button:hover:not(:disabled) { background:#f2c25a33; border-color:#f2c25a }
+#skWin button:disabled { opacity:.45; cursor:default }
+#skWin .body { overflow:auto; padding:4px 12px 6px; display:grid; gap:6px }
+#skWin .row { position:relative; display:grid; grid-template-columns:48px 1fr auto; align-items:center; gap:10px; padding:6px 8px; border-radius:9px; background:#ffffff0c; border:1px solid transparent }
+#skWin .row .ic { position:relative; display:block; width:48px; height:48px; border-radius:8px; background:url(../../ui/skills.png) no-repeat; background-size:1500% 100% }
+#skWin .row .ic.it { background:#151a24; display:flex; align-items:center; justify-content:center }
+#skWin .row .ic.it svg { width:78%; height:78% }
+#skWin .row:not(.got) .ic { filter:grayscale(1) brightness(.55) }
+#skWin .row.got { cursor:grab; border-color:#f2c25a44 }
+#skWin .row.pick { border-color:#f2c25a; box-shadow:0 0 12px #f2c25a66 }
+#skWin .row .tx b { display:block; font-size:15px }
+#skWin .row .tx small { color:var(--ui-dim,#aab4c3); font-size:12.5px }
+#skWin .row .st { font-size:12.5px; color:#bfe3a8 }
+#skWin .row .st.lock { color:var(--ui-dim,#aab4c3) }
+#skWin .note { margin:6px 16px 12px; font-size:12.5px; color:var(--ui-dim,#aab4c3) }
