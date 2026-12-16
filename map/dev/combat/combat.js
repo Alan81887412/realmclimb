@@ -67,7 +67,7 @@ window.__heal=(frac,dur,brk,use,done)=>{if(CB.dead)return false;
  DRINK.t=0;DRINK.u=use;DRINK.frac=frac;DRINK.dur=dur;DRINK.brk=!!brk;DRINK.done=done||null;CB.charge=null;CB.guard=false;CB.queued=null;return true};
 const SPELLS_ID=new Set(['fire','missile','nova']);   // 地圖物種 → 遊戲 MON 種類、是否菁英
 // 存好後發 rc:grow（mp/save.js 依原因分級上傳雲端：level 立即、alloc 合併 1 秒內、exp／kill／death 合併 2～3 秒內）
-function growSave(w){try{localStorage.setItem('rc_grow',JSON.stringify({lv:GROW.lv,exp:GROW.exp,st:GROW.st,pts:GROW.pts,kc:GROW.kc,sk:GROW.sk,orb:GROW.orb}))}catch(e){}try{window.dispatchEvent(new CustomEvent('rc:grow',{detail:{why:w||'exp',lv:GROW.lv}}))}catch(e){}}
+function growSave(w){if(window.RCMP?.writable===false)return;try{localStorage.setItem('rc_grow',JSON.stringify({lv:GROW.lv,exp:GROW.exp,st:GROW.st,pts:GROW.pts,kc:GROW.kc,sk:GROW.sk,orb:GROW.orb}))}catch(e){}try{window.dispatchEvent(new CustomEvent('rc:grow',{detail:{why:w||'exp',lv:GROW.lv}}))}catch(e){}}
 function growApply(){const C=GROW.core;if(!C)return;const d=C.derive(GROW.st,GROW.lv);const k=CB.hp/(D.maxHp||1);
  D.maxHp=d.maxHp;D.maxSt=d.maxSt;D.maxMp=d.maxMp;D.crit=d.crit;D.dmgMul=d.dmgMul;D.defMul=d.defMul;D.spellMul=d.spellMul;D.throwMul=d.throwMul;D.speedMul=d.speedMul;D.atkSpeed=d.atkSpeed;D.stCost=d.stCost;D.miss=d.miss;D.castMul=d.castMul;CB.hp=Math.min(D.maxHp,Math.max(1,k*D.maxHp));CB.mp=Math.min(CB.mp,D.maxMp);growHud()}
 /* 12-16 製作人：升等經驗需求與怪物數值調成 1.5～2 倍 → 試玩版取 1.75 倍（本體 core.js 不動，地圖這邊乘） */
@@ -85,7 +85,7 @@ function growDeath(){const C=GROW.core;if(!C||GROW.lv>=C.LV_CAP)return 0;const l
 function growHud(){const e=document.getElementById('lv');if(e)e.textContent='Lv.'+GROW.lv;const v=document.getElementById('vLv');if(v)v.textContent=GROW.lv;const b=document.getElementById('xpI');if(b)b.style.width=(100*GROW.exp/growNeed()).toFixed(1)+'%';const t=document.getElementById('xpT');if(t)t.textContent='Lv.'+GROW.lv+'　'+GROW.exp+' / '+growNeed()}
 function growLoad(){try{const j=JSON.parse(localStorage.getItem('rc_grow')||'null');if(j&&j.st){GROW.lv=Math.max(1,j.lv|0);GROW.exp=Math.max(0,j.exp|0);GROW.pts=Math.max(0,j.pts|0);if(j.kc&&typeof j.kc==='object')for(const k in j.kc)GROW.kc[k]=Math.max(0,j.kc[k]|0);for(const k in GROW.st)GROW.st[k]=Math.max(5,(j.st[k]|0)||5);if(Array.isArray(j.sk)){GROW.sk=j.sk.filter(k=>typeof k==='string');GROW.orb=Math.max(0,j.orb|0)}else{GROW.sk=[];GROW.orb=GROW.lv}}}catch(e){}}   /* 舊存檔沒有 sk：給和等級一樣多的天賦球，自己學 */
 function growAlloc(k,n){if(!(k in GROW.st)||n<1||n>GROW.pts)return false;GROW.st[k]+=n;GROW.pts-=n;growApply();growSave('alloc');return true}
-import('../js/core.js').then(async m=>{await accountReady;GROW.core=m;growLoad();growApply();try{skPageSet(CB.skPage||0)}catch(e){}setTimeout(()=>{if(GROW.orb>0&&!GROW.sk.length&&!CCMODE)toast('你有 '+GROW.orb+' 顆天賦球：'+skillOpenHint()+'，學會技能後會自動放入空格')},9000);   /* 12-16 讀檔後依等級重畫技能列的鎖 */   /* 12-15 T47：Google 登入回跳時先等帳號就緒（雲端進度讀回）再載入成長，避免讀到舊訪客的 rc_grow */
+import('../js/core.js').then(async m=>{await accountReady;hbLoad();GROW.core=m;growLoad();growApply();try{skPageSet(CB.skPage||0)}catch(e){}setTimeout(()=>{if(GROW.orb>0&&!GROW.sk.length&&!CCMODE)toast('你有 '+GROW.orb+' 顆天賦球：'+skillOpenHint()+'，學會技能後會自動放入空格')},9000);   /* 12-16 讀檔後依等級重畫技能列的鎖 */   /* 12-15 T47：Google 登入回跳時先等帳號就緒（雲端進度讀回）再載入成長，避免讀到舊訪客的 rc_grow */
 CB.hp=D.maxHp;CB.mp=D.maxMp;CB.st=D.maxSt}).catch(e=>console.log('core.js 載入失敗，成長系統停用',e&&e.message));
 // 給任務系統、介面用（任務給經驗：__grow.exp(n)）
 window.__grow={get:()=>({lv:GROW.lv,exp:GROW.exp,need:growNeed(),st:{...GROW.st},pts:GROW.pts,derived:GROW.core?GROW.core.derive(GROW.st,GROW.lv):null}),exp:(n,why)=>growExp(n,why),alloc:growAlloc,stats:()=>GROW.core&&GROW.core.STATS};      // 遊戲 Lv.1 基礎值附近（實際由能力值算）；這裡只當測試
@@ -1990,7 +1990,7 @@ import('./dev/game/item_icons.mjs').then(m=>{ITEMIC=m.itemIcon;hbRender()}).catc
 const hbInv=()=>window.__inv&&window.__inv.INV;
 const hbItems=()=>{const I=hbInv(),T=GROW.core&&GROW.core.ITEMS;if(!I||!T)return[];return Object.keys(I.P.inv).filter(id=>I.P.inv[id]>0&&T[id]&&(T[id].heal||T[id].regen||T[id].tp))};
 function hbLoad(){hbCid=hbKey();HB.length=0;try{const j=JSON.parse(localStorage.getItem(hbCid)||'null');if(Array.isArray(j))for(const q of j.slice(0,8))HB.push(q&&(q.t==='sk'||q.t==='it')&&typeof q.id==='string'?{t:q.t,id:q.id}:null)}catch(e){}while(HB.length<8)HB.push(null)}
-function hbSave(){try{localStorage.setItem(hbKey(),JSON.stringify(HB))}catch(e){}}
+function hbSave(){if(window.RCMP?.writable===false||hbCid!==hbKey())return;try{localStorage.setItem(hbCid,JSON.stringify(HB));window.__save?.now('hotbar')}catch(e){}}
 function hbFlash(i){const el=skBar.querySelector('.sk[data-i="'+i+'"]');if(!el)return;el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2600)}
 /* 12-17 T119 A1／A12：目前真的能用的回復手段（按鍵列上已學會的治癒之光、背包裡的回復藥），提示只列這些 */
 function skillOpenHint(){const key=gameInput?.label('skills')||'K';return key==='—'?'點按鍵列的技能鈕':'按 '+key+' 打開技能窗'}
