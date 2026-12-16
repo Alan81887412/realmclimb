@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 
 const source=readFileSync(new URL('../../combat/combat.js',import.meta.url),'utf8')
-const code=source.slice(source.indexOf('const NAV_N='),source.indexOf('function tryAimTurn('))
+const code=source.slice(source.indexOf('function chaseClear('),source.indexOf('function tryAimTurn('))
 function fixture(){
  let t=0,calls=0
  const world={
@@ -14,7 +14,7 @@ function fixture(){
   mobFree(x,y){calls++;return !world.blocked(x,y)},
   performance:{now(){return t+=.02}}
  }
- const api=runInNewContext(code+';({navFollow,navTick,navQueue})',world)
+ const api=runInNewContext(code+';({navFollow,navTick,navQueue,detour})',world)
  const m={X:0,Y:0,cb:{st:'chase'}}
  function drain(){
   let n=0
@@ -61,4 +61,17 @@ test('陡坡與深水均不可抄近路，通道變更後重算',()=>{
   assert.ok(path.some((p,i)=>i%2&&Math.abs(p)>=2))
   assert.deepEqual(path.slice(-2),[8,0])
  }
+})
+test('中線剛露出牆角但身體轉不過去時繼續走原路點',()=>{
+ const {m,world,api,drain}=fixture()
+ api.navFollow(m,7,0,.03)
+ drain()
+ const target={X:7,Y:0}
+ world.blocked=()=>false
+ world.mobFree=()=>false
+ assert.equal(api.detour(m,target,7,.03),true)
+ assert.equal(m.cb.vx1,3.5)
+ world.mobFree=()=>true
+ assert.equal(api.detour(m,target,7,.03),false)
+ assert.equal(m.cb.route,null)
 })

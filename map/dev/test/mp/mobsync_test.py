@@ -246,11 +246,12 @@ def overlap(b, port):
     z.wait_for_function('id=>__mobSync.host===id&&__dbg.MOBS.filter(m=>m.net?.seen).length===27',
                         arg=a.evaluate('__mobSync.me'))
     if os.getenv('MP_NEAR') == '1':
-        a.evaluate('__dbg.teleport(260,385)')
-    z.evaluate('__dbg.teleport(250,385);__dbg.CB.mode=true')
+        a.evaluate('__dbg.teleport(260,393)')
+    # 原本 (250,375) 在灌木叢裡，無法直線衝撞。整組往 Y 正向平移 8 m，保留相對位置。
+    z.evaluate('__dbg.teleport(250,393);__dbg.CB.mode=true')
     a.wait_for_function("""id=>__mpRoom.peers().some(p=>p.peer===id&&p.presence.b72?.[2]&&
         !p.presence.b72[3]&&Math.abs(p.presence.s[0]-250)<1)""", arg=z.evaluate('__mobSync.me'))
-    a.wait_for_function("boar.net.near(250,385,2)")
+    a.wait_for_function("boar.net.near(250,393,2)")
     # 沿用 bodycol 的獨立量法，量的是各端當下的骨架膠囊，不含主控預留的距離。
     src = (HERE.parent / 'body/bodycol.js').read_text()
     js = src[src.index(' const CLp='):src.index(' const PTS=')]
@@ -261,7 +262,7 @@ def overlap(b, port):
         window.track=list;window.rows=[];
         d.renderer.render=()=>{
           d.CB.hp=9999
-          if(!list.every(m=>Math.hypot(m.X-250,m.Y-385)<40))return
+          if(!list.every(m=>Math.hypot(m.X-250,m.Y-393)<40))return
           const out=[performance.now(),+list[0].net.follow]
           for(const mode of ['sim','display','goal']){
             const ms=list.map(m=>mode==='sim'?m:{cb:m.cb,r:m.r,...(mode==='display'?
@@ -276,7 +277,7 @@ def overlap(b, port):
        for(const [i,m] of track.entries()){
          // 起手讓後排野豬 0 正對前排同伴 1 衝撞，接著自由圍攻。
          const x=i<2?250:i<4?(i===2?247:253):250+(i%4-1.5)*1.42
-         const y=i===0?375:i===1?380:i<4?378:391+Math.abs(i%4-1.5)*2
+         const y=i===0?383:i===1?388:i<4?386:399+Math.abs(i%4-1.5)*2
          Object.assign(m,{X:x,Y:y,head:i<4?0:Math.PI,y:__dbg.gridH(x,y),v1:0,bfOk:false})
          Object.assign(m.cb,{st:'chase',agg:true,t:0,cd:1,orbitDir:i%2?1:-1})
        }

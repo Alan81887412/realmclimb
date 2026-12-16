@@ -19,6 +19,26 @@ window.runChase=async label=>{
   ['大片灌木','lynx',[],[-4,-2.5,-1,0,1,2.5,4]],
   ['交錯牆','boar',[[-2,-2,.25,4],[2,2,.25,4]]]
  ]
+ // 舊多人測試的真實座標。主控在遠方，遠端隊友才是目標，起點已埋進植被。
+ let remote
+ if(label==='after'){
+  const m=all.filter(o=>o.sp==='boar').at(-1),focus={X:250,Y:385,remote:true}
+  MOBS.length=0;MOBS.push(m)
+  P.X=470;P.Y=243
+  Object.assign(m,{X:250,Y:375,y:gridH(250,375),head:0,v1:0,bfOk:false,
+   net:{follow:false,focus,target:()=>focus,attack:0,solo:()=>false}})
+  Object.assign(m.cb,{st:'chase',agg:true,t:0,cd:.5})
+  if(!mobClipN(m.X,m.Y,m,m.head))throw Error('原野灌木座標已變更')
+  let i=0
+  for(;i<240&&m.cb.st==='chase';i++){
+   await scheduler.yield()
+   stepMobs(1/30);navTick()
+  }
+  if(m.cb.st!=='wind'||mobClipN(m.X,m.Y,m,m.head))throw Error('主控未脫離灌木並開始出招')
+  remote=+(i/30).toFixed(3)
+  m.cb.route=null
+  await scheduler.yield()
+ }
  const base=600
  gridH=walkTop=slopeAt=()=>0;waterAt=()=>-10
  CB.dead=false;P.X=base+6;P.Y=base
@@ -74,6 +94,6 @@ window.runChase=async label=>{
  await new Promise(resolve=>setTimeout(resolve,150))
  observer.disconnect()
  times.sort((a,b)=>a-b)
- return {rows,frames:times.length,p95:times[Math.floor(times.length*.95)],max:times.at(-1),
+ return {rows,remote,frames:times.length,p95:times[Math.floor(times.length*.95)],max:times.at(-1),
   long:longs.filter(e=>e.startTime<end&&e.startTime+e.duration>begin).length}
 }
