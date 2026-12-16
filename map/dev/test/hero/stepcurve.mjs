@@ -72,7 +72,7 @@ function attacks() {
   }
   const code = [
     section('const at=', 'const COMBO_WIN='),
-    section('function atkClipT(', 'function showMove('),
+    section('const BLADE_AT=', 'function showMove('),
     'const HCLIP = {}; mhApply(); ({ M1H, HCLIP, atkClipT })'
   ].join('\n');
   const heroActs = Object.fromEntries(Object.entries(clips).map(([name, clip]) =>

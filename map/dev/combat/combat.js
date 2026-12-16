@@ -179,6 +179,7 @@ const DRAW_GRIP=24/54,DRAW_TIME=.46,SHEATHE_TIME=.69,STOW_DELAY=4;
 function swordRig(root,sw,draw,sheathe,look){
  const hand=sw.parent,back=root.getObjectByName('mixamorigSpine2');
  if(!hand||!back)return null;
+ window.F1?.setRack?.(back,sw);
  const V=THREE.Vector3,Q=THREE.Quaternion,grip=sw.position.clone(),held=sw.quaternion.clone();
  const baseRest=new V(-.165,.097,-.135),axis=new V(0,1,0),q=new Q(),inv=new Q(),v=new V(),tip=new V();
  // 背架沿肩胛到腰，刃面平貼背部。握住後才轉回出劍方向。
@@ -188,7 +189,7 @@ function swordRig(root,sw,draw,sheathe,look){
  const walkSlot=new V(-.12,.085,-.137),walkRack=new Q().setFromUnitVectors(axis,new V(.808,-.59,-.025).normalize()).multiply(flat);
  const runSlot=new V(-.125,.087,-.146),runRack=new Q().setFromUnitVectors(axis,new V(.808,-.59,-.21).normalize()).multiply(flat);
  const weightOf=a=>a?.isRunning()?a.getEffectiveWeight():0;
- // 長髮沿髮束外緣掛劍，握柄、背掛和拔劍起點共用同一組偏移。造型切換不必重建骨架。
+ // 只有精靈長直髮沿髮束外緣掛劍，冠編長髮用一般貼背掛點，握柄、背掛和拔劍起點共用同一組偏移。造型切換不必重建骨架。
  const longRest=new V(),longRack=new Q();
  let rest=baseRest,rack=baseRack,rackZ=-.24;
  // 原片拿的是箭。短暫調整右上臂、前臂，使握柄中心對上不同身形的背架。
@@ -222,11 +223,10 @@ function swordRig(root,sw,draw,sheathe,look){
   posed=false
  }
  function pose(p,reverse){
-  const style=look||CCH?.api?.S,long=style?.sex==='f'&&(style.hair===10||style.hair===8);
+  const style=look||CCH?.api?.S,long=style?.sex==='f'&&style.hair===8;
   if(long){
-   const crown=style.hair===10;
-   rackZ=crown ? .06 : -.09;
-   rest=longRest.set(-.168,.08,(crown?-.485:-.37)-Math.max(0,(style.head||1)-1)*.32);
+   rackZ=-.09;
+   rest=longRest.set(-.168,.08,-.37-Math.max(0,(style.head||1)-1)*.32);
    rack=longRack.setFromUnitVectors(axis,v.set(.67,-.71,rackZ).normalize())
   }else{rest=baseRest;rack=baseRack;rackZ=-.24}
   if(p>0&&p<1){
@@ -238,6 +238,7 @@ function swordRig(root,sw,draw,sheathe,look){
    }
    reach(p);posed=true
   }
+  sw.userData.hairWeight=1-SS(.2,DRAW_GRIP,p);
   if(p<DRAW_GRIP){
    if(sw.parent!==back)back.add(sw);
    sw.position.copy(rest);sw.quaternion.copy(rack);

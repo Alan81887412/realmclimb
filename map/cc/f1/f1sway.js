@@ -81,10 +81,15 @@
   }
   F1.capsDef = capsDef;
   /* 初始化（setHair 拿到網格後呼叫）：h＝頭髮 Mesh（掛在 C.head 下） */
+  // 地圖背架。各角色共用程式，不共用掛點。換手前逐漸放開髮束。
+  const racks = new WeakMap();
+  F1.setRack = (back, sword) => racks.set(back, sword);
   F1.init = function (C, h, sway, hairShade) {
     const sk = C.sk, bones = sk.skeleton.bones, bi = n => bones.findIndex(b => new RegExp('(^|:|mixamorig)' + n + '$').test(b.name));
     const NB = sway.bones, rigid = sway.rigid.map(bi);
     const u = { uBF: { value: 0 }, uL: { value: Array.from({ length: NB }, () => M4()) }, uCa: { value: Array.from({ length: NCAP }, () => new THREE.Vector4(0, -99, 0, 0)) }, uCapB: { value: new THREE.Vector2(.008, .003) }, uCb: { value: Array.from({ length: NCAP }, () => V().set(0, -99, 0)) }, uGp: { value: new THREE.Vector4(0, 1, 0, -1e4) } };  // 12-15 地圖：uGp＝地面平面（頭髮座標的法線 xyz、距離 w），頂點不低於地面
+    u.uRack = { value: M4() };
+    u.uOuter = { value: V() };
     const caps = C.f1caps || (C.f1caps = capsDef(C));
     const chains = sway.chains.map((c, ci) => ({ anchorW: c.anchorW, J: c.joints.map(j => V().fromArray(j)), Jc: (c.jointsC || c.joints).map(j => V().fromArray(j)), x: c.joints.map(V), rest: c.joints.map(V), prev: V(), lag: V(), kind: c.kind, b0: 0 }));  // Jc＝預設頭大小時的關節位置（算碰撞的靜止間隙用）
     let b0 = rigid.length; for (const c of chains) { c.b0 = b0; b0 += c.J.length - 1 }
@@ -94,12 +99,12 @@
       const rp = Math.max(0, Math.min(...d0.map((d, q) => d - caps[q].r)));
       return d0.map((d, q) => Math.min(d - .002, caps[q].r + rp));
     }));
-    h.userData.f1 = { u, NB, rigid, caps, chains, T: rigid.map(M4), A: chains.map(M4), clear,
+    h.userData.f1 = { u, NB, rigid, back: bi('Spine2'), caps, chains, T: rigid.map(M4), A: chains.map(M4), clear,
       capW: caps.map(() => ({ A: V(), B: V() })), rv: F1.capRv(h.geometry, caps), reset: true };
     h.material.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute vec4 _bonei;attribute vec4 _bonew;uniform mat4 uL[${NB}];uniform vec4 uCa[${NCAP}];uniform vec3 uCb[${NCAP}];uniform vec2 uCapB;uniform vec4 uGp;`)
+attribute vec4 _bonei;attribute vec4 _bonew;uniform mat4 uL[${NB}];uniform vec4 uCa[${NCAP}];uniform vec3 uCb[${NCAP}];uniform vec2 uCapB;uniform vec4 uGp;uniform mat4 uRack;uniform vec3 uOuter;`)
         .replace('#include <beginnormal_vertex>', `mat4 bM=uL[int(_bonei.x)]*_bonew.x+uL[int(_bonei.y)]*_bonew.y+uL[int(_bonei.z)]*_bonew.z+uL[int(_bonei.w)]*_bonew.w;
 vec3 objectNormal=normalize(mat3(bM)*vec3(normal));
 #ifdef USE_TANGENT
@@ -127,6 +132,16 @@ for(int k=0;k<${NCAP};k++){
   }
  }
 }
+// SW1 背掛後 X 軸指向背部，沿 -X 把髮束梳到劍外。護手比劍身寬，接近邊緣時平滑放鬆。
+vec3 vRack=(uRack*vec4(transformed,1.)).xyz;
+float guard=1.-smoothstep(.04,.12,abs(vRack.y-.14));
+float edge=1.-smoothstep(.05+.065*guard,.16+.065*guard,abs(vRack.z));
+// 用綁定姿勢分前後，走跑時同一根髮絲不會因距離變化跳到劍的另一側。
+float layer=position.z<-.07?1.:-1.;
+float gap=.041+.077*guard;
+float span=smoothstep(-.28,-.18,vRack.y)*(1.-smoothstep(.76,.87,vRack.y));
+float into=layer*vRack.x+gap;
+transformed+=uOuter*(.5*(into+sqrt(into*into+.0009))*layer*edge*span);
 {float gd=dot(transformed,uGp.xyz);if(gd<uGp.w)transformed+=uGp.xyz*(uGp.w-gd);}`);
       if (hairShade) hairShade(sh, h);
       // 檢查用：uBF＝1 時背面塗洋紅（看得到洋紅＝看進頭髮殼的內側＝有開口）
@@ -152,6 +167,12 @@ for(int k=0;k<${NCAP};k++){
     const sk = C.sk, u = S.u, bones = sk.skeleton.bones, SW = F1.SW;
     C.root.updateMatrixWorld(true); h.updateMatrixWorld(true);
     _Mhi.copy(h.matrixWorld).invert();
+    const back = bones[S.back], sword = racks.get(back);
+    if (sword && sword.parent === back && sword.userData.hairWeight) {
+      _T.multiplyMatrices(_Mhi, sword.matrixWorld);
+      u.uRack.value.copy(_T).invert();
+      u.uOuter.value.setFromMatrixColumn(_T, 0).multiplyScalar(-sword.userData.hairWeight);
+    } else u.uOuter.value.set(0, 0, 0);
     for (let k = 0; k < S.rigid.length; k++) {
       boneT(sk, S.rigid[k], S.T[k]);
       u.uL.value[k].multiplyMatrices(_Mhi, S.T[k]);
@@ -228,6 +249,8 @@ for(int k=0;k<${NCAP};k++){
   F1.skinCPU = (C, h, idx, out) => F1.skinCPUgeo(C, h, h.geometry, idx, out);
   F1.skinCPUgeo = function (C, h, g, idx, out) {
     const S_ = h.userData.f1, P = g.attributes.position.array, BI = g.attributes._bonei.array, BW = g.attributes._bonew.array, L = S_.u.uL.value, Ca = S_.u.uCa.value, Cb = S_.u.uCb.value, Mw = h.matrixWorld.elements;
+    const rack = S_.u.uRack.value.elements, outer = S_.u.uOuter.value;
+    const smooth = THREE.MathUtils.smoothstep;
     const Le = L.map(m => m.elements), nc = Ca.length;
     for (let n = 0; n < idx.length; n++) {
       const i = idx[n], x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let qx = 0, qy = 0, qz = 0;
@@ -246,6 +269,17 @@ for(int k=0;k<${NCAP};k++){
           }
         }
       }
+      // 與上方背架頂點著色器相同，讓穿模測試量到實際渲染位置。
+      const rx = rack[0]*qx + rack[4]*qy + rack[8]*qz + rack[12];
+      const ry = rack[1]*qx + rack[5]*qy + rack[9]*qz + rack[13];
+      const rz = rack[2]*qx + rack[6]*qy + rack[10]*qz + rack[14];
+      const guard = 1-smooth(Math.abs(ry-.14),.04,.12);
+      const edge = 1-smooth(Math.abs(rz),.05+.065*guard,.16+.065*guard);
+      const span = smooth(ry,-.28,-.18)*(1-smooth(ry,.76,.87));
+      const layer = z < -.07 ? 1 : -1;
+      const into = layer*rx+.041+.077*guard;
+      const move = .5*(into+Math.sqrt(into*into+.0009))*layer*edge*span;
+      qx += outer.x*move; qy += outer.y*move; qz += outer.z*move;
       out[n * 3] = Mw[0] * qx + Mw[4] * qy + Mw[8] * qz + Mw[12]; out[n * 3 + 1] = Mw[1] * qx + Mw[5] * qy + Mw[9] * qz + Mw[13]; out[n * 3 + 2] = Mw[2] * qx + Mw[6] * qy + Mw[10] * qz + Mw[14];
     }
     return out;
