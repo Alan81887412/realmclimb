@@ -19,12 +19,20 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
   frame.id = 'rcPartyFrame'
   frame.hidden = true
   document.body.append(panel, inv, frame)
+  const touch = 'ontouchstart' in window
+  if (touch) {
+    const button = document.createElement('button')
+    button.id = 'rcPartyOpen'
+    button.textContent = '組隊'
+    button.onclick = () => open()
+    document.body.append(button)
+  }
   // 教學佔用同一欄。隊員人數改變時讓邀請卡排在名單下方。
   const layout = new ResizeObserver(() => {
     inv.style.setProperty('--party-offset', frame.hidden ? '0px' : Math.ceil(frame.getBoundingClientRect().height + 8) + 'px')
   })
   layout.observe(frame)
-  let openEv = null
+  let openEv = null, lastMarkup = '', touching = false
   let tab = 'party', msg = '', timer = 0, typed = ''
 
   function say(t) {
@@ -39,7 +47,7 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
     openEv = o ? window.event : null
     panel.hidden = !o
     onModal(o)
-    if (o) render()
+    if (o) { render(); panel.querySelector('.body').scrollTop = 0 }
     else window.RC_TYPING = false
   }
   function membersHtml(st) {
@@ -57,7 +65,7 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
   function render() {
     renderFrame()
     renderInv()
-    if (panel.hidden) return
+    if (panel.hidden || touching) return
     const api = P()
     const st = api ? api.state() : { members: [], invited: [], incoming: [] }
     const online = !!api?.online
@@ -73,7 +81,7 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
         <section class="ask">
           <h3>邀請玩家</h3>
           <form data-f><input name="who" maxlength="16" placeholder="輸入玩家名稱" autocomplete="off" value="${esc(typed)}" ${canInvite ? '' : 'disabled'}><button ${canInvite ? '' : 'disabled'}>邀請</button></form>
-          <small>也可以把準心指著玩家，按 ${esc(inviteKey())} 直接邀請。</small>
+          <small>${touch ? '也可以在附近玩家名單點「邀請」。' : `也可以把準心指著玩家，按 ${esc(inviteKey())} 直接邀請。`}</small>
         </section>
         <section class="near">
           <h3>附近玩家</h3>
@@ -90,7 +98,13 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
       </div>
       <footer><button disabled>建立攻略團（即將開放）</button><button disabled>尋找攻略團（即將開放）</button></footer>`
     }
-    panel.innerHTML = head + body
+    // 倒數每秒更新，保留玩家在小螢幕捲到的邀請列。
+    const markup = head + body
+    if (markup === lastMarkup) return
+    lastMarkup = markup
+    const scroll = panel.querySelector('.body')?.scrollTop || 0
+    panel.innerHTML = markup
+    panel.querySelector('.body').scrollTop = scroll
     const f = panel.querySelector('[data-f]')
     if (f) {
       const input = f.querySelector('input')
@@ -126,7 +140,7 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
     const b = e.target.closest('button')
     if (!b || b.disabled) return
     if (b.hasAttribute('data-x')) return open(false)
-    if (b.dataset.tab) { tab = b.dataset.tab; return render() }
+    if (b.dataset.tab) { tab = b.dataset.tab; panel.querySelector('.body').scrollTop = 0; return render() }
     if (b.dataset.inv) { const r = P()?.invite(b.dataset.inv); if (r) say(r.msg); return render() }
     if (b.dataset.kick) { P()?.kick(b.dataset.kick); return render() }
     if (b.hasAttribute('data-leave')) { P()?.leave(); return render() }
@@ -154,11 +168,15 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
   addEventListener('rc:party', (e) => {
     const d = e.detail || {}
     if (d.msg) { say(d.msg); toast(d.msg) }
-    if (d.type === 'invite') toast(d.name + ' 邀請你加入隊伍（畫面左側可接受或婉拒）')
+    if (d.type === 'invite') toast(d.name + (touch ? ' 邀請你加入隊伍' : ' 邀請你加入隊伍（畫面左側可接受或婉拒）'))
     render()
   })
+  // 觸控捲動、按下邀請到放手期間，不能換掉手指下面的按鈕。
+  for (const type of ['touchstart', 'touchend', 'touchcancel']) {
+    panel.addEventListener(type, e => { touching = !!e.targetTouches.length }, { passive: true })
+  }
   // 邀請倒數、附近玩家距離：開著時每秒更新
-  setInterval(() => { if (!panel.hidden && !panel.contains(document.activeElement)) render(); else { renderInv(); renderFrame() } }, 1000)
+  setInterval(() => { if (!panel.hidden && !panel.querySelector('input:focus')) render(); else { renderInv(); renderFrame() } }, 1000)
 
   return {
     toggle: () => open(),
