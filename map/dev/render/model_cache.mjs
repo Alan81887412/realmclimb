@@ -3,7 +3,7 @@ export async function modelCache(versions) {
   const base = new URL('../../', import.meta.url)
   const name = 'rc-models:' + base.pathname
   const pending = new Map()
-  let cache
+  let cache, quotaExceeded = false
   try {
     cache = await Promise.race([caches.open(name), new Promise((resolve) => setTimeout(resolve, 1800))])
   } catch {}
@@ -29,17 +29,33 @@ export async function modelCache(versions) {
         const hit = await cache.match(url)
         if (hit) return await hit.blob()
       } catch {}
-    const response = await fetch(url, { signal: opts?.signal ?? AbortSignal.timeout?.(45000) })
-    if (!response.ok) throw Error(path + ' ' + response.status)
-    const blob = await response.blob()
-    if (cache)
+    const signal = opts?.signal ?? AbortSignal.timeout?.(45000)
+    for (const mode of ['default', 'reload']) {
+      const response = await fetch(url, { signal, cache: mode })
+      if (!response.ok) throw Error(path + ' ' + response.status)
+      const blob = await response.blob()
+      if (!cache && !path.startsWith('g/')) return blob
+      let digest
       try {
-        // 不要把壞檔、代理錯誤頁或舊版 CDN 回應留在新版本的鍵上。
         const bytes = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
-        const digest = Array.from(new Uint8Array(bytes, 0, 8), (x) => x.toString(16).padStart(2, '0')).join('')
-        if (digest === versions[path]) await cache.put(url, new Response(blob))
-      } catch {}
-    return blob
+        digest = Array.from(new Uint8Array(bytes, 0, 8), (x) => x.toString(16).padStart(2, '0')).join('')
+      } catch {
+        return blob
+      }
+      // CDN 可能在新鍵回傳舊內容。角色模型略過 HTTP 快取重試一次，避免混用兩版骨架與貼圖。
+      if (digest !== versions[path]) {
+        if (!path.startsWith('g/')) return blob
+        if (mode === 'reload') throw Error(path + ' 版本不符')
+        continue
+      }
+      if (cache && !quotaExceeded)
+        try {
+          await cache.put(url, new Response(blob))
+        } catch (e) {
+          if (e.name === 'QuotaExceededError') quotaExceeded = true
+        }
+      return blob
+    }
   }
   async function request(file, opts) {
     const url = new URL(file, base)
