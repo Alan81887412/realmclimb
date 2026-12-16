@@ -82,6 +82,12 @@ try:
         check(A.evaluate("()=>!document.getElementById('rcPartyFrame').hidden"), '左側顯示隊伍框')
         pty = last_rx('pty')
         check(bool(pty) and bp in (pty.get('m') or []), 'A 廣播的隊伍名單含 B')
+        assert A.evaluate("RCMP.save()")
+        uid = A.evaluate("JSON.parse(localStorage.getItem('fake-sb-session')).user.id")
+        players = json.loads(subprocess.check_output(['curl', '-fsS', f'http://127.0.0.1:{PORT}/debug/players']))
+        saved = players[uid]['data']['map1']
+        check(pid and pid not in json.dumps(saved) and pid not in A.evaluate("JSON.stringify(localStorage)")
+              and not any(k.startswith('rc_party') for k in saved['ls']), '組隊時存檔，隊伍 ID 只留在 presence')
         if width: A.tap('#rcPartyOpen')
         else: A.keyboard.press('KeyP')
         A.wait_for_timeout(700)

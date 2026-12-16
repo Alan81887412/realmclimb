@@ -115,7 +115,10 @@ class Backend:
             if self.mode == 'empty':
                 return reply({})
             return reply(dict(map1=dict(v=2, t=10, sv=5, cid='cloud', ls=dict(
-                rc_name='雲端', rc_cid='cloud', rc_look='e30=', rc_grow='{}')),
+                rc_name='雲端', rc_cid='cloud', rc_look='e30=', rc_grow='{}',
+                rc_inv_cloud='{"swords":["steel"],"style":"steel","ld":7}', rc_qual='mid',
+                rc_hotbar_cloud='[null]', rc_tut='{"version":1,"done":["risk"]}',
+                rc_quest_act1_cloud='{"quest":"02"}',rc_hotbar_old='不應讀回',rc_party='不應讀回')),
                 map1pos=dict(X=520, Y=221, t=12, sv=5, cid='cloud')))
         self.errors.append(u.path)
         return reply({}, 400)
@@ -134,6 +137,10 @@ def play(b, mode):
         p.wait_for_function('window.RCMP?.id && !bStart.disabled')
         assert p.inner_text('#bStart') == '開始試玩（訪客）'
         assert p.evaluate('RCMP.uid') == guest
+        p.evaluate('''Object.assign(localStorage,{
+            rc_hotbar_local:'[{"id":"cleave","t":"sk"}]',rc_tut:'{"version":1,"ready":["risk"]}',
+            rc_qual:'high',rc_quest_act1_local:'{"quest":"01"}'
+        })''')
         if mode == 'empty':
             p.evaluate("Object.assign(localStorage,{rc_cid:'old',rc_name:'旅人',rc_look:'e30=',mp_sv:'90'})")
             p.evaluate('id=>localStorage.mp_uid=id', guest)
@@ -143,6 +150,7 @@ def play(b, mode):
             assert p.evaluate("!localStorage.rc_name && localStorage.mp_sv!=='90' && !localStorage.rc_cid")
             assert p.evaluate('id=>localStorage.mp_uid!==id', guest)
             assert p.inner_text('#bStart') == '開始冒險'
+            assert p.evaluate("!localStorage.rc_tut && !localStorage.rc_hotbar_local && !localStorage.rc_quest_act1_local && !localStorage.rc_qual")
         elif mode in ('deny','login'):
             p.click('#googleLogin')
         else:
@@ -161,6 +169,7 @@ def play(b, mode):
         if mode == 'link':
             p.wait_for_function("accountStatus.textContent.includes('綁定完成') && window.RCMP?.id")
             assert p.evaluate('[RCMP.uid,RCMP.cid]') == [guest,'local'] and not api.reads
+            assert p.evaluate("JSON.parse(localStorage.rc_tut).ready[0]==='risk' && JSON.parse(localStorage.rc_hotbar_local)[0].id==='cleave' && localStorage.rc_qual==='high' && localStorage.rc_quest_act1_local")
         if mode == 'deny':
             p.wait_for_function("accountStatus.textContent.includes('未完成') && window.RCMP?.id")
             assert p.evaluate('RCMP.uid') == guest and not api.reads
@@ -183,6 +192,11 @@ def play(b, mode):
         if mode in ('login','conflict'):
             p.wait_for_function('window.RCMP?.cid==="cloud"')
             assert p.evaluate('[RCMP.uid,RCMP.id]') == [other,other]
+            assert p.evaluate('''!localStorage.rc_hotbar_old && !localStorage.rc_hotbar_local &&
+                !localStorage.rc_party && !localStorage.rc_quest_act1_local &&
+                localStorage.rc_hotbar_cloud==='[null]' && localStorage.rc_qual==='mid' &&
+                JSON.parse(localStorage.rc_inv_cloud).style==='steel' &&
+                JSON.parse(localStorage.rc_tut).done[0]==='risk' && localStorage.rc_quest_act1_cloud''')
             assert api.reads and set(api.reads) == {other}
             assert p.evaluate('!localStorage.rc_inv_local && JSON.parse(localStorage.mp_pos).X===520')
             if mode == 'conflict':
@@ -210,6 +224,8 @@ def play(b, mode):
             p.click('#googleLogout')
             p.click('#accountChoice [value=switch]')
             p.wait_for_function("window.RCMP?.id && !bStart.disabled && !document.querySelector('#googleLogin').hidden", timeout=20000)
+            assert p.evaluate("!localStorage.rc_hotbar_cloud && !localStorage.rc_inv_cloud && !localStorage.rc_tut && !localStorage.rc_quest_act1_cloud && !localStorage.rc_qual")
+            assert p.evaluate("uid=>JSON.parse(localStorage['realm.map.local.'+uid]).rc_hotbar_cloud==='[null]'", other)
             assert api.logouts == [other], api.logouts
             assert p.evaluate('RCMP.uid') == guest
             assert p.inner_text('#bStart') == '開始試玩（訪客）'

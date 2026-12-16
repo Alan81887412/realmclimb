@@ -20,7 +20,7 @@ export const K = { ver: 'mp_sv', base: 'mp_svc', hash: 'mp_svh', t: 'mp_svt', le
 export const CLS = { now: [0, 0], soon: [600, 1000], normal: [2000, 3000] };
 const REASON = {
   level: 'now', quest: 'now', loot: 'now', pickup: 'now', item: 'now', player: 'now', force: 'now', leave: 'now', online: 'now', boot: 'now',
-  alloc: 'soon', stat: 'soon', equip: 'soon', forge: 'soon', shop: 'soon',
+  alloc: 'soon', stat: 'soon', equip: 'soon', hotbar: 'soon', quality: 'soon', forge: 'soon', shop: 'soon',
   kill: 'normal', exp: 'normal', death: 'normal', gold: 'normal', poll: 'normal',
 };
 export const classOf = r => CLS[REASON[r] || 'normal'];
@@ -68,6 +68,7 @@ export function createSaver(E) {
   /* 本機：內容有變就版本 +1（不論雲端狀態；離線、未連線也記） */
   let cache = null;
   function commit() {
+    if (S.paused || S.conflict) return {};
     let o; try { o = E.collect(); } catch (e) { o = {}; }
     const h = fnv(JSON.stringify(o)); cache = o;
     if (h !== S.hash) {
@@ -83,10 +84,15 @@ export function createSaver(E) {
   function snap() { const o = cache || commit(); cache = null; return { v: 2, sv: ver(), t: num(K.t) || now(), dev: E.dev, cid: E.cid(), ls: o, pos: E.pos() }; }
   /* 位置的 t＝實際最後移動的時間（不是送出或落盤時間），跨裝置比新舊才準 */
   function posRec(p) { seen(p); return { X: p.X, Y: p.Y, y: p.y, f: p.f, t: S.moveT || now(), sv: ver(), dev: E.dev, cid: E.cid() }; }
-  function ack(v) { if (v > base()) E.ls.set(K.base, String(v)); }
+  function ack(v, snapshot) {
+    if (S.paused || v <= base()) return;
+    E.ls.set(K.base, String(v));
+    // 只記伺服器已接受的那份，不能用等待回覆期間可能已改過的本機資料。
+    if (snapshot) E.onAck?.(snapshot);
+  }
 
   function stateNow() {
-    if (S.conflict) return 'conflict';
+    if (S.conflict || S.paused) return 'conflict';
     if (!S.ready || S.fail > 0) return 'offline';
     if (S.inflight || pending()) return 'saving';
     return 'synced';
@@ -130,6 +136,7 @@ export function createSaver(E) {
     }
     if (sn) {
       const d = await E.remote.get(); const c = d && d[KEY];
+      if (S.paused) return;
       if (c && Number.isFinite(+c.sv) && +c.sv > base()) {
         if (c.dev !== E.dev) return { conflict: { sv: +c.sv, dev: c.dev, t: +c.t || 0 } };
         /* 同一台裝置較早的頁面（離頁 keepalive 晚到）寫的：算看過了，版本跳過它。
@@ -162,6 +169,7 @@ export function createSaver(E) {
     S.inflight = true; upd();
     try {
       const r = await write(patch, sn);
+      if (S.paused) return;
       if (r && r.stale && sn) {
         /* 伺服器已有同一台裝置更新的版本（本機版本號落後，例如版本記錄被清過）：版本跳過它，接著送最新內容 */
         ack(r.stale); if (ver() <= r.stale) E.ls.set(K.ver, String(r.stale + 1)); S.force = true; S.due = Math.min(S.due, now());
@@ -174,7 +182,7 @@ export function createSaver(E) {
         return;
       }
       S.fail = 0; S.retryAt = 0; S.err = ''; S.sent++;
-      if (sn) ack(sn.sv);
+      if (sn) ack(sn.sv, sn);
       /* 位置被伺服器判定較舊（pos:false）沒寫入：不記成已送出（只延後下次嘗試） */
       if (p) { if (r && r.pos === false) S.lastPosAt = now(); else { S.lastX = p.X; S.lastY = p.Y; S.lastPosAt = now(); } }
     } catch (e) {
@@ -223,7 +231,7 @@ export function createSaver(E) {
     const pp = patch[PKEY];
     /* 成功才記「已送出的位置」與確認版本；失敗（頁面還在，例如只是切到背景）就留著待重送 */
     pr.then(ok => {
-      if (ok) { if (sv) ack(sv); if (pp) { S.lastX = pp.X; S.lastY = pp.Y; S.lastPosAt = now(); } }
+      if (ok) { if (sv) ack(sv, patch[KEY]); if (pp) { S.lastX = pp.X; S.lastY = pp.Y; S.lastPosAt = now(); } }
       else { if (sv) S.due = Math.min(S.due, now() + 1000); if (pp) S.posDue = Math.min(S.posDue, now() + 1000); }
       arm();
     }, () => { if (pp) S.posDue = Math.min(S.posDue, now() + 1000); arm(); });

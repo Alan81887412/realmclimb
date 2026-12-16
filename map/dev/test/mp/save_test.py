@@ -179,6 +179,9 @@ try:
         check(log.count('UPDATE') + log.count('SAVEV') > 0, f'伺服器寫入次數 {log.count("UPDATE") + log.count("SAVEV")}')
         py.close(); p2.close(); X.close(); Y.close()
 
+        if VRPC:
+            from progress_cases import progress_cases
+            progress_cases(b, port, light, st, wait, cloud_of, check)
         if not LIGHT:
             print('==== 完整地圖情境', flush=True)
             files = smoke.scripts()
@@ -209,6 +212,12 @@ try:
             n1 = progw()
             g = json.loads(cloud_of(guid)['map1']['ls']['rc_grow'])
             check(g['st']['str'] == A.evaluate("()=>__grow.get().st.str") and n1 - n0 <= 2, f'連續配點 5 次 → 雲端進度寫入 {n1 - n0} 次，力量 {g["st"]["str"]}')
+            # 從舊檔缺少按鍵列的狀態出發，實際按技能窗的學習按鈕。
+            A.evaluate('''()=>{
+              dispatchEvent(new Event('rc:open-skills'))
+              document.querySelector('#skWin [data-learn="cleave"]').click()
+              document.querySelector('#skWin [data-x]').click()
+            }''')
             # 任務推進後立刻重整
             v0 = A.evaluate("()=>{const v=__quest.view();return {q:v.quest,s:v.step,c:v.count,m:v.marker&&v.marker.id,on:v.marker&&v.marker.on}}")
             A.evaluate("()=>{const v=__quest.view(),m=v.marker;if(!m)return;if(m.on==='talk')__quest.talk(m.id);else if(m.on==='interact')__quest.interact(m.id);const w=__quest.view();if(w.dialog&&w.dialog.choices&&w.dialog.choices.length)__quest.confirm(0);else if(w.dialog)__quest.confirm()}")
@@ -217,6 +226,10 @@ try:
             A.wait_for_function("()=>window.__quest&&window.RCMP&&RCMP.saver.S.ready", polling=300, timeout=240000)
             v2 = A.evaluate("()=>{const v=__quest.view();return {q:v.quest,s:v.step,c:v.count}}")
             cq = cloud_of(guid)['map1']['ls']; cid = A.evaluate("()=>localStorage.getItem('rc_cid')")
+            check('cleave' in json.loads(cq['rc_grow'])['sk'] and
+                  json.loads(cq['rc_hotbar_' + cid])[0]['id'] == 'cleave' and
+                  A.evaluate("JSON.parse(localStorage['rc_hotbar_'+localStorage.rc_cid])[0].id==='cleave'"),
+                  '技能窗學重斬，自動放入第一格，重整後雲端與本機保留技能和按鍵列')
             cv = json.loads(cq.get('rc_quest_act1_' + cid) or 'null') or {}
             print('任務：推進前', v0, '推進後', v1, '重整後', v2, '雲端', {k: cv.get(k) for k in ('quest', 'step', 'count')})
             check(v1 != {'q': v0['q'], 's': v0['s'], 'c': v0['c']} and v2 == v1 and (cv.get('quest'), cv.get('step'), cv.get('count')) == (v1['q'], v1['s'], v1['c']), '任務推進後立刻重整：本機與雲端都是推進後的進度')
@@ -225,6 +238,21 @@ try:
             A.evaluate("()=>{const d=window.__dbg;d.cam.dist=6;for(const id of ['info','tools','help'])document.getElementById(id)&&(document.getElementById(id).style.visibility='hidden')}"); time.sleep(1.5)
             A.screenshot(path=str(OUT / 'game_hud.png'))
             A.screenshot(path=str(OUT / 'game_hud_corner.png'), clip={'x': 560, 'y': 0, 'width': 400, 'height': 60})
+            A.evaluate("()=>{__dbg.renderer.render=()=>{}}")
+            owner = light(G, port, 'G接手')
+            wait(A, "()=>!RCMP.writable")
+            assert owner.evaluate('''async()=>{
+              const {createInventory}=await import('../../game/inventory.mjs')
+              const inv=createInventory({key:'rc_inv_'+localStorage.rc_cid})
+              inv.gain(100)
+              return inv.buySword('steel') && inv.equipSword('steel') && RCMP.save()
+            }''')
+            read = "()=>[localStorage['rc_inv_'+localStorage.rc_cid],localStorage.rc_grow,localStorage.rc_tut]"
+            before = owner.evaluate(read)
+            A.evaluate("()=>{__inv.INV.gain(555);__grow.exp(30);__tut.reset()}")
+            check(before == owner.evaluate(read) and before[0] == cloud_of(guid)['map1']['ls']['rc_inv_'+cid],
+                  '新分頁買劍後，舊地圖分頁不能覆寫本機背包、成長與教學')
+            owner.close()
             A.close(); G.close()
         b.close()
 finally:

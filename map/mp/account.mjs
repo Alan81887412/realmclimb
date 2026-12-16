@@ -1,12 +1,14 @@
 // 地圖限定。登入完成並選好角色之後，才讓地圖讀 rc_grow、讓多人模組啟動。
 import { enableMapPKCE, getClient, ensureSession, withTimeout, SESSION_KEY } from '../../js/sb/client.js'
 
+import { progressOf } from './progress.mjs'
+
 const FLOW = 'realm.map.oauth'
 const OWNER = 'realm.map.owner'
 const SWITCH = 'realm.map.switch'
 const BACKUP = 'realm.map.local.'
 const SIGNOUT = 'realm.map.signout'
-const syncKeys = ['mp_uid','mp_pos','mp_post','mp_saveT','mp_sv','mp_svc','mp_svh','mp_svt','mp_yield']
+const syncKeys = ['mp_uid','mp_pos','mp_post','mp_saveT','mp_sv','mp_svc','mp_svh','mp_svt','mp_yield','mp_common']
 const ownKey = k => k.startsWith('rc_') || syncKeys.includes(k)
 const conflict = e => /identity_already_exists|identity_already_linked|email_exists|already (?:exists|linked|registered)/i.test([e?.code,e?.message].join(' '))
 const data = r => { if (r?.error) throw r.error; return r.data }
@@ -54,6 +56,7 @@ export function activate(store, uid, row) {
   const m = row?.map1
   if (m != null && (![1,2].includes(m.v) || !m.ls || typeof m.ls !== 'object' || Array.isArray(m.ls)))
     throw new Error('無法辨識的地圖存檔')
+  const data = m && progressOf(m)
   const old = store.getItem(OWNER) || store.getItem('mp_uid')
   const prev = localCopy(store)
   if (!store.getItem(SWITCH)) {
@@ -62,9 +65,7 @@ export function activate(store, uid, row) {
   }
   for (const k of Object.keys(prev)) store.removeItem(k)
   if (m) {
-    for (const [k,v] of Object.entries(m.ls)) {
-      if (k.startsWith('rc_') && typeof v === 'string') store.setItem(k,v)
-    }
+    for (const [k,v] of Object.entries(data)) store.setItem(k,v)
     const pos = row.map1pos
     const p = pos && (!pos.cid || pos.cid === m.cid) && +pos.t >= +m.t && (!m.sv || +pos.sv >= +m.sv) ? pos : m.pos
     if (Number.isFinite(p?.X) && Number.isFinite(p?.Y)) {

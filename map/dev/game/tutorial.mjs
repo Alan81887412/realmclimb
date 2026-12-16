@@ -108,15 +108,15 @@ export function mountTutorial({
     if (storage === undefined) storage = globalThis.localStorage
     const s = JSON.parse(storage?.getItem(key) ?? 'null')
     if (s?.version === 1) {
-      for (const id of steps) {
-        if (s.done?.includes(id)) done.add(id)
-        if (s.ready?.includes(id)) ready.add(id)
-      }
+      // 不顯示此版還沒有的提示，但保留其他版本寫下的完成狀態（例如 risk）。
+      if (Array.isArray(s.done)) for (const id of s.done) if (typeof id === 'string') done.add(id)
+      if (Array.isArray(s.ready)) for (const id of s.ready) if (typeof id === 'string') ready.add(id)
     }
   } catch {}
   function save() {
     try {
       storage?.setItem(key, JSON.stringify({ version: 1, done: [...done], ready: [...ready] }))
+      window.__save?.now('poll')
     } catch {}
   }
   function paint() {
