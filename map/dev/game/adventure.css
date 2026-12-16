@@ -435,3 +435,80 @@ body[data-ui] #rcPanel .gl {
   box-shadow:none;
   text-shadow:none;
 }
+
+/* 12-16 晚 製作人試玩：
+   - 技能格的按鍵數字擠在左上角、被遮住看不清 → 放大、加金邊底牌，離開格子邊緣一點。
+   - 技能組那格看不到要按哪個鍵 → 同樣的鍵帽樣式放在右上角。
+   - 還沒學會的技能不該像能用的樣子 → 未學會的格子不顯示技能圖，只留鎖和解鎖等級。 */
+body[data-ui] #skBar .sk b:not(:empty),body[data-ui] #skBar .sk.pg small {
+  top:3px; left:3px; right:auto; padding:1px 6px; min-width:12px;
+  font:800 15px/18px system-ui,sans-serif; color:#fff; text-shadow:0 1px 2px #000;
+  background:linear-gradient(#1d2230f2,#0a0c12f2); border:1px solid var(--ui-accent,#d9b35c);
+  border-radius:5px; box-shadow:0 1px 3px #000a; z-index:3; opacity:1;
+}
+body[data-ui] #skBar .sk.pg small { left:auto; right:3px; position:absolute }
+body[data-ui] #skBar .sk.locked .ic { display:none }
+body[data-ui] #skBar .sk.locked { background:var(--ui-slot) !important; opacity:.78 }
+body[data-ui] #skBar .sk.locked b:not(:empty) { opacity:.55; border-color:#ffffff33 }
+
+/* 12-16 晚 製作人：對話時背景名牌穿透 → 對話期間淡出世界名牌（含其他玩家） */
+body.rc-talk #labels { opacity:0 !important }
+/* 12-16 晚 製作人：「F 對話」的 F 鍵不明顯 → 做成會微微發光的金色鍵帽 */
+body[data-ui] #prompt { font-size:17px; padding:8px 16px 8px 10px }
+body[data-ui] #prompt b {
+  display:inline-block; min-width:28px; margin-right:8px; padding:2px 8px; text-align:center;
+  font:800 19px/26px system-ui,sans-serif; color:#1b1306 !important;
+  background:linear-gradient(#fff0b8,#e3ab3e); border-radius:7px;
+  box-shadow:0 0 0 2px #fff7,0 2px 0 #8a5c12,0 0 12px #f2c25a; animation:rcKeyPulse 1.3s ease-in-out infinite;
+}
+@keyframes rcKeyPulse { 50% { box-shadow:0 0 0 2px #fffb,0 2px 0 #8a5c12,0 0 22px #ffd56d } }
+
+/* 12-16 晚 製作人：按鍵列＋技能窗（K）＋天賦球 */
+body[data-ui] #skBar .sk.item .ic.it { display:flex; align-items:center; justify-content:center; inset:4px 4px 14px; background:none }
+body[data-ui] #skBar .sk.item .ic.it svg { width:78%; height:78% }
+body[data-ui] #skBar .sk.item em.n { position:absolute; right:3px; bottom:16px; font:700 12px/14px system-ui; color:#fff; text-shadow:0 1px 2px #000; z-index:3 }
+body[data-ui] #skBar .sk.item.none { filter:grayscale(1) brightness(.5) }
+body[data-ui] #skBar .sk.empty span { opacity:.35 }
+body.hb-drag #skBar .sk[data-i] { outline:1px dashed var(--ui-accent,#d9b35c); outline-offset:-3px }
+#hbGhost { position:fixed; z-index:83; width:46px; height:46px; margin:-23px 0 0 -23px; pointer-events:none; border-radius:8px; overflow:hidden; box-shadow:0 0 14px #f6c45a; opacity:.9 }
+#hbGhost .ic { position:absolute; inset:0; background:url(../../ui/skills.png) no-repeat; background-size:1500% 100% }
+#hbGhost .ic.it { background:#151a24; display:flex; align-items:center; justify-content:center }
+#hbGhost .ic.it svg { width:80%; height:80% }
+/* 技能窗須讓出整排落點，且關閉鍵不能被任務卡遮住。 */
+#skWin { position:fixed; left:50%; top:calc(50vh - 56px); transform:translate(-50%,-50%); z-index:81; width:min(560px,94vw); max-height:min(640px,100vh - 128px);
+  display:flex; flex-direction:column; color:#eef2f8; background:linear-gradient(#141a28f5,#0b0f18f7); border:1px solid var(--rim,#ffffff33);
+  border-radius:14px; box-shadow:0 18px 50px #000a; backdrop-filter:blur(10px); font:14px/1.45 var(--pm-sans,system-ui) }
+#skWin[hidden] { display:none }
+#skWin .hd { display:flex; align-items:center; gap:12px; padding:12px 16px 8px }
+#skWin .hd strong { font:700 20px Cinzel,var(--pm-serif,serif) }
+#skWin .hd .orb { padding:2px 10px; border-radius:999px; background:#f2c25a22; border:1px solid #f2c25a88; color:#ffe2a0 }
+#skWin .hd .x { margin-left:auto }
+#skWin .tabs { display:flex; gap:6px; padding:0 16px 8px }
+#skWin button { cursor:pointer; color:inherit; background:#ffffff14; border:1px solid #ffffff2e; border-radius:7px; padding:5px 12px; font:inherit }
+#skWin button.on, #skWin button:hover:not(:disabled) { background:#f2c25a33; border-color:#f2c25a }
+#skWin button:disabled { opacity:.45; cursor:default }
+#skWin .body { overflow:auto; padding:4px 12px 6px; display:grid; gap:6px }
+#skWin .row { position:relative; display:grid; grid-template-columns:48px 1fr auto; align-items:center; gap:10px; padding:6px 8px; border-radius:9px; background:#ffffff0c; border:1px solid transparent }
+#skWin .row .ic { position:relative; display:block; width:48px; height:48px; border-radius:8px; background:url(../../ui/skills.png) no-repeat; background-size:1500% 100% }
+#skWin .row .ic.it { background:#151a24; display:flex; align-items:center; justify-content:center }
+#skWin .row .ic.it svg { width:78%; height:78% }
+#skWin .row:not(.got) .ic { filter:grayscale(1) brightness(.55) }
+#skWin .row.got { cursor:grab; border-color:#f2c25a44 }
+#skWin .row.pick { border-color:#f2c25a; box-shadow:0 0 12px #f2c25a66 }
+#skWin .row .tx b { display:block; font-size:15px }
+#skWin .row .tx small { color:var(--ui-dim,#aab4c3); font-size:12.5px }
+#skWin .row .st { font-size:12.5px; color:#bfe3a8 }
+#skWin .row .st.lock { color:var(--ui-dim,#aab4c3) }
+#skWin .note { margin:6px 16px 12px; font-size:12.5px; color:var(--ui-dim,#aab4c3) }
+
+/* 觸控從圖示或說明拖放，右側狀態欄仍可上下捲動。 */
+#skWin .row.got :is(.ic,.tx), #skBar .sk[data-i] { touch-action:none; user-select:none; -webkit-touch-callout:none }
+#skWin .row .st { touch-action:pan-y }
+body[data-ui]:has(#skWin:not([hidden])) #skBar { bottom:10px !important; z-index:82 }
+@media (max-height:540px) {
+  #skWin { top:calc(50vh - 44px); max-height:calc(100vh - 100px) }
+  #skWin .hd { padding:5px 12px 3px }
+  #skWin .tabs { padding:0 12px 4px }
+  #skWin button { padding:3px 10px }
+  #skWin > .note { display:none }
+}
