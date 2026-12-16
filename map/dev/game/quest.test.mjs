@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { questRecap } from './quest_ui.mjs'
 import { createQuestEngine } from './quest.mjs'
 const data = JSON.parse(readFileSync(new URL('./quests_act1.json', import.meta.url)))
 for (const option of [0, 1])
@@ -83,6 +84,16 @@ for (const option of [0, 1])
     assert.deepEqual(q.view().completed, ['01', '02', '03', '04'])
     assert.equal(q.view().marker, null)
     assert.equal(q.view().flags.reply, option ? 'partial' : 'clear')
+    const { flags } = q.view()
+    const recap = id => questRecap(id, data.quests[id], flags).map(([, text]) => text)
+    for (const id of ['01', '03', '04']) {
+      const step = data.quests[id].steps.find(s => s.choices)
+      assert.equal(recap(id)[0], step.choices[option].label)
+    }
+    assert.match(recap('01')[1], /爐房值夜班/)
+    assert.match(recap('02')[1], /朝北連亮三次/)
+    assert.match(recap('03')[1], /水返時勿回頭/)
+    assert.match(recap('04')[1], option ? /主爐……零件/ : /主爐要換零件/)
     assert.deepEqual(
       events.filter((e) => e.type === 'giveXP').map((e) => e.amount),
       [100, 400, 900, 1300],
@@ -148,5 +159,11 @@ test('試玩版空巢無戰鬥或傷害評價，唯一戰鬥目標為夜鉤猞',
   for (const step of steps) {
     const point = data.targets[step.target]
     assert.ok(Number.isFinite(point.x) && Number.isFinite(point.y))
+  }
+})
+
+test('回顧不推測缺漏或無法辨認的選擇', () => {
+  for (const flags of [{}, { reply: 'unknown' }]) {
+    assert.deepEqual(questRecap('04', data.quests['04'], flags), [['你的選擇', '存檔未記錄這次選擇。']])
   }
 })
