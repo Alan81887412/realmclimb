@@ -470,11 +470,12 @@ body[data-ui] #skBar .sk.item em.n { position:absolute; right:3px; bottom:16px; 
 body[data-ui] #skBar .sk.item.none { filter:grayscale(1) brightness(.5) }
 body[data-ui] #skBar .sk.empty span { opacity:.35 }
 body.hb-drag #skBar .sk[data-i] { outline:1px dashed var(--ui-accent,#d9b35c); outline-offset:-3px }
-#hbGhost { position:fixed; z-index:60; width:46px; height:46px; margin:-23px 0 0 -23px; pointer-events:none; border-radius:8px; overflow:hidden; box-shadow:0 0 14px #f6c45a; opacity:.9 }
+#hbGhost { position:fixed; z-index:83; width:46px; height:46px; margin:-23px 0 0 -23px; pointer-events:none; border-radius:8px; overflow:hidden; box-shadow:0 0 14px #f6c45a; opacity:.9 }
 #hbGhost .ic { position:absolute; inset:0; background:url(../../ui/skills.png) no-repeat; background-size:1500% 100% }
 #hbGhost .ic.it { background:#151a24; display:flex; align-items:center; justify-content:center }
 #hbGhost .ic.it svg { width:80%; height:80% }
-#skWin { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:40; width:min(560px,94vw); max-height:min(640px,86vh);
+/* 技能窗須讓出整排落點，且關閉鍵不能被任務卡遮住。 */
+#skWin { position:fixed; left:50%; top:calc(50vh - 56px); transform:translate(-50%,-50%); z-index:81; width:min(560px,94vw); max-height:min(640px,100vh - 128px);
   display:flex; flex-direction:column; color:#eef2f8; background:linear-gradient(#141a28f5,#0b0f18f7); border:1px solid var(--rim,#ffffff33);
   border-radius:14px; box-shadow:0 18px 50px #000a; backdrop-filter:blur(10px); font:14px/1.45 var(--pm-sans,system-ui) }
 #skWin[hidden] { display:none }
@@ -499,3 +500,15 @@ body.hb-drag #skBar .sk[data-i] { outline:1px dashed var(--ui-accent,#d9b35c); o
 #skWin .row .st { font-size:12.5px; color:#bfe3a8 }
 #skWin .row .st.lock { color:var(--ui-dim,#aab4c3) }
 #skWin .note { margin:6px 16px 12px; font-size:12.5px; color:var(--ui-dim,#aab4c3) }
+
+/* 觸控從圖示或說明拖放，右側狀態欄仍可上下捲動。 */
+#skWin .row.got :is(.ic,.tx), #skBar .sk[data-i] { touch-action:none; user-select:none; -webkit-touch-callout:none }
+#skWin .row .st { touch-action:pan-y }
+body[data-ui]:has(#skWin:not([hidden])) #skBar { bottom:10px !important; z-index:82 }
+@media (max-height:540px) {
+  #skWin { top:calc(50vh - 44px); max-height:calc(100vh - 100px) }
+  #skWin .hd { padding:5px 12px 3px }
+  #skWin .tabs { padding:0 12px 4px }
+  #skWin button { padding:3px 10px }
+  #skWin > .note { display:none }
+}

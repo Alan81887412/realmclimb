@@ -1441,6 +1441,20 @@ const SK_UNLOCK={cleave:1,dash:2,quake:3,flurry:4,pierce:5,kick:6,judge:7,reap:8
 const skLocked=id=>!GROW.sk.includes(id);const skLvOk=id=>(GROW.lv||1)>=(SK_UNLOCK[id]||1);
 // 突進斬目標：鎖定中的怪優先；否則面前 66° 內最近的一隻
 function dashTarget(maxD){if(lockOk(CB.lock))return Math.hypot(CB.lock.X-P.X,CB.lock.Y-P.Y)-bodyR(CB.lock)<=maxD?CB.lock:null;let best=null,bs=1e9;for(const m of cbEnemies()){const dx=m.X-P.X,dy=m.Y-P.Y,d=Math.hypot(dx,dy)-bodyR(m);if(d>maxD)continue;if(Math.abs(ang(Math.atan2(dx,dy)-P.head))>1.15)continue;if(d<bs){bs=d;best=m}}return best}
+// 突進以實際走過的路段判命中。鎖定只決定方向與暴擊，不能隔牆或追打已離開的目標。
+function dashHitTest(c,m,len){
+ const dx=m.X-c.x0,dy=m.Y-c.y0,fx=Math.sin(c.dir),fy=Math.cos(c.dir),along=dx*fx+dy*fy
+ // 正面貼到大型獸的鼻尖時，中心可能仍在一般圓形判定外。
+ if(!inLane(m,c.x0,c.y0,c.dir,len+1.2,c.S.w)&&
+    !(m===c.tg&&along>=len&&tgSurf(m,Math.hypot(m.X-P.X,m.Y-P.Y))<=1.2))return false
+ const t=CL(along,0,len),x=c.x0+t*fx,y=c.y0+t*fy
+ const steps=Math.ceil(Math.hypot(m.X-x,m.Y-y)/.2)
+ for(let j=1;j<steps;j++){
+  const u=j/steps
+  if(blocked(L(x,m.X,u),L(y,m.Y,u),L(P.y,m.y,u),true))return false
+ }
+ return true
+}
 function trySkill(id){const S=SK[id];if(S&&skLocked(id)){dmgNum(headPos(),skLvOk(id)?'尚未學會（按 K）':'Lv.'+SK_UNLOCK[id]+' 才能學','warn');return false}if(!S||!canAct()||CB.cast)return false;
  if((CB.skCd[id]||0)>0){dmgNum(headPos(),'冷卻中','warn');return false}if(CB.gcd>0)return false;if(CB.mp<S.mp){dmgNum(headPos(),'魔力不足','warn');return false}
  if(waitBlade(id))return true;
@@ -1468,7 +1482,7 @@ function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;co
    if(!c.fx&&T>=1){const p=hero.position.clone().add(new THREE.Vector3(0,.9,0));burst(p,T>=3?6:3,T>=2?col:0xe8f0ff,2,.3,.2)}
    if(!c.fx&&Math.random()<.6)dust(E(P.X,P.Y,gridH(P.X,P.Y)+.15),1,.3,1.2,.5,0xc8b898,1)}
   CB.trailOn=t<S.at+.04;
-  if(!c.done&&t>=S.at){c.done=true;const x0=c.x0,y0=c.y0;for(const m of cbEnemies())if(m===c.tg||inLane(m,x0,y0,c.dir,(c.L??S.len)+1.2,S.w)){skillHit(m,S.dmg,{fx:c.fx,strong:1,G:FEEL.heavy,critSure:m===c.tg});
+  if(!c.done&&t>=S.at){c.done=true;const x0=c.x0,y0=c.y0,len=Math.hypot(P.X-x0,P.Y-y0);for(const m of cbEnemies())if(dashHitTest(c,m,len)){skillHit(m,S.dmg,{fx:c.fx,strong:1,G:FEEL.heavy,critSure:m===c.tg});
      if(!c.fx)cresc(m.X,m.Y,gridH(m.X,m.Y)+.7,c.dir+Math.PI/2,.35,1.6,T>=2?col:0xffffff,.22)}
    if(!c.fx)crack(x0,y0,c.dir,Math.hypot(P.X-x0,P.Y-y0),.25,T>=2?col:0xffffff,.5);sfx('swingH',1)}}
  else if(id==='quake'){const span=S.span,cd=heroActs[S.clip]?heroActs[S.clip].getClip().duration:1;const land=.62*cd*span;hHold(S.clip,t<=S.at?t/S.at*land:land+Math.min(1,(t-S.at)/(S.cast-S.at))*(cd*span-land));
@@ -1643,19 +1657,28 @@ function hbRender(){if(hbCid!==hbKey())hbLoad();skBar.dataset.lv=GROW.lv||1;skBa
  skBar.querySelector('.pg').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();skwToggle()})}
 // 拖曳：按住超過 6 px 才算拖，放開時在格子上就放進去；從按鍵列拖出去就清掉；沒移動就當作按一下（施放／使用）
 let hbDrag=null;const hbGhost=document.createElement('div');hbGhost.id='hbGhost';hbGhost.hidden=true;document.body.appendChild(hbGhost);
-function hbDragStart(ev,q,from){hbDrag={q,from,x:ev.clientX,y:ev.clientY,on:false};hbGhost.innerHTML=hbIcon(q);
- addEventListener('pointermove',hbMove);addEventListener('pointerup',hbUp,{once:true})}
-function hbMove(ev){const d=hbDrag;if(!d)return;if(!d.on&&Math.hypot(ev.clientX-d.x,ev.clientY-d.y)>6){d.on=true;hbGhost.hidden=false;document.body.classList.add('hb-drag')}
+function hbDragStart(ev,q,from){
+ if(hbDrag||ev.button!==0)return
+ hbDrag={q,from,id:ev.pointerId,x:ev.clientX,y:ev.clientY,on:false};hbGhost.innerHTML=hbIcon(q);
+ addEventListener('pointermove',hbMove);addEventListener('pointerup',hbUp);addEventListener('pointercancel',hbCancel);addEventListener('blur',hbCancel)}
+function hbMove(ev){const d=hbDrag;if(!d||ev.pointerId!==d.id)return;if(!d.on&&Math.hypot(ev.clientX-d.x,ev.clientY-d.y)>6){d.on=true;hbGhost.hidden=false;document.body.classList.add('hb-drag')}
  if(d.on){hbGhost.style.left=ev.clientX+'px';hbGhost.style.top=ev.clientY+'px'}}
-function hbUp(ev){removeEventListener('pointermove',hbMove);const d=hbDrag;hbDrag=null;hbGhost.hidden=true;document.body.classList.remove('hb-drag');if(!d)return;
+// 手機捲動、切到背景、關閉視窗都只取消拖曳，不清格也不施放。忽略其他手指。
+function hbCancel(ev){
+ if(!hbDrag||ev?.type==='pointercancel'&&ev.pointerId!==hbDrag.id)return
+ removeEventListener('pointermove',hbMove);removeEventListener('pointerup',hbUp)
+ removeEventListener('pointercancel',hbCancel);removeEventListener('blur',hbCancel)
+ hbDrag=null;hbGhost.hidden=true;document.body.classList.remove('hb-drag')
+}
+function hbUp(ev){const d=hbDrag;if(!d||ev.pointerId!==d.id)return;hbCancel();
  if(!d.on){if(d.from>=0)hbUse(d.from);else{hbPick=d.q;skwRender()}return}
  const el=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('#skBar .sk[data-i]');
- if(el){const i=+el.dataset.i;if(d.from>=0){const o=HB[i];HB[i]=d.q;HB[d.from]=o;hbSave();hbRender()}else hbSet(i,d.q)}
+ if(el){const i=+el.dataset.i;if(d.from>=0){const o=HB[i];HB[i]=d.q;HB[d.from]=o;hbSave();hbRender()}else{hbSet(i,d.q);hbPick=null;skwRender()}}
  else if(d.from>=0)hbSet(d.from,null)}
 // ---- 技能窗（K）----
 const skw=document.createElement('div');skw.id='skWin';skw.hidden=true;skw.setAttribute('role','dialog');document.body.appendChild(skw);let skwTab=0;
 const SKW_TABS=[['劍技',SK_KEYS],['魔法',SK_B],['道具',null]];
-function skwToggle(open){const o=open??skw.hidden;if(o===!skw.hidden)return;if(o&&window.RC_MODAL)return;skw.hidden=!o;window.RC_MODAL=window.RC_SAFE=o;if(gameInput)gameInput.reset();if(!o)hbPick=null;skwRender()}
+function skwToggle(open){const o=open??skw.hidden;if(o===!skw.hidden)return;if(o&&window.RC_MODAL)return;skw.hidden=!o;window.RC_MODAL=window.RC_SAFE=o;if(gameInput)gameInput.reset();if(!o){hbCancel();hbPick=null}skwRender()}
 function skwDesc(k){const S=SK[k];const a=[];if(S.dmg)a.push('傷害 '+Math.round(S.dmg*(S.n||1)));if(S.heal)a.push('治療 '+S.heal);a.push('魔力 '+S.mp,'冷卻 '+S.cd+' 秒');return a.join('　')}
 function skwRender(){if(skw.hidden)return;const [title,list]=SKW_TABS[skwTab];
  const rows=list?list.filter(k=>SK[k]).map(k=>{const got=!skLocked(k),ok=skLvOk(k);
