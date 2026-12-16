@@ -43,11 +43,12 @@ export function mountQuestUI(
     // 12-17 製作人：隨意的互動對話（不是任務）也要有拉近的對話感 → 閒聊也用同一個對話框（標題為 NPC 名字）
     talk = null // { speaker, lines }
   const code = () => (typeof journalCode === 'function' ? journalCode() : journalCode)
-  function notify(text) {
+  let reading = null
+  function notify(text, duration = 3600) {
     toast.textContent = text
     toast.hidden = false
     clearTimeout(timer)
-    timer = setTimeout(() => (toast.hidden = true), 3600)
+    timer = setTimeout(() => (toast.hidden = true), duration)
   }
   function update(X, Y, TX, TY) {
     x = X
@@ -69,6 +70,7 @@ export function mountQuestUI(
         '・' +
         (r == null || d > r + 2.5 ? Math.round(d) + ' m'
           : d >= r ? '再靠近一點'
+          : marker.rubbing ? '可拓印'
           : waiting ? '等待' + TIDE_NAME[waiting]
           : marker.on === 'talk' || marker.speaker ? '可交談' : '可調查')
     }
@@ -193,6 +195,11 @@ export function mountQuestUI(
         }
       }
       if (!v.quest) detail.append(make('small', '', '第一幕'), make('h2', '', '信落艾柏'), make('p', '', '主線已完成'))
+      const rubbing = q.data.quests['03']?.steps.find(step => step.rubbing)?.rubbing
+      if (rubbing && v.flags.rubbing) {
+        detail.append(make('small', '', '半埋石碑・拓印'), make('p', '',
+          v.flags.rubbing === 'read' ? rubbing.lines.join('') : '已拓印。低潮時會自動解讀，不必回到石碑旁。'))
+      }
       box.append(list, detail)
     } else {
       if (active) box.append(make('small', '', v.title + '　' + (line + 1) + ' / ' + active.lines.length))
@@ -255,11 +262,17 @@ export function mountQuestUI(
     return (v.hint || v.objective) + (v.total > 1 ? '　' + v.count + '/' + v.total : '')
   }
   const tideTimer = setInterval(() => {
+    // 碑文只作提示，不開啟對話或搶走輸入。等既有通知和面板結束再顯示。
+    if (reading && toast.hidden && !document.hidden && !window.RC_MODAL &&
+        !document.querySelector('#load, dialog[open], body.mmbig')) {
+      notify('拓印解讀　' + reading, 10000)
+      reading = null
+    }
     if (waiting) task.textContent = taskText(q.view())
   }, 1000)
   function render() {
     const v = q.view()
-    marker = v.marker
+    marker = v.canRub ? { ...v.marker, rubbing: true } : v.marker
     if (active !== v.dialog) {
       active = v.dialog
       line = 0
@@ -317,6 +330,7 @@ export function mountQuestUI(
   if (listen) window.addEventListener('keydown', keydown, true)
   const off = q.subscribe((e) => {
     if (e.type === 'change') render()
+    if (e.type === 'rubbingRead') reading = e.lines.join('')
     if (e.type === 'accepted') notify('已接取　' + e.title)
     if (e.type === 'completed') notify('已完成　' + e.title + '　＋' + e.amount + ' 經驗')
     if (e.type === 'hint') {
