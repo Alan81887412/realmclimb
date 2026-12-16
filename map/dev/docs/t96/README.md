@@ -1,6 +1,6 @@
 # T96｜夜鉤猞爪擊、地表與野外碰撞
 
-基準 `ca59651`。以下「修後」含 [接線差異](wiring.patch)。依 AGENTS.md，遊戲入口及戰鬥原始碼的變更先以差異檔供 Claude 審查，測試在套入接線、注入並蓋章的副本進行。只合併模組不會啟動全身校正與避障。
+原版量測基準為 `ca59651`。修正已接入地圖與戰鬥程式，測試直接使用分支上的遊戲入口。
 
 ## 同角度對照
 
@@ -21,14 +21,10 @@
 
 ## 驗證
 
-從儲存庫根目錄，在接線前先檢查適用性。只有在尚未套用差異的工作副本才需執行 git apply。
+從儲存庫根目錄執行以下檢查。
 
 ```sh
-git apply --check map/dev/docs/t96/wiring.patch
-git apply map/dev/docs/t96/wiring.patch
 cd map
-python3 dev/combat/inject.py
-python3 dev/build/stamp.py
 python3 dev/combat/inject.py --check
 python3 dev/build/stamp.py --check
 python3 -B dev/test/mob/clearance.py
@@ -69,4 +65,4 @@ Chromium，30 Hz。使用獨立的 Three r128 boneTransform 量每格全部頂�
 | boar | boar_deathL | -10.08 | 3.61 | 0.4 | 0.4 |
 | boar | boar_deathR | -8.19 | 3.11 | 0.4 | 0.4 |
 
-三物種各測 25 棵樹、25 株石楠、3 顆指定小散石的中心，8 個朝向共 1,272 次，接線後誤放行 0 次。這是物件中心檢查，不能保證每一根枝葉都不接觸毛皮。接線副本的 inject、stamp 檢查及 smoke 的 Meshy、舊片段兩條路徑通過。
+三物種各測 25 棵樹、25 株石楠、3 顆指定小散石的中心，8 個朝向共 1,272 次，接線後誤放行 0 次。這是物件中心檢查，不能保證每一根枝葉都不接觸毛皮。正式分支的 inject、stamp 檢查及 smoke 的 Meshy、舊片段兩條路徑通過。
