@@ -114,9 +114,13 @@ def mixed_room(b, port, legacy_port):
 def run(b, port):
     a=open_game(b,port,'主控')
     z=open_game(b,port,'隊友')
-    # 震地踏在 Lv.3 解鎖。用角色的實際等級與雙端同一組怪的初始血量。
+    # #173 後 Lv.3 只開放學習，兩端都要透過 K 消耗天賦球再測出招。
     for page in (a,z):
         page.evaluate("()=>{for(let i=0;i<2 && __grow.get().lv<3;i++)__grow.exp(__grow.get().need,'test')}")
+        page.keyboard.press('k')
+        page.locator('#skWin [data-learn="quake"]').click()
+        page.locator('#skWin [data-x]').click()
+        assert page.evaluate("JSON.parse(localStorage.rc_grow).sk.includes('quake')")
     full=a.evaluate('[boar.cb.max,wolf.cb.max]')
     assert full==z.evaluate('[boar.cb.max,wolf.cb.max]')
     aid=a.evaluate('__mobSync.me')

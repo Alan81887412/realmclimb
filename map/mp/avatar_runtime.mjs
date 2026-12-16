@@ -81,12 +81,15 @@ async function atlas(T, b) {
   const f = b.face,
     n = f.TW
   // 頭部的 UV 分散在底圖各處，只有臉及頭皮區域允許覆蓋共用貼圖。
-  const mask = new Uint8Array(n * n)
-  for (const ts of [f.T, b.scalp.T]) for (const i of ts) mask[i] = 255
-  for (let i = 0; i < mask.length; i++) f.base[i * 4 + 3] = mask[i]
-  // 把膚色遮罩放進共用底圖的透明通道，身體不需逐人重烘。
+  // 直接使用來源圖的 alpha，兩種用途都從全透明開始，省去整張暫存遮罩。
+  for (let i = 3; i < f.base.length; i += 4) f.base[i] = 0
   const pixels = new Uint8Array(f.base)
-  for (let i = 3; i < pixels.length; i += 4) pixels[i] = 0
+  await pause()
+  for (const ts of [f.T, b.scalp.T]) {
+    for (let i = 0; i < ts.length; i++) f.base[4 * ts[i] + 3] = 255
+  }
+  // 把膚色遮罩放進共用底圖的透明通道，身體不需逐人重烘。
+  await pause()
   for (let i = 0; i < f.skinIdx.length; i++) pixels[4 * f.skinIdx[i] + 3] = Math.round(f.skinW[i] * 255)
   const tex = new T.DataTexture(pixels, n, n, T.RGBAFormat)
   tex.encoding = T.sRGBEncoding

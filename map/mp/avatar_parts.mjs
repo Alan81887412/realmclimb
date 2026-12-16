@@ -96,7 +96,7 @@ async function prepare(sex){const t0=performance.now();
  const un=UV.normalized?(UV.array instanceof Uint16Array?65535:255):1,U=i=>UV.getX(i)/un*TW,Vv=i=>UV.getY(i)/un*TH;
  // 臉部 texel：頭的正面三角形
  const I=geo.index.array,fT=[],fX=[],fY=[];{const seen=new Uint8Array(TW*TH);
-  for(let t=0;t<I.length;t+=3){if(!(t&2047)&&performance.now()>=deadline){await pause();deadline=performance.now()+5}const a=I[t],b=I[t+1],c=I[t+2];
+  for(let t=0;t<I.length;t+=3){if(!(t&63)&&performance.now()>=deadline){await pause();deadline=performance.now()+5}const a=I[t],b=I[t+1],c=I[t+2];
    const nzm=(NW[a*3+2]+NW[b*3+2]+NW[c*3+2])/3,ym=(W[a*3+1]+W[b*3+1]+W[c*3+1])/3,xm=Math.abs((W[a*3]+W[b*3]+W[c*3])/3-cx),hm=Math.min(hw[a],hw[b],hw[c]);
    if(hm<.5||nzm<(ym<noseY+r*.4?-.5:.25)||ym>noseY+r*1.05||xm>r*.92)continue;/* 12-09：鼻子以下連臉側、下顎底面也算臉（鬍子的鬢角、下巴底才畫得到） */
    const ax=U(a),ay=Vv(a),bx=U(b),by=Vv(b),qx=U(c),qy=Vv(c),den=(by-qy)*(ax-qx)+(qx-bx)*(ay-qy);if(Math.abs(den)<1e-9)continue;
@@ -105,7 +105,7 @@ async function prepare(sex){const t0=performance.now();
     const k=y*TW+x;if(seen[k])continue;seen[k]=1;fT.push(k);fX.push(l1*W[a*3]+l2*W[b*3]+l3*W[c*3]);fY.push(l1*W[a*3+1]+l2*W[b*3+1]+l3*W[c*3+1])}}}
  // 頭部全部 texel（髮下頭皮上髮色用）：位置＋法線
  const hT=[],hP=[],hN=[];{const seen=new Uint8Array(TW*TH);
-  for(let t=0;t<I.length;t+=3){if(!(t&2047)&&performance.now()>=deadline){await pause();deadline=performance.now()+5}const a=I[t],b=I[t+1],c=I[t+2];if(hw[a]<.5||hw[b]<.5||hw[c]<.5)continue;if((W[a*3+1]+W[b*3+1]+W[c*3+1])/3<noseY-r*.2)continue;
+  for(let t=0;t<I.length;t+=3){if(!(t&63)&&performance.now()>=deadline){await pause();deadline=performance.now()+5}const a=I[t],b=I[t+1],c=I[t+2];if(hw[a]<.5||hw[b]<.5||hw[c]<.5)continue;if((W[a*3+1]+W[b*3+1]+W[c*3+1])/3<noseY-r*.2)continue;
    const ax=U(a),ay=Vv(a),bx=U(b),by=Vv(b),qx=U(c),qy=Vv(c),den=(by-qy)*(ax-qx)+(qx-bx)*(ay-qy);if(Math.abs(den)<1e-9)continue;
    const x0=Math.max(0,Math.floor(Math.min(ax,bx,qx))-1),x1=Math.min(TW-1,Math.ceil(Math.max(ax,bx,qx))+1),yy0=Math.max(0,Math.floor(Math.min(ay,by,qy))-1),yy1=Math.min(TH-1,Math.ceil(Math.max(ay,by,qy))+1);const tol=-1.5/Math.sqrt(Math.abs(den));
    for(let y=yy0;y<=yy1;y++)for(let x=x0;x<=x1;x++){const sx=x+.5,sy=y+.5;const l1=((by-qy)*(sx-qx)+(qx-bx)*(sy-qy))/den,l2=((qy-ay)*(sx-qx)+(ax-qx)*(sy-qy))/den,l3=1-l1-l2;if(l1<tol||l2<tol||l3<tol)continue;

@@ -132,7 +132,8 @@ def cut(anchor, i, mask):
 
 cut("for(let i=0;i<N;i++){v.fromBufferAttribute(P,i)", "i", 2047)
 cut("for(let i=0;i<N;i++){const isH=", "i", 2047)
-cut("for(let t=0;t<I.length;t+=3){", "t", 2047)
+# UV 三角形涵蓋的像素差異很大，縮短再次檢查時鐘的間隔。
+cut("for(let t=0;t<I.length;t+=3){", "t", 63)
 patch("for(let y=1;y<TH-1;y++)for(let x=1;x<TW-1;x++){", "for(let y=1;y<TH-1;y++){if(!(y&15)&&performance.now()>=deadline){await pause();deadline=performance.now()+5}for(let x=1;x<TW-1;x++){")
 patch("// 臉部清理：", "}\n // 臉部清理：")
 # 來源為 8 位元顏色。用直方圖取與排序相同的上中位數，避免三次大陣列排序。
