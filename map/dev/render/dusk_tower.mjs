@@ -188,8 +188,9 @@ void main(){
 }`
 
 export function duskTower(T, scene, load, quality, sky, sunDir, lit) {
-  // 只讀本次網址。沒有指定或參數無效時使用 T99b。
-  const key = new URLSearchParams(globalThis.location?.search).get('tower')
+  // 只讀本次網址。12-16 製作人選 C 月環當預設；?tower=a／b 看另兩款，?tower=0（或其他無效值）看 T99b 原版。
+  const q = new URLSearchParams(globalThis.location?.search).get('tower')
+  const key = q===null ? 'c' : q
   const style = ['a','b','c'].indexOf(key)+1
   const defines = style ? {STYLE:style} : {}
   // 界門沿用原本的半徑與高度。顯示色混合，避免加法混色在藍天上過曝成青色。
