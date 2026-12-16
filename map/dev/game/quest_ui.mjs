@@ -138,14 +138,20 @@ export function mountQuestUI(
     if (active.choices.length) return false
     return q.confirm()
   }
+  // showModal 會讓外面的邀請卡失去操作能力。沿用同一個節點，保留回覆事件和到期時間。
+  function closeModal() {
+    const invites = modal.querySelector('#rcPartyInv')
+    if (invites) document.body.append(invites)
+    modal.close()
+    onModal(false)
+  }
   function renderModal() {
     const D = dlg()
     const open = !!D || journal
     tracker.hidden = open
     if (!open) {
       if (modal.open) {
-        modal.close()
-        onModal(false)
+        closeModal()
         focusBefore?.focus({ preventScroll: true })
       }
       return
@@ -227,6 +233,8 @@ export function mountQuestUI(
     if (!modal.open) {
       focusBefore = document.activeElement
       onModal(true)
+      const invites = document.getElementById('rcPartyInv')
+      if (invites) modal.append(invites)
       modal.showModal()
     }
     ;(actions.querySelector('.rcq-go,.rcq-choice') ?? actions.firstElementChild ?? top.lastElementChild).focus({ preventScroll: true })
@@ -339,8 +347,7 @@ export function mountQuestUI(
       clearInterval(tideTimer)
       clearTimeout(timer)
       if (modal.open) {
-        modal.close()
-        onModal(false)
+        closeModal()
       }
       window.removeEventListener('keydown', keydown, true)
       host.remove()

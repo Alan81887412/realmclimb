@@ -700,7 +700,9 @@ body[data-ui=c] #rcParty { background:linear-gradient(120deg,#102034d6,#121a26c7
   body.rc-touch[data-ui] #rcQuest .rcq-track strong { font-size:16px }
   body.rc-touch:has(#cbHud.v2) .rc-tut { top:138px !important; left:12px; width:290px; padding:8px 12px; font-size:13px; line-height:1.45 }
   .rc-touch #rcPartyFrame { top:138px; left:12px; max-height:92px; overflow:auto; pointer-events:auto; max-width:180px }
-  .rc-touch:has(#rcPartyFrame:not([hidden]),#rcPartyInv .card) .rc-tut { visibility:hidden }
+  .rc-touch:has(#rcPartyInv .card) .rc-tut { visibility:hidden }
+  /* 組隊不應整場遮住教學。橫向將名單移到右側，直向在名單下方保留提示。 */
+  .rc-touch:has(.rc-tut:not([hidden])) #rcPartyFrame { left:auto; right:12px; box-sizing:border-box }
   .rc-touch #rcPartyInv { left:50%; transform:translateX(-50%); top:38dvh; max-height:32dvh }
   .rc-touch #rcLauncher { right:auto; left:138px; bottom:20px }
   .rc-touch #bMus { right:auto; left:138px; bottom:66px }
@@ -711,16 +713,28 @@ body[data-ui=c] #rcParty { background:linear-gradient(120deg,#102034d6,#121a26c7
 @media (max-width:600px) and (orientation:portrait) {
   body.rc-touch[data-ui] #rcQuest .rcq-track { top:158px; left:12px; right:12px; width:auto }
   body.rc-touch:has(#cbHud.v2) .rc-tut, .rc-touch #rcPartyFrame { top:282px !important; width:calc(100vw - 24px) }
+  .rc-touch:has(.rc-tut:not([hidden])) #rcPartyFrame { left:12px; right:auto }
+  body.rc-touch:has(#rcPartyFrame:not([hidden])) .rc-tut { top:382px !important }
   .rc-touch .rc-tut button { position:absolute; top:6px; right:8px }
   .rc-touch #rcLauncher { left:auto; right:60px; bottom:12px }
   .rc-touch #bMus { left:auto; right:12px; bottom:12px }
   body.rc-touch[data-ui] #prompt { bottom:254px; max-width:88vw; width:max-content }
   body.rc-touch[data-ui] #tideNow { bottom:304px !important }
   body.rc-touch[data-ui] #toast { top:46dvh }
+  /* 結算通知與教學可能同時出現。沿用名單右側的留白，不蓋住倒下代價。 */
+  body.rc-touch[data-ui]:has(#rcPartyFrame:not([hidden])):has(.rc-tut:not([hidden])) #toast {
+    top:282px; left:204px; right:12px; transform:none; overflow-wrap:anywhere
+  }
   .rc-touch #joy { bottom:132px }
   .rc-touch #tbtn.cb { bottom:136px }
   body.rc-touch #rcPanel.npc { top:auto; bottom:8px; left:8px; right:8px; width:auto; max-height:54dvh; transform:none }
   .rc-touch #rcPartyInv { top:calc(282px + var(--party-offset,0px)); max-height:20dvh }
   .rc-touch #rcParty .mems { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .rc-touch #rcParty .mem { padding:4px; gap:4px; flex-wrap:wrap }
+}
+
+/* 原生對話框內的邀請仍以視窗定位，避免毛玻璃把固定位置限制在對話框內。 */
+body[data-ui] #rcQuest .rcq-modal:has(#rcPartyInv .card) { backdrop-filter:none }
+.rc-touch #rcQuest .rcq-modal[open]:not(.rcq-book) #rcPartyInv {
+  display:grid !important; top:10px; left:12px; transform:none; max-height:30dvh
 }

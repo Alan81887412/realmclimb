@@ -1075,7 +1075,7 @@ function mobPose(m,dt){const h=m.head,fx=Math.sin(h),fy=Math.cos(h),L=m.cb?Math.
 // 直線追擊與出招共用通道檢查。
 function chaseClear(m,x,y,tx,ty,swipe=false,bite=false){
  const d=Math.hypot(tx-x,ty-y),n=Math.ceil(d/.3)
- // T121：短咬用整段膠囊驗植被，岩石不豁免。衝刺、撲擊和移動仍走原判定。
+ // T121：短招用整段膠囊驗植被，岩石不豁免。衝刺、撲擊和移動仍走原判定。
  if(bite){
   const test=WOLFMOD.R.brushBlocked,mx=(x+tx)/2,my=(y+ty)/2,u=(tx-x)/d,v=(ty-y)/d
   if(test(CVG,CVS,mx,my,u,v,d/2,PR,tx,ty)||test(rockGrid,CVS,mx,my,u,v,d/2,PR))return false
@@ -1095,6 +1095,12 @@ function contactClear(m,x,y,tx,ty,d){
  if(m.sp==='wolf'&&d<=m.cb.moves.wolf_snap.max&&wildCover(tx,ty,0,0,0,0))
   return chaseClear(m,x,y,tx,ty,true,true)
  const u=(x-tx)/d,v=(y-ty)/d,g=gridH(tx,ty)
+ // T129：玩家中心可能略在灌木內。爪擊只碰朝外的一面，不能穿過灌木實體。
+ // 除了整段短招的寬度檢查，從怪物到接觸點的中線也必須完全暢通。
+ if(m.sp==='lynx'&&d<=m.cb.moves.tiger_swipe.max&&wildCover(tx,ty,0,0,0,0)){
+  const half=(d-PR)/2
+  return !wildCover(x-u*half,y-v*half,u,v,half,0)&&chaseClear(m,x,y,tx,ty,true,true)
+ }
  if(blocked(tx,ty,g,true)||slopeAt(tx,ty)>.75||waterAt(tx,ty)-g>.5||
     wildCover(tx+u*PR/2,ty+v*PR/2,u,v,PR/2,0))return false
  return chaseClear(m,x,y,tx+u*PR,ty+v*PR,true)

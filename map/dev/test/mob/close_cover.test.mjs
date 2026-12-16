@@ -63,7 +63,11 @@ test('灌木只碰到玩家遠側時能用爪擊，不能低撲。換到另一�
   rocks.clear()
   c.route=null;shrub.y=7.3
   assert.equal(detour(m,target,4.3,1/30),true)
+  // T129：玩家中心略入灌木、朝外那面空著時可以爪擊（不再停手 8 秒）；灌木蓋住朝外接觸點時仍要繞路
   c.route=null;shrub.y=8.8
+  assert.equal(detour(m,target,4.3,1/30),false)
+  assert.equal(chooseMove(m,4.3,target),'tiger_swipe')
+  c.route=null;shrub.y=8.0
   assert.equal(detour(m,target,4.3,1/30),true)
 })
 test('灰狼只能短咬玩家所在的灌木，鄰叢實體及岩石仍擋',()=>{
