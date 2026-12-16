@@ -1894,7 +1894,7 @@ function combatKeyTip(){
 }
 function refreshSkillKeys(){
  if(gameInput)hud.querySelector('.cbtip').textContent=combatKeyTip()
- for(const el of skBar.querySelectorAll('.pg strong,.pg small'))el.textContent=gameInput?.label('skills')||'K'
+ for(const el of skBar.querySelectorAll('.pg small'))el.textContent=gameInput?.label('skills')||'K'   /* T137 P2：中央改放技能圖示，鍵名只在下方顯示一次 */
  let i=0
  for(const el of skBar.querySelectorAll('.sk b')){
   i++;el.textContent=gameInput?gameInput.label('skill'+i):''
@@ -2031,7 +2031,7 @@ addEventListener('storage',e=>{if(e.key==='rc_cid')hbRender()})
 function hbRender(){if(hbCid!==hbKey())hbLoad();skBar.dataset.lv=hbLv=GROW.lv||1;skBar.dataset.n=hbN=GROW.sk.length;
  skBar.innerHTML=HB.map((q,i)=>!q?`<div class="sk empty" data-i="${i}"><b></b><span>空</span></div>`:q.t==='sk'&&skLocked(q.id)?`<div class="sk locked" data-i="${i}"><b></b><span>${hbName(q)}</span></div>`:
   `<div class="sk${q.t==='it'?' item':''}" data-i="${i}"${q.t==='sk'?` data-k="${q.id}"`:''} title="${hbName(q)}">${hbIcon(q)}<i></i><b></b><u></u><em class="n"></em><span>${hbName(q)}</span></div>`).join('')+
-  (window.RC_DEV?`<div class="sk tier"><em>段數</em><strong>${TIER_TX[tierOf('cleave')]}</strong></div>`:'')+`<div class="sk pg" title="技能窗：學技能、把技能和道具拖到按鍵列"><em>技能</em><strong></strong><small></small></div>`;
+  (window.RC_DEV?`<div class="sk tier"><em>段數</em><strong>${TIER_TX[tierOf('cleave')]}</strong></div>`:'')+`<div class="sk pg" title="技能窗：學技能、把技能和道具拖到按鍵列"><em>技能</em><strong aria-hidden="true">◈</strong><small></small></div>`;
  refreshSkillKeys();skEls.length=hbCounts.length=0;hbTier=skBar.querySelector('.tier strong');
  skBar.querySelectorAll('.sk[data-i]').forEach(e=>{const i=+e.dataset.i;
   if(e.dataset.k)skEls.push({el:e,k:e.dataset.k,u:e.querySelector('u'),mask:e.querySelector('i'),cd:-1,t:0})
@@ -2097,7 +2097,12 @@ function skwRender(){if(skw.hidden)return;const [title,list]=SKW_TABS[skwTab];
   else toast('學會「'+SK[k].name+'」：按鍵列已滿，把它拖到要替換的格子上')});
  skw.querySelectorAll('.row.got').forEach(r=>r.addEventListener('pointerdown',ev=>{if(ev.target.closest('button'))return;ev.preventDefault();const q=r.dataset.k?{t:'sk',id:r.dataset.k}:{t:'it',id:r.dataset.it};hbDragStart(ev,q,-1)}))}
 addEventListener('rc:open-skills',e=>{e.preventDefault();skwToggle()});
-addEventListener('keydown',e=>{if(skw.hidden||e.repeat&&e.code!=='Escape')return;const k=e.code==='Escape'||(gameInput?gameInput.action(e.code)==='skills':e.code==='KeyK');   /* 12-17 製作人：K 開技能面板，再按 K 要關（面板開著時 RC_MODAL 擋住一般按鍵） */if(k&&!(window.RC_TYPING||e.target?.matches?.('input,textarea'))){e.preventDefault();e.stopImmediatePropagation();skwToggle(false)}},true);
+addEventListener('keydown',e=>{
+ if(skw.hidden||e.repeat||!gameInput)return
+ const key=gameInput.panelKey(e)
+ if(!key||(key!=='Escape'&&gameInput.action(key)!=='skills'))return
+ e.preventDefault();e.stopImmediatePropagation();skwToggle(false)
+},true);
 hbLoad();skPageSet(0);
 // ---------- 畫面上的條：生命／體力／魔力、目標生命 ----------
 // 12-15 晚 製作人：下方三條太細太小看不清楚 → 每條都標名稱與數字（粗細、寬度在 theme_parchment.css）
