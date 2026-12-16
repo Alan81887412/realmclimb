@@ -161,6 +161,17 @@ def measure(context, url, out, drain, mbps):
     assert not errors, errors
 
 
+def configure(srv, html_path):
+    html = re.sub('<link [^>]*fonts.googleapis.com[^>]*>', '', html_path.read_text())
+    srv.vendor = {}
+    for src, file in smoke.scripts().items():
+        path = '/vendor/' + file.name
+        srv.vendor[path] = file
+        html = html.replace(src, path)
+    html = html.replace('a.src=L[(Math.random()*L.length)|0]', 'a.src=L[2]')
+    srv.html = html.replace('1+Math.floor(Math.random()*9);G.src', '3;G.src').encode()
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
@@ -171,14 +182,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     with ThreadingHTTPServer(('127.0.0.1', 0), partial(Server, directory=str(smoke.ROOT))) as srv, sync_playwright() as pw:
-        html = re.sub('<link [^>]*fonts.googleapis.com[^>]*>', '', args.html.read_text())
-        srv.vendor = {}
-        for src, file in smoke.scripts().items():
-            path = '/vendor/' + file.name
-            srv.vendor[path] = file
-            html = html.replace(src, path)
-        html = html.replace('a.src=L[(Math.random()*L.length)|0]', 'a.src=L[2]')
-        srv.html = html.replace('1+Math.floor(Math.random()*9);G.src', '3;G.src').encode()
+        configure(srv, args.html)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         b = pw.chromium.launch(executable_path=which('chromium'), args=['--enable-unsafe-swiftshader'])
         ctx = b.new_context(viewport=dict(width=960, height=540))
