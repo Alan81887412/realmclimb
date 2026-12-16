@@ -891,13 +891,30 @@ function mobFlash(m,dt){const c=m.cb;c.flash=Math.max(0,c.flash-dt*7);const k=c.
 const MOBPTS=[0,.5,-.5,1,-1];
 function mobHalf(m){return Math.max(0,(m.spec.len||1)*.4-.35)}   // 頭尾檢查點到中心的距離（身長 40%，扣掉 PR 膨脹）
 function mobSupport(x,y,m,cur){return walkTop(x,y,cur!==undefined?cur:(m&&m.y!==undefined?m.y:gridH(x,y))+.05)}
+// 植被只擋三種戰鬥獸。沿用地圖植被格網，頭尾中線與兩側一起檢查。
+function wildCover(x,y,fx,fy,half,w){
+ const test=WOLFMOD.R.brushBlocked
+ return test(CVG,CVS,x,y,fx,fy,half,w)||test(rockGrid,CVS,x,y,fx,fy,half,w)
+}
+function wildBlock(m,x,y,fx,fy,half,g){
+ if(!m?.rig)return false
+ const w=m.sp==='lynx'?.78:m.sp==='boar'?.52:.42
+ if(wildCover(x,y,fx,fy,half,w))return true
+ const u=fy*(w-PR),v=-fx*(w-PR)
+ for(let i=0;i<MOBPTS.length;i++){
+  const t=MOBPTS[i]*half,a=x+fx*t,b=y+fy*t
+  if(blocked(a+u,b+v,g,true)||blocked(a-u,b-v,g,true))return true
+ }
+ return false
+}
 function mobFree(x,y,m,h,cur){const hh=h===undefined?(m?m.head:0):h,fx=Math.sin(hh),fy=Math.cos(hh),half=m?mobHalf(m):0;
  const sy=mobSupport(x,y,m,cur),y0=m&&cur===undefined?mobSupport(m.X,m.Y,m):sy;if(sy-y0>STEP)return false;   // 一步最多踏上 0.6 m（同主角）
  for(const k of MOBPTS){const px=x+fx*half*k,py=y+fy*half*k;if(blocked(px,py,sy,true))return false}
+ if(wildBlock(m,x,y,fx,fy,half,sy))return false
  if(m&&mobBodyBlock(m,x,y,hh))return false   // 12-15 body-col：生物之間改用膠囊（不能更深地疊進另一隻；已經重疊時允許分開）
  return true}
 // 身體中線 5 點有幾點卡在障礙物裡（已經卡住時，用「卡住的點變少」判斷能不能往那裡走，才脫得出來）
-function mobClipN(x,y,m,h){const fx=Math.sin(h),fy=Math.cos(h),half=mobHalf(m),sy=mobSupport(x,y,m);let n=0;for(const k of MOBPTS)if(blocked(x+fx*half*k,y+fy*half*k,sy,true))n++;return n}
+function mobClipN(x,y,m,h){const fx=Math.sin(h),fy=Math.cos(h),half=mobHalf(m),sy=mobSupport(x,y,m);let n=0;for(const k of MOBPTS)if(blocked(x+fx*half*k,y+fy*half*k,sy,true))n++;if(wildBlock(m,x,y,fx,fy,half,sy))n++;return n}
 // 撲擊、衝刺的落點：沿路一步一步檢查，撞到東西就停在前一步
 function mobReach(x0,y0,dir,L,m){let l=0;const st=.25;while(l+st<=L){const x=x0+Math.sin(dir)*(l+st),y=y0+Math.cos(dir)*(l+st);if(!mobFree(x,y,m,dir))break;l+=st}return l}
 // 從 (m.X,m.Y) 往 (nx,ny) 一小步一小步走，撞到就停在最後安全位置；回傳實際走的距離
@@ -970,11 +987,11 @@ function mobPose(m,dt){const h=m.head,fx=Math.sin(h),fy=Math.cos(h),L=m.cb?Math.
  const tp=CL(pit,-.35,.35)+(m.cb&&m.cb.lp||0),tl=m.cb?CL(-yr*(m.va||0)*.035,-.22,.22):0,k=1-Math.exp(-dt*10);
  m.pp=(m.pp||0)+(tp-(m.pp||0))*k;m.pl=(m.pl||0)+(tl-(m.pl||0))*k;m.g.rotation.order='YXZ';m.g.rotation.x=-m.pp;m.g.rotation.z=-m.pl;   /* 12-14 Codex PR#10：局部 +Z 朝前時 rotation.x 正值＝低頭、rotation.z 正值＝向右傾；pp（坡度、起跳 lp）正值要抬頭，pl 依右轉為負要改成向內傾，兩者取負 */m.g.position.y-=mobSnap(m)}
 // 只探前方一小段，接近障礙才選繞行點。樹和石頭要提早繞，等鼻尖貼上去才轉已經太遲。
-function chaseClear(x,y,tx,ty){
+function chaseClear(m,x,y,tx,ty){
  const d=Math.hypot(tx-x,ty-y),n=Math.ceil(d/.3)
  for(let i=1;i<=n;i++){
   const X=L(x,tx,i/n),Y=L(y,ty,i/n),g=gridH(X,Y)
-  if(blocked(X,Y,g,true)||slopeAt(X,Y)>.75||waterAt(X,Y)-g>.5)return false
+  if((m.rig&&wildCover(X,Y,0,0,0,m.sp==='lynx'?.78:.52))||blocked(X,Y,g,true)||slopeAt(X,Y)>.75||waterAt(X,Y)-g>.5)return false
  }
  return true
 }
@@ -986,15 +1003,15 @@ function detour(m,A,d,dt){
  }
  if(d<.01)return false
  const u=(A.X-x)/d,v=(A.Y-y)/d,len=Math.min(d,11)
- if(chaseClear(x,y,x+u*len,y+v*len)){c.side=0;return false}
+ if(chaseClear(m,x,y,x+u*len,y+v*len)){c.side=0;return false}
  // 左右試走，優先能接回追擊線的短路。需沿牆繼續時保持同一邊，避免每幀反向。
  let best=-Infinity
  for(let i=1;i<=8;i++)for(let s=-1;s<=1;s+=2){
   const a=i*Math.PI/12*s,co=Math.cos(a),si=Math.sin(a),dx=u*co+v*si,dy=v*co-u*si
   const r=Math.min(5,Math.max(2,d*.65))
-  if(!chaseClear(x,y,x+dx*r,y+dy*r))continue
+  if(!chaseClear(m,x,y,x+dx*r,y+dy*r))continue
   const tx=x+dx*(r-.55),ty=y+dy*(r-.55)
-  const score=co+(s===c.side ? .3 : 0)+(chaseClear(tx,ty,x+u*len,y+v*len)?3:0)
+  const score=co+(s===c.side ? .3 : 0)+(chaseClear(m,tx,ty,x+u*len,y+v*len)?3:0)
   if(score>best){best=score;c.vx1=tx;c.vy1=ty}
  }
  if(best===-Infinity){
