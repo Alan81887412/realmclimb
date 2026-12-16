@@ -348,11 +348,12 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     else onModal(false)
   }
   // 開關切換：同一下按鍵可能同時觸發按鍵處理與 rc:open-* 事件，150 毫秒內只算一次
-  let lastT = -1e9
-  function soon() {
+  // 12-17 T129 P2：只擋同一個動作的重複觸發；I 接 E 不同動作要立刻切換
+  const lastT = {}
+  function soon(kind = '') {
     const t = performance.now()
-    if (t - lastT < 150) return true
-    lastT = t
+    if (t - (lastT[kind] ?? -1e9) < 150) return true
+    lastT[kind] = t
     return false
   }
   // 能力值面板（地圖 #chPanel）開著：先關掉它（有未確認的加點會先問，回傳 false 就不開）
@@ -361,7 +362,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     return !(ui && ui.charOn && ui.charOn()) || ui.charClose()
   }
   function toggleBag() {
-    if (soon()) return
+    if (soon('toggleBag')) return
     if (!panel.hidden && (mode === 'bag' || mode === 'tp')) return close()
     if (!panel.hidden && mode === 'equip') {
       mode = 'bag'
@@ -372,7 +373,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     open('bag')
   }
   function toggleEquip() {
-    if (soon()) return
+    if (soon('toggleEquip')) return
     if (!panel.hidden && mode === 'equip') return close()
     if (!panel.hidden && (mode === 'bag' || mode === 'tp')) {
       mode = 'equip'
@@ -446,7 +447,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     e.preventDefault()
     e.stopImmediatePropagation()
     if (e.code === 'Escape') return close(true)
-    if (soon()) return
+    if (soon(bagK ? 'toggleBag' : 'toggleEquip')) return
     // 背包與裝備互切；按自己的鍵就關
     if ((bagK && mode === 'equip') || (eqK && mode !== 'equip')) {
       mode = bagK ? 'bag' : 'equip'
