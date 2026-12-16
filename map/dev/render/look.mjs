@@ -351,6 +351,37 @@ export function createLook(
     m.needsUpdate = true
     return rec
   }
+  // r128 compile 會遍歷隱藏物件。只取常用材質的代表與目前光源，
+  // 暫借參考，不改 parent。使用和實繪相同的 hook 與程式快取鍵。
+  function warm(camera) {
+    if (mode === 'A') return
+    const stage = new T.Scene(), hooks = new Map(), kinds = new Set()
+    stage.fog = scene.fog
+    stage.environment = scene.environment
+    try {
+      scene.traverseVisible(o => {
+        if (o.isLight) { stage.children.push(o); return }
+        const m = o.material
+        if (!o.isMesh || o.children.length || !m?.toneMapped || m.isShaderMaterial || m.isRawShaderMaterial || hooks.has(m)) return
+        const kind = m.type + (o.isInstancedMesh ? 'i' : o.isSkinnedMesh ? 's' : '') +
+          (m.map ? 'm' : '') + (m.normalMap ? 'n' : '') + (m.vertexColors ? 'c' : '')
+        if (kinds.has(kind)) return
+        kinds.add(kind)
+        const rec = mats.get(m) || prepare(m)
+        hooks.set(m, rec)
+        m.onBeforeCompile = rec.apply
+        m.customProgramCacheKey = rec.lookKey
+        stage.children.push(o)
+      })
+      renderer.compile(stage, camera)
+    } finally {
+      for (const [m, rec] of hooks) {
+        m.onBeforeCompile = rec.hook
+        m.customProgramCacheKey = rec.key
+      }
+      stage.children.length = 0
+    }
+  }
   function start() {
     scene.onBeforeRender = function (r, s, c, target) {
       before.call(this, r, s, c, target)
@@ -423,6 +454,11 @@ export function createLook(
   }
   return {
     set,
+    warm,
+    warmTexture(t) {
+      // 和 prepare 共用過濾設定，避免首次實繪再上傳一次同一張貼圖。
+      if (level === 2) filter(t)
+    },
     quality,
     update,
     get mode() {
