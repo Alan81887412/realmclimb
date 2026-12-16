@@ -5055,7 +5055,7 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  account=await accountReady;import('./mp/mp.js').catch(e=>console.log('mp 載入失敗',e&&e.message))
  await titleGate();await setupControls();
  try{
-  const [api,versions]=await bounded(Promise.all([import('./dev/render/model_cache.mjs'),fetch('./dev/render/model_versions.json?v=75df37eb48').then(r=>r.json())]),'模型版本');
+  const [api,versions]=await bounded(Promise.all([import('./dev/render/model_cache.mjs'),fetch('./dev/render/model_versions.json?v=f154c29dc0').then(r=>r.json())]),'模型版本');
   models=await api.modelCache(versions)
  }catch(e){console.warn('略過模型快取',e.message)}
  if(qualityChoice()==='auto')await prepareTextures();
