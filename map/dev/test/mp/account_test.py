@@ -196,6 +196,16 @@ def play(b, mode):
         if mode == 'login':
             # 12-17 製作人：要能登出。登出後這個瀏覽器回到訪客，帳號角色留在雲端
             assert p.locator('#googleLogout').is_visible()
+            # 存不到雲端＋備份空間不足：要再確認一次，取消就完全維持原狀
+            p.evaluate("""()=>{window.realSave=RCMP.save;RCMP.save=async()=>false;const put=Storage.prototype.setItem;window.realPut=put;
+              Storage.prototype.setItem=function(k,v){if(String(k).startsWith('realm.map.local.'))throw new DOMException('full','QuotaExceededError');return put.call(this,k,v)}}""")
+            p.click('#googleLogout')
+            p.click('#accountChoice [value=switch]')
+            p.wait_for_function("accountChoice.open && accountChoice.querySelector('p').textContent.includes('沒有空間備份')")
+            p.click('#accountChoice [value=cancel]')
+            p.wait_for_function("accountStatus.textContent.includes('已取消登出')")
+            assert p.evaluate("localStorage.rc_cid==='cloud' && !localStorage['realm.map.signout'] && !googleLogout.disabled")
+            p.evaluate("()=>{RCMP.save=window.realSave;Storage.prototype.setItem=window.realPut}")
             p.evaluate("addEventListener('pagehide',()=>localStorage.setItem('mp_pos','{\"X\":1,\"Y\":1}'))")
             p.click('#googleLogout')
             p.click('#accountChoice [value=switch]')

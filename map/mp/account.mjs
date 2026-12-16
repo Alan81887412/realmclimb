@@ -115,7 +115,7 @@ export async function startAccount() {
   const session = async () => data(await wait(auth.getSession())).session?.user
   const flow = JSON.parse(sessionStorage.getItem(FLOW) || 'null')
   sessionStorage.removeItem(FLOW)
-  let notice = '', busy = false, menu
+  let notice = '', busy = false, menu, leaving = false
   const msg = t => { title.textContent = t; if (menu) menu.textContent = t }
   const lock = yes => {
     busy = yes
@@ -172,19 +172,28 @@ export async function startAccount() {
     lock(true)
     try {
       msg('正在存檔…')
-      let saved = true
-      if (window.RCMP?.save) saved = await withTimeout(window.RCMP.save(), 15000, '存檔').then(ok => ok !== false, () => false)
-      if (!saved && !await choose('最近的進度還沒存到雲端。登出後這段進度只會留在這台電腦的備份裡，換電腦就看不到。仍要登出嗎？', '仍要登出')) {
-        msg('已取消登出。')
+      // 遊戲中才有存檔器；標題畫面不知道是否還有沒上雲的進度，一律先在本機備份（Astra T115）
+      let saved = !!window.RCMP?.save && await withTimeout(window.RCMP.save(), 15000, '存檔').then(ok => ok !== false, () => false)
+      const uid = localStorage.getItem(OWNER) || (await session())?.id
+      let kept = false
+      try {
+        const mine = localCopy(localStorage)
+        if (uid && Object.keys(mine).length) localStorage.setItem(BACKUP + uid, JSON.stringify(mine))
+        kept = !!uid
+      } catch (e) {}
+      if (!saved && !kept && !await choose('最近的進度可能還沒存到雲端，這台電腦也沒有空間備份。現在登出可能遺失這段進度。仍要登出嗎？', '仍要登出')) {
+        msg('已取消登出，角色維持原狀。')
         lock(false)
         return
       }
+      leaving = true
       stopSync()
       // 這一頁不動本機資料：重試中的存檔讀到的仍是完整角色，不會把空資料送上雲端（Astra T115 重現）。
-      // 登出後連線已沒有權限；重新整理後在任何遊戲程式啟動前，才備份並清除這個帳號的本機資料（見 startAccount 開頭）。
-      localStorage.setItem(SIGNOUT, localStorage.getItem(OWNER) || (await session())?.id || '?')
+      // 重新整理後在任何遊戲程式啟動前，才清除這個帳號的本機資料（見 startAccount 開頭）。
+      localStorage.setItem(SIGNOUT, uid || '?')
       sessionStorage.removeItem('mp_reload')
-      await wait(auth.signOut({scope:'local'})).catch(() => {})
+      // 等遠端撤銷完成（或逾時）才重新整理一次；SIGNED_OUT 事件在這一頁只停同步，不搶先重新整理
+      await withTimeout(auth.signOut({scope:'local'}), 8000, '登出').catch(() => {})
       localStorage.removeItem(SESSION_KEY)
       location.reload()
     } catch (err) {
@@ -245,7 +254,8 @@ export async function startAccount() {
     }
   })
   auth.onAuthStateChange((event,s) => {
-    if (event === 'SIGNED_OUT' || (s?.user && s.user.id !== active && (active || linked(s.user)))) {
+    if (event === 'SIGNED_OUT' && leaving) stopSync()
+    else if (event === 'SIGNED_OUT' || (s?.user && s.user.id !== active && (active || linked(s.user)))) {
       stopSync()
       location.reload()
     } else if (!active && s?.user) {
