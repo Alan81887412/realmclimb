@@ -26,7 +26,7 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, q
  <button id="rcHelp">操作說明 <span>›</span></button>
  <p>選單開啟時，遊戲世界仍會繼續運作。</p></section>
  <section id="rcBindings" hidden>
- <p>點選鍵位，再按鍵盤或滑鼠。技能格對應下方按鍵列，技能和道具都能拖上去。</p>
+ <p>點選鍵位，再按下新鍵或滑鼠按鈕。按鍵列可放技能和道具。</p>
  <div class="rcGrid"><b>動作</b><b>主鍵</b><b>副鍵</b></div>
  <div id="rcList"></div>
  <div class="rcRow"><button id="rcDefaults">恢復預設</button><button id="rcDone" class="primary">完成</button></div></section>
@@ -144,21 +144,21 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, q
         k('sprint') +
         '　衝刺',
       k('jump') + '　跳躍　　' + k('dodge') + '　翻滾／閃避',
-      k('attack') + '　點按普攻，按住蓄力，放開劈斬',
+      k('attack') + '　點按普通攻擊，按住蓄力，放開劈斬',
       k('heavy') + '　直接重擊或接續連招　　' + k('guard') + '　按住格擋',
       k('lock') + '　鎖定或解除　　' + k('nextTarget') + '　下一個目標',
-      '按鍵列 8 格依序為（技能和回復道具都能拖上去）',
+      '按鍵列共 8 格，可放技能、回復道具和傳送卷軸。',
       actions
         .slice(-8)
         .map(([id]) => k(id))
         .join('　'),
-      k('interact') + '　互動／攀繩　　' + k('map') + '　地圖　　' + k('journal') + '　日誌',
-      k('char') + '　能力值　　' + k('skills') + '　技能　　' + k('equip') + '　裝備',
+      k('interact') + '　互動／攀繩　　' + k('map') + '　大地圖　　' + k('journal') + '　任務日誌',
+      k('char') + '　能力值　　' + k('skills') + '　技能窗　　' + k('equip') + '　當前裝備',
       k('bag') + '　背包　　' + k('heal') + '　使用回復道具　　' + k('view') + '　切換人稱',
-      k('party') + '　隊伍／攻略團　　指著玩家按 滾輪＋右鍵　邀請組隊',
-      '點一下場景，移動滑鼠轉視角。按住 滾輪＋左鍵 可繞著角色轉鏡頭（看得到臉）。第三人稱可滾輪調整距離。' +
+      k('party') + '　隊伍／攻略團　　對準玩家，按住中鍵再按右鍵邀請組隊',
+      '點一下場景後，移動滑鼠轉動視角。按住中鍵再按住左鍵可環視角色。第三人稱可用滾輪調整距離。' +
         (['AltLeft', 'AltRight'].some((code) => input.action(code) === 'jump')
-          ? '單按 Alt 放開才跳躍。'
+          ? '單獨按住 Alt 時，放開才會跳躍。'
           : ''),
     ].join('\n')
     launcher.title = '遊戲選單　' + k('menu')
@@ -170,7 +170,7 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, q
   }
   function done(result) {
     cancel()
-    $('Notice').textContent = result.saved ? '已儲存按鍵設定' : '儲存空間不可用，本次遊戲仍有效。'
+    $('Notice').textContent = result.saved ? '已儲存按鍵設定' : '無法儲存按鍵設定，變更只在本次遊戲生效。'
   }
   function choose(code) {
     const { id, slot } = waiting
@@ -207,7 +207,7 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, q
     $('Heading').textContent = {
       Home: '遊戲選單',
       Bindings: '按鍵設定',
-      Skills: '按鍵列鍵位',
+      Skills: '按鍵列設定',
       Guide: '操作說明',
     }[page]
     $('Back').textContent = page === 'Home' || skills ? '關閉' : '返回'

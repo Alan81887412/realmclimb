@@ -139,21 +139,22 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     setTimeout(() => d.classList.add('off'), 4200)
     setTimeout(() => d.remove(), 4800)
   }
+  const keyHint = (key) => key && key !== '—' ? '（' + esc(key) + '）' : ''
   function hud() {
     goldB.textContent = inv.P.gold
-    goldK.textContent = '背包 ' + bagKey()
+    goldK.textContent = bagKey() === '—' ? '背包' : '背包 ' + bagKey()
   }
 
   function head(title) {
-    return `<header><strong>${esc(title)}</strong><span class="g"><i></i>${inv.P.gold} 金幣</span><button data-a="close" title="關閉（Esc）">✕</button></header>`
+    return `<header><strong>${esc(title)}</strong><span class="g"><i></i>${inv.P.gold} 金</span><button data-a="close" title="關閉（Esc）">✕</button></header>`
   }
 
   function renderBag() {
     const w = inv.weapon(),
       P = inv.P,
       G = inv.gear
-    const charm = w.c ? `${esc(ITEMS[w.c].name)}<small>${esc(CHARMS[w.c].text)}</small>` : `<small>${w.t >= CHARM_TIER ? '空著（找布洛克裝上）' : '二階「鑲牙」起才有獸飾格'}</small>`
-    const ck = P.cloak ? `<b>${esc(ITEMS[P.cloak].name)}</b><small>受到的傷害 −${Math.round(CLOAKS[P.cloak].dr * 100)}%</small>` : '<small>沒有穿</small>'
+    const charm = w.c ? `${esc(ITEMS[w.c].name)}<small>${esc(npcText(CHARMS[w.c].text))}</small>` : `<small>${w.t >= CHARM_TIER ? '空著（找布洛克裝上）' : '二階「鑲牙」起才有獸飾格'}</small>`
+    const ck = P.cloak ? `<b>${esc(ITEMS[P.cloak].name)}</b><small>受到的傷害 −${Math.round(CLOAKS[P.cloak].dr * 100)}%</small>` : '<small>未穿戴</small>'
     const ids = Object.keys(P.inv).filter((id) => ITEMS[id] && P.inv[id] > 0)
     ids.push(...P.swords)
     if (sel && !ids.includes(sel)) sel = ''
@@ -164,17 +165,18 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     }).join('')
     let det = '<p class="empty">點一格看說明。</p>'
     if (P.swords.includes(sel)) {
-      det = `<b>單手劍・${swordStyle(sel).name}</b><p>${swordNote}</p>${P.style === sel ? '已裝備' : `在當前裝備（${esc(equipKey())}）換上`}`
+      det = `<b>單手劍・${swordStyle(sel).name}</b><p>${swordNote}</p>${P.style === sel ? '已裝備' : `在「當前裝備」${keyHint(equipKey())}換上`}`
     } else if (sel) {
       const it = ITEMS[sel],
         acts = []
       if (it.heal || it.regen) {
-        const left = inv.potLeft()
+        const left = cooldown()
+        cdWas = left > 0
         acts.push(`<button class="go" data-a="use" data-id="${sel}" ${left > 0 ? 'disabled' : ''}>${left > 0 ? '冷卻中 ' + Math.ceil(left) + ' 秒' : '使用'}</button>`)
       }
-      if (it.tp && tp) acts.push(`<button class="go" data-a="tpPick">使用（選地點）</button>`)
-      if (it.kind === 'cloak') acts.push(`<button class="go" data-a="use" data-id="${sel}">${P.cloak === sel ? '收起來' : '穿上'}</button>`)
-      det = `<b>${esc(it.name)}</b>　×${P.inv[sel]}${it.sell ? `<small>商會收購價 ${it.sell} 金</small>` : ''}<p>${desc(sel)}</p>${acts.join(' ')}`
+      if (it.tp && tp) acts.push(`<button class="go" data-a="tpPick">使用（選擇地點）</button>`)
+      if (it.kind === 'cloak') acts.push(`<button class="go" data-a="use" data-id="${sel}">${P.cloak === sel ? '脫下' : '穿上'}</button>`)
+      det = `<b>${esc(it.name)}</b>　×${P.inv[sel]}${sellable(P).includes(sel) ? `<small>商會收購價 ${it.sell} 金</small>` : ''}<p>${desc(sel)}</p>${acts.join(' ')}`
     }
     panel.innerHTML =
       head('背包') +
@@ -182,10 +184,10 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       `<div class="slot"><h4>武器</h4><b>${esc(w.name)}</b>　${tierName(w.t)}<small>傷害 +${Math.round(w.dmg * 100)}%</small></div>` +
       `<div class="slot"><h4>獸飾</h4>${charm}</div>` +
       `<div class="slot"><h4>披肩</h4>${ck}</div>` +
-      `<div class="sum">造成的傷害 ×${G.dmg.toFixed(2)}<br>重擊 ×${G.heavy.toFixed(2)}　暴擊 +${Math.round(G.crit * 100)}%<br>耗體力 ×${G.act.toFixed(2)}　減傷 ${Math.round(G.dr * 100)}%</div>` +
+      `<div class="sum">造成的傷害 ×${G.dmg.toFixed(2)}<br>重擊 ×${G.heavy.toFixed(2)}　暴擊率 +${Math.round(G.crit * 100)}%<br>體力消耗 ×${G.act.toFixed(2)}　減傷 ${Math.round(G.dr * 100)}%</div>` +
       // 12-16 製作人：背包介面很不滿意 → 改成 MMORPG 常見的固定格子（至少 6×5 格），空格也畫出來，一眼看得出容量
-      `</div><div><div class="grid slots">${cells}${'<i class="cell blank"></i>'.repeat(Math.max(0, 30 - ids.length))}</div>${ids.length ? '' : '<p class="empty">背包是空的。擊敗野獸會直接得到毛皮、獠牙與獸肉。</p>'}<div class="det">${det}</div></div></div>` +
-      `<p class="note">${esc(healKey())} 鍵：使用回復道具（戰鬥中先喝藥水）。素材賣給費瑞商會的卡斯帕；武器整備找鐵匠鋪的布洛克；治療藥水在藥草屋的瑟琳。</p></div>`
+      `</div><div><div class="grid slots">${cells}${'<i class="cell blank"></i>'.repeat(Math.max(0, 30 - ids.length))}</div>${ids.length ? '' : '<p class="empty">背包是空的。擊敗野獸有機會獲得毛皮、獠牙或獸肉。</p>'}<div class="det">${det}</div></div></div>` +
+      `<p class="note">${healKey() === '—' ? '在背包選擇回復道具，點「使用」。' : `按 ${esc(healKey())} 使用回復道具，交戰時優先喝藥水。`}到費瑞商會找卡斯帕賣素材，到鐵匠鋪找布洛克整備武器，到藥草屋找瑟琳買藥水。</p></div>`
   }
 
   // 12-15 晚 當前裝備：武器（階級條）、獸飾、披肩（防具），下方是裝備加成總計；資料同背包左欄（inv.weapon()、inv.P.cloak、inv.gear）
@@ -197,22 +199,22 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     const none = (t) => `<span class="gl none">${t}</span>`
     const charmOn = w.t >= CHARM_TIER
     const charm = w.c
-      ? `${glyph(w.c)}<div><h4>獸飾</h4><b>${esc(ITEMS[w.c].name)}</b><small>${esc(CHARMS[w.c].text)}</small></div>`
+      ? `${glyph(w.c)}<div><h4>獸飾</h4><b>${esc(ITEMS[w.c].name)}</b><small>${esc(npcText(CHARMS[w.c].text))}</small></div>`
       : `${none('飾')}<div><h4>獸飾</h4><b>${charmOn ? '空著' : '未開放'}</b><small>${charmOn ? '找鐵匠鋪的布洛克製作、裝上' : '武器二階「鑲牙」起才有獸飾格（正式版開放）'}</small></div>`
     const choices = P.swords.length ? [ORIGINAL, ...P.swords.map(swordStyle)].map(s =>
       `<button data-a="equipSword" data-id="${s.id}" ${P.style === s.id ? 'disabled' : ''}>${s.name}${P.style === s.id ? ' ✓' : ''}</button>`).join(' ') : ''
     const ck = P.cloak
       ? `${glyph(P.cloak)}<div><h4>披肩（防具）</h4><b>${esc(ITEMS[P.cloak].name)}</b><small>受到的傷害 −${Math.round(CLOAKS[P.cloak].dr * 100)}%</small></div>`
-      : `${none('披')}<div><h4>披肩（防具）</h4><b>沒有穿</b><small>背包裡的披肩點一下就能穿上</small></div>`
+      : `${none('披')}<div><h4>披肩（防具）</h4><b>未穿戴</b><small>在背包選擇披肩，再點「穿上」</small></div>`
     panel.innerHTML =
       head('當前裝備') +
       `<div class="body"><div class="eqv">` +
       `<div class="slot"><span class="gl ic">${swordIcon(swordStyle(P.style))}</span><div><h4>武器</h4><b>${esc(w.name)}</b>　${tierName(w.t)}<small>傷害 +${Math.round(w.dmg * 100)}%</small>${choices}</div><div class="tier">${bar}</div></div>` +
       `<div class="slot${w.c || charmOn ? '' : ' off'}">${charm}</div>` +
       `<div class="slot">${ck}</div></div>` +
-      `<div class="eqs"><span>造成的傷害<b>×${G.dmg.toFixed(2)}</b></span><span>重擊<b>×${G.heavy.toFixed(2)}</b></span><span>暴擊<b>+${Math.round(G.crit * 100)}%</b></span><span>耗體力<b>×${G.act.toFixed(2)}</b></span><span>減傷<b>${Math.round(G.dr * 100)}%</b></span></div>` +
-      `<div class="eqb"><button data-a="toBag">打開背包（${esc(bagKey())}）</button></div>` +
-      `<p class="note">武器整備、獸飾找鐵匠鋪的布洛克。試玩版武器只開放到一階。按 ${esc(equipKey())} 或 Esc 關閉。</p></div>`
+      `<div class="eqs"><span>造成的傷害<b>×${G.dmg.toFixed(2)}</b></span><span>重擊<b>×${G.heavy.toFixed(2)}</b></span><span>暴擊率<b>+${Math.round(G.crit * 100)}%</b></span><span>體力消耗<b>×${G.act.toFixed(2)}</b></span><span>減傷<b>${Math.round(G.dr * 100)}%</b></span></div>` +
+      `<div class="eqb"><button data-a="toBag">開啟背包${keyHint(bagKey())}</button></div>` +
+      `<p class="note">找鐵匠鋪的布洛克整備武器。試玩版只開放一階整備。按 ${equipKey() === '—' ? '' : esc(equipKey()) + ' 或 '}Esc 關閉。</p></div>`
   }
 
   function renderShop() {
@@ -222,7 +224,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
           own = inv.count(id),
           full = inv.room(id) < 1,
           poor = inv.P.gold < it.buy
-        return `<div class="row">${glyph(id)}<div><b>${esc(it.name)}</b>${own ? `　×${own}` : ''}<small>${desc(id)}</small></div><div class="bt"><button class="go" data-a="buy" data-id="${id}" ${full || poor ? 'disabled' : ''} title="${poor ? '金幣不夠' : ''}">${full ? '帶不下了' : `購買　${it.buy} 金`}</button></div></div>`
+        return `<div class="row">${glyph(id)}<div><b>${esc(it.name)}</b>${own ? `　×${own}` : ''}<small>${desc(id)}</small></div><div class="bt"><button class="go" data-a="buy" data-id="${id}" ${full || poor ? 'disabled' : ''} title="${poor ? '金幣不夠' : ''}">${full ? '背包已滿' : `購買　${it.buy} 金`}</button></div></div>`
       })
       .join('')
     panel.innerHTML = head(ROLES[npc].title) + (line ? `<p class="say">${esc(line)}</p>` : '') + `<div class="body">${rows}</div>`
@@ -239,7 +241,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     ).join('')
     panel.innerHTML =
       head('傳送卷軸　×' + n) +
-      `<div class="body">${why ? `<p class="why">${esc(why)}</p>` : ''}${rows}<p class="note">選一個地點後專心唸 1.5 秒：移動、翻滾或被打中會中斷，卷軸不會用掉。走到地圖上有名字的地點就會記下。</p><button data-a="back">回背包</button></div>`
+      `<div class="body">${why ? `<p class="why">${esc(why)}</p>` : ''}${rows}<p class="note">選擇地點後需施放 1.5 秒。移動、閃避、出招、受擊或進入交戰都會中斷傳送，不消耗卷軸。</p><button data-a="back">回背包</button></div>`
   }
 
   function renderSell() {
@@ -248,13 +250,13 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       .map((id) => {
         const it = ITEMS[id],
           n = inv.count(id)
-        return `<div class="row">${glyph(id)}<div><b>${esc(it.name)}</b>　×${n}<small>${desc(id)}</small></div><div class="bt"><button data-a="sell" data-id="${id}">賣 1　+${it.sell}</button><button class="go" data-a="sellAll" data-id="${id}">全賣　+${it.sell * n}</button></div></div>`
+        return `<div class="row">${glyph(id)}<div><b>${esc(it.name)}</b>　×${n}<small>${desc(id)}</small></div><div class="bt"><button data-a="sell" data-id="${id}">賣 1 個　+${it.sell} 金</button><button class="go" data-a="sellAll" data-id="${id}">全賣　+${it.sell * n} 金</button></div></div>`
       })
       .join('')
     panel.innerHTML =
       head(ROLES[npc].title) +
       (line ? `<p class="say">${esc(line)}</p>` : '') +
-      `<div class="body">${rows || '<p class="empty">背包裡沒有可以賣的素材。擊敗野獸會直接得到毛皮、獠牙與獸肉。</p>'}<p class="note">商會只收野獸的素材；藥水、獸飾、戰利品不收。</p></div>`
+      `<div class="body">${rows || '<p class="empty">背包裡沒有可以賣的素材。擊敗野獸有機會獲得毛皮、獠牙或獸肉。</p>'}<p class="note">商會收購野獸素材和獸肉，不收藥水、獸飾和戰利品。</p></div>`
   }
 
   function matsHtml(rows) {
@@ -271,11 +273,11 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     const id = 'cloak_wolf', K = CLOAKS[id]
     const mats = inv.matRows(K.mats).map(row => matsHtml([row]) +
       (row[0] === 'pelt_deer' ? '<small>野鹿狩獵即將開放</small>' : '')).join('')
-    const wolf = `<div class="row">${glyph(id)}<div><b>${ITEMS[id].name}</b>　建議 Lv${K.lv}<small>減傷 ${Math.round(K.dr * 100)}%</small>${mats}</div>
+    const wolf = `<div class="row">${glyph(id)}<div><b>${ITEMS[id].name}</b>　建議 Lv.${K.lv}<small>減傷 ${Math.round(K.dr * 100)}%</small>${mats}</div>
       <div class="bt"><button disabled>訂做　${K.fee} 金</button></div></div>`
     const later = ['cloak_bear', 'cloak_tiger'].map(k =>
-      `<div class="row">${glyph(k)}<div><b>${ITEMS[k].name}</b><small>需要熊皮（第二幕開放）</small></div><button disabled>未開放</button></div>`).join('')
-    return `<p class="note">${swordNote}購買後在當前裝備（${esc(equipKey())}）換上。</p>${swords}${wolf}${later}`
+      `<div class="row">${glyph(k)}<div><b>${ITEMS[k].name}</b><small>${k === 'cloak_bear' ? '需要熊皮與狼皮' : '需要虎皮與熊皮'}（第二幕開放）</small></div><button disabled>未開放</button></div>`).join('')
+    return `<p class="note">${swordNote}購買後在「當前裝備」${keyHint(equipKey())}換上。</p>${swords}${wolf}${later}`
   }
   function renderForge() {
     const w = inv.weapon()
@@ -291,7 +293,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
         const show = I.show.length ? `<div class="mats">要出示（不消耗）：${I.show.map(([, n, ok]) => `<span class="${ok ? 'ok' : 'no'}">${esc(n)}</span>`).join('')}</div>` : ''
         body += `<div class="det"><b>下一階：${tierName(I.tier)}</b>　傷害 +${Math.round(I.dmg * 100)}%${I.slot ? '，開獸飾格' : ''}<p>工錢 ${I.fee} 金${I.half ? '（這一階做過，素材減半）' : ''}</p>${matsHtml(I.mats)}${show}<p>${I.why ? `<span class="why">${esc(I.why)}</span>` : ''}</p><button class="go" data-a="upgrade" ${I.why ? 'disabled' : ''}>整備（${I.fee} 金）</button></div>`
       }
-      body += '<p class="note">整備必定成功；同一階做過之後，素材減半（工錢照付）。</p>'
+      body += '<p class="note">整備必定成功。重複整備同一階時，素材用量減半（無條件進位），工錢不變。</p>'
     } else {
       const slotOk = w.t >= CHARM_TIER
       body = `<p class="note" style="margin-top:0">獸飾：製作 ${CHARM_FEE.make} 金、裝上免費、拆下 ${CHARM_FEE.move} 金。武器二階「鑲牙」起才有獸飾格。目前：${w.c ? esc(ITEMS[w.c].name) + `　<button data-a="unset">拆下（${CHARM_FEE.move} 金）</button>` : slotOk ? '空著' : '還沒有獸飾格'}</p>`
@@ -300,7 +302,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
           why = inv.charmCheck(id),
           setWhy = inv.setCharmCheck(id),
           have = inv.count(id)
-        return `<div class="row">${glyph(id)}<div><b>${esc(ITEMS[id].name)}</b>${have ? `　×${have}` : ''}<small>${esc(K.text)}</small>${matsHtml(inv.matRows(K.mats))}</div><div class="bt"><button data-a="make" data-id="${id}" ${why ? 'disabled' : ''} title="${esc(why)}">製作　${CHARM_FEE.make} 金</button><button class="go" data-a="set" data-id="${id}" ${setWhy ? 'disabled' : ''} title="${esc(setWhy)}">裝上</button></div></div>`
+        return `<div class="row">${glyph(id)}<div><b>${esc(ITEMS[id].name)}</b>${have ? `　×${have}` : ''}<small>${esc(npcText(K.text))}</small>${matsHtml(inv.matRows(K.mats))}</div><div class="bt"><button data-a="make" data-id="${id}" ${why ? 'disabled' : ''} title="${esc(why)}">製作　${CHARM_FEE.make} 金</button><button class="go" data-a="set" data-id="${id}" ${setWhy ? 'disabled' : ''} title="${esc(setWhy)}">裝上</button></div></div>`
       }).join('')
     }
     panel.innerHTML =
@@ -456,6 +458,8 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
   window.addEventListener('keydown', keydown, true)
   // 冷卻倒數：面板開著且選到回復道具時每秒更新一次
   // 面板開著時，別的程式（例如創角轉場結束）把 RC_MODAL 清掉了，就再設回去，免得遊戲按鍵穿過面板
+  // 速效藥水單獨計時，治療藥水與獸肉共用冷卻。
+  const cooldown = () => sel === 'qpot' ? inv.qLeft() : inv.potLeft()
   let cdN = 0,
     cdWas = false
   const cdT = setInterval(() => {
@@ -463,7 +467,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     if (!window.RC_MODAL) onModal(true)
     if (++cdN % 4) return
     // 冷卻倒數：每秒重畫；倒數到零那一次也要重畫（按鈕恢復可用）
-    const cd = inv.potLeft() > 0
+    const cd = cooldown() > 0
     if (mode === 'bag' && sel && (cd || cdWas)) render()
     cdWas = cd
   }, 250)

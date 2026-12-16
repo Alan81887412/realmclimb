@@ -23,7 +23,7 @@ const hairRootHex=()=>isPrem()?ALLC[S.hairColorP]:HAIRC[S.hairColor];
 const clean=()=>{const T=Object.assign({},S);if(locked(T.hair))T.hair=T.hairKeep??0;return T};
 const save=()=>{if(CCX)return;try{localStorage.setItem('rc_cc3',JSON.stringify(clean()))}catch(e){}};
 /* 髮型（12-08 接上）：Meshy 細緻版 10 款，男女各 5 款；h/h編號.json 已用 tools/hair_pack.py 套好底模座標（耳朵對齊）。
-   頭髮掛在頭骨上：跟著頭轉、跟著「頭的大小」一起縮放。髮色只換模型顏色，髮束紋路全部來自 Meshy 法線貼圖，不加程式效果。 */
+   頭髮掛在頭骨上：跟著頭轉、跟著「頭部大小」一起縮放。髮色只換模型顏色，髮束紋路全部來自 Meshy 法線貼圖，不加程式效果。 */
 const HAIRS={m:[[1,'清爽短髮'],[4,'側分短髮'],[6,'長瀏海'],[7,'平頭短髮'],[8,'中分短髮'],[21,'狼尾短髮'],[22,'刺蝟短髮'],[23,'油頭後梳'],[24,'低馬尾長髮'],[25,'浪人高髻'],[0,'光頭'],[101,'風捲緞髮']/* 12-09 晚：製作人決定不當高級款，歸一般款 */],f:[[2,'層次短髮'],[3,'低髮髻'],[5,'高馬尾'],[9,'雙包包頭'],[10,'短雙馬尾'],[11,'高丸子頭'],[12,'皇冠編髮'],[131,'及肩半紮公主頭'],[14,'精靈長直髮'],[15,'側分及下巴短髮'],[201,'冠編長髮',2]/* 代理B F1 */,[0,'光頭']]};window.HAIRS=HAIRS;setTimeout(()=>{window.HAND=HAND;window.SS=SS;window.__fn={hairStrand,hairDepth,scalpWeights,hairTint,hairPush}},0);/* 代理B 測試用 */
 /* 五官擺放（以頭為單位：r＝頭殼半寬，從鼻尖量起） */
 const LAY={eyeY:.38,eyeX:.50,eyeW:.78,browY:.76,browX:.55,browW:.62,mouthY:-.19,mouthW:.50,noseW:.36};/* 12-09 照目標臉量：眼睛在下巴上 0.85、眉 1.23、鼻 0.47、嘴 0.28（單位＝頭殼半寬） */
@@ -34,9 +34,9 @@ const FACE={
  eye:{pre:'eye',n:16,f:[[9,'杏眼'],[10,'下垂萌眼'],[11,'上揚貓眼'],[12,'星光眼']],m:[[13,'劍眼'],[14,'溫和單眼皮'],[15,'半瞇眼'],[16,'堅毅眼']],both:[[1,'閃亮大眼'],[2,'豆豆眼'],[3,'溫柔眼'],[4,'銳利眼'],[5,'睫毛大眼'],[6,'睫毛豆豆眼'],[7,'睫毛溫柔眼'],[8,'睫毛銳利眼']]},
  brow:{pre:'brow',n:15,f:[[8,'細高挑眉'],[9,'柔和平眉'],[10,'八字眉'],[11,'麻呂眉']],m:[[12,'粗平眉'],[13,'劍眉'],[14,'濃眉'],[15,'斷眉']],both:[[1,'英氣眉'],[2,'粗短眉'],[3,'柔和眉'],[4,'銳利眉'],[5,'彎月眉'],[6,'一字眉'],[7,'拱形眉']]},
  mouth:{pre:'mo',n:8,f:[[1,'溫柔微笑'],[2,'嘟嘴'],[3,'張嘴笑'],[4,'貓咪嘴']],m:[[5,'一字嘴'],[6,'歪嘴笑'],[7,'露齒大笑'],[8,'下彎嘴']]},
- nose:{pre:'no',n:8,both:[[1,'小圓鼻'],[2,'小尖鼻'],[3,'翹鼻'],[4,'寬扁鼻'],[5,'線條鼻'],[6,'點點鼻']],m:[[7,'直挺鼻樑'],[8,'鷹勾鼻']]},
+ nose:{pre:'no',n:8,both:[[1,'小圓鼻'],[2,'小尖鼻'],[3,'翹鼻'],[4,'寬扁鼻'],[5,'線條鼻'],[6,'點點鼻']],m:[[7,'直挺鼻樑'],[8,'鷹鉤鼻']]},
  mark:{pre:'mk',n:8,both:[[0,'無'],[1,'柔和腮紅'],[2,'動漫腮紅'],[3,'雀斑'],[4,'美人痣'],[5,'臉頰疤'],[6,'眼部刀疤'],[7,'戰士紋臉'],[8,'額頭彎月']]},
- beard:{pre:'bd',n:6,m:[[0,'無'],[1,'鬍渣'],[2,'短絡腮鬍'],[3,'山羊鬍'],[4,'小八字鬍'],[5,'下巴繫帶鬍'],[6,'濃落腮鬍']],f:[[0,'無']]},
+ beard:{pre:'bd',n:6,m:[[0,'無'],[1,'鬍渣'],[2,'短絡腮鬍'],[3,'山羊鬍'],[4,'小八字鬍'],[5,'下巴繫帶鬍'],[6,'濃絡腮鬍']],f:[[0,'無']]},
  makeup:{pre:'mu',n:8,f:[[0,'無'],[1,'粉色眼影'],[2,'蜜桃眼影'],[3,'淡紫眼影'],[4,'自然棕眼影'],[5,'臥蠶'],[6,'眼尾紅'],[7,'藍綠漸層'],[8,'金色亮片']],m:[[0,'無']]}};
 /* 選單：眼睛、眉毛＝自己性別專屬在前＋共用；嘴巴＝自己性別在前＋另一性別；鼻子、記號＝共用在前＋專屬 */
 const optList=k=>{const F=FACE[k],o=S.sex==='f'?'m':'f';if(k==='mouth')return[...F[S.sex],...F[o]];if(k==='nose'||k==='mark')return[...(F.both||[]),...(F[S.sex]||[])];return[...(F[S.sex]||[]),...(F.both||[])]};
@@ -482,7 +482,7 @@ async function setSex0(sex,sq){document.getElementById('load').style.display='gr
  document.getElementById('load').style.display='none'}
 
 // ===================== 介面 =====================
-const TABS=[['body','體型'],['face','臉型鼻子'],['hair','髮型'],['eyes','眼睛'],['brow','眉毛'],['mouth','嘴巴'],['detail','細節'],['skin','膚色']];const FACETABS=['face','hair','eyes','brow','mouth','detail'];let tab='body';
+const TABS=[['body','體型'],['face','臉型與鼻子'],['hair','髮型'],['eyes','眼睛'],['brow','眉毛'],['mouth','嘴巴'],['detail','細節'],['skin','膚色']];const FACETABS=['face','hair','eyes','brow','mouth','detail'];let tab='body';
 const slider=(k,label,min,max,step,fmt=v=>v.toFixed(2))=>`<div class="row"><label for="s_${k}">${label}<b id="v_${k}">${fmt(S[k])}</b></label><input type="range" id="s_${k}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${S[k]}"></div>`;
 const pct=v=>Math.round(v*100)+'%',sgn=v=>(v>0?'+':'')+Math.round(v*100);
 const opts=(k,list,names)=>`<div class="opts">${(list||optList(k)).map(([id,n],i)=>`<button class="opt${S[k]===id?' on':''}" data-k="${k}" data-v="${id}"><canvas data-prev="${k}" data-i="${id}" width="112" height="80"></canvas>${n}</button>`).join('')}</div>`;
@@ -490,7 +490,7 @@ const FSHAPE=[[0,'鵝蛋臉'],[1,'圓臉'],[2,'方臉'],[3,'尖下巴']];
 const sw=(k,cols)=>`<div class="sw">${cols.map((c,i)=>`<button style="background:${c}" class="${S[k]===i?'on':''}" data-k="${k}" data-v="${i}" aria-label="顏色 ${i+1}"></button>`).join('')}</div>`;
 function render(){document.getElementById('tabs').innerHTML=TABS.map(([k,n])=>`<button class="tab${tab===k?' on':''}" data-tab="${k}">${n}</button>`).join('');
  let h='';
- if(tab==='body')h=`<h3>性別</h3><div><button data-sex="m" class="${S.sex==='m'?'on':''}">男</button> <button data-sex="f" class="${S.sex==='f'?'on':''}">女</button></div>`+slider('height','身高',.92,1.08,.01,pct)+slider('head','頭的大小',.9,1.1,.01,pct)+slider('shoulder','肩寬',.85,1.15,.01,pct)+/* 12-09 晚：胸部、臀部滑桿依製作人決定移除（試玩版不做） */`<p class="note">身高 100% 約 1.63 公尺。</p>`;
+ if(tab==='body')h=`<h3>性別</h3><div><button data-sex="m" class="${S.sex==='m'?'on':''}">男</button> <button data-sex="f" class="${S.sex==='f'?'on':''}">女</button></div>`+slider('height','身高',.92,1.08,.01,pct)+slider('head','頭部大小',.9,1.1,.01,pct)+slider('shoulder','肩寬',.85,1.15,.01,pct)+/* 12-09 晚：胸部、臀部滑桿依製作人決定移除（試玩版不做） */`<p class="note">身高 100% 約 1.63 公尺。</p>`;
  if(tab==='hair'){const L=HAIRS[S.sex],btn=([id,n,pr],i)=>`<button class="opt${S.hair===i?' on':''}" data-k="hair" data-v="${i}">${pr?'<i class="tag">高級</i>':''}${id?`<img src="cc/hair/hair${id}.png" alt="" style="width:56px;height:56px;border-radius:4px;background:#2b3d4c;object-fit:cover" onerror="this.style.visibility='hidden'">`:'<span style="width:56px;height:56px;display:grid;place-items:center;border-radius:4px;background:#2b3d4c">—</span>'}${n}</button>`;
   const nor=L.map((e,i)=>e[2]||!e[0]?'':btn(e,i)).join('')+L.map((e,i)=>!e[2]&&!e[0]?btn(e,i):'').join(''),/* 光頭排最後（存的編號不變） */pre=L.map((e,i)=>e[2]?btn(e,i):'').join('');
   h=`<h3>款式（${S.sex==='m'?'男':'女'}）</h3><div class="opts">${nor}</div>`+(pre?`<h3>高級髮型</h3>${L.some(x=>x[2]===2)?'<p class="note">試玩期間免費使用。</p>':''}<div class="opts">${pre}</div>`:'')+(locked(S.hair)?`<div class="prem">預覽中：「${hairE(S.hair)[1]}」是高級髮型，購買後才能使用。存檔或複製設定碼時會換回你原本的髮型。<div><button id="bBuy">購買解鎖</button> <button id="bUnprev">取消預覽</button></div></div>`:'')+(isPrem()?premColorUI():`<h3>髮色</h3>`+sw('hairColor',HAIRC)+`<p class="note">漸層髮色、鮮豔色盤是高級髮型專用。</p>`)+`<p class="note">眉毛、鬍子的顏色各自在「眉毛」「細節」調，不跟髮色變。</p>`}
@@ -521,7 +521,7 @@ document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.cl
 document.getElementById('body').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;S[k]=+e.target.value;const lab=document.getElementById('v_'+k);if(lab)lab.textContent=['height','head','shoulder','noseH','noseW','beardA','bust','hip','eyeSize','eyeGap','browSize','mouthSize','hairGP','hairGS'].includes(k)?pct(S[k]):sgn(S[k]);applySoon()});
 document.getElementById('body').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.sex){if(S.sex!==b.dataset.sex){if(!CCX.busy||!SEXOK)SEXOK=JSON.stringify(S);S.sex=b.dataset.sex;if(!HAIRS[S.sex][S.hair]||locked(S.hair))S.hair=S.hairKeep=0;fixFace();render();await setSex(S.sex)}return}
  if(b.dataset.gp!==undefined){const p=GPRE[+b.dataset.gp];S.hairColorP=p[1];S.hairC2=p[2];S.hairGP=p[3];S.hairGS=p[4];S.hairG=1;render();apply(true);return}
- if(b.id==='bBuy'){toast('試玩版還沒開放購買，付費功能開發中');return}
+ if(b.id==='bBuy'){toast('試玩版尚未開放購買');return}
  if(b.id==='bUnprev'){S.hair=S.hairKeep??0;render();apply(false);return}
  if(b.dataset.k&&b.dataset.v!==undefined){S[b.dataset.k]=+b.dataset.v;if(b.dataset.k==='hair'){if(locked(S.hair))toast('高級髮型預覽中');else S.hairKeep=S.hair}render();apply(b.dataset.k!=='hair')}});
 let toastT;const toast=t=>{const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),2200)};

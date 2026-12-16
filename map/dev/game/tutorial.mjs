@@ -1,5 +1,5 @@
 // 引導只觀察遊戲事件，不送出按鍵，也不控制角色或暫停戰鬥。
-import { input as gameInput } from './input.mjs'
+import { actions, input as gameInput } from './input.mjs'
 
 const key = 'rc_tut'
 const steps = ['move', 'camera', 'elaine', 'journal', 'combat', 'skills', 'risk', 'level', 'tide']
@@ -13,10 +13,10 @@ function copy(id) {
       case 'move': return ['踏上郵路', '拖動左下搖桿移動。點「組隊」可邀請附近玩家。']
       case 'camera': return ['環顧四周', '單指拖動畫面轉向，雙指一起拖曳看角色正面，放開回正。']
       case 'elaine': return ['第一封信', '跟著「！」走到郵管站，靠近伊蓮點「互動」。']
-      case 'journal': return ['追蹤主線', '點任務卡開啟日誌，查看下一個目標。']
+      case 'journal': return ['追蹤主線', '點任務卡開啟任務日誌，查看下一個目標。']
       case 'combat': return ['遇上野獸', '點「攻」攻擊，按住「擋」格擋，點「閃」翻滾。']
-      case 'skills': return ['戰鬥技能', '點「技能」學習，拖到下方按鍵列，再點格子施放。']
-      case 'level': return ['升級了', '點下方經驗條開啟角色面板，分配能力點數。']
+      case 'skills': return ['戰鬥技能', '點「技能」開啟技能窗，學會技能後點按鍵列施放。']
+      case 'level': return ['升級了', '點下方經驗條開啟能力值面板，分配能力點數。']
       case 'tide': return ['會回頭的水', '任務卡會倒數到低潮，潮退後再讀石碑。']
     }
   }
@@ -34,7 +34,7 @@ function copy(id) {
     case 'elaine':
       return ['第一封信', '跟著「！」走到郵管站，靠近伊蓮按 ', { action: 'interact' }, ' 說話。']
     case 'journal':
-      return ['追蹤主線', '右側顯示下一個目標和距離。按 ', { action: 'journal' }, ' 或點追蹤欄開啟日誌。']
+      return ['追蹤主線', '右側顯示下一個目標和距離。按 ', { action: 'journal' }, ' 或點任務卡開啟任務日誌。']
     case 'combat':
       return [
         '遇上野獸',
@@ -49,19 +49,19 @@ function copy(id) {
     case 'skills':
       return [
         '戰鬥技能',
-        '依下方技能列順序按 ',
+        '按鍵列由左至右對應 ',
         ...skillKeys.map((action) => ({ action })),
-        ' 施放已放上去的技能或道具。按 ',
+        '，可施放技能或使用道具。按 ',
         { action: 'skills' },
-        ' 打開技能窗學新技能。',
+        ' 開啟技能窗學習技能。',
       ]
     // 12-17 T119 A10：第一次交戰時就先講倒下的代價，不要等倒下才知道
     case 'risk':
-      return ['倒下的代價', '倒下會失去部分經驗，身上 3% 的金幣會留在原地成為錢袋（15 分鐘內回去撿，地圖有標記）。倒下後 5 分鐘內再倒下不會重複扣。']
+      return ['倒下的代價', '倒下會扣除部分經驗，並掉落身上 3% 的金幣（無條件捨去）。錢袋會在地圖上標記，請在 15 分鐘內撿回。5 分鐘內再倒下不重複扣除。']
     case 'level':
-      return ['升級了', '按 ', { action: 'char' }, ' 開啟角色面板，分配新獲得的能力點數。']
+      return ['升級了', '按 ', { action: 'char' }, ' 開啟能力值面板，分配新獲得的能力點數。']
     case 'tide':
-      return ['會回頭的水', '潮汐每 8 分鐘循環一次。右下角是下次轉潮的時間。等到低潮，再讀退潮路上的石碑。']
+      return ['會回頭的水', '潮汐每 8 分鐘循環一次。小地圖上方顯示距離下次轉潮還有多久。等到低潮，再讀退潮路上的石碑。']
   }
 }
 
@@ -124,12 +124,18 @@ export function mountTutorial({
     const [title, ...parts] = copy(active)
     heading.textContent = title
     text.replaceChildren()
+    const unbound = parts.find(p => p.action && input.label(p.action) === '—')
+    if (unbound) {
+      const action = actions.find(([id]) => id === unbound.action)
+      text.textContent = '「' + action[1] + '」尚未設定按鍵。請在遊戲選單的「按鍵設定」中指定按鍵。'
+      return
+    }
     for (const part of parts) {
       if (typeof part === 'string') text.append(part)
       else {
         const k = document.createElement('kbd')
         const name = input.label(part.action)
-        k.textContent = !name || name === '—' ? '未綁定' : name
+        k.textContent = !name || name === '—' ? '未設定' : name
         text.append(k)
       }
     }

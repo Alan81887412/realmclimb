@@ -66,7 +66,7 @@ export function mountQuestUI(
       const d = Math.hypot(X - mx, Y - my), r = reach ? reach(marker) : null
       label =
         marker.name +
-        ' · ' +
+        '・' +
         (r == null || d > r + 2.5 ? Math.round(d) + ' m'
           : d >= r ? '再靠近一點'
           : waiting ? '等待' + TIDE_NAME[waiting]
@@ -180,7 +180,7 @@ export function mountQuestUI(
         const row = make('section', here ? 'rcq-current' : done ? 'rcq-done' : 'rcq-later')
         if (here) row.setAttribute('aria-current', 'step')
         row.append(make('em', '', id), make('strong', '', quest.title),
-          make('small', '', done ? status + ' · ' + quest.xp + ' XP' : status))
+          make('small', '', done ? status + '・' + quest.xp + ' 經驗' : status))
         list.append(row)
         if (here) {
           const location = marker ? marker.name + (globalThis.RC_DEV ? '　(' + marker.x + ', ' + marker.y + ')' : '') : ''
@@ -188,7 +188,7 @@ export function mountQuestUI(
             make('h2', '', quest.title), make('p', '', task.textContent))
           if (location) detail.append(make('div', 'rcq-place', location))
           const reward = make('div', 'rcq-reward', '任務獎勵')
-          reward.append(make('b', '', quest.xp + ' XP'))
+          reward.append(make('b', '', quest.xp + ' 經驗'))
           detail.append(reward)
         }
       }
@@ -249,7 +249,7 @@ export function mountQuestUI(
     return '距' + TIDE_NAME[v.waitTide] + ' ' + String(Math.floor(eta / 60)).padStart(2, '0') + ':' + String(Math.floor(eta % 60)).padStart(2, '0')
   }
   function taskText(v) {
-    if (!v.quest) return '已完成 · 查看任務日誌'
+    if (!v.quest) return '已完成・查看任務日誌'
     const line = v.waitTide && tideLine(v)
     if (line) return v.objective + '　（' + line + '）'
     return (v.hint || v.objective) + (v.total > 1 ? '　' + v.count + '/' + v.total : '')
@@ -318,11 +318,11 @@ export function mountQuestUI(
   const off = q.subscribe((e) => {
     if (e.type === 'change') render()
     if (e.type === 'accepted') notify('已接取　' + e.title)
-    if (e.type === 'completed') notify('已完成　' + e.title + '　＋' + e.amount + ' XP')
+    if (e.type === 'completed') notify('已完成　' + e.title + '　＋' + e.amount + ' 經驗')
     if (e.type === 'hint') {
       const v = q.view()
       const line = v.waitTide && tideLine(v)
-      notify(line ? '潮水還沒退到能讀碑的位置：' + line + '。到了會提醒你。' : e.text)
+      notify(line ? '潮水還沒退到能讀碑的位置：' + line + '。低潮時會提醒你。' : e.text)
     }
     if (e.type === 'saveError') notify('任務進度無法儲存')
   })

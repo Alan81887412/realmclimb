@@ -11,17 +11,19 @@ export const KEY = 'rc_inv'
 export const WP = 0 // 主角的武器：本體 WEAPONS[0]（單手劍；新地圖沒有盾，顯示名用「單手劍」）
 export const WP_NAME = '單手劍'
 // 本體 NPC 名字 → 新地圖 NPC（本體的鐵匠布蘿娜＝布洛克、獵人哈根做披肩）
-export const npcText = (t) => String(t || '').replace(/布蘿娜/g, '布洛克')
+export const npcText = (t) => String(t || '').replace(/布蘿娜/g, '布洛克').replace(/重攻擊/g, '重擊').replace(/鍛造素材/g, '整備素材')
 // 12-15 試玩版新道具：傳送卷軸（製作人 12-15 決定；本體沒有這個道具，只加在地圖試玩版，不改 js/core.js）。
 // 瑟琳的藥草屋賣，30 金、可堆疊；在背包裡使用 → 選一個走到過的傳送點（dev/game/waypoints.mjs）→ 施放 1.5 秒後傳送、扣一張。商會不收（沒有 sell）。
-if (!ITEMS.tpscroll) ITEMS.tpscroll = { name: '傳送卷軸', glyph: '傳', color: '#8fb3d9', desc: '使用後打開大地圖：走過的地方會亮起來，點亮的位置就能精確傳送過去。專心唸 1.5 秒，移動、翻滾或被打中會中斷，卷軸不會用掉；交戰中不能用。', buy: 30, tp: 1 }
+if (!ITEMS.tpscroll) ITEMS.tpscroll = { name: '傳送卷軸', glyph: '傳', color: '#8fb3d9', desc: '點選大地圖亮區，施放 1.5 秒後傳送到附近的安全陸地。交戰中無法使用。移動、閃避、出招、受擊或進入交戰都會中斷傳送，不消耗卷軸。', buy: 30, tp: 1 }
 // 12-16 晚 製作人：回血道具被怪打到會中斷 → 分成兩種（試玩版數值，地圖這邊定，不改 js/core.js）：
 //   速效藥水 qpot：按下立刻回 25% 生命，不會被打斷，冷卻 10 秒（和治療藥水各算各的冷卻，可以接著喝）。
 //   治療藥水 potion：喝 1 秒（被打中斷、藥不扣），喝完 10 秒內慢慢回 60% 生命（回復中挨打不中斷），冷卻 15 秒。
-if (!ITEMS.qpot) ITEMS.qpot = { name: '速效藥水', glyph: '劑', color: '#ff8a7a', heal: 0.25, desc: '一口灌下，立刻回復 25% 生命。不會被打斷，但量不多；冷卻 10 秒，和治療藥水各算各的。', buy: 20, sell: 6 }
 export const QUICK = { heal: 0.25, cd: 10 }
 export const SLOW = { use: 1.0, heal: 0.6, dur: 10, cd: 15 }
-if (ITEMS.potion) ITEMS.potion = Object.assign({}, ITEMS.potion, { desc: '慢慢喝 1 秒（這時被打中會中斷，藥不會用掉），喝完後 10 秒內回復 60% 生命。冷卻 15 秒。' })
+if (!ITEMS.qpot) ITEMS.qpot = { name: '速效藥水', glyph: '劑', color: '#ff8a7a', heal: 0.25, desc: `立即回復生命上限的 ${Math.round(QUICK.heal * 100)}%，不會被打斷。冷卻 ${QUICK.cd} 秒，與治療藥水分開計算。`, buy: 20, sell: 6 }
+if (ITEMS.potion) ITEMS.potion = Object.assign({}, ITEMS.potion, { desc: `喝藥需 ${SLOW.use} 秒，受擊或閃避會中斷，不消耗藥水。喝完後 ${SLOW.dur} 秒內回復生命上限的 ${Math.round(SLOW.heal * 100)}%。冷卻 ${SLOW.cd} 秒，與獸肉共用冷卻。` })
+// 試玩版的獸肉回復生命，與治療藥水共用冷卻。背包和技能窗共用這份說明。
+if (ITEMS.meat) ITEMS.meat = { ...ITEMS.meat, desc: `進食需 ${POTION.use} 秒，吃完後 ${MEAT.dur} 秒內回復生命上限的 ${Math.round(MEAT.heal * 100)}%。受擊會中斷回復。冷卻 ${MEAT.cd} 秒，與治療藥水共用冷卻。` }
 // 商店：本體 data06.js SHOP.merchant 賣的東西裡，第一幕用得到的只有治療藥水（礦鎬、食譜沒有對應的採集與料理系統）；另加試玩版的傳送卷軸
 export const SHOPS = { selene: ['qpot', 'potion', 'tpscroll'] }
 // 本體 game.js room：有 max 的道具有攜帶上限
@@ -146,7 +148,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       const it = ITEMS[id]
       if (!it || !it.buy) return false
       if (room(P, id) < 1) {
-        say('toast', it.once ? '已經有了' : '帶不下了')
+        say('toast', it.once ? '已擁有' : '背包已滿')
         sfx('deny')
         return false
       }
@@ -180,7 +182,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       if (!it || !(P.inv[id] > 0)) return false
       if (it.kind === 'cloak') return done(Ars.wearCloak(id))
       if (it.tp) {
-        say('toast', '傳送卷軸請在背包裡選地點使用')
+        say('toast', '請在大地圖的亮區選擇傳送地點')
         return false
       }
       if (!it.heal && !it.regen) {
@@ -190,7 +192,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       if (id === 'qpot') {
         const ql = Math.max(0, (P.qCd - now()) / 1000)
         if (ql > 0) {
-          say('toast', `速效藥水還要 ${Math.ceil(ql)} 秒`)
+          say('toast', `速效藥水冷卻中，還剩 ${Math.ceil(ql)} 秒`)
           return false
         }
         if (hp01 >= 0.999) {
@@ -210,7 +212,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       }
       const left = api.potLeft()
       if (left > 0) {
-        say('toast', `還要 ${Math.ceil(left)} 秒才能再用回復道具`)
+        say('toast', `${it.name}冷卻中，還剩 ${Math.ceil(left)} 秒`)
         return false
       }
       if (hp01 >= 0.999) {
@@ -268,13 +270,13 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       P.swords.push(id)
       sfx('buy')
       changed()
-      say('toast', s.name + '已放入背包，可在當前裝備換上')
+      say('toast', s.name + '已放入背包，可在「當前裝備」換上')
       return true
     },
     equipSword(id) {
       if (id === P.style || (id !== ORIGINAL.id && !P.swords.includes(id))) return false
       if (inCombat()) {
-        say('toast', '脫離戰鬥才能換劍')
+        say('toast', '脫離交戰後才能換劍')
         return false
       }
       P.style = id

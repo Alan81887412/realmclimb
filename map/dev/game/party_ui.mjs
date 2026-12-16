@@ -6,7 +6,7 @@
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 const RAID_GROUPS = 20, RAID_SIZE = 5 // 攻略團 100 人＝20 個小隊 × 5 人
 
-export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = () => 'P', isKey = (c) => c === 'KeyP', inviteKey = () => '滾輪＋右鍵' } = {}) {
+export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = () => 'P', isKey = (c) => c === 'KeyP', inviteKey = () => '中鍵＋右鍵' } = {}) {
   const P = () => window.RC_PARTY
   const panel = document.createElement('div')
   panel.id = 'rcParty'
@@ -69,7 +69,7 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
     const api = P()
     const st = api ? api.state() : { members: [], invited: [], incoming: [] }
     const online = !!api?.online
-    const head = `<header><strong>${tab === 'raid' ? '攻略團' : '隊伍'}</strong><span class="cnt">${tab === 'raid' ? '上限 100 人' : (st.id ? st.members.length : 0) + ' / 6'}</span><button data-x title="關閉（${esc(keyLabel())}／Esc）">關閉</button></header>
+    const head = `<header><strong>${tab === 'raid' ? '攻略團' : '隊伍'}</strong><span class="cnt">${tab === 'raid' ? '上限 100 人' : (st.id ? st.members.length : 0) + ' / 6'}</span><button data-x title="關閉（${keyLabel() === '—' ? '' : esc(keyLabel()) + '／'}Esc）">關閉</button></header>
       <nav><button data-tab="party" class="${tab === 'party' ? 'on' : ''}">隊伍</button><button data-tab="raid" class="${tab === 'raid' ? 'on' : ''}">攻略團</button></nav>`
     let body = ''
     if (tab === 'party') {
@@ -77,11 +77,11 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
       const canInvite = online && (!st.id || st.isLeader)
       body = `<div class="body">
         <section class="mems">${membersHtml(st)}</section>
-        ${st.pending ? '<p class="note">已接受邀請，等待隊長確認…</p>' : ''}
+        ${st.pending ? '<p class="note">已接受邀請，等待隊長確認……</p>' : ''}
         <section class="ask">
           <h3>邀請玩家</h3>
           <form data-f><input name="who" maxlength="16" placeholder="輸入玩家名稱" autocomplete="off" value="${esc(typed)}" ${canInvite ? '' : 'disabled'}><button ${canInvite ? '' : 'disabled'}>邀請</button></form>
-          <small>${touch ? '也可以在附近玩家名單點「邀請」。' : `也可以把準心指著玩家，按 ${esc(inviteKey())} 直接邀請。`}</small>
+          <small>${touch ? '也可以在附近玩家名單點「邀請」。' : `也可以對準玩家，按 ${esc(inviteKey())} 邀請組隊。`}</small>
         </section>
         <section class="near">
           <h3>附近玩家</h3>
@@ -93,7 +93,7 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
     } else {
       const groups = Array.from({ length: RAID_GROUPS }, (_, g) => `<div class="grp"><em>${g + 1}</em>${Array.from({ length: RAID_SIZE }, () => '<i></i>').join('')}</div>`).join('')
       body = `<div class="body raid">
-        <p class="note">攻略團最多 100 人，分成 20 個小隊、每隊 5 人，用來挑戰大型首領與團體活動。<b>即將開放</b>：目前先展示介面。</p>
+        <p class="note">攻略團最多 100 人，分成 20 個小隊、每隊 5 人，用來挑戰大型首領與團體活動。<b>即將開放</b></p>
         <section class="grid">${groups}</section>
       </div>
       <footer><button disabled>建立攻略團（即將開放）</button><button disabled>尋找攻略團（即將開放）</button></footer>`
