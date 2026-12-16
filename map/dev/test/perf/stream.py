@@ -5,8 +5,8 @@
 import io
 import json
 import re
-import sys
 import threading
+from argparse import ArgumentParser
 from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -77,7 +77,7 @@ planner = planner[planner.index("  const dist =") : planner.index("  const trace
 # 沿用 T28 的 A*。實際按 W 與 Shift，經由遊戲每格的移動與碰撞走到目標。
 # 停用連續繪製，避免軟體光柵化主導長任務。高模切換、網路、解碼與物件安裝照常。
 walk = (
-    """async () => {
+    """async single => {
  const d=__dbg,{P,cam,renderer,walkTop,waterAt,blocked}=d,deck=0
  renderer.render=()=>{}
  window.track=[]
@@ -91,31 +91,46 @@ walk = (
   avoid=[]
   key('KeyW',true)
   key('ShiftLeft',true)
-  for(let i=0;i<3&&dist(X,Y)>R+.45;i++){
+  for(let i=0;i<6&&dist(X,Y)>R+.45;i++){
    const path=plan(['路線',X,Y,R]),hist=[]
    while(path.length&&hist.length<1150&&dist(X,Y)>R+.45){
     const [x,y]=path[0]
     if(dist(x,y)<.52){path.shift();continue}
     cam.yaw=Math.atan2(x-P.X,y-P.Y)
+    const begin=performance.now()
     d.frame(1,1/30)
     if(hist.length%2===0){
      const missing=Object.values(__v6.LAZY).filter(z=>z.st!==2&&!(z.landmark&&d.quality==="high"&&d.houseModels.get(z.n))&&z.slots.some(sl=>Math.hypot(sl.X-P.X,sl.Y-P.Y)<d.nearDist(sl.d)))
      track.push([performance.now(),P.X,P.Y,...missing.map(z=>z.n)])
-     await new Promise(ok=>setTimeout(ok,55))
     }
+    if(single||hist.length%2===0)await new Promise(ok=>setTimeout(ok,single?Math.max(0,1000/30-performance.now()+begin):55))
     hist.push([P.X,P.Y])
-    if(hist.length>23&&dist(...hist[hist.length-24])<.45){avoid.push([x,y]);break}
+    if(hist.length>23&&dist(...hist[hist.length-24])<.45){avoid.push([x,y]);key('AltLeft',true);key('AltLeft',false);break}
    }
   }
   key('KeyW',false)
   key('ShiftLeft',false)
-  if(dist(X,Y)>R+.45)throw Error('未走到 '+X+','+Y)
-  d.frame(10)
+  if(dist(X,Y)>R+1)throw Error('未走到 '+X+','+Y+'，停在 '+P.X+','+P.Y)
+  cam.yaw=Math.atan2(X-P.X,Y-P.Y)
+  if(single){
+   for(let n=0;n<10;n++){
+    await new Promise(ok=>setTimeout(ok,32))
+    d.frame(1,1/30)
+   }
+  }else d.frame(10)
  }
  ts.end=performance.now()
 }"""
 )
-mode = sys.argv[1]
+args = ArgumentParser(description=__doc__)
+args.add_argument("prefix")
+args.add_argument("quality", nargs="*")
+args.add_argument(
+    "--paired", action="store_true", help="兩步合併執行，重現第一輪壓力測試"
+)
+args.add_argument("--cold-only", action="store_true", help="只測冷啟動與走測")
+options = args.parse_args()
+mode = options.prefix
 files = {"/" + f.name: f for f in scripts().values()}
 
 
@@ -176,7 +191,7 @@ with (
     sync_playwright() as pw,
 ):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    for q in sys.argv[2:] or ["high", "auto"]:
+    for q in options.quality or ["high", "auto"]:
         b = pw.chromium.launch(
             executable_path=which("chromium"),
             args=[
@@ -185,7 +200,7 @@ with (
             ],
         )
         ctx = b.new_context(viewport={"width": 1366, "height": 768})
-        for i in range(2):
+        for i in range(1 if options.cold_only else 2):
             tag = mode + q + str(i)
             p = ctx.new_page()
             p.set_default_timeout(260000)
@@ -236,9 +251,11 @@ with (
             )
             save()
             if i == 0:
-                p.evaluate(walk)
-                p.wait_for_timeout(1500)
-                save()
+                try:
+                    p.evaluate(walk, not options.paired)
+                finally:
+                    p.wait_for_timeout(1500)
+                    save()
             summarize(json.loads(Path(tag + ".json").read_text()))
             p.close()
         b.close()
