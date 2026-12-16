@@ -1633,7 +1633,28 @@ function refreshSkillKeys(){
   el.title=el.textContent
  }
 }
-function stepSkBar(){if(+skBar.dataset.lv!==(GROW.lv||1)||+skBar.dataset.n!==GROW.sk.length||hbCid!==hbKey())hbRender();{const I=hbInv();if(I)for(const e of skBar.querySelectorAll('.sk.item')){const q=HB[+e.dataset.i];if(!q)continue;const n=I.count(q.id),em=e.querySelector('em.n'),v='×'+n;if(em&&em.textContent!==v)em.textContent=v;e.classList.toggle('none',!n)}}   /* 12-16 製作人：未學會的技能卻亮著 → 重新創角／讀雲端存檔改了等級時立刻重畫鎖 */skBar.classList.toggle('on',!window.RC_DEV||inCombat());   /* 12-15 試玩版：血條與技能列常駐（MMORPG 慣例） */{const t=skBar.querySelector('.tier strong'),v=TIER_TX[tierOf('cleave')];if(t&&t.textContent!==v)t.textContent=v}for(const e of skEls){const u=e.querySelector('u'),v=tierOf(e.dataset.k)>1?TIER_TX[tierOf(e.dataset.k)]:'';if(u&&u.textContent!==v)u.textContent=v}for(const e of skEls){const k=e.dataset.k,S=SK[k],cd=CB.skCd[k]||0;e.querySelector('i').style.background=cd>0?`conic-gradient(rgba(0,0,0,.65) ${cd/S.cd*360}deg,transparent 0)`:'';e.classList.toggle('nomp',CB.mp<S.mp)}}
+// 只在重建按鍵列時解析 DOM。數量、段數與冷卻有變化才更新。
+const hbCounts=[]
+let hbTier=null,hbLv=0,hbN=0
+function stepSkBar(){
+ if(hbLv!==(GROW.lv||1)||hbN!==GROW.sk.length)hbRender()
+ const I=hbInv()
+ if(I)for(let i=0;i<hbCounts.length;i++){
+  const slot=hbCounts[i],n=I.count(slot.id)
+  if(n===slot.n)continue
+  slot.n=n;slot.em.textContent='×'+n;slot.el.classList.toggle('none',!n)
+ }
+ skBar.classList.toggle('on',!window.RC_DEV||inCombat())
+ if(hbTier){const v=TIER_TX[tierOf('cleave')];if(hbTier.textContent!==v)hbTier.textContent=v}
+ for(let i=0;i<skEls.length;i++){
+  const slot=skEls[i],k=slot.k,S=SK[k],cd=CB.skCd[k]||0,t=tierOf(k)
+  if(slot.t!==t){slot.t=t;slot.u.textContent=t>1?TIER_TX[t]:''}
+  if(slot.cd!==cd){
+   slot.cd=cd;slot.mask.style.background=cd>0?`conic-gradient(rgba(0,0,0,.65) ${cd/S.cd*360}deg,transparent 0)`:''
+  }
+  slot.el.classList.toggle('nomp',CB.mp<S.mp)
+ }
+}
 // ---------- 其餘技能（照遊戲 SKILLS；主角拿單手劍能用的七招：鐵壁、飛刃、火球術、治癒之光、戰吼、影步、魔法飛彈） ----------
 Object.assign(SK,{
  wall:{name:'鐵壁',col:0xe8c25c,mp:18,cd:14,cast:.3,at:.1,dur:4,cut:.7,r:10,clip:'Sword_Block'},
@@ -1717,12 +1738,16 @@ function hbUse(i){const q=HB[i];if(!q){dmgNum(headPos(),'這格是空的（按 K
  const T=GROW.core&&GROW.core.ITEMS;if(T&&T[q.id]&&T[q.id].tp){if(window.__tpMap)window.__tpMap();return}
  I.use(q.id,CB.hp/(D.maxHp||1))}
 function skPageSet(){hbRender()}   // 舊名字仍在讀檔、升級時呼叫
-function hbRender(){if(hbCid!==hbKey())hbLoad();skBar.dataset.lv=GROW.lv||1;skBar.dataset.n=GROW.sk.length;
+addEventListener('rc:player',hbRender)
+addEventListener('storage',e=>{if(e.key==='rc_cid')hbRender()})
+function hbRender(){if(hbCid!==hbKey())hbLoad();skBar.dataset.lv=hbLv=GROW.lv||1;skBar.dataset.n=hbN=GROW.sk.length;
  skBar.innerHTML=HB.map((q,i)=>!q?`<div class="sk empty" data-i="${i}"><b></b><span>空</span></div>`:q.t==='sk'&&skLocked(q.id)?`<div class="sk locked" data-i="${i}"><b></b><span>${hbName(q)}</span></div>`:
   `<div class="sk${q.t==='it'?' item':''}" data-i="${i}"${q.t==='sk'?` data-k="${q.id}"`:''} title="${hbName(q)}">${hbIcon(q)}<i></i><b></b><u></u><em class="n"></em><span>${hbName(q)}</span></div>`).join('')+
   (window.RC_DEV?`<div class="sk tier"><em>段數</em><strong>${TIER_TX[tierOf('cleave')]}</strong></div>`:'')+`<div class="sk pg" title="技能窗：學技能、把技能和道具拖到按鍵列"><em>技能</em><strong>K</strong><small>${gameInput?gameInput.label('skills'):'K'}</small></div>`;
- refreshSkillKeys();skEls.length=0;skBar.querySelectorAll('.sk[data-k]').forEach(e=>skEls.push(e));
+ refreshSkillKeys();skEls.length=hbCounts.length=0;hbTier=skBar.querySelector('.tier strong');
  skBar.querySelectorAll('.sk[data-i]').forEach(e=>{const i=+e.dataset.i;
+  if(e.dataset.k)skEls.push({el:e,k:e.dataset.k,u:e.querySelector('u'),mask:e.querySelector('i'),cd:-1,t:0})
+  if(e.classList.contains('item'))hbCounts.push({el:e,id:HB[i].id,em:e.querySelector('em.n'),n:-1})
   e.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();if(ev.button===2){hbSet(i,null);return}
    if(hbPick){hbSet(i,hbPick);hbPick=null;skwRender();return}
    if(HB[i])hbDragStart(ev,HB[i],i);else hbUse(i)});

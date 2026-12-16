@@ -69,18 +69,27 @@ function limitTexture(t, limit) {
   return t
 }
 
-function atlas(T, b) {
+const pause = () => globalThis.scheduler?.yield?.() ?? new Promise(ok => setTimeout(ok, 0))
+async function atlas(T, b) {
+  await pause()
   const m = b.sk.material
-  for (const t of [m.normalMap, m.roughnessMap, m.metalnessMap]) limitTexture(t, 1024)
+  for (const t of [m.normalMap, m.roughnessMap, m.metalnessMap]) {
+    if (!t || t.image.width <= 1024) continue
+    limitTexture(t, 1024)
+    await pause()
+  }
   const f = b.face,
     n = f.TW
   // 頭部的 UV 分散在底圖各處，只有臉及頭皮區域允許覆蓋共用貼圖。
-  const mask = new Uint8Array(n * n)
-  for (const ts of [f.T, b.scalp.T]) for (const i of ts) mask[i] = 255
-  for (let i = 0; i < mask.length; i++) f.base[i * 4 + 3] = mask[i]
-  // 把膚色遮罩放進共用底圖的透明通道，身體不需逐人重烘。
+  // 直接使用來源圖的 alpha，兩種用途都從全透明開始，省去整張暫存遮罩。
+  for (let i = 3; i < f.base.length; i += 4) f.base[i] = 0
   const pixels = new Uint8Array(f.base)
-  for (let i = 3; i < pixels.length; i += 4) pixels[i] = 0
+  await pause()
+  for (const ts of [f.T, b.scalp.T]) {
+    for (let i = 0; i < ts.length; i++) f.base[4 * ts[i] + 3] = 255
+  }
+  // 把膚色遮罩放進共用底圖的透明通道，身體不需逐人重烘。
+  await pause()
   for (let i = 0; i < f.skinIdx.length; i++) pixels[4 * f.skinIdx[i] + 3] = Math.round(f.skinW[i] * 255)
   const tex = new T.DataTexture(pixels, n, n, T.RGBAFormat)
   tex.encoding = T.sRGBEncoding
@@ -166,7 +175,7 @@ export async function createAvatarRuntime(H, withTimeout) {
       positions: [g.attributes.position],
       dep: g.userData.dep,
       gt: p.gradCoord(b, g),
-      weights: p.scalpWeights(b, g),
+      weights: await p.scalpWeights(b, g),
     }
   }
 
@@ -197,9 +206,9 @@ export async function createAvatarRuntime(H, withTimeout) {
       normal: limitTexture(src.material.normalMap, 512),
       scale: src.material.normalScale.clone().multiplyScalar(p.HNS),
       det: limitTexture(await withTimeout(p.hairDet(id), 30000, '髮絲'), 512),
-      dep: p.hairDepth(b, g),
+      dep: await p.hairDepth(b, g),
       gt: p.gradCoord(b, g),
-      weights: p.scalpWeights(b, g),
+      weights: await p.scalpWeights(b, g),
     }
     delete input.det[id]
     styles.set(key, style)
@@ -258,12 +267,13 @@ export async function createAvatarRuntime(H, withTimeout) {
     return h
   }
   function resize(c, size) {
-    const { base: b, style, look, face, sk, hairObj } = c
-    p.select(look)
-    const src = c.size > size ? face.value.image : p.paint({ ...b, scalpW: style?.weights, hairObj })
-    const cv = document.createElement('canvas')
-    cv.width = cv.height = size
-    cv.getContext('2d').drawImage(src, 0, 0, size, size)
+    const { face, sk, hairObj, portrait } = c
+    // 近中遠只重採樣，不重跑五官混色。每個可見角色保留一張 512² 的來源。
+    const cv = size === 512 ? portrait : document.createElement('canvas')
+    if (cv !== portrait) {
+      cv.width = cv.height = size
+      cv.getContext('2d').drawImage(portrait, 0, 0, size, size)
+    }
     const tex = new T.CanvasTexture(cv)
     // 臉部 UV 遮罩外是透明黑。先預乘再線性取樣、建 mip，邊緣只乘一次 alpha。
     tex.premultiplyAlpha = true
@@ -278,7 +288,7 @@ export async function createAvatarRuntime(H, withTimeout) {
   async function build(code, size) {
     const look = decode(code, p.DEF),
       sex = look.sex
-    if (!bodies.has(sex)) bodies.set(sex, atlas(T, await withTimeout(p.prepare(sex), 30000, '底模 ' + sex)))
+    if (!bodies.has(sex)) bodies.set(sex, await atlas(T, await withTimeout(p.prepare(sex), 30000, '底模 ' + sex)))
     const b = bodies.get(sex),
       style = await styleFor(b, p.select(look))
     p.select(look)
@@ -304,6 +314,12 @@ export async function createAvatarRuntime(H, withTimeout) {
     if (hairObj) head.add(hairObj)
     H.ccSRGB(root)
     c.api = { C: { hairObj } }
+    await pause()
+    const src = await p.paint({ ...b, scalpW: style?.weights, hairObj })
+    const portrait = document.createElement('canvas')
+    portrait.width = portrait.height = 512
+    portrait.getContext('2d').drawImage(src, 0, 0, 512, 512)
+    c.portrait = portrait
     resize(c, size)
     return c
   }

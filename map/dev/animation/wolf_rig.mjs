@@ -1,5 +1,7 @@
 import { wolf } from './species.mjs'
 import { wolfPads } from './contacts.mjs'
+// 同一份 JSON 按是否固定腿骨分開解析，僅共用片段，混合與播放狀態仍屬於各自的 mixer。
+const freeClips = new WeakMap(), fixedClips = new WeakMap()
 // 接管新建立、位於原點且尚未播放舊動作的四足模型。外層負責渲染比例與場景定位。
 // map 的 prepModel 會先墊高內層；本播放器自行根據掌面定高，不能重複墊高。
 export function wolfRig(THREE, root, clips, model = root, species = wolf) {
@@ -9,10 +11,15 @@ export function wolfRig(THREE, root, clips, model = root, species = wolf) {
   const mixer = new THREE.AnimationMixer(model),
     actions = {}
   for (const [name, c] of Object.entries(clips)) {
-    const clip = THREE.AnimationClip.parse(c)
-    // 四肢保留原模型局部位移與比例，連受擊、死亡的混合格也只採旋轉。
-    if (species.fixedLegs) {
-      clip.tracks = clip.tracks.filter(t => !/^(front|rear|clavicle).*\.(position|scale)$/.test(t.name))
+    const cache = species.fixedLegs ? fixedClips : freeClips
+    let clip = cache.get(c)
+    if (!clip) {
+      clip = THREE.AnimationClip.parse(c)
+      // 四肢保留原模型局部位移與比例，連受擊、死亡的混合格也只採旋轉。
+      if (species.fixedLegs) {
+        clip.tracks = clip.tracks.filter(t => !/^(front|rear|clavicle).*\.(position|scale)$/.test(t.name))
+      }
+      cache.set(c, clip)
     }
     const a = mixer.clipAction(clip)
     a.paused = true

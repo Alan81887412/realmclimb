@@ -1,0 +1,74 @@
+測試,階段,起點 ms,時長 ms,X,Y,前三個同步區間與各自的毫秒數（含巢狀）,有效CPU取樣數,呼叫堆疊與樣本數（可重疊）
+before,載入,328,141,,,,123,resize 57 / setSize 56 / (program) 21 / ws 13 / ft 7
+before,載入,1348,208,,,,187,buildTextures 180 / mkTex 179 / fbm 150 / vn 136 / hash 103
+before,載入,2177,1484,,,,1508,buildTerrain 1377 / H 498 / near 281 / segD 204 / waterAt 79
+before,載入,3690,250,,,,249,buildWater 177 / toHalf 152 / buildObjects 42 / cyl 17 / bridge 16
+before,載入,4191,157,,,,91,act1Models 40 / (garbage collector) 40 / placeM 33 / P 33 / mk 10
+before,載入,5041,207,,,,189,placeModels 42 / PM 30 / placeM 28 / Ce 13 / gs 11
+before,載入,5270,573,,,,612,buildTown 552 / soft 153 / inFoot 123 / mk 30 / pop 22
+before,載入,5870,167,,,,153,buildRocks 129 / regionIdx 13 / addRockFoot 12 / inPoly 10 / add 9
+before,載入,6061,292,,,,379,placeCover 171 / buildMinimap 144 / ok 86 / okSpot 64 / waterAt 48
+before,載入,6398,2641,,,,2347,prepare 2055 / setSex0 184 / apply 182 / dev 166 / paint 145
+before,載入,9254,1161,,,,1410,setHair 1393 / scalpWeights 1101 / morph 551 / paint 138 / hairDepth 93
+before,載入,13202,3606,,,detail 8.2 / tree 5.8 / combat 2.9,3498,loop 3376 / frame 3374 / render 2832 / renderBufferDirect 2794 / It 2728
+before,載入,16811,4241,,,,3500,(program) 3499 / read 1 / fetch 1
+before,可操作,21134,132,470,243,,121,landscape 113 / quality 113 / contactMap 110 / stamp 107 / (program) 8
+before,可操作,28764,702,499,243,,627,prepare 475 / build 101 / atlas 98 / dev 69 / (program) 29
+before,可操作,29686,995,499,243,clip 15.1 / skeleton 1.3,1134,styleFor 959 / scalpWeights 858 / morph 407 / build 134 / resize 102
+before,可操作,44465,206,557,242,rig 179.4 / clip 63.5 / skeleton 4.3,206,loadCreatures 181 / wolfRigMake 151 / wolfRig 133 / wolfPads 60 / parse 54
+before,可操作,45919,208,562,240,rig 181.2 / clip 99.7 / skeleton 5.7,183,loadCreatures 154 / wolfRigMake 132 / wolfRig 125 / parse 81 / il 80
+before,可操作,68852,196,486,242,,186,pump 167 / resize 166 / paint 112 / cvOf 10 / cv 10
+before,可操作,70491,158,480,242,mob 2.5 / detail 2.2 / mp 0.7,39,frame 30 / window.__dbg.frame 30 / fogCull 18 / drawMinimap 10 / applyMatrix4 7
+last,載入,353,160,,,,138,resize 58 / setSize 58 / (program) 31 / ws 19 / ft 12
+last,載入,1423,201,,,,183,mkTex 175 / buildTextures 175 / fbm 143 / vn 124 / hash 95
+last,載入,2092,1532,,,,1524,buildTerrain 1402 / H 523 / near 254 / segD 172 / waterAt 93
+last,載入,3645,214,,,,214,buildWater 136 / toHalf 109 / buildObjects 46 / bridge 17 / Da 17
+last,載入,4869,244,,,,178,placeModels 53 / placeM 45 / PM 42 / Ce 23 / gs 20
+last,載入,5145,791,,,,802,buildTown 731 / soft 224 / inFoot 130 / mk 59 / pop 25
+last,載入,5958,230,,,,210,buildRocks 174 / add 26 / placeTrees 23 / regionIdx 17 / inPoly 17
+last,載入,6225,2260,,,,2248,prepare 1928 / apply 225 / setSex0 225 / dev 223 / paint 184
+last,載入,8492,641,,,,799,placeCover 281 / buildMinimap 273 / buildRoutes 191 / ok 167 / okSpot 122
+last,載入,9421,1163,,,,1276,setHair 1267 / scalpWeights 969 / morph 407 / paint 126 / hairDepth 101
+last,載入,13696,3845,,,detail 8.3 / fog 3.7 / combat 3.5,3734,loop 3386 / frame 3385 / render 3326 / renderer.renderBufferDirect 2929 / renderBufferDirect 2926
+last,載入,17546,5857,,,,4831,(program) 4831
+last,可操作,98686,107,473,249,,98,(program) 98
+oldgl,載入,301,133,,,,120,resize 45 / setSize 45 / (program) 28 / ws 11 / ft 6
+oldgl,載入,723,208,,,,114,acx 114
+oldgl,載入,1620,228,,,,215,buildTextures 204 / mkTex 203 / fbm 161 / vn 142 / hash 98
+oldgl,載入,2273,1875,,,,1748,buildTerrain 1608 / H 716 / near 311 / segD 201 / waterAt 92
+oldgl,載入,4169,199,,,,203,buildWater 139 / toHalf 119 / buildObjects 40 / buildLilies 14 / computeVertexNormals 12
+oldgl,載入,5235,212,,,worker 0.1,159,placeModels 76 / PM 41 / placeM 34 / Ce 11 / gs 9
+oldgl,載入,5535,943,,,,766,buildTown 637 / soft 136 / inFoot 78 / (garbage collector) 61 / pop 52
+oldgl,載入,6521,314,,,,285,buildRocks 237 / placeTrees 27 / add 24 / slopeAt 19 / addRockFoot 16
+oldgl,載入,6855,862,,,,881,placeCover 352 / buildRoutes 278 / ok 179 / buildMinimap 164 / okSpot 137
+oldgl,載入,7771,2070,,,,1899,prepare 1592 / dev 210 / setSex0 185 / apply 185 / paint 146
+oldgl,載入,10189,1205,,,,1443,setHair 1432 / scalpWeights 1145 / morph 605 / hairDepth 121 / paint 103
+oldgl,載入,14548,3238,,,fog 37.2 / detail 19.1 / combat 6.4,3341,loop 3153 / frame 3153 / render 2522 / renderBufferDirect 2471 / It 2452
+oldgl,載入,17787,4305,,,,3505,(program) 3502
+oldgl,可操作,22437,9135,470,243,fence 7611.6 / program 1319.3 / texture 64.9,7509,evaluate 7507 / frame 7500 / window.__dbg.frame 7500 / renderer.render 7467 / render 1279
+oldgl,可操作,38765,740,499,243,,681,prepare 531 / build 98 / atlas 97 / dev 57 / (program) 32
+oldgl,可操作,39695,1394,499,243,clip 17.2 / skeleton 2.2,1469,styleFor 1263 / scalpWeights 1112 / morph 447 / build 136 / resize 104
+oldgl,可操作,44014,172,508,243,warm 167.6 / texture 167.5 / fog 0.8,100,window.__dbg.frame 100 / frame 100 / V 96 / warmNear 96 / texImage2D 96
+oldgl,可操作,55416,176,558,242,rig 156.5 / clip 33.7 / skeleton 3.8,160,loadCreatures 150 / wolfRigMake 125 / wolfRig 110 / wolfPads 68 / applyMatrix4 33
+oldgl,可操作,56707,140,561,240,rig 123.0 / clip 32.2 / skeleton 3.6,122,loadCreatures 101 / wolfRigMake 87 / wolfRig 79 / wolfPads 44 / parse 27
+oldgl,可操作,72505,8858,514,237,program 5572.7 / texture 1866.1 / fence 1303.6,7434,frame 7432 / window.__dbg.frame 7432 / renderer.render 7430 / render 6314 / renderer.renderBufferDirect 6279
+oldgl,可操作,113907,130,486,246,,126,pump 118 / resize 118 / paint 71 / cvOf 11 / cv 11
+oldgl,可操作,118404,12472,508,246,fence 7596.5 / texture 3766.7 / program 982.1,10207,frame 10206 / window.__dbg.frame 10206 / renderer.render 10199 / render 3975 / renderer.renderBufferDirect 3954
+oldgl,可操作,132900,104,516,246,detail 10.6 / mob 9.9 / fog 6.2,78,window.__dbg.frame 72 / frame 70 / step 30 / update 25 / stepMobs 9
+lastgl,載入,316,122,,,,111,resize 32 / setSize 32 / (program) 25 / ws 15 / ft 8
+lastgl,載入,1377,197,,,,186,mkTex 177 / buildTextures 177 / fbm 140 / vn 123 / hash 94
+lastgl,載入,2242,1571,,,,1525,buildTerrain 1391 / H 517 / near 283 / segD 198 / waterAt 100
+lastgl,載入,3848,212,,,,202,buildWater 127 / toHalf 110 / buildObjects 44 / buildLilies 15 / Da 14
+lastgl,載入,4915,121,,,worker 0.7,108,placeModels 35 / PM 25 / placeM 22 / gs 8 / mk 7
+lastgl,載入,5068,775,,,,715,buildTown 633 / soft 233 / inFoot 56 / push 50 / mk 38
+lastgl,載入,5870,185,,,,163,buildRocks 141 / add 16 / regionIdx 16 / placeTrees 13 / inPoly 13
+lastgl,載入,6094,406,,,,586,placeCover 249 / buildRoutes 154 / ok 142 / buildMinimap 142 / okSpot 106
+lastgl,載入,6553,1919,,,,1803,prepare 1505 / apply 206 / setSex0 206 / dev 189 / paint 168
+lastgl,載入,8736,1276,,,,1576,setHair 1567 / scalpWeights 1300 / morph 641 / paint 120 / hairDepth 96
+lastgl,載入,12912,2898,,,detail 10.6 / combat 8.6 / fog 5.6,2809,loop 2505 / frame 2504 / render 2443 / renderer.renderBufferDirect 2152 / renderBufferDirect 2148
+lastgl,載入,15816,5793,,,,4734,(program) 4734
+lastgl,可操作,21815,6690,470,243,fence 6187.7 / program 379.4 / texture 48.5,5263,evaluate 5263 / window.__dbg.frame 5254 / frame 5254 / renderer.render 5235 / render 390
+lastgl,可操作,42717,114,521,243,,102,(program) 102
+lastgl,可操作,68409,7707,514,237,program 4515.0 / texture 1785.2 / fence 1307.8,6390,frame 6389 / window.__dbg.frame 6389 / renderer.render 6387 / render 5255 / renderer.renderBufferDirect 5220
+lastgl,可操作,110508,132,488,246,,113,(program) 113
+lastgl,可操作,112962,12165,506,246,fence 8045.9 / texture 2761.1 / program 930.2,9855,window.__dbg.frame 9855 / frame 9855 / renderer.render 9852 / render 3281 / renderer.renderBufferDirect 3263
