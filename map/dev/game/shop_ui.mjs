@@ -5,7 +5,7 @@
 import { ITEMS } from '../../../js/core.js'
 import { TIERS, TIER_MAX, CHARMS, CHARM_IDS, CHARM_FEE, CHARM_TIER, CLOAKS } from '../../../js/data06.js'
 import { SHOPS, sellable, npcText } from './inventory.mjs'
-import { itemIcon } from './item_icons.mjs'
+import { itemIcon, weaponIcon } from './item_icons.mjs'
 
 // NPC 職能（照 rebuild/design：布洛克＝鐵匠鋪、瑟琳＝藥草屋、卡斯帕＝費瑞商會）
 export const ROLES = {
@@ -32,6 +32,7 @@ const CSS = `
 #rcFeed div.off{opacity:0;transform:translateX(-12px)}
 #rcPanel{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:41;width:min(820px,94vw);max-height:calc(100vh - 112px);display:flex;flex-direction:column;background:linear-gradient(112deg,rgba(24,42,54,.97),rgba(11,24,36,.95));border:1px solid var(--brass);border-radius:9px;box-shadow:0 6px 24px #03122066}
 #rcPanel[hidden]{display:none}
+#rcPanel.npc{left:auto;right:3vw;transform:none;width:min(600px,50vw)}
 #rcPanel header{display:flex;align-items:center;gap:12px;padding:12px 20px 10px;border-bottom:1px solid #cda86555;font-size:21px}
 #rcPanel header strong{color:var(--gold);letter-spacing:.04em}
 #rcPanel header .g{margin-left:auto;color:var(--gold);font-size:16px;font-variant-numeric:tabular-nums}
@@ -192,7 +193,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     panel.innerHTML =
       head('當前裝備') +
       `<div class="body"><div class="eqv">` +
-      `<div class="slot"><span class="gl" style="background:#c9ccd2">劍</span><div><h4>武器</h4><b>${esc(w.name)}</b>　${tierName(w.t)}<small>傷害 +${Math.round(w.dmg * 100)}%</small></div><div class="tier">${bar}</div></div>` +
+      `<div class="slot"><span class="gl ic">${weaponIcon()}</span><div><h4>武器</h4><b>${esc(w.name)}</b>　${tierName(w.t)}<small>傷害 +${Math.round(w.dmg * 100)}%</small></div><div class="tier">${bar}</div></div>` +
       `<div class="slot${w.c || charmOn ? '' : ' off'}">${charm}</div>` +
       `<div class="slot">${ck}</div></div>` +
       `<div class="eqs"><span>造成的傷害<b>×${G.dmg.toFixed(2)}</b></span><span>重擊<b>×${G.heavy.toFixed(2)}</b></span><span>暴擊<b>+${Math.round(G.crit * 100)}%</b></span><span>耗體力<b>×${G.act.toFixed(2)}</b></span><span>減傷<b>${Math.round(G.dr * 100)}%</b></span></div>` +
@@ -251,7 +252,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     if (tab === 'tier') {
       const I = inv.upgradeInfo()
       const bar = Array.from({ length: TIER_MAX }, (_, i) => `<span class="${i < w.t ? 'on' : ''}">${TIERS[i + 1].name}</span>`).join('')
-      body = `<div class="row"><span class="gl" style="background:#c9ccd2">劍</span><div><b>${esc(w.name)}</b>　${tierName(w.t)}<small>目前傷害 +${Math.round(w.dmg * 100)}%</small></div><div></div></div><div class="tier">${bar}</div>`
+      body = `<div class="row"><span class="gl ic">${weaponIcon()}</span><div><b>${esc(w.name)}</b>　${tierName(w.t)}<small>目前傷害 +${Math.round(w.dmg * 100)}%</small></div><div></div></div><div class="tier">${bar}</div>`
       if (I.max) body += '<p class="empty">已經整備到最高階了。</p>'
       else if (w.t >= inv.DEMO_TIER) body += '<p class="empty">試玩版只開放到一階，二階以上在正式版開放。</p>'
       else {
@@ -297,6 +298,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     openEv = window.event || null
     mode = m
     npc = id || ''
+    panel.classList.toggle('npc', !!npc) // 12-17：跟 NPC 交易時面板靠右，左半邊留給拉近的 NPC
     line = id ? talkLine(id) || '' : ''
     if (m === 'forge') tab = 'tier'
     panel.hidden = false
@@ -438,6 +440,10 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
   return {
     open,
     close,
+    // 12-17：跟 NPC 交易時（鐵匠、商店），遊戲用這個判斷要不要拉近對話鏡頭
+    get npc() {
+      return panel.hidden ? '' : npc
+    },
     toggleBag,
     toggleEquip,
     talk,

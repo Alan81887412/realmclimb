@@ -149,7 +149,8 @@ export function settingsUI({ account, skillName, quality, setQuality, refresh, c
       k('interact') + '　互動／攀繩　　' + k('map') + '　地圖　　' + k('journal') + '　日誌',
       k('char') + '　能力值　　' + k('skills') + '　技能　　' + k('equip') + '　裝備',
       k('bag') + '　背包　　' + k('heal') + '　喝藥　　' + k('view') + '　切換人稱',
-      '點一下場景，移動滑鼠轉視角。第三人稱可滾輪調整距離。' +
+      k('party') + '　隊伍／攻略團　　指著玩家按 滾輪＋右鍵　邀請組隊',
+      '點一下場景，移動滑鼠轉視角。按住 滾輪＋左鍵 可繞著角色轉鏡頭（看得到臉）。第三人稱可滾輪調整距離。' +
         (['AltLeft', 'AltRight'].some((code) => input.action(code) === 'jump')
           ? '單按 Alt 放開才跳躍。'
           : ''),

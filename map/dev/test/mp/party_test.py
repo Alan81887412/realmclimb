@@ -1,0 +1,107 @@
+"""12-17 組隊（P 鍵）：無頭瀏覽器（玩家 A）＋假玩家 bot.mjs（玩家 B）。本機假中繼／假 Supabase，不連正式伺服器。
+驗：A 用名字邀請 B → B 收到邀請（presence pinv）→ B 接受（pans）→ A 名單 2 人、左側隊伍框出現；
+    B 邀請 A → A 畫面左側出現邀請卡 → A 婉拒 → B 收到 ok:0；A 把 B 移出；滾輪＋右鍵指著 B 邀請；P 鍵開關面板。
+用法（儲存庫根目錄）：PATH=/tmp/smk/bin:$PATH THREE=<three> WS_PATH=<ws> python3 map/dev/test/mp/party_test.py [輸出資料夾]"""
+import json, os, queue, subprocess, sys, threading, time
+from functools import partial
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from shutil import which
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / 'smoke'))
+import smoke
+from playwright.sync_api import sync_playwright
+
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/partyout'); OUT.mkdir(parents=True, exist_ok=True)
+PORT = int(os.getenv("MPPORT", "18797"))
+srv = subprocess.Popen(['node', str(HERE / 'fake_server.mjs'), str(PORT)], env={**os.environ}, stdout=open(OUT / 'server.log', 'w'), stderr=subprocess.STDOUT)
+time.sleep(0.8)
+files = smoke.scripts()
+fails = []
+def check(c, msg):
+    print(time.strftime('%X'), ('通過 ' if c else '失敗 ') + msg, flush=True)
+    if not c: fails.append(msg)
+
+try:
+    with ThreadingHTTPServer(('127.0.0.1', 0), partial(smoke.Local, directory=str(smoke.ROOT))) as hs, sync_playwright() as pw:
+        threading.Thread(target=hs.serve_forever, daemon=True).start()
+        port = hs.server_port
+        b = pw.chromium.launch(executable_path=which('chromium'), args=['--enable-unsafe-swiftshader'])
+        ctx = b.new_context(viewport={'width': 1280, 'height': 720})
+        ctx.add_init_script("if(!localStorage.getItem('rc_name'))localStorage.setItem('rc_name','阿蘭測試');")
+        A = ctx.new_page(); errs = []
+        A.on('pageerror', lambda e: errs.append(e.stack or str(e)))
+        A.on('console', lambda m: errs.append(m.text[:300]) if m.type == 'error' and 'Failed to load' not in m.text else None)
+        for src in files: A.route(src, lambda r: r.fulfill(path=files[r.request.url], content_type='application/javascript'))
+        A.route('**/test/fake-supabase/client.js', lambda r: r.fulfill(path=str(HERE / 'fake_client.js'), content_type='application/javascript'))
+        A.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
+        A.route('https://accounts.google.com/**', lambda r: r.fulfill(body='', status=404))
+        A.goto(f'http://127.0.0.1:{port}/map/index.html?go&q=low&mp=1&nopos&relay=ws://127.0.0.1:{PORT}/room/realmclimb-08&sbfake=http://127.0.0.1:{PORT}', wait_until='domcontentloaded')
+        A.wait_for_function("()=>window.__dbg&&window.__dbg.heroActs&&window.__dbg.heroActs.Idle&&window.__mpHost&&window.RC_PARTY", polling=300, timeout=300000)
+        A.evaluate("()=>{const L=document.getElementById('load');if(L)L.remove();const d=window.__dbg;d.teleport(560,240);d.P.head=Math.PI/2;d.cam.yaw=Math.PI/2;d.cam.dist=6;d.cam.pitch=.18}")
+        bot = subprocess.Popen(['node', str(HERE / 'bot.mjs'), f'ws://127.0.0.1:{PORT}/room/realmclimb-08', '小美測試', ''], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={**os.environ})
+        rx = queue.Queue(); threading.Thread(target=lambda: [rx.put(l) for l in bot.stdout], daemon=True).start()
+        def bsend(d): bot.stdin.write(json.dumps(d, ensure_ascii=False) + '\n'); bot.stdin.flush()
+        h0 = A.evaluate("()=>window.__mpHost.walkTop(565,240,99)")
+        bsend({'s': [565, 240, round(h0, 2), -1.57, 'Idle', 0, 1, 0, 0]})
+        A.wait_for_function("()=>window.RC_PARTY.online&&window.RC_PARTY.nearby().length===1", polling=300, timeout=150000)
+        me = A.evaluate("()=>window.__mpRoom.peerId"); bp = A.evaluate("()=>window.RC_PARTY.nearby()[0].peer")
+        def last_rx(key, until=8):
+            t0 = time.time(); got = None
+            while time.time() - t0 < until:
+                try: l = rx.get(timeout=0.3)
+                except queue.Empty: continue
+                if not l.startswith('RX '): continue
+                d = json.loads(l[3:]).get('d') or {}
+                if key in d: got = d[key]; break
+            return got
+        # 1. A 用名字邀請 B
+        r = A.evaluate("()=>window.RC_PARTY.invite('小美測試')")
+        check(r['ok'], 'A 用名字邀請 B：' + r['msg'])
+        inv = last_rx('pinv')
+        check(bool(inv) and inv[-1]['to'] == bp, 'B 收到 A 的邀請（pinv.to＝B）')
+        pid = inv[-1]['id'] if inv else ''
+        # 2. B 接受
+        bsend({'pans': {'to': me, 'id': pid, 'ok': 1, 'n': 1}, 'pty': {'id': pid, 'ld': me, 'm': []}})
+        A.wait_for_function("()=>window.RC_PARTY.state().members.length===2", polling=200, timeout=8000)
+        st = A.evaluate("()=>window.RC_PARTY.state()")
+        check(st['isLeader'] and [m['name'] for m in st['members']] == ['阿蘭測試', '小美測試'], 'B 接受後 A 是隊長、名單 2 人')
+        check(A.evaluate("()=>!document.getElementById('rcPartyFrame').hidden"), '左側顯示隊伍框')
+        pty = last_rx('pty')
+        check(bool(pty) and bp in (pty.get('m') or []), 'A 廣播的隊伍名單含 B')
+        A.keyboard.press('KeyP'); A.wait_for_timeout(700)
+        check(A.evaluate("()=>!document.getElementById('rcParty').hidden"), 'P 鍵打開隊伍面板')
+        A.screenshot(path=str(OUT / '1_party.png'))
+        A.evaluate("()=>document.querySelector('#rcParty [data-tab=raid]').click()"); A.wait_for_timeout(400)
+        A.screenshot(path=str(OUT / '2_raid.png'))
+        A.keyboard.press('KeyP'); A.wait_for_timeout(500)
+        check(A.evaluate("()=>document.getElementById('rcParty').hidden"), '再按 P 關閉面板')
+        # 3. B 邀請 A（A 已有隊伍）→ 畫面出現邀請卡 → 婉拒
+        bsend({'pinv': [{'to': me, 'id': bp + '.x', 'n': 9, 't': int(time.time() * 1000)}]})
+        A.wait_for_function("()=>document.querySelectorAll('#rcPartyInv .card').length===1", polling=200, timeout=8000)
+        A.screenshot(path=str(OUT / '3_invite.png'))
+        check('小美測試' in A.inner_text('#rcPartyInv'), '受邀時左側出現「小美測試 邀請你加入隊伍」')
+        A.click('#rcPartyInv [data-dec]')
+        pans = last_rx('pans')
+        check(bool(pans) and pans['to'] == bp and pans['ok'] == 0, 'A 婉拒，B 收到 ok:0')
+        # 4. 移出 B
+        A.evaluate(f"()=>window.RC_PARTY.kick({json.dumps(bp)})")
+        pty = last_rx('pty')
+        check(bool(pty) and bp not in (pty.get('m') or []), 'A 把 B 移出後，名單不含 B')
+        # 5. B 離開（pty 清空）後 A 的隊伍只剩自己 → 解散
+        bsend({'pty': {'id': '', 'ld': '', 'm': []}, 'pinv': []})
+        A.wait_for_function("()=>!window.RC_PARTY.state().id", polling=300, timeout=8000)
+        check(True, '只剩自己時隊伍自動解散')
+        # 6. 指著 B 按滾輪＋右鍵邀請（游標對準 B 頭上）
+        pt = A.evaluate("()=>{const H=window.__mpHost,r=[...RCMP.remotes.values()][0],v=new H.THREE.Vector3(r.x-600,r.h+1.2,550-r.y).project(H.camera);return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]}")
+        A.mouse.move(pt[0], pt[1]); A.mouse.down(button='middle'); A.mouse.down(button='right'); A.mouse.up(button='right'); A.mouse.up(button='middle')
+        inv = last_rx('pinv')
+        check(bool(inv) and inv[-1]['to'] == bp, f'滾輪＋右鍵指著 B 就送出邀請（游標 {pt[0]:.0f},{pt[1]:.0f}）')
+        check(not A.evaluate("()=>window.__dbg.CB.lock"), '滾輪＋右鍵不會鎖定目標')
+        for e in errs[:10]: print('ERR', e)
+        check(not [e for e in errs if 'party' in e.lower() or '組隊' in e], '沒有組隊相關錯誤')
+        bot.kill(); b.close()
+finally:
+    srv.kill()
+print('結果：', '全部通過' if not fails else f'{len(fails)} 項失敗：{fails}')
+sys.exit(1 if fails else 0)

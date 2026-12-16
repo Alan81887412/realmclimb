@@ -54,6 +54,8 @@ const P = {
   // 斷項圈
   collar: 'M17.6 7.4A7 7 0 1 0 19 12.6M15.4 5.2l3.4 1.2-.8 3.6M8 7.6l1 1.4M12 5v1.8M16 16l1.4 1',
   // 長刺
+  // 12-17 製作人：裝備欄的劍只有一個「劍」字 → 單手劍：劍身（含血槽）、護手、握柄、劍首，同一套線條畫法
+  sword: 'M20.4 3.6 17.6 4.2 8.6 13.2l2.2 2.2 9-9ZM18.6 5.4 10.6 13.4M6.6 11.8l5.6 5.6M9.6 14.4l-4 4M4.6 18.4a1.1 1.1 0 1 0 1 1.1',
   quill: 'M4 20 20 4M17 4h3v3M4 20l2.6-.6M4 20l.6-2.6M8.6 15.4l-1.6-1.6M11.6 12.4 10 10.8',
 }
 
@@ -79,4 +81,9 @@ export function itemIcon(id, it) {
   if (/^orb_/.test(id)) return svg(P.orb, pale(it.color))
   const k = /tiger/.test(id) ? 'tiger' : BY_GLYPH[it.glyph]
   return k ? svg(P[k], pale(it.color)) : ''
+}
+
+// 12-17 武器圖示（裝備欄、鐵匠鋪）：目前只有單手劍
+export function weaponIcon(kind = 'sword', color = '#dfe6ee') {
+  return svg(P[kind] || P.sword, color)
 }

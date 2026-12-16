@@ -44,6 +44,8 @@ export function heroContacts(T, hero, root, sex, surface) {
       old: new T.Vector3(),
     })
   }
+  // 12-17 腳步聲依落腳觸發：每隻腳最低點離地超過 5 cm 視為抬起，回到 1.5 cm 內視為落地（Astra T118 建議）
+  const up = [true, true]
   let last = '',
     timer = 0,
     dx = 0,
@@ -54,8 +56,9 @@ export function heroContacts(T, hero, root, sex, surface) {
     last = ''
     timer = dx = dz = 0
     tracking = false
+    up[0] = up[1] = true
   }
-  function update(dt, name, grounded, terrain) {
+  function update(dt, name, grounded, terrain, onStep) {
     if (!grounded) {
       reset()
       return
@@ -110,14 +113,21 @@ export function heroContacts(T, hero, root, sex, surface) {
             sz = 0,
             m = 0
           const foot = feet[f]
+          let fl = Infinity
           for (let i = 0; i < foot.length; i++) {
             const { p, old } = foot[i]
             p.y += lift
+            if (p.y < fl) fl = p.y
             if (tracking && p.y <= band && old.y <= band) {
               sx += p.x - old.x
               sz += p.z - old.z
               m++
             }
+          }
+          if (fl > 0.05) up[f] = true
+          else if (up[f] && fl < 0.015) {
+            up[f] = false
+            if (onStep) onStep(f)
           }
           if (m) {
             x += sx / m
