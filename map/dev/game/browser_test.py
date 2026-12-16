@@ -50,6 +50,11 @@ def check(p, url, dev=False):
         p.wait_for_function('!document.pointerLockElement && (' + condition + ')', timeout=4000)
         p.wait_for_timeout(180)  # 面板會忽略 150 毫秒內的重複切換
         key(k)
+        if k == 'k':
+            p.wait_for_function('skWin.hidden && !window.RC_MODAL', timeout=4000)
+            # 技能窗關閉後可能要再點場景才能捕捉滑鼠。
+            if not get('!!document.pointerLockElement'):
+                p.mouse.click(430, 290)
         p.wait_for_function('!!document.pointerLockElement && !(' + condition + ')', timeout=4000)
 
     panel('Alt+s', '!chPanel.hidden')
@@ -64,14 +69,17 @@ def check(p, url, dev=False):
         p.wait_for_function('m => __inv.SHOP.mode() === m && !!document.pointerLockElement === !m', arg=mode, timeout=4000)
     panel('m', 'mmc.width > 424')
     print('E、I 開關互切與 M 通過')
-    panel('k', 'rcSettings.open')
+    panel('k', '!skWin.hidden')
     panel('q', 'window.__questUI.busy')
     key('v')
     assert get('__mpHost.camera.near < .1 && d.CB.sword.visible')
     key('v')
     assert get('__mpHost.camera.near === .2')
     key("f")
+    # 背劍時第一招會先排入拔劍動作。手動模式須推進動畫才會真正起手。
+    get("d.renderer.render=()=>{}")
     key("8")
+    get("for(let i=0;i<25&&d.CB.blade.request;i++) d.frame(1,1/30)")
     assert get("d.CB.cast?.id==='reap'")
     get("d.CB.cast=null;d.CB.gcd=0")
     key("7")
@@ -129,11 +137,9 @@ def check(p, url, dev=False):
     assert get("events.at(-1)==='journal'")
     key('Escape')
     p.wait_for_function('!!document.pointerLockElement',timeout=6000)
-    key("Backquote")
-    assert get(
-        "d.CB.skPage===1&&document.querySelector('#skBar .sk b').textContent==='J'"
-    )
-    key("Backquote")
+    # 現在是單頁自訂按鍵列，開關技能窗後應保留改鍵。
+    panel('k', '!skWin.hidden')
+    assert get("document.querySelector('#skBar .sk b').textContent==='J'")
     get(
         "document.body.insertAdjacentHTML('beforeend','<input id=writing>');writing.focus()"
     )
@@ -193,7 +199,7 @@ def check(p, url, dev=False):
     key('h')
     p.wait_for_function('!!document.pointerLockElement && rcPanel.hidden')
     print("Alt+S 配點、放棄確認、返回、游標、副鍵 C 與裝備改鍵通過")
-    get("d.renderer.render=()=>{};d.teleport(584,226);d.frame(3)")
+    get("d.teleport(584,226);d.frame(3)")
     key("f")
     p.wait_for_function("window.RC_MODAL && !document.pointerLockElement",timeout=5000)
     key("Escape")
@@ -204,6 +210,7 @@ def check(p, url, dev=False):
     get("d.frame(100)")
     assert get("__inv.INV.count('potion')") == count-1 and get("d.CB.hp>25")
     p.keyboard.down("g")
+    get("for(let i=0;i<25&&d.CB.blade.request;i++) d.frame(1,1/30)")
     assert get("d.CB.charge?.held")
     p.keyboard.up("g")
     get("d.CB.charge=null;d.teleport(250,385);d.cbSpawnWolves(3);d.frame(3)")
@@ -223,6 +230,13 @@ with ThreadingHTTPServer(
         executable_path=which("chromium"), args=["--enable-unsafe-swiftshader"]
     )
     p = b.new_page(viewport={"width": 1366, "height": 768})
+    # 新訪客預設空列。用已習得三招的存檔測試 1、7、8 與改鍵後的施放。
+    p.add_init_script("""if (!localStorage.rc_cid) {
+      localStorage.rc_cid = 'keys'
+      localStorage.rc_grow = JSON.stringify({lv:8, st:{}, sk:['cleave','judge','reap']})
+      localStorage.rc_hotbar_keys = JSON.stringify(['cleave',null,null,null,null,null,'judge','reap']
+        .map(id => id && {t:'sk',id}))
+    }""")
     errors = []
     p.on("pageerror", lambda e: errors.append(e.stack))
     for src, path in scripts().items():

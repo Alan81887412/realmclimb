@@ -149,16 +149,19 @@ try:
             A.tap(f'#rcPartyInv [data-p="{cp}"] [data-dec]')
         else:
             A.evaluate(f"()=>{{window.RC_PARTY.accept({json.dumps(bp)});window.RC_PARTY.decline({json.dumps(cp)})}}")
-        pans = last_rx('pans')
-        if width:
-            # 手指分兩次點，首包可能只含先前的婉拒及剛送的接受。只認這兩張卡的 ID。
-            deadline = time.monotonic() + 6
-            while time.monotonic() < deadline:
-                if {bp + '.z', cp + '.w'} <= {v['id'] for v in pans or []}: break
-                pans = last_rx('pans', .5)
-            pans = [v for v in pans or [] if v['id'] in (bp + '.z', cp + '.w')]
-        lst = pans if isinstance(pans, list) else [pans] if pans else []
-        check(any(a['to'] == bp and a['ok'] == 1 for a in lst) and any(a['to'] == cp and a['ok'] == 0 for a in lst), '同一週期接受 B、婉拒 C：兩筆回覆都在 pans 裡')
+        # 先前的回覆過期也會送空 pans。桌機只驗第一個含本次邀請的封包，
+        # 觸控分兩次點可等第二包，但不能跨包拼湊兩筆回覆。
+        expected = {bp + '.z': (bp, 1), cp + '.w': (cp, 0)}
+        deadline = time.monotonic() + 8
+        answers = {}
+        while time.monotonic() < deadline:
+            pans = last_rx('pans', .5)
+            if not isinstance(pans, list): continue
+            current = {v['id']: (v['to'], v['ok']) for v in pans if v['id'] in expected}
+            if not current: continue
+            answers = current
+            if not width or len(answers) == 2: break
+        check(answers == expected, '同一週期接受 B、婉拒 C：兩筆回覆都在 pans 裡')
         check(A.evaluate("()=>window.RC_PARTY.state().pending"), 'A 等待隊長 B 確認')
         # 8. 隊長 B 在確認前離線、之後沒有任何玩家事件：A 要靠本機計時器自己退出等待
         bot.kill(); botc.kill()
