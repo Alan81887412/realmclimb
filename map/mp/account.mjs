@@ -98,8 +98,12 @@ function choose(text, ok = '改用 Google 帳號的角色') {
 
 export async function startAccount() {
   const $ = id => document.getElementById(id)
-  if (localStorage.getItem(SIGNOUT)) {
-    for (const k of Object.keys(localCopy(localStorage))) localStorage.removeItem(k)
+  // 12-17 上一頁按了登出：遊戲讀資料、存檔器啟動之前，先照切換帳號的方式備份本機角色（可能有未上雲的進度，不含憑證），再清掉回到訪客
+  const signedOut = localStorage.getItem(SIGNOUT)
+  if (signedOut) {
+    const mine = localCopy(localStorage)
+    if (signedOut !== '?' && Object.keys(mine).length) try { localStorage.setItem(BACKUP + signedOut, JSON.stringify(mine)) } catch (e) {}
+    for (const k of Object.keys(mine)) localStorage.removeItem(k)
     for (const k of [OWNER, SWITCH, SESSION_KEY, SIGNOUT]) localStorage.removeItem(k)
   }
   const title = $('accountStatus'), login = $('googleLogin')
@@ -170,22 +174,15 @@ export async function startAccount() {
       msg('正在存檔…')
       let saved = true
       if (window.RCMP?.save) saved = await withTimeout(window.RCMP.save(), 15000, '存檔').then(ok => ok !== false, () => false)
-      if (!saved && !await choose('最近的進度還沒存到雲端，現在登出會遺失這段進度。仍要登出嗎？', '仍要登出')) {
+      if (!saved && !await choose('最近的進度還沒存到雲端。登出後這段進度只會留在這台電腦的備份裡，換電腦就看不到。仍要登出嗎？', '仍要登出')) {
         msg('已取消登出。')
         lock(false)
         return
       }
       stopSync()
-      // 離頁前還有位置（每 5 秒、pagehide）、探索紀錄等寫入：清掉後擋住 rc_／mp_ 寫入，下次開啟時遊戲讀資料前再清一次
-      localStorage.setItem(SIGNOUT, '1')
-      const put = Storage.prototype.setItem
-      Storage.prototype.setItem = function (k, v) { if (this === localStorage && ownKey(String(k))) return; return put.call(this, k, v) }
-      // 標題畫面時存檔器還沒啟動，本機可能有上次沒存到雲端的進度：清除前照切換帳號的方式備份（不含登入憑證）
-      const mine = localCopy(localStorage), uid = localStorage.getItem(OWNER) || (await session())?.id
-      if (uid && Object.keys(mine).length) try { put.call(localStorage, BACKUP + uid, JSON.stringify(mine)) } catch (e) {}
-      for (const k of Object.keys(mine)) localStorage.removeItem(k)
-      localStorage.removeItem(OWNER)
-      localStorage.removeItem(SWITCH)
+      // 這一頁不動本機資料：重試中的存檔讀到的仍是完整角色，不會把空資料送上雲端（Astra T115 重現）。
+      // 登出後連線已沒有權限；重新整理後在任何遊戲程式啟動前，才備份並清除這個帳號的本機資料（見 startAccount 開頭）。
+      localStorage.setItem(SIGNOUT, localStorage.getItem(OWNER) || (await session())?.id || '?')
       sessionStorage.removeItem('mp_reload')
       await wait(auth.signOut({scope:'local'})).catch(() => {})
       localStorage.removeItem(SESSION_KEY)

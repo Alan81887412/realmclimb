@@ -196,9 +196,9 @@ def play(b, mode):
         if mode == 'login':
             # 12-17 製作人：要能登出。登出後這個瀏覽器回到訪客，帳號角色留在雲端
             assert p.locator('#googleLogout').is_visible()
+            p.evaluate("addEventListener('pagehide',()=>localStorage.setItem('mp_pos','{\"X\":1,\"Y\":1}'))")
             p.click('#googleLogout')
             p.click('#accountChoice [value=switch]')
-            p.evaluate("addEventListener('pagehide',()=>localStorage.setItem('mp_pos','{\"X\":1,\"Y\":1}'))")
             p.wait_for_function("window.RCMP?.id && !bStart.disabled && !document.querySelector('#googleLogin').hidden", timeout=20000)
             assert api.logouts == [other], api.logouts
             assert p.evaluate('RCMP.uid') == guest
