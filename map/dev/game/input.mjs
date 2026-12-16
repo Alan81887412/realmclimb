@@ -266,14 +266,15 @@ export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack
     y = 0,
     // 12-17 製作人：按住滾輪＋左鍵轉視角（看得到臉）。中鍵改成放開才送出（鎖定目標），按住期間再按左鍵就進入轉視角，不出招也不鎖定。
     mid = false,
-    chord = false
+    midUsed = false,
+    looking = false
   // Alt 是組合鍵前綴。短按放開才送跳躍，組合成功後吞掉對應鍵的放開事件。
   const alts = new Set(),
     chords = new Map()
   let altUsed = false
   function endLook() {
-    if (!chord) return
-    chord = false
+    if (!looking) return
+    looking = false
     freeLook?.(false)
   }
   function reset() {
@@ -364,22 +365,28 @@ export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack
     if (e.button > 2 || e.sourceCapabilities?.firesTouchEvents) return
     const code = 'Mouse' + e.button
     if (e.type === 'mousedown' && globalThis.RC_MODAL) return
+    if (e.type === 'mousedown' && menu.open) {
+      if (menu.captureMouse(code, e.target)) e.preventDefault()
+      return
+    }
     if (freeLook && e.button === 1) {
       if (e.type === 'mousedown') {
-        if (!ready() || e.target !== canvas || menu.open) return
+        if (!ready() || e.target !== canvas || editing(document.activeElement)) return
         e.preventDefault()
         mid = true
+        midUsed = false
         if (e.buttons & 1) {
           if (attackButton) attackButton = null
           input.release('Mouse0')
-          chord = true
+          midUsed = looking = true
           freeLook(true)
         }
         return
       }
       if (!mid) return
       mid = false
-      if (chord) return endLook()
+      // 左鍵先放只結束視角。中鍵放開時仍須記得這次已經使用過組合鍵。
+      if (midUsed || menu.open || globalThis.RC_MODAL) return endLook()
       input.press(code)
       input.release(code)
       return
@@ -388,17 +395,17 @@ export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack
     if (pointAct && e.button === 2 && mid) {
       if (e.type === 'mousedown') {
         e.preventDefault()
-        chord = true
+        midUsed = true
         input.release('Mouse2')
         const lock = document.pointerLockElement
         pointAct(lock ? innerWidth / 2 : e.clientX, lock ? innerHeight / 2 : e.clientY)
       }
       return
     }
-    if (freeLook && e.button === 0 && (chord || (mid && e.type === 'mousedown'))) {
+    if (freeLook && e.button === 0 && (looking || (mid && e.type === 'mousedown'))) {
       if (e.type === 'mousedown') {
         e.preventDefault()
-        chord = true
+        midUsed = looking = true
         freeLook(true)
       } else endLook()
       return
@@ -406,10 +413,6 @@ export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack
     if (e.type === 'mouseup') {
       if (code === attackButton) attackButton = null
       input.release(code)
-      return
-    }
-    if (menu.open) {
-      if (menu.captureMouse(code, e.target)) e.preventDefault()
       return
     }
     if (!ready() || e.target !== canvas || editing(document.activeElement)) return
