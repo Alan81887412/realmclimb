@@ -263,7 +263,9 @@ export function panelKey(e) {
   if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey) return null
   if (e.code === 'Escape') return e.code
   if (editing(e.target) || globalThis.RC_TYPING) return null
-  return e.altKey && !e.code.startsWith('Alt') ? 'Alt+' + e.code : e.code
+  // 和開窗一致（Codex #207）：只有 Alt 組合鍵真的有綁定才用組合鍵，否則退回單鍵（預設 P／K 時按住 Alt 也能同鍵關）
+  const chord = 'Alt+' + e.code
+  return e.altKey && !e.code.startsWith('Alt') && input.action(chord) ? chord : e.code
 }
 export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack, pointer, freeLook, pointAct }) {
   const controller = new AbortController(),

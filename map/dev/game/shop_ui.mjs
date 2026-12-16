@@ -7,6 +7,7 @@ import { TIERS, TIER_MAX, CHARMS, CHARM_IDS, CHARM_FEE, CHARM_TIER, CLOAKS } fro
 import { SHOPS, sellable, npcText } from './inventory.mjs'
 import { ORIGINAL, SWORDS, swordStyle } from './sword_styles.mjs'
 import { itemIcon, weaponIcon } from './item_icons.mjs'
+import { panelKey } from './input.mjs'
 
 // NPC 職能（照 rebuild/design：布洛克＝鐵匠鋪、瑟琳＝藥草屋、卡斯帕＝費瑞商會）
 export const ROLES = {
@@ -445,8 +446,9 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
   // Esc 關面板（攔在最前面，不讓遊戲選單同時打開）
   function keydown(e) {
     if (panel.hidden || e === openEv || e.repeat) return
-    const bagK = (mode === 'bag' || mode === 'tp' || mode === 'equip') && isBagKey(e.altKey ? 'Alt+' + e.code : e.code),
-      eqK = (mode === 'bag' || mode === 'tp' || mode === 'equip') && isEquipKey(e.altKey ? 'Alt+' + e.code : e.code)
+    const pk = panelKey(e) || e.code   // 和開窗一致：Alt 組合鍵有綁定才用組合鍵，否則退回單鍵
+    const bagK = (mode === 'bag' || mode === 'tp' || mode === 'equip') && isBagKey(pk),
+      eqK = (mode === 'bag' || mode === 'tp' || mode === 'equip') && isEquipKey(pk)
     if (e.code !== 'Escape' && !bagK && !eqK) return
     e.preventDefault()
     e.stopImmediatePropagation()
