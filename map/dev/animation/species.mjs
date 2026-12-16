@@ -51,6 +51,7 @@ export const boarRig = {
   shoulder: null,
 }
 export const lynxRig = {
+  fixedLegs: true,
   feet: feet(),
   neck: ['neck_01', 'neck1', 'head'],
   pads: { maxY: -0.32, thickness: 0.025, clearance: 0.003, swing: 0.03 },
