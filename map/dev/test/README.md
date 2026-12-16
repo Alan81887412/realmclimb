@@ -1,3 +1,20 @@
+# 地圖整合回歸
+
+需 Python 3、Python Playwright、Chromium、curl、Node.js、three@0.128.0 與 ws。從儲存庫根目錄執行，若 npm 套件裝在外面，以 `THREE`、`WS_PATH` 指向各自的套件絕對路徑。
+
+```sh
+python3 map/dev/test/run_all.py
+python3 map/dev/test/run_all.py --quick --out /tmp/rc-quick
+```
+
+依序檢查戰鬥注入、版本章、`dev/game`、`mp`、`dev/test/mob` 的所有 `*.test.mjs`，再跑 smoke、帳號、存檔、組隊、特寫邀請、教學、實體按鍵與低中高三種追擊畫質。檢查不會改寫正式頁面。`--quick` 保留所有類別，存檔只跑輕量頁，追擊只跑 low。
+
+預設使用本機假後端的版本檢查（`FAKE_SAVEV=1`）。要驗舊版存檔路徑可設 `FAKE_SAVEV=0`。存檔、組隊依序使用本機連接埠 18797，可設 `MPPORT` 改用其他空閒埠。
+
+組隊測試預設略過 3D 繪製，保留遊戲更新、介面與網路同步，避免軟體繪圖拖過邀請時限。需要含場景的組隊截圖時設定空值 `NO_RENDER=`。
+
+開跑時印出紀錄目錄，未指定 `--out` 會建立獨立暫存目錄。各組輸出寫入同名 `.log`，存檔與組隊另有 `save/`、`party/`。單組失敗會列出最後 25 行並繼續，結尾在終端及 `summary.txt` 彙總各組結果和秒數。全部通過回傳 0，有失敗回傳 1。
+
 # 全生物物理測試
 
 在獨立測試頁執行。測試會移動主角和生物、觸發戰鬥，結束後保留手動模式。重跑前請重新載入頁面。
