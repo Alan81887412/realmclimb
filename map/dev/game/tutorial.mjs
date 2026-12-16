@@ -8,6 +8,18 @@ const movement = ['forward', 'left', 'back', 'right']
 const duration = { journal: 12, combat: 8, skills: 12, level: 12, tide: 14 }
 
 function copy(id) {
+  if ('ontouchstart' in window) {
+    switch (id) {
+      case 'move': return ['踏上郵路', '拖動左下搖桿移動。點「組隊」可邀請附近玩家。']
+      case 'camera': return ['環顧四周', '單指拖動畫面轉向，雙指一起拖曳看角色正面，放開回正。']
+      case 'elaine': return ['第一封信', '跟著「！」走到郵管站，靠近伊蓮點「互動」。']
+      case 'journal': return ['追蹤主線', '點任務卡開啟日誌，查看下一個目標。']
+      case 'combat': return ['遇上野獸', '點「攻」攻擊，按住「擋」格擋，點「閃」翻滾。']
+      case 'skills': return ['戰鬥技能', '點「技能」學習，拖到下方按鍵列，再點格子施放。']
+      case 'level': return ['升級了', '點下方經驗條開啟角色面板，分配能力點數。']
+      case 'tide': return ['會回頭的水', '任務卡會倒數到低潮，潮退後再讀石碑。']
+    }
+  }
   switch (id) {
     case 'move':
       return [
