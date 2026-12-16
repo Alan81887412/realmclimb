@@ -1020,21 +1020,29 @@ function detour(m,A,d,dt){
  c.side=Math.sign((c.vx1-x)*v-(c.vy1-y)*u);c.via=.85;c.goalX=A.X;c.goalY=A.Y
  return true
 }
-// 在預警亮起前完成轉身。後蹬對準的是後腿；預警亮起後仍照原本追蹤截止時間，玩家能閃躲。
+// 預警前與爪擊追蹤共用轉身檢查，不能把頭尾掃進障礙物或貼身玩家。
+function tryAimTurn(m,h){
+ if(!mobFree(m.X,m.Y,m,h))return false
+ const prev=m.head
+ m.head=h
+ if(!capOn(m)||capGap(m,m.X,m.Y)>=-.01)return true
+ m.head=prev
+ return false
+}
 function aimMove(m,M,face,dt){
- const delta=ang(face-(M.dir||0)-m.head),turn=CL(delta,-dt*7,dt*7),h=m.head+turn
- if(mobFree(m.X,m.Y,m,h)){
-  const prev=m.head
-  m.head=h
-  if(!capOn(m)||capGap(m,m.X,m.Y)>=-.01){
-   if(Math.abs(delta)<=dt*7+1e-6)return true
-   m.v1=0;locoAnim(m);return false
-  }
-  m.head=prev
+ const delta=ang(face-(M.dir||0)-m.head),turn=CL(delta,-dt*7,dt*7)
+ if(tryAimTurn(m,m.head+turn)){
+  if(Math.abs(delta)<=dt*7+1e-6)return true
+  m.v1=0;locoAnim(m);return false
  }
- // 貼身、貼牆轉不開時先退一步，仍走膠囊掃掠。
- const a=face+Math.PI
- mobSweep(m,m.X+Math.sin(a)*dt*2,m.Y+Math.cos(a)*dt*2)
+ // 玩家一直往前貼會抵消後退。轉不開但已在爪擊扇形中央一半內，就用當下朝向預警。
+ if(m.sp==='lynx'&&M.shape==='cone'&&Math.abs(delta)<M.arc*.5){m.v1=0;return true}
+ // 正後方若被灌木擋住，沿兩側試退。只走第一條通過身體與地形掃掠的路。
+ const a=face+Math.PI,s=dt*2
+ for(let i=0;i<=12;i++){
+  const b=a+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/12
+  if(mobSweep(m,m.X+Math.sin(b)*s,m.Y+Math.cos(b)*s)>0)break
+ }
  m.v1=0;locoAnim(m);return false
 }
 // 準備轉身時保留同一招，避免野豬在後蹬與旋身之間反覆換向。超出招式距離才重選。
@@ -1109,7 +1117,11 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
  const M=c.moves[c.mv],T=c.tel[c.mv],oldX=m.X,oldY=m.Y;
  if(c.st==='wind'){const u=c.t/c.wind;if(M.shape!=='leap')mobAccel(m,dt,0,28);else m.v1=0;   /* 起手前順著衝勢滑一小段才停（有重量），撲擊則是站定蓄力 */
   if(M.shape==='leap'){if(u<.7){const L=mobReach(m.X,m.Y,face,leapLen(c,M,d),m);c.lx=m.X+Math.sin(face)*L;c.ly=m.Y+Math.cos(face)*L}const fa=Math.atan2(c.lx-m.X,c.ly-m.Y);mobTurn(m,CL(ang(fa-m.head),-dt*7,dt*7))}
-  else if(M.track!==0&&!M.behind)mobTurn(m,CL(ang(face-m.head),-dt*(u<.7?5:.6),dt*(u<.7?5:.6)));   /* 12-15 Astra T18：起手不再瞬間轉向（夜鉤猞一格轉 180°）；後蹬保持朝向，飛撲沿最短弧轉向落點 */
+  else if(M.track!==0&&!M.behind){
+   const turn=CL(ang(face-m.head),-dt*(u<.7?5:.6),dt*(u<.7?5:.6))
+   if(m.sp==='lynx'&&M.shape==='cone')tryAimTurn(m,m.head+turn)
+   else mobTurn(m,turn)
+  }   /* 12-15 Astra T18：起手不再瞬間轉向（夜鉤猞一格轉 180°）；後蹬保持朝向，飛撲沿最短弧轉向落點 */
   placeTel(m,c.mv);T.material.uniforms.uF.value=Math.min(1,u);if(c.t>=c.wind){c.st='strike';c.lstop=0;c.dsum=0;if(enr&&m.acts[M.clip])m.acts[M.clip].timeScale=1;c.t=0;c.hitDone=false;c.miss=false;c.dodged=false;c.sx=m.X;c.sy=m.Y;T.material.uniforms.uA.value=1;if(!m.net||Math.hypot(P.X-m.X,P.Y-m.Y)<28)sfx(M.shape==='leap'?'swingH':'bite',.6)}return true}
  if(c.st==='strike'){const st=M.strike;
   if(M.shape==='line'){const s=Math.min(M.dash/st*dt,Math.max(0,M.dash-(c.dsum||0)));c.dsum=(c.dsum||0)+s;   /* 12-15 dash 是整段公尺（js/game.js 1184：M.dash / 出招秒數）；原本當秒速，野豬衝撞只衝 6.6 m（本體 11）、狼撲咬 2.5 m（本體 7.4） */
