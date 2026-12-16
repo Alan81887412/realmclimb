@@ -23,7 +23,6 @@ export const actions = [
   ['party', '隊伍／攻略團', 'KeyP'],
   ['view', '第一／第三人稱', 'KeyV'],
   ['menu', '遊戲選單', 'Escape'],
-  ['skillPage', '切換技能組', 'Backquote'],
   ...Array.from({ length: 8 }, (_, i) => ['skill' + (i + 1), '技能格 ' + (i + 1), 'Digit' + (i + 1)]),
 ]
 const names = {

@@ -39,9 +39,9 @@ function copy(id) {
         '戰鬥技能',
         '依下方技能列順序按 ',
         ...skillKeys.map((action) => ({ action })),
-        ' 施放已配備的技能。按 ',
-        { action: 'skillPage' },
-        ' 換組。',
+        ' 施放已放上去的技能或道具。按 ',
+        { action: 'skills' },
+        ' 打開技能窗學新技能。',
       ]
     case 'level':
       return ['升級了', '按 ', { action: 'char' }, ' 開啟角色面板，分配新獲得的能力點數。']

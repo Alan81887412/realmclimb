@@ -66,7 +66,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
     const g = idx.sounds[name]
     if (!g) return false
     const now = performance.now() / 1000
-    if (last[name] && now - last[name] < (g.gap || 0.03)) return true
+    // 12-17 Astra T121 P2：腳步改成依落腳觸發後，60 Hz 跑步左右腳相隔約 117 ms，短於素材表（assets/，不在 map/ 推送範圍）的 120 ms 間隔而被吞掉；腳步群組在這裡放寬到 80 ms
+    const gap = name.startsWith('step-') ? Math.min(g.gap || 0.03, 0.08) : g.gap || 0.03
+    if (last[name] && now - last[name] < gap) return true
     last[name] = now
     const sp = idx.sprites[g.sp]
     if (!sp) return false

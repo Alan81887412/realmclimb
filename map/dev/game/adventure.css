@@ -633,3 +633,7 @@ body[data-ui=c] #rcParty { background:linear-gradient(120deg,#102034d6,#121a26c7
 #rcPartyFrame em { font:700 12px var(--pm-serif,serif); color:var(--ui-accent,#f2c25a); letter-spacing:.1em }
 #rcPartyFrame div { display:flex; align-items:center; gap:6px }
 #rcPartyFrame .me { color:var(--ui-accent,#f2c25a) }
+
+/* 12-17 T119 A2：學會技能自動放進按鍵列時，那一格閃三下 */
+#skBar .sk.flash { animation: rcSkFlash .8s ease-in-out 3 }
+@keyframes rcSkFlash { 0%,100% { box-shadow: 0 0 0 0 transparent } 50% { box-shadow: 0 0 0 2px var(--ui-accent,#f2c25a), 0 0 18px var(--ui-accent,#f2c25a) } }
