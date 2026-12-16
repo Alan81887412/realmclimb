@@ -132,6 +132,14 @@ def play(b, mode):
     p = ctx.new_page()
     p.set_default_timeout(12000)
     p.on('pageerror', lambda e: api.errors.append(str(e)))
+
+    def wait_status(text):
+        # OAuth 回跳時新文件可能還沒解析到 #accountStatus。等同一頁的提示與存檔器都就緒。
+        p.wait_for_function(
+            "text => window.RCMP?.id && document.getElementById('accountStatus')?.textContent.includes(text)",
+            arg=text,
+        )
+
     try:
         p.goto(url, wait_until='domcontentloaded')
         p.wait_for_function('window.RCMP?.id && !bStart.disabled')
@@ -167,15 +175,15 @@ def play(b, mode):
                 p.evaluate('RCMP.save=window.realSave')
             p.click('#linkGoogle')
         if mode == 'link':
-            p.wait_for_function("accountStatus.textContent.includes('綁定完成') && window.RCMP?.id")
+            wait_status('綁定完成')
             assert p.evaluate('[RCMP.uid,RCMP.cid]') == [guest,'local'] and not api.reads
             assert p.evaluate("JSON.parse(localStorage.rc_tut).ready[0]==='risk' && JSON.parse(localStorage.rc_hotbar_local)[0].id==='cleave' && localStorage.rc_qual==='high' && localStorage.rc_quest_act1_local")
         if mode == 'deny':
-            p.wait_for_function("accountStatus.textContent.includes('未完成') && window.RCMP?.id")
+            wait_status('未完成 Google 登入')
             assert p.evaluate('RCMP.uid') == guest and not api.reads
         if mode == 'conflict':
             p.click('#accountChoice [value=cancel]')
-            p.wait_for_function("accountStatus.textContent.includes('已取消') && window.RCMP?.id")
+            wait_status('已取消切換')
             assert p.evaluate('[RCMP.uid,RCMP.cid]') == [guest,'local'] and not api.reads
             p.evaluate("""async()=>{
                 const {settingsUI}=await import('./dev/game/settings_ui.mjs')
@@ -217,7 +225,7 @@ def play(b, mode):
             p.click('#accountChoice [value=switch]')
             p.wait_for_function("accountChoice.open && accountChoice.querySelector('p').textContent.includes('沒有空間備份')")
             p.click('#accountChoice [value=cancel]')
-            p.wait_for_function("accountStatus.textContent.includes('已取消登出')")
+            wait_status('已取消登出')
             assert p.evaluate("localStorage.rc_cid==='cloud' && !localStorage['realm.map.signout'] && !googleLogout.disabled")
             p.evaluate("()=>{RCMP.save=window.realSave;Storage.prototype.setItem=window.realPut}")
             p.evaluate("addEventListener('pagehide',()=>localStorage.setItem('mp_pos','{\"X\":1,\"Y\":1}'))")
