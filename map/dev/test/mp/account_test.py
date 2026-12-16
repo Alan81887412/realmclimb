@@ -28,6 +28,7 @@ class Backend:
         self.mode = 'link'
         self.tokens = {}
         self.reads = []
+        self.logouts = []
         self.fail = False
         self.errors = []
 
@@ -80,6 +81,7 @@ class Backend:
         if u.path.endswith('/authorize'):
             q = parse_qs(u.query)
             assert q['provider'] == ['google'] and q['code_challenge_method'][0].lower() == 's256'
+            assert q.get('prompt') == ['select_account'], q   # 12-17 多個 Google 帳號：每次都顯示帳號選擇
             self.challenge = q['code_challenge'][0]
             dest = q['redirect_to'][0]
             assert dest == url
@@ -95,6 +97,9 @@ class Backend:
             assert u.query == 'grant_type=pkce'
             assert enc(sha256(body['code_verifier'].encode()).digest()) == self.challenge
             return reply(self.session(guest if body['auth_code'] == 'bind' else other, True))
+        if u.path.endswith('/logout'):
+            self.logouts.append(uid)
+            return r.fulfill(status=204, headers=headers)
         if u.path.endswith(('/rpc/player_update','/rpc/player_set','/rpc/player_save_v')):
             body = req.post_data_json
             snap = (body.get('p_patch') or body.get('p_data') or {}).get('map1')
@@ -188,6 +193,17 @@ def play(b, mode):
             status = p.inner_text('#accountStatus')
             assert p.locator('#googleLogin').is_hidden()
             assert '艾柏' in status and 'u•••@example.org' in status and 'user@' not in status
+        if mode == 'login':
+            # 12-17 製作人：要能登出。登出後這個瀏覽器回到訪客，帳號角色留在雲端
+            assert p.locator('#googleLogout').is_visible()
+            p.click('#googleLogout')
+            p.click('#accountChoice [value=switch]')
+            p.wait_for_function("window.RCMP?.id && !bStart.disabled && !document.querySelector('#googleLogin').hidden", timeout=20000)
+            assert api.logouts == [other], api.logouts
+            assert p.evaluate('RCMP.uid') == guest
+            assert p.inner_text('#bStart') == '開始試玩（訪客）'
+            assert p.locator('#googleLogout').is_hidden()
+            assert p.evaluate("!localStorage.rc_name && !localStorage.rc_cid && !localStorage['realm.map.owner'] || localStorage['realm.map.owner']===" + json.dumps(guest))
         assert p.url == url and not api.errors, (p.url, api.errors)
         print('通過', mode, flush=True)
     except Exception:

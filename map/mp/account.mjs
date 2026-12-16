@@ -1,5 +1,5 @@
 // 地圖限定。登入完成並選好角色之後，才讓地圖讀 rc_grow、讓多人模組啟動。
-import { enableMapPKCE, getClient, ensureSession, withTimeout } from '../../js/sb/client.js'
+import { enableMapPKCE, getClient, ensureSession, withTimeout, SESSION_KEY } from '../../js/sb/client.js'
 
 const FLOW = 'realm.map.oauth'
 const OWNER = 'realm.map.owner'
@@ -84,9 +84,10 @@ function stopSync() {
   if (window.RCMP?.save_) window.RCMP.save_.ready = false
 }
 
-function choose(text) {
+function choose(text, ok = '改用 Google 帳號的角色') {
   const dialog = document.getElementById('accountChoice')
   dialog.querySelector('p').textContent = text
+  dialog.querySelector('button[value="switch"]').textContent = ok
   dialog.returnValue = ''
   return new Promise(resolve => {
     dialog.onclose = () => resolve(dialog.returnValue === 'switch')
@@ -109,7 +110,8 @@ export async function startAccount() {
   const msg = t => { title.textContent = t; if (menu) menu.textContent = t }
   const lock = yes => {
     busy = yes
-    for (const id of ['googleLogin','bStart','bNew','linkGoogle']) if ($(id)) $(id).disabled = yes
+    for (const id of ['googleLogin','googleLogout','bStart','bNew','linkGoogle']) if ($(id)) $(id).disabled = yes
+    for (const b of document.querySelectorAll('#unlinkGoogle')) b.disabled = yes
   }
   async function collision() {
     if (await choose('這個 Google 帳號已有另一個角色。改用該角色後，目前訪客角色會留在這台裝置，不再同步。')) {
@@ -138,7 +140,8 @@ export async function startAccount() {
         return
       }
       if (link && (await session())?.id !== user.id) throw new Error('登入身分已變更')
-      const request = {provider:'google',options:{redirectTo:cb.url,skipBrowserRedirect:true}}
+      // 12-17 製作人有多個 Google 帳號：每次都讓 Google 顯示帳號選擇畫面，不自動沿用瀏覽器目前登入的那個
+      const request = {provider:'google',options:{redirectTo:cb.url,skipBrowserRedirect:true,queryParams:{prompt:'select_account'}}}
       sessionStorage.setItem(FLOW,JSON.stringify({kind,uid:user?.id || '',at:Date.now()}))
       const result = data(await wait(link ? auth.linkIdentity(request) : auth.signInWithOAuth(request)))
       if (!result?.url) throw new Error('無法開始登入')
@@ -148,6 +151,36 @@ export async function startAccount() {
       lock(false)
       msg('未完成登入。請確認連線及 Google 測試資格後重試。')
       if (kind === 'link' && conflict(err)) await collision()
+    }
+  }
+
+  // 12-17 製作人：「總要有可以登出的功能吧」。只登出這個瀏覽器（scope local），其他裝置的登入不受影響。
+  // 先存到雲端，再清掉這個帳號在本機的角色資料（雲端仍保留，之後登入同一帳號會讀回來），重新整理後回到訪客。
+  // 先前切換帳號時備份的訪客資料（realm.map.local.*）不動。
+  async function logout() {
+    if (busy) return
+    if (!await choose('登出後，這個瀏覽器會回到訪客模式。Google 帳號的角色保存在雲端，之後用同一個帳號登入就會讀回來。', '登出')) return
+    lock(true)
+    try {
+      msg('正在存檔…')
+      let saved = true
+      if (window.RCMP?.save) saved = await withTimeout(window.RCMP.save(), 15000, '存檔').then(ok => ok !== false, () => false)
+      if (!saved && !await choose('最近的進度還沒存到雲端，現在登出會遺失這段進度。仍要登出嗎？', '仍要登出')) {
+        msg('已取消登出。')
+        lock(false)
+        return
+      }
+      stopSync()
+      for (const k of Object.keys(localCopy(localStorage))) localStorage.removeItem(k)
+      localStorage.removeItem(OWNER)
+      localStorage.removeItem(SWITCH)
+      sessionStorage.removeItem('mp_reload')
+      await wait(auth.signOut({scope:'local'})).catch(() => {})
+      localStorage.removeItem(SESSION_KEY)
+      location.reload()
+    } catch (err) {
+      lock(false)
+      msg('登出未完成，請再試一次。')
     }
   }
 
@@ -191,6 +224,8 @@ export async function startAccount() {
   const label = accountLabel(user)
   login.hidden = !!label
   login.onclick = () => begin('login')
+  const out = $('googleLogout')
+  if (out) { out.hidden = !label; out.onclick = logout }
   msg([notice,label].filter(Boolean).join('　') || '用 Google 登入，換電腦或瀏覽器也能玩同一個角色。')
   let active = user?.id
   // 從瀏覽器的上一頁快取回來時，舊遊戲記憶體可能仍是訪客角色。
@@ -217,6 +252,8 @@ export async function startAccount() {
       menu.textContent = label || '訪客進度跟隨此瀏覽器。'
       button.hidden = !!label
       button.onclick = () => begin('link')
+      const out = dialog.querySelector('#unlinkGoogle')
+      if (out) { out.hidden = !label; out.onclick = logout }
     }
   }
 }
