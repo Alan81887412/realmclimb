@@ -129,7 +129,7 @@ export function mountLoot({ THREE, scene, ground, world, inv, luck = () => 1, on
   function onDeath(e) {
     const d = e.detail || {}
     const g = inv.died(+d.x || 0, +d.y || 0)
-    if (g > 0) onPick('倒下了，掉了 ' + g + ' 金幣在原地（15 分鐘內回去撿）', 0, null, 'warn')
+    if (g > 0) onPick('掉落錢袋（' + g + ' 金幣），請在 15 分鐘內撿回', 0, null, 'warn')
     syncBag()
   }
   function syncBag() {
@@ -168,7 +168,7 @@ export function mountLoot({ THREE, scene, ground, world, inv, luck = () => 1, on
         }
         const got = inv.gain(p.gold, p.items),
           full = p.items.length > got.length
-        onPick('拾取：' + describe(p.gold, got) + (full ? '（有東西帶不下，留在地上）' : ''), p.gold, got)
+        onPick('拾取：' + describe(p.gold, got) + (full ? '（背包已滿，剩餘物品留在原地）' : ''), p.gold, got)
         if (full) {
           // 帶不下的留著，等走開再回來
           p.gold = 0
@@ -185,7 +185,7 @@ export function mountLoot({ THREE, scene, ground, world, inv, luck = () => 1, on
     if (bagS && bagS.visible) {
       bagS.position.y = bagY + 0.5 + Math.sin(t0 * 2) * 0.1
       const g = dead ? 0 : inv.bagCheck(X, Y)
-      if (g > 0) onPick('撿回 ' + g + ' 金幣', g, null)
+      if (g > 0) onPick('撿回錢袋（' + g + ' 金幣）', g, null)
       if (!inv.P.bag) bagS.visible = false
     }
   }
