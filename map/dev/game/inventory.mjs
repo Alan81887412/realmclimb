@@ -270,7 +270,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       P.swords.push(id)
       sfx('buy')
       changed()
-      say('toast', s.name + '已放入背包，可在「當前裝備」換上')
+      say('sword', s.name + '已放入背包，可在「當前裝備」換上')
       return true
     },
     equipSword(id) {

@@ -127,6 +127,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     npc = '',
     tab = 'tier',
     sel = '',
+    receipt = '',
     line = ''
 
   function feedLine(text, kind) {
@@ -305,9 +306,11 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
         return `<div class="row">${glyph(id)}<div><b>${esc(ITEMS[id].name)}</b>${have ? `　×${have}` : ''}<small>${esc(npcText(K.text))}</small>${matsHtml(inv.matRows(K.mats))}</div><div class="bt"><button data-a="make" data-id="${id}" ${why ? 'disabled' : ''} title="${esc(why)}">製作　${CHARM_FEE.make} 金</button><button class="go" data-a="set" data-id="${id}" ${setWhy ? 'disabled' : ''} title="${esc(setWhy)}">裝上</button></div></div>`
       }).join('')
     }
+    // 購劍回饋沿用鐵匠說話的位置，避免左上角訊息遮住生命、體力。
+    const message = tab === 'purchase' && receipt || line
     panel.innerHTML =
       head(ROLES.brock.title) +
-      (line ? `<p class="say">${esc(line)}</p>` : '') +
+      (message ? `<p class="say">${esc(message)}</p>` : '') +
       `<nav><button data-tab="tier" class="${tab === 'tier' ? 'on' : ''}">整備武器</button><button data-tab="charm" class="${tab === 'charm' ? 'on' : ''}">獸飾</button><button data-tab="purchase" class="${tab === 'purchase' ? 'on' : ''}">購買裝備</button></nav><div class="body">${body}<p class="note">試玩版：第一幕只開放一階整備；二階「鑲牙」（需要鐵礦）與獸飾格在正式版開放。</p></div>`
   }
 
@@ -333,6 +336,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     mode = m
     npc = id || ''
     panel.classList.toggle('npc', !!npc) // 12-17：跟 NPC 交易時面板靠右，左半邊留給拉近的 NPC
+    receipt = ''
     line = id ? talkLine(id) || '' : ''
     if (m === 'forge') tab = 'tier'
     panel.hidden = false
@@ -472,7 +476,8 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     cdWas = cd
   }, 250)
   const off = inv.on((t, m) => {
-    if (t === 'msg') feedLine(m.text, m.kind === 'toast' ? 'warn' : '')
+    if (t === 'msg' && m.kind === 'sword' && mode === 'forge') receipt = m.text
+    else if (t === 'msg') feedLine(m.text, m.kind === 'toast' ? 'warn' : '')
     else render()
   })
   hud()

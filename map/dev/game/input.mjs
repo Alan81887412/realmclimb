@@ -225,6 +225,7 @@ export function createInput(storage) {
   }
   return {
     bind,
+    panelKey,
     press,
     release,
     reset,
@@ -257,6 +258,13 @@ export const input = createInput(store)
 export const { isDown, justPressed, onPress, onRelease, label } = input
 
 const editing = (el) => el?.isContentEditable || el?.matches?.('input,textarea,select,[role=textbox]')
+// 組字起訖有些瀏覽器只送 229。一般 Esc 仍可從隊伍名稱欄退出。
+export function panelKey(e) {
+  if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey) return null
+  if (e.code === 'Escape') return e.code
+  if (editing(e.target) || globalThis.RC_TYPING) return null
+  return e.altKey && !e.code.startsWith('Alt') ? 'Alt+' + e.code : e.code
+}
 export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack, pointer, freeLook, pointAct }) {
   const controller = new AbortController(),
     opts = { capture: true, signal: controller.signal }
@@ -322,7 +330,7 @@ export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack
       }
       return
     }
-    if (!ready() || editing(e.target) || e.isComposing) return
+    if (!ready() || editing(e.target) || e.isComposing || e.keyCode === 229) return
     // 12-15 任務對話／日誌開著（globalThis.RC_MODAL）：放開照常處理，新的按下不送給遊戲（任務介面自己的捕捉監聽會處理）
     if (down && globalThis.RC_MODAL) return
     if (

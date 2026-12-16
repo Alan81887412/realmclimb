@@ -2097,7 +2097,12 @@ function skwRender(){if(skw.hidden)return;const [title,list]=SKW_TABS[skwTab];
   else toast('學會「'+SK[k].name+'」：按鍵列已滿，把它拖到要替換的格子上')});
  skw.querySelectorAll('.row.got').forEach(r=>r.addEventListener('pointerdown',ev=>{if(ev.target.closest('button'))return;ev.preventDefault();const q=r.dataset.k?{t:'sk',id:r.dataset.k}:{t:'it',id:r.dataset.it};hbDragStart(ev,q,-1)}))}
 addEventListener('rc:open-skills',e=>{e.preventDefault();skwToggle()});
-addEventListener('keydown',e=>{if(skw.hidden||e.repeat&&e.code!=='Escape')return;const k=e.code==='Escape'||(gameInput?gameInput.action(e.altKey&&!/^Alt/.test(e.code)?'Alt+'+e.code:e.code)==='skills':e.code==='KeyK');   /* 12-17 製作人：K 開技能面板，再按 K 要關（面板開著時 RC_MODAL 擋住一般按鍵） */if(k&&!(window.RC_TYPING||e.target?.matches?.('input,textarea'))){e.preventDefault();e.stopImmediatePropagation();skwToggle(false)}},true);
+addEventListener('keydown',e=>{
+ if(skw.hidden||e.repeat||!gameInput)return
+ const key=gameInput.panelKey(e)
+ if(!key||(key!=='Escape'&&gameInput.action(key)!=='skills'))return
+ e.preventDefault();e.stopImmediatePropagation();skwToggle(false)
+},true);
 hbLoad();skPageSet(0);
 // ---------- 畫面上的條：生命／體力／魔力、目標生命 ----------
 // 12-15 晚 製作人：下方三條太細太小看不清楚 → 每條都標名稱與數字（粗細、寬度在 theme_parchment.css）

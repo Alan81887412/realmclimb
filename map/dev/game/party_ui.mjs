@@ -1,3 +1,5 @@
+import { panelKey } from './input.mjs'
+
 // 12-17 製作人：組隊功能（P 鍵）。
 //   介面比照任務日誌；可直接輸入玩家名稱邀請；受邀玩家畫面上會跳出隊伍邀請；也可以指著玩家按滾輪＋右鍵邀請。
 //   P 鍵面板內有兩頁：「隊伍」（上限 6 人，可用）與「攻略團」（上限 100 人，先做介面，功能之後開放）。
@@ -45,10 +47,14 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
     if (o === !panel.hidden) return
     if (o && window.RC_MODAL) return
     openEv = o ? window.event : null
+    // 隱藏後瀏覽器可能到下一幀才移除焦點，先讓邀請欄釋放鍵盤與滑鼠。
+    if (!o) {
+      panel.querySelector('input:focus')?.blur()
+      window.RC_TYPING = false
+    }
     panel.hidden = !o
     onModal(o)
     if (o) { render(); panel.querySelector('.body').scrollTop = 0 }
-    else window.RC_TYPING = false
   }
   function membersHtml(st) {
     const slots = []
@@ -160,8 +166,8 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
   addEventListener('keydown', (e) => {
     // 輸入模組可能先收到同一次 P 鍵，避免剛開啟又立刻關閉。
     if (panel.hidden || e === openEv || e.repeat) return
-    const combo = e.altKey && !/^Alt/.test(e.code) ? 'Alt+' + e.code : e.code   // T137 P2：Alt 組合鍵也能同鍵關窗
-    if (e.code !== 'Escape' && (!isKey(combo) || e.target?.matches?.('input,textarea'))) return
+    const combo = panelKey(e)
+    if (!combo || (combo !== 'Escape' && !isKey(combo))) return
     e.preventDefault()
     e.stopImmediatePropagation()
     open(false)

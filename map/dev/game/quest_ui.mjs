@@ -1,3 +1,5 @@
+import { panelKey } from './input.mjs'
+
 // UI 只讀任務狀態，遊戲自行提供位置、按鍵設定與暫停策略。
 export function mountQuestUI(
   q,
@@ -277,24 +279,14 @@ export function mountQuestUI(
     renderModal()
   }
   function handleKey(e) {
-    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey) return false
-    // T137 P2：改成 Alt 組合鍵時，開著的日誌也要能用同一組鍵關掉
-    const combo = e.altKey && !/^Alt/.test(e.code) ? 'Alt+' + e.code : e.code
-    if (e.altKey) {
-      if (modal.open && journalKey && journalKey(combo)) {
-        if (!e.repeat) toggleJournal()
-        return true
-      }
-      return false
-    }
-    if (!modal.open && (e.target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)))
-      return false
-    const key = e.code
-    // 由共用輸入開日誌，模態期間則在此處收下關閉鍵。
-    if (journalKey ? modal.open && journalKey(key) : key === code()) {
+    const key = panelKey(e)
+    if (!key) return false
+    // 只有日誌能用同一組鍵關閉，閒聊和任務對話不能被切換成日誌。
+    if (!dlg() && (journalKey ? journal && journalKey(key) : key === code())) {
       if (!e.repeat) toggleJournal()
       return true
     }
+    if (e.altKey) return false
     if (!modal.open) return false
     if (key === 'Tab') return false
     if (e.repeat) return true
