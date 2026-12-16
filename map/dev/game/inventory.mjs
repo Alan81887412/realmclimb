@@ -4,6 +4,7 @@
 // 存在 localStorage rc_inv（雲端存檔會帶走所有 rc_ 鍵）。不碰 DOM，可在 node 測試。
 import { ITEMS, POTION, MEAT, clamp } from '../../../js/core.js'
 import * as Ars from '../../../js/arsenal.js'
+import { ORIGINAL, SWORDS, swordStyle } from './sword_styles.mjs'
 import { DR_CAP } from '../../../js/data06.js'
 
 export const KEY = 'rc_inv'
@@ -30,7 +31,7 @@ export const sellable = (P) => Object.keys(P.inv).filter((id) => ITEMS[id] && IT
 
 const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d)
 
-export function createInventory({ store = globalThis.localStorage, key = KEY, now = () => Date.now(), heal = null, inCombat = () => false, gear = null, sfx = () => {} } = {}) {
+export function createInventory({ store = globalThis.localStorage, key = KEY, now = () => Date.now(), heal = null, inCombat = () => false, gear = null, onStyle = () => {}, sfx = () => {} } = {}) {
   const P = { gold: 0, inv: {}, wps: {}, td: 0, cloak: '', lastDeath: 0, bag: null, potCd: 0, qCd: 0 }
   const subs = new Set()
   const msgs = [] // 最近的訊息（toast／loot），介面拿去顯示
@@ -93,7 +94,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
   function save() {
     if (!store) return
     try {
-      store.setItem(key, JSON.stringify({ v: 1, gold: P.gold, inv: P.inv, h6: Ars.save(), ld: P.lastDeath, bag: P.bag }))
+      store.setItem(key, JSON.stringify({ v: 1, gold: P.gold, inv: P.inv, h6: Ars.save(), swords: P.swords, style: P.style, ld: P.lastDeath, bag: P.bag }))
     } catch (e) {}
   }
   function load() {
@@ -110,6 +111,10 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       const b = d.bag
       P.bag = b && typeof b === 'object' && num(b.until, 0) > now() ? { x: num(b.x, 0), y: num(b.y, 0), gold: Math.max(0, num(b.gold, 0) | 0), until: b.until } : null
     }
+    // 款式就是背包的所有權清單，不重複寫入素材欄。整備、獸飾仍只讀寫 wps[0]。
+    P.swords = SWORDS.filter(s => Array.isArray(d?.swords) && d.swords.includes(s.id)).map(s => s.id)
+    P.style = P.swords.includes(d?.style) ? d.style : ORIGINAL.id
+    onStyle(swordStyle(P.style).tint)
     Ars.load(d && d.h6, WP) // 沒有存檔＝手上這把，零階
     applyGear()
   }
@@ -252,8 +257,30 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       }
       return api.use(id, hp01)
     },
-    // 整備、獸飾、披肩：直接用本體 arsenal.js
-    weapon: () => ({ wp: WP, name: WP_NAME, t: Ars.tierOf(WP), c: Ars.charmOf(WP), dmg: Ars.tierDmg(Ars.tierOf(WP)) }),
+    // 單手劍款式共用本體 arsenal.js 的整備與獸飾
+    buySword(id) {
+      const s = SWORDS.find(s => s.id === id)
+      if (!s || P.swords.includes(id) || P.gold < s.price) return false
+      P.gold -= s.price
+      P.swords.push(id)
+      sfx('buy')
+      changed()
+      say('toast', s.name + '已放入背包，可在當前裝備換上')
+      return true
+    },
+    equipSword(id) {
+      if (id === P.style || (id !== ORIGINAL.id && !P.swords.includes(id))) return false
+      if (inCombat()) {
+        say('toast', '脫離戰鬥才能換劍')
+        return false
+      }
+      P.style = id
+      changed()
+      onStyle(swordStyle(id).tint)
+      return true
+    },
+    weaponTint: () => swordStyle(P.style).tint,
+    weapon: () => ({ wp: WP, name: P.style === ORIGINAL.id ? WP_NAME : WP_NAME + '・' + swordStyle(P.style).name, t: Ars.tierOf(WP), c: Ars.charmOf(WP), dmg: Ars.tierDmg(Ars.tierOf(WP)) }),
     upgradeInfo: () => Ars.upgradeInfo(WP),
     // 本體 arsenal.js 有些動作（例如做獸飾）只改記憶體不呼叫存檔，成功後一律存一次
     // 試玩版（製作人 12-15 選 C）：第一幕只開放到一階整備；二階要鐵礦、第一幕沒有來源

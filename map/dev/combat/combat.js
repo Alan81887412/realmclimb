@@ -172,7 +172,7 @@ const SW1K=.497,SW1GRIP=-.58;let SW1P=null;
 function sw1Load(){return SW1P||(SW1P=loadGLB('m/SW1.json').then(gl=>{let m=null;gl.scene.traverse(o=>{if(o.isMesh&&!m)m=o});if(!m)throw new Error('SW1 no mesh');
  m.material.roughness=.5;m.material.metalness=0;return m}).catch(e=>{console.log('SW1 fail',e.message);return null}))}
 function sw1Apply(g){sw1Load().then(m=>{if(!m||!g.parent)return;const c=m.clone();/* 模型的位置是整數壓縮過的，解壓用的縮放、位移在節點上：要乘上去，不能蓋掉 */c.scale.copy(m.scale).multiplyScalar(SW1K);c.position.copy(m.position).multiplyScalar(SW1K);c.position.y-=SW1GRIP*SW1K;c.castShadow=true;c.frustumCulled=false;
- c.material=m.material.clone();c.rotateY(Math.PI/2);   /* 12-15 製作人：劍鋒要朝前。實測揮砍最快的幾格，刃的寬向和劍尖速度夾角約 80°（劍面在前），繞劍身轉 90° */
+ c.material=m.material.clone();c.material.color.setHex(window.__inv?.INV?.weaponTint()??0xffffff);c.rotateY(Math.PI/2);   /* 12-15 製作人：劍鋒要朝前。實測揮砍最快的幾格，刃的寬向和劍尖速度夾角約 80°（劍面在前），繞劍身轉 90° */
  while(g.children.length)g.remove(g.children[0]);g.add(c);g.userData.tipY=(.951-SW1GRIP)*SW1K;g.userData.baseY=(-.308-SW1GRIP)*SW1K+.02;CB.bem0=null})}
 // T82：獨立取樣上半身，保留原本走跑、轉向和混合器時間。遠端也用同一套掛點。
 const DRAW_GRIP=24/54,DRAW_TIME=.46,SHEATHE_TIME=.69,STOW_DELAY=4;
