@@ -341,7 +341,7 @@ async function netInit() {
   });
   window.__mpRoom = room;
   import('./mobsync.mjs').then(({createMobSync}) => { window.__mobSync = createMobSync(room, window.__mobWorld); }).catch(e => LOG('野獸同步停用', e.message));
-  room.onConnection(c => { connected = !!c; hudUpd(); if (c) idSync(true); else { outbox.clear(); room.presence({ say: null }) } });
+  room.onConnection(c => { connected = !!c; hudUpd(); if (c) idSync(true); else { outbox.clear(); room.presence({ say: null }); ptOffline() } });
   room.onPeers(onPeers);
   idSync(true);
 }
@@ -396,7 +396,7 @@ window.RC_CHAT = {
     if (room && connected) room.presence({ say: outbox.push(text) })
     chatLine(myName(), text, true); return true
   },
-  online() { return nOnline },
+  online() { return connected ? nOnline : 0 },
 }
 /* ===== 12-17 組隊（製作人：P 鍵；隊伍上限 6 人；可輸入名字邀請、指著玩家按滾輪＋右鍵邀請；攻略團 100 人先做介面）=====
    不改伺服器：跟聊天一樣放在 presence。
@@ -431,6 +431,17 @@ function ptTick() {
   if (PT.last) try { partyPeers(PT.last) } catch (e) { LOG('組隊同步失敗', e && e.message) }
 }
 function ptReset(msg) { PT.id = ''; PT.ld = ''; PT.m = []; PT.inv = []; PT.wait = 0; ptSend(); ptEmit('change', msg ? { msg } : null) }
+// 中繼斷線就會通知其他玩家移除本機。勿在重連的第一份快照重送舊隊伍、邀請或回覆。
+function ptOffline() {
+  PT.last = null
+  PT.incoming.clear()
+  PT.answers = []
+  room.presence({ pans: [] })
+  const msg = !PT.id ? '' : PT.wait ? '連線中斷，已取消加入隊伍'
+    : PT.m.length === 1 ? '連線中斷，邀請已取消'
+    : PT.ld === myPeer() ? '連線中斷，隊伍已解散' : '連線中斷，已離開隊伍'
+  ptReset(msg)
+}
 function ptName(peer) { if (peer === myPeer()) return myName(); const r = remotes.get(peer); return r ? r.name : '（已離線）' }
 function ptFind(who) {
   if (remotes.has(who)) return who
@@ -463,6 +474,7 @@ window.RC_PARTY = {
   accept(from) {
     const v = PT.incoming.get(from); if (!v || !room) return false
     if (!connected) { ptEmit('change', { msg: '目前沒有連線，無法組隊' }); return false }
+    if (PT.wait) { ptEmit('change', { msg: '正在等待隊長確認，無法接受其他邀請' }); return false }
     // 已經有隊友：照一般 MMORPG 做法，要先離開目前的隊伍才能接受別人的邀請（避免接受後原隊伍被解散）
     if (PT.id && PT.m.length > 1) { ptEmit('change', { msg: '你已經在隊伍裡，請先離開目前的隊伍再接受邀請' }); return false }
     // 對方已撤回或過期的邀請不能接受（Astra #185 審查）
@@ -493,6 +505,7 @@ window.RC_PARTY = {
 }
 /* 每次收到 presence：處理邀請、回覆、名單同步 */
 function partyPeers(list) {
+  if (!connected) return
   const me = myPeer(); if (!me) return
   PT.last = list; if (!PT.timer) PT.timer = setInterval(ptTick, 1000)
   const now = Date.now(); let dirty = false
@@ -516,7 +529,7 @@ function partyPeers(list) {
       const i = PT.inv.findIndex(v => v.to === from && v.id === a.id && now - v.t < INV_MS)   // 過期的邀請不算（Astra #185 審查）
       if (i >= 0) {
         PT.inv.splice(i, 1); dirty = true
-        if (a.ok && PT.ld === me && PT.id === a.id && PT.m.length < PARTY_MAX && !PT.m.includes(from)) { PT.m.push(from); ptEmit('change', { msg: (r.name || '旅人') + ' 加入了隊伍' }) }
+        if (a.ok && r.pty?.id === a.id && r.pty.ld === me && PT.ld === me && PT.id === a.id && PT.m.length < PARTY_MAX && !PT.m.includes(from)) { PT.m.push(from); ptEmit('change', { msg: (r.name || '旅人') + ' 加入了隊伍' }) }
         else if (!a.ok) ptEmit('change', { msg: (r.name || '旅人') + ' 婉拒了邀請' })
       }
     }
