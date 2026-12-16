@@ -30,6 +30,25 @@ void main(){
   float haze=1.-smoothstep(.07,.86,h);
   float air=min(.60,.07+length(cameraPosition-base)*.000083+.33*haze);
   c=mix(c,mix(sky,vec3(.74,.86,1.),haze),air);
+  #ifdef STYLE
+    float upper=smoothstep(.18,.84,h);
+    float flank=dot(normalize(norm),normalize(vec3(-.82,.24,.52)));
+    float lip=smoothstep(.25,.98,flank)*(.28+.72*l);
+    #if STYLE == 1
+      vec3 tint=vec3(1.,.69,.30);
+      c=mix(c,vec3(.19,.21,.36),upper*.52);
+      c+=tint*lip*(.32+.15*upper);
+    #elif STYLE == 2
+      vec3 tint=vec3(1.,.46,.12);
+      c=mix(c,vec3(.055,.10,.20),upper*.76);
+      c+=vec3(.65,.81,1.)*lip*.24;
+    #else
+      vec3 tint=vec3(.39,.95,1.);
+      c=mix(c,vec3(.12,.10,.34),upper*.66);
+      c+=tint*lip*.32;
+    #endif
+    c+=tint*smoothstep(.68,.90,h)*(.32+.28*flank);
+  #endif
   // 五段玻璃位於外廊。高度、徑向、深色遮罩一起篩掉塔心、簷口與石柱。
   float bulbs=lamp(h,r,1.,.178,.175)+lamp(h,r,2.,.308,.141)+lamp(h,r,3.,.535,.096)
              +lamp(h,r,4.,.699,.064)+lamp(h,r,5.,.86,.058);
@@ -84,7 +103,95 @@ void main(){
   gl_FragColor=vec4((c*a+vec3(1.,.91,.69)*veil)/max(.001,a+veil),a+veil);
 }`
 
+// T101 試看版。共用原本的雲帶、噪聲貼圖和時間，不另開全螢幕後製。
+const trialCloud = `
+uniform sampler2D noiseMap;
+uniform float clock,lit;
+varying vec2 p;
+float field(vec2 uv){
+  return texture2D(noiseMap,uv/128.).r;
+}
+float cloud(vec2 uv){
+  mat2 rot=mat2(1.63,1.23,-1.23,1.63);
+  float v=.50*field(uv);
+  uv=rot*uv;v+=.27*field(uv);
+  uv=rot*uv;v+=.15*field(uv);
+  return v+.08*field(rot*uv);
+}
+void main(){
+  float x=abs(p.x);
+  float y=p.y+50.; // 雲底海拔 900 m
+  if((y< -148. || y>355.) && x>630.) discard;
+  float t=clock*.019;
+  float bank=1.-smoothstep(600.,1400.,x);
+  float edge=1.-smoothstep(1260.,1410.,x);
+  float core=exp(-x*.0045);
+  #if STYLE == 1
+    const vec3 shadow=vec3(.39,.41,.56),sunlit=vec3(1.,.98,.88),fire=vec3(1.,.60,.22);
+    const float thickness=198.;
+  #elif STYLE == 2
+    const vec3 shadow=vec3(.09,.15,.285),sunlit=vec3(.92,.96,1.),fire=vec3(1.,.41,.115);
+    const float thickness=267.;
+  #else
+    const vec3 shadow=vec3(.23,.26,.54),sunlit=vec3(.88,1.,1.),fire=vec3(.40,.96,1.);
+    const float thickness=163.;
+  #endif
+  // 風速不同的三層雲，沿入射光方向取樣估算受光面。
+  vec2 q=p*vec2(.0042,.007)+vec2(t,1.7);
+  float coarse=cloud(q);
+  vec2 detail=q*2.85+vec2(-t*1.75,coarse*.87);
+  float mid=cloud(detail);
+  float grain=cloud(detail*3.5+vec2(t,mid));
+  float f=(coarse-.5)*.55+(mid-.5)*.32+(grain-.5)*.13;
+  float top=(thickness+f*345.+(field(q*.63)-.5)*90.)*bank;
+  float bottom=48.*f+17.*(grain-.5);
+  float depth=smoothstep(bottom-22.,bottom+30.,y)*(1.-smoothstep(top-36.,top+22.,y));
+  float a=depth*bank;
+  // 飄離主雲的薄片。塔軸中心始終遮住圓簷。
+  float mist=smoothstep(.018,.26,f+.055)*exp(-abs(y+32.)*.022);
+  a=max(a,mist*edge*.85);
+  a=max(a,(1.-smoothstep(100.,190.,x))*smoothstep(-18.,17.,y)*(1.-smoothstep(120.,148.,y)));
+  float slope=mid-cloud(detail+vec2(-.28,.51));
+  float light=smoothstep(.0,1.,(y-bottom)/max(85.,top)+slope*.68+f*.53);
+  float rim=exp(-abs(top-y-14.)*.041)*bank;
+  vec3 color=mix(shadow,sunlit,light);
+  color+=.18*slope+.23*f+.16*rim;
+  // 下方火源反照在雲底，中央亮，橫向隨雲隙擴散。
+  float pulse=.95+.05*sin(clock*1.6);
+  float heat=exp(-abs(y-22.+f*108.)*.009)*pulse;
+  float spread=exp(-x*.0019);
+  color=mix(color,fire,clamp(heat*(.13+spread*.91),0.,1.));
+  color+=vec3(1.,.86,.53)*core*heat*.54;
+  float down=-y;
+  float beam=exp(-x*.029)+.5*exp(-x*.15);
+  float ray=beam*smoothstep(-260.-lit*42.,5.,y)*(1.-smoothstep(156.,330.,y));
+  float halo=exp(-length(p*vec2(.0048,.006)));
+  float rays=field(vec2(p.x/(max(0.,down)+340.)*27.+t,6.));
+  float below=1.-smoothstep(-45.,14.,y);
+  float shafts=below*smoothstep(.42,.93,rays)*exp(-x*.003)*smoothstep(-360.,-40.,y)*.26;
+  vec3 glow=mix(fire,vec3(1.,.985,.81),min(1.,.24+core));
+  float veil=.34*halo+.33*ray+shafts;
+  #if STYLE == 2
+    // 暗雲下的金邊與斜射光。
+    float streak=field(vec2((p.x-.44*down)/(max(0.,down)+460.)*45.-t,1.));
+    veil+=.29*below*smoothstep(.4,1.,streak)*spread*smoothstep(-374.,-90.,y);
+    color+=fire*heat*exp(-abs(y-bottom)*.041)*.67;
+  #elif STYLE == 3
+    // 透出雲隙的光環，頂部與雲層相交。
+    float ring=abs(length(vec2(p.x,y+74.))-300.);
+    float arc=(.54*exp(-ring*.164)+.31*exp(-ring*.022))*smoothstep(-380.,-130.,y);
+    veil+=arc;
+    glow=mix(glow,vec3(.88,1.,1.),min(1.,arc*2.));
+  #endif
+  veil=(1.-a)*min(.84,veil)*smoothstep(-388.,-319.,y)*(1.-smoothstep(360.,460.,y));
+  gl_FragColor=vec4((color*a+glow*veil)/max(.001,a+veil),a+veil);
+}`
+
 export function duskTower(T, scene, load, quality, sky, sunDir, lit) {
+  // 只讀本次網址。沒有指定或參數無效時使用 T99b。
+  const key = new URLSearchParams(globalThis.location?.search).get('tower')
+  const style = ['a','b','c'].indexOf(key)+1
+  const defines = style ? {STYLE:style} : {}
   // 界門沿用原本的半徑與高度。顯示色混合，避免加法混色在藍天上過曝成青色。
   const seam = new T.Mesh(new T.CylinderGeometry(2.5,2.5,700,10,1,true),new T.ShaderMaterial({
     toneMapped:false, fog:false, transparent:true, depthWrite:false,
@@ -123,7 +230,7 @@ export function duskTower(T, scene, load, quality, sky, sunDir, lit) {
   noiseMap.needsUpdate = true
   const clock = {value:0}
   const cap = new T.Mesh(new T.PlaneGeometry(2840,880), new T.ShaderMaterial({
-    uniforms:{clock,lit,noiseMap:{value:noiseMap}}, vertexShader:capVS,fragmentShader:capFS,
+    uniforms:{clock,lit,noiseMap:{value:noiseMap}}, defines,vertexShader:capVS,fragmentShader:style ? trialCloud : capFS,
     transparent:true,depthWrite:false,toneMapped:false,fog:false
   }))
   cap.position.y = 830
@@ -146,7 +253,7 @@ export function duskTower(T, scene, load, quality, sky, sunDir, lit) {
         const k = 900/(bounds.max.y-bounds.min.y)
         const tower = new T.Mesh(src.geometry,new T.ShaderMaterial({
           uniforms:{base:{value:base},sky:{value:sky},sunDir:{value:sunDir},lit,albedo:{value:src.material.map}},
-          vertexShader:stoneVS,fragmentShader:stoneFS,toneMapped:false,fog:false,transparent:true
+          defines,vertexShader:stoneVS,fragmentShader:stoneFS,toneMapped:false,fog:false,transparent:true
         }))
         tower.renderOrder = -10 // 先於半透明的遠山（-9）和雲帶（-8）
         tower.name = key
