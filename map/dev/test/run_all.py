@@ -12,7 +12,7 @@ import time
 MAP = Path(__file__).resolve().parents[2]
 
 
-def cases(out, quick):
+def cases(out, quick, slow=False):
     py = sys.executable
     yield 'inject', [py, 'dev/combat/inject.py', '--check']
     yield 'stamp', [py, 'dev/build/stamp.py', '--check']
@@ -24,6 +24,8 @@ def cases(out, quick):
     yield 'account_test', [py, 'dev/test/mp/account_test.py']
     yield 'save_test', [py, 'dev/test/mp/save_test.py', str(out / 'save')] + (['--light'] if quick else [])
     yield 'party_test', [py, 'dev/test/mp/party_test.py', str(out / 'party')]
+    if slow:
+        yield 'party_weak', [py, 'dev/test/mp/party_weak.py', str(out / 'weak')]
     yield 'dialog_invite', [py, 'dev/test/mp/dialog_invite.py']
     yield 'tutorial_test', [py, 'dev/game/tutorial_test.py']
     yield 'browser_test', [py, 'dev/game/browser_test.py']
@@ -34,6 +36,7 @@ def cases(out, quick):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--quick', action='store_true', help='存檔僅跑輕量頁，追擊僅跑 low，其餘照跑')
+    parser.add_argument('--slow', action='store_true', help='加跑三人組隊與聊天弱網測試')
     parser.add_argument('--out', type=Path, help='測試紀錄與截圖目錄，預設建立獨立暫存目錄')
     args = parser.parse_args()
     out = args.out.resolve() if args.out else Path(tempfile.mkdtemp(prefix='rc-tests-'))
@@ -44,7 +47,7 @@ def main():
     results = []
     start = time.monotonic()
     print(f"紀錄 {out}  FAKE_SAVEV={env['FAKE_SAVEV']}", flush=True)
-    for name, cmd in cases(out, args.quick):
+    for name, cmd in cases(out, args.quick, args.slow):
         log = out / (name + '.log')
         print(f'執行 {name}  {log}', flush=True)
         before = time.monotonic()

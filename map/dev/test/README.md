@@ -5,9 +5,15 @@
 ```sh
 python3 map/dev/test/run_all.py
 python3 map/dev/test/run_all.py --quick --out /tmp/rc-quick
+python3 map/dev/test/run_all.py --quick --slow --out /tmp/rc-weak
+python3 map/dev/test/mp/party_weak.py /tmp/rc-party-weak
 ```
 
 依序檢查戰鬥注入、版本章、`dev/game`、`mp`、`dev/test/mob` 的所有 `*.test.mjs`，再跑 smoke、帳號、存檔、組隊、特寫邀請、教學、實體按鍵與低中高三種追擊畫質。檢查不會改寫正式頁面。`--quick` 保留所有類別，存檔只跑輕量頁，追擊只跑 low。
+
+加上 `--slow` 才會執行 `party_weak`。一個地圖頁和兩個輕量 bot 使用獨立瀏覽器環境，三端都載入正式組隊、聊天和連線模組。地圖保留邏輯更新，略過 3D 繪製。測試會比對三端的名單、邀請、提示，以及每人連發八句的順序與次數。依現有聊天規則，重連後以首份完整快照為界，之前的話視為歷史，不重播。
+
+弱網測試只在自己的假中繼設定 `MP_WEAK=1`。每則遊戲訊息排程延遲 150～400 ms，按序轉送，每 25 次轉送捨棄一次（4%）。可用 `MP_SEED` 調整抖動序列，預設 138。加入、離開等連線控制訊息照常傳遞。另實際關閉指定玩家的 WebSocket 並拒絕其重連 3 或 6 秒，恢復時間還要加上正式用戶端的重試等待。中繼紀錄在 `weak/server.log`，單跑時則在指定輸出目錄的 `server.log`。
 
 預設使用本機假後端的版本檢查（`FAKE_SAVEV=1`）。要驗舊版存檔路徑可設 `FAKE_SAVEV=0`。存檔、組隊依序使用本機連接埠 18797，可設 `MPPORT` 改用其他空閒埠。
 
