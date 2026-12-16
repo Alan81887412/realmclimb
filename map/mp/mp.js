@@ -378,7 +378,12 @@ window.RC_PARTY = {
   },
   accept(from) {
     const v = PT.incoming.get(from); if (!v || !room) return false
+    // 已經有隊友：照一般 MMORPG 做法，要先離開目前的隊伍才能接受別人的邀請（避免接受後原隊伍被解散）
+    if (PT.id && PT.m.length > 1) { ptEmit('change', { msg: '你已經在隊伍裡，請先離開目前的隊伍再接受邀請' }); return false }
+    // 對方已撤回或過期的邀請不能接受（Astra #185 審查）
+    const r = remotes.get(from), live = r && Array.isArray(r.pinv) && r.pinv.some(q => q && q.to === myPeer() && q.id === v.id)
     PT.incoming.delete(from)
+    if (!live || Date.now() - v.at > INV_MS) { ptEmit('change', { msg: '這個邀請已經失效' }); return false }
     if (PT.id && PT.ld === myPeer()) PT.inv = []
     PT.id = v.id; PT.ld = from; PT.m = []; PT.wait = Date.now()
     room.presence({ pans: { to: from, id: v.id, ok: 1, n: ++PT.ans } }); ptSend(); ptEmit('change', { msg: '已接受 ' + v.name + ' 的邀請，等待隊長確認…' }); return true
@@ -419,7 +424,7 @@ function partyPeers(list) {
     const a = pr.pans
     if (a && a.to === me && !PT.done.has(from + ':' + a.n)) {
       PT.done.add(from + ':' + a.n)
-      const i = PT.inv.findIndex(v => v.to === from && v.id === a.id)
+      const i = PT.inv.findIndex(v => v.to === from && v.id === a.id && now - v.t < INV_MS)   // 過期的邀請不算（Astra #185 審查）
       if (i >= 0) {
         PT.inv.splice(i, 1); dirty = true
         if (a.ok && PT.ld === me && PT.id === a.id && PT.m.length < PARTY_MAX && !PT.m.includes(from)) { PT.m.push(from); ptEmit('change', { msg: (r.name || '旅人') + ' 加入了隊伍' }) }
@@ -435,6 +440,8 @@ function partyPeers(list) {
     if (PT.m.length <= 1 && !PT.inv.length) { PT.id = ''; PT.ld = ''; PT.m = []; dirty = true; ptEmit('change') }
   } else if (PT.id) {
     const L = remotes.get(PT.ld), lp = L && L.pty
+    // 兩人互邀、同時接受：彼此都在等對方當隊長。peer id 較小的一方接手當隊長，用對方正在等的隊伍編號，另一方照常被確認（Astra #185 審查）
+    if (PT.wait && L && lp && lp.ld === me && me < PT.ld && lp.id) { PT.id = lp.id; PT.ld = me; PT.m = [me, L.peer]; PT.wait = 0; ptSend(); ptEmit('change', { msg: (L.name || '旅人') + ' 加入了隊伍' }); return }
     if (!L || !lp || lp.id !== PT.id) { if (!PT.wait || now - PT.wait > 8000) { ptReset(L ? '隊伍已解散' : '隊長已離線，隊伍解散'); return } }
     else if (Array.isArray(lp.m) && lp.m.includes(me)) { const was = PT.wait; PT.wait = 0; const m = lp.m.slice(0, PARTY_MAX); if (was || m.join() !== PT.m.join()) { PT.m = m; ptEmit('change', was ? { msg: '已加入 ' + (L.name || '旅人') + ' 的隊伍' } : null) } }
     else if (!PT.wait || now - PT.wait > 8000) { ptReset(PT.wait ? '加入隊伍失敗（隊伍可能已滿）' : '你已被移出隊伍'); return }
@@ -460,7 +467,7 @@ function onPeers(list) {
       if (m?.name === 'SW1') m.material = swordMaterial(m, style, true);
     }
     if (pr.s !== r.lastS) { r.lastS = pr.s; ingest(r, pr.s); }
-    r.pty = pr.pty; 
+    r.pty = pr.pty; r.pinv = pr.pinv;
     { const sy = pr.say; if (sy && typeof sy.t === 'string' && sy.n !== r.sayN) { r.sayN = sy.n; const t = sy.t.slice(0, 80); chatLine(r.name, t, false); sayBubble(r.lab, t) } }
   }
   for (const [id, r] of remotes) if (!seen.has(id)) { removeRemote(r); remotes.delete(id); const i = RL.indexOf(r); if (i >= 0) RL.splice(i, 1); }
