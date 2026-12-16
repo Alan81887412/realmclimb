@@ -1,5 +1,7 @@
-// 只處理任務狀態。時間、移動、戰鬥和實體背包由遊戲負責。
-export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, onEvent, nextLowAt, now = Date.now } = {}) {
+// 時間、移動、戰鬥和實體背包由遊戲負責。接取補給沿用角色背包的入袋與存檔流程。
+export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, onEvent, inventory, nextLowAt, now = Date.now } = {}) {
+  // 只有正式角色的第一幕使用地圖背包。任務與背包平行載入，接取時才讀取實例。
+  if (!inventory && key.startsWith('rc_quest_act1_')) inventory = () => globalThis.__inv?.INV
   const inscription = data.quests['03']?.steps.find(step => step.rubbing)?.rubbing
   const listeners = new Set(onEvent ? [onEvent] : [])
   const emit = (type, fields = {}) => {
@@ -45,6 +47,7 @@ export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, o
   function save() {
     try {
       storage?.setItem(key, JSON.stringify(s))
+      return true
     } catch (e) {
       error = String(e)
       emit('saveError', { error })
@@ -121,6 +124,14 @@ export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, o
     const quest = s.quest,
       q = data.quests[quest],
       step = current()
+    // 只在博特的待接取步驟發放，讀檔、同步或中途取消都不經這個轉換。
+    const supply = quest === '04' && s.step === 0 && inventory
+    const bag = supply && inventory()
+    if (supply && (!bag || globalThis.RCMP?.writable === false)) {
+      cancel()
+      emit('hint', { text: !bag ? '背包載入中，請稍後再向博特接取。' : '目前無法存檔，請回到使用中的分頁再接取。' })
+      return false
+    }
     const payload = { quest, step: s.step, target: step.target }
     const count = ++s.count,
       done = count === total(step)
@@ -142,8 +153,17 @@ export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, o
       }
     }
     dialog = null
-    save()
-    if (accepted) emit('accepted', { quest, title: q.title })
+    if (!save() && bag) {
+      // 04 第一步沒有旗標或選項。進度無法寫入時保留待接取狀態，避免重開反覆領藥。
+      s.step = 0
+      publish()
+      return false
+    }
+    if (accepted) {
+      const event = { quest, title: q.title }
+      if (bag) event.qpot = bag.gain(0, [['qpot', 2]])[0]?.[1] ?? 0
+      emit('accepted', event)
+    }
     if (step.each) emit('playEvent', { ...payload, id: step.each, count })
     if (done) for (const id of step.events ?? []) emit('playEvent', { ...payload, id, flags: { ...s.flags } })
     if (completed) {

@@ -1,4 +1,4 @@
-import { panelKey } from './input.mjs'
+import { input, panelKey } from './input.mjs'
 
 // 回顧只摘錄該任務的原句。缺少選擇的舊檔不能用 otherwise 猜出另一條結局。
 export function questRecap(id, quest, flags) {
@@ -51,7 +51,7 @@ export function mountQuestUI(
   const chapter = make('em', 'rcq-chapter')
   const shortcut = make('kbd', 'rcq-shortcut')
   tracker.append(chapter, heading, task, distance, shortcut)
-  const toast = make('div', 'rcq-toast')
+  const toast = make('span', 'rcq-toast')
   toast.hidden = true
   toast.setAttribute('role', 'status')
   const modal = make('dialog', 'rcq-modal')
@@ -72,8 +72,14 @@ export function mountQuestUI(
     talk = null // { speaker, lines }
   const code = () => (typeof journalCode === 'function' ? journalCode() : journalCode)
   let reading = null
-  function notify(text, duration = 3600) {
+  function notify(text, use = '', duration = use ? 6800 : 3600) {
+    // 觸控的補給提示暫借追蹤卡的目標欄，避免遮住教學、隊伍或整備通知。
+    const inline = use && document.body.classList.contains('rc-touch')
+    toast.className = inline ? 'rcq-supply' : use ? 'rcq-toast rcq-supply' : 'rcq-toast'
+    const parent = inline ? tracker : host
+    if (toast.parentNode !== parent) parent.append(toast)
     toast.textContent = text
+    if (use) toast.append(make('span', '', use))
     toast.hidden = false
     clearTimeout(timer)
     timer = setTimeout(() => (toast.hidden = true), duration)
@@ -312,7 +318,7 @@ export function mountQuestUI(
     // 碑文只作提示，不開啟對話或搶走輸入。等既有通知和面板結束再顯示。
     if (reading && toast.hidden && !document.hidden && !window.RC_MODAL &&
         !document.querySelector('#load, dialog[open], body.mmbig')) {
-      notify('拓印解讀　' + reading, 10000)
+      notify('拓印解讀　' + reading, '', 10000)
       reading = null
     }
     if (waiting) task.textContent = taskText(q.view())
@@ -377,7 +383,13 @@ export function mountQuestUI(
   const off = q.subscribe((e) => {
     if (e.type === 'change') render()
     if (e.type === 'rubbingRead') reading = e.lines.join('')
-    if (e.type === 'accepted') notify('已接取　' + e.title)
+    if (e.type === 'accepted') {
+      if (e.qpot) {
+        const key = input.label('heal')
+        const use = key === '—' || 'ontouchstart' in window ? '背包選藥水，點「使用」' : '交戰時按 ' + key + ' 優先使用'
+        notify('瑟琳送來速效藥水 × ' + e.qpot, use + '，立即回復 25% 生命。')
+      } else notify(e.qpot === 0 ? '速效藥水已達上限，無法再放入。' : '已接取　' + e.title)
+    }
     if (e.type === 'completed') notify('已完成　' + e.title + '　＋' + e.amount + ' 經驗')
     if (e.type === 'hint') {
       const v = q.view()
