@@ -27,7 +27,10 @@ try:
         threading.Thread(target=hs.serve_forever, daemon=True).start()
         port = hs.server_port
         b = pw.chromium.launch(executable_path=which('chromium'), args=['--enable-unsafe-swiftshader'])
-        ctx = b.new_context(viewport={'width': 1280, 'height': 720})
+        # TOUCH_WIDTH=390 或 844 跑手機流程。保留桌面測試的滑鼠組合鍵。
+        width = int(os.getenv('TOUCH_WIDTH', '0'))
+        ctx = b.new_context(viewport={'width': width or 1280, 'height': {390:844,844:390}.get(width,720)},
+                            is_mobile=bool(width), has_touch=bool(width))
         ctx.add_init_script("if(!localStorage.getItem('rc_name'))localStorage.setItem('rc_name','阿蘭測試');")
         A = ctx.new_page(); errs = []
         A.on('pageerror', lambda e: errs.append(e.stack or str(e)))
@@ -39,6 +42,9 @@ try:
         A.goto(f'http://127.0.0.1:{port}/map/index.html?go&q=low&mp=1&nopos&relay=ws://127.0.0.1:{PORT}/room/realmclimb-08&sbfake=http://127.0.0.1:{PORT}', wait_until='domcontentloaded')
         A.wait_for_function("()=>window.__dbg&&window.__dbg.heroActs&&window.__dbg.heroActs.Idle&&window.__mpHost&&window.RC_PARTY", polling=300, timeout=300000)
         A.evaluate("()=>{const L=document.getElementById('load');if(L)L.remove();const d=window.__dbg;d.teleport(560,240);d.P.head=Math.PI/2;d.cam.yaw=Math.PI/2;d.cam.dist=6;d.cam.pitch=.18}")
+        if width or os.getenv('NO_RENDER'):
+            # 與 mobsync 一樣，保留實際更新和網路同步，避免軟體繪圖延誤邀請時限。
+            A.evaluate('__dbg.renderer.render=()=>{}')
         bot = subprocess.Popen(['node', str(HERE / 'bot.mjs'), f'ws://127.0.0.1:{PORT}/room/realmclimb-08', '小美測試', ''], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={**os.environ})
         rx = queue.Queue(); threading.Thread(target=lambda: [rx.put(l) for l in bot.stdout], daemon=True).start()
         def bsend(d): bot.stdin.write(json.dumps(d, ensure_ascii=False) + '\n'); bot.stdin.flush()
@@ -55,9 +61,16 @@ try:
                 d = json.loads(l[3:]).get('d') or {}
                 if key in d: got = d[key]; break
             return got
-        # 1. A 用名字邀請 B
-        r = A.evaluate("()=>window.RC_PARTY.invite('小美測試')")
-        check(r['ok'], 'A 用名字邀請 B：' + r['msg'])
+        # 1. 桌面用名稱邀請，手機點附近名單
+        if width:
+            A.tap('#rcPartyOpen')
+            A.screenshot(path=str(OUT / '0_near.png'))
+            A.tap('#rcParty [data-inv]')
+            A.tap('#rcParty [data-x]')
+            check(A.evaluate("RC_PARTY.state().invited[0]?.peer") == bp, '點附近名單邀請 B')
+        else:
+            r = A.evaluate("()=>window.RC_PARTY.invite('小美測試')")
+            check(r['ok'], 'A 用名字邀請 B：' + r['msg'])
         inv = last_rx('pinv')
         check(bool(inv) and inv[-1]['to'] == bp, 'B 收到 A 的邀請（pinv.to＝B）')
         pid = inv[-1]['id'] if inv else ''
@@ -69,19 +82,26 @@ try:
         check(A.evaluate("()=>!document.getElementById('rcPartyFrame').hidden"), '左側顯示隊伍框')
         pty = last_rx('pty')
         check(bool(pty) and bp in (pty.get('m') or []), 'A 廣播的隊伍名單含 B')
-        A.keyboard.press('KeyP'); A.wait_for_timeout(700)
-        check(A.evaluate("()=>!document.getElementById('rcParty').hidden"), 'P 鍵打開隊伍面板')
+        if width: A.tap('#rcPartyOpen')
+        else: A.keyboard.press('KeyP')
+        A.wait_for_timeout(700)
+        check(A.evaluate("()=>!document.getElementById('rcParty').hidden"), '打開隊伍面板')
         A.screenshot(path=str(OUT / '1_party.png'))
-        A.evaluate("()=>document.querySelector('#rcParty [data-tab=raid]').click()"); A.wait_for_timeout(400)
+        if width: A.tap('#rcParty [data-tab=raid]')
+        else: A.evaluate("()=>document.querySelector('#rcParty [data-tab=raid]').click()")
+        A.wait_for_timeout(400)
         A.screenshot(path=str(OUT / '2_raid.png'))
-        A.keyboard.press('KeyP'); A.wait_for_timeout(500)
-        check(A.evaluate("()=>document.getElementById('rcParty').hidden"), '再按 P 關閉面板')
+        if width: A.tap('#rcParty [data-x]')
+        else: A.keyboard.press('KeyP')
+        A.wait_for_timeout(500)
+        check(A.evaluate("()=>document.getElementById('rcParty').hidden"), '關閉面板')
         # 3. B 邀請 A（A 已有隊伍）→ 畫面出現邀請卡 → 婉拒
         bsend({'pinv': [{'to': me, 'id': bp + '.x', 'n': 9, 't': int(time.time() * 1000)}]})
         A.wait_for_function("()=>document.querySelectorAll('#rcPartyInv .card').length===1", polling=200, timeout=8000)
+        A.wait_for_timeout(400)  # 等邀請卡淡入
         A.screenshot(path=str(OUT / '3_invite.png'))
-        check('小美測試' in A.inner_text('#rcPartyInv'), '受邀時左側出現「小美測試 邀請你加入隊伍」')
-        A.click('#rcPartyInv [data-dec]')
+        check('小美測試' in A.inner_text('#rcPartyInv'), '受邀時出現「小美測試 邀請你加入隊伍」')
+        (A.tap if width else A.click)('#rcPartyInv [data-dec]')
         pans = last_rx('pans')
         check(any(v['to'] == bp and v['ok'] == 0 for v in (pans if isinstance(pans, list) else [pans] if pans else [])), 'A 婉拒，B 收到 ok:0')
         # 4. 移出 B
@@ -93,11 +113,12 @@ try:
         A.wait_for_function("()=>!window.RC_PARTY.state().id", polling=300, timeout=8000)
         check(True, '只剩自己時隊伍自動解散')
         # 6. 指著 B 按滾輪＋右鍵邀請（游標對準 B 頭上）
-        pt = A.evaluate("()=>{const H=window.__mpHost,r=[...RCMP.remotes.values()][0],v=new H.THREE.Vector3(r.x-600,r.h+1.2,550-r.y).project(H.camera);return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]}")
-        A.mouse.move(pt[0], pt[1]); A.mouse.down(button='middle'); A.mouse.down(button='right'); A.mouse.up(button='right'); A.mouse.up(button='middle')
-        inv = last_rx('pinv')
-        check(bool(inv) and inv[-1]['to'] == bp, f'滾輪＋右鍵指著 B 就送出邀請（游標 {pt[0]:.0f},{pt[1]:.0f}）')
-        check(not A.evaluate("()=>window.__dbg.CB.lock"), '滾輪＋右鍵不會鎖定目標')
+        if not width:
+            pt = A.evaluate("()=>{const H=window.__mpHost,r=[...RCMP.remotes.values()][0],v=new H.THREE.Vector3(r.x-600,r.h+1.2,550-r.y).project(H.camera);return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]}")
+            A.mouse.move(pt[0], pt[1]); A.mouse.down(button='middle'); A.mouse.down(button='right'); A.mouse.up(button='right'); A.mouse.up(button='middle')
+            inv = last_rx('pinv')
+            check(bool(inv) and inv[-1]['to'] == bp, f'滾輪＋右鍵指著 B 就送出邀請（游標 {pt[0]:.0f},{pt[1]:.0f}）')
+            check(not A.evaluate("()=>window.__dbg.CB.lock"), '滾輪＋右鍵不會鎖定目標')
         # 7. 第二個假玩家 C：撤回的邀請卡要撤下；同一個送出週期內接受 B、婉拒 C，兩筆回覆都要送到（Astra #185 審查 P1）
         botc = subprocess.Popen(['node', str(HERE / 'bot.mjs'), f'ws://127.0.0.1:{PORT}/room/realmclimb-08', '阿強測試', '', '2'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={**os.environ})
         def csend(d): botc.stdin.write(json.dumps(d, ensure_ascii=False) + '\n'); botc.stdin.flush()
@@ -117,8 +138,19 @@ try:
         bsend({'pinv': [{'to': me, 'id': bp + '.z', 'n': 10, 't': now}], 'pty': {'id': bp + '.z', 'ld': bp, 'm': [bp]}})
         csend({'pinv': [{'to': me, 'id': cp + '.w', 'n': 2, 't': now}]})
         A.wait_for_function("()=>window.RC_PARTY.state().incoming.length===2", polling=200, timeout=8000)
-        A.evaluate(f"()=>{{window.RC_PARTY.accept({json.dumps(bp)});window.RC_PARTY.decline({json.dumps(cp)})}}")
+        if width:
+            A.tap(f'#rcPartyInv [data-p="{bp}"] [data-acc]')
+            A.tap(f'#rcPartyInv [data-p="{cp}"] [data-dec]')
+        else:
+            A.evaluate(f"()=>{{window.RC_PARTY.accept({json.dumps(bp)});window.RC_PARTY.decline({json.dumps(cp)})}}")
         pans = last_rx('pans')
+        if width:
+            # 手指分兩次點，首包可能只含先前的婉拒及剛送的接受。只認這兩張卡的 ID。
+            deadline = time.monotonic() + 6
+            while time.monotonic() < deadline:
+                if {bp + '.z', cp + '.w'} <= {v['id'] for v in pans or []}: break
+                pans = last_rx('pans', .5)
+            pans = [v for v in pans or [] if v['id'] in (bp + '.z', cp + '.w')]
         lst = pans if isinstance(pans, list) else [pans] if pans else []
         check(any(a['to'] == bp and a['ok'] == 1 for a in lst) and any(a['to'] == cp and a['ok'] == 0 for a in lst), '同一週期接受 B、婉拒 C：兩筆回覆都在 pans 裡')
         check(A.evaluate("()=>window.RC_PARTY.state().pending"), 'A 等待隊長 B 確認')
