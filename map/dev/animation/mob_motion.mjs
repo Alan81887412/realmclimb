@@ -25,7 +25,10 @@ export function mobMotion(T, r, model, species) {
     corrected = headClearance(r.skin, species)
   const { root, feet } = r,
     bones = r.skin.skeleton.bones,
-    scale = root.scale.x
+    size = new T.Box3().setFromObject(model).getSize(new T.Vector3()),
+    // T19 校正值是以 1.35 m 夜鉤猞量得。外層改變體型時，整套解算仍在校正空間進行。
+    ratio = boar ? 1 : Math.max(size.x, size.z) / 1.35,
+    scale = root.scale.x / ratio
   const V = T.Vector3,
     Q = T.Quaternion
   const bone = (n) => bones.find((b) => b.name === n)
@@ -109,7 +112,27 @@ export function mobMotion(T, r, model, species) {
     root.updateMatrixWorld(true)
   }
   // 外層只提供水平朝向與站面位置。ha 取渲染世界 XZ，回傳絕對高度。
+  const physical = new V()
+  let heightAt
+  function localHeight(x, z) {
+    return heightAt(x * ratio, z * ratio) / ratio
+  }
   function update(dt, dist, M = null, t = 0, ha = null) {
+    if (Math.abs(ratio - 1) < 1e-6) return solve(dt, dist, M, t, ha)
+    physical.copy(root.position)
+    const k = root.scale.x
+    heightAt = ha
+    root.position.divideScalar(ratio)
+    root.scale.setScalar(scale)
+    try {
+      return solve(dt, dist / ratio, M, t, ha ? localHeight : null)
+    } finally {
+      root.position.copy(physical)
+      root.scale.setScalar(k)
+      root.updateMatrixWorld(true)
+    }
+  }
+  function solve(dt, dist, M, t, ha) {
     const speed = dt > 0 ? dist / dt : 0,
       id = M?.id ?? M?.clip
     const charge = id === 'boar_charge',
@@ -131,7 +154,8 @@ export function mobMotion(T, r, model, species) {
     const drive = charge ? ease((t - M.wind + 0.16) / 0.16) * ease((end + 0.18 - t) / 0.18) : 0
     // 只讀外層實際轉角。後蹬保留原姿，飛撲離地與衝鋒啟動後交回原有擺腿。
     turn.advance(root.rotation.y, dt, M ? u < 0 && !kick && !drive : speed < 0.55)
-    const run = M ? drive : gallop(speed),
+    // 片段混合依實際跑速，步幅與接觸錨點才用縮小後的距離。
+    const run = M ? drive : gallop(speed * ratio),
       moving = M ? drive : turn.active ? 0 : ease(speed / 0.78)
     const hz = cadence(boar, speed)
     time += dt
@@ -233,7 +257,7 @@ export function mobMotion(T, r, model, species) {
     const fold = run * limit((0.64 - extension) * 0.52, 0.32)
     const blow = kick ? ease((t - M.wind + 0.115) / 0.195) * ease((end + 0.25 - t) / 0.235) : 0
     const swipeW = swipe ? pulse(t, 0.11, hit, end + 0.29) : 0
-    const lift = flight ? 4 * u * (1 - u) * (jump ? 0.9 : 0.16) : 0
+    const lift = flight ? 4 * u * (1 - u) * (jump ? 0.9 : 0.16) / ratio : 0
     const launch = flight ? Math.sin(Math.PI * u) : 0
     const crouch = M ? pulse(t, 0, 0.8 * M.wind, M.wind + 0.05) : 0,
       land = M ? pulse(t, end - 0.05, end + 0.09, end + 0.36) : 0

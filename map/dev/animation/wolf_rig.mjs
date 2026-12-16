@@ -48,3 +48,4 @@ export function wolfRig(THREE, root, clips, model = root, species = wolf) {
     duration: (name) => actions[name].getClip().duration,
   }
 }
+export { skinGap, terrainHeight, settle, brushBlocked } from './mob_surface.mjs'
