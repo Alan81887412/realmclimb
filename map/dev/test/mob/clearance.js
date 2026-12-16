@@ -1,4 +1,4 @@
-(sp) => {
+([sp, bind]) => {
   const d = __dbg,
     T = d.THREE
   // 僅在獨立測試分頁將整數權重換回浮點，避免 r128 的 boneTransform 直接讀到 255。
@@ -8,6 +8,11 @@
     skin = r.skin,
     v = new T.Vector3(),
     out = {}
+  // 原 GLTF 局部位移逐項完全相等，另驗世界長度，避免父骨縮放造成隱性拉伸。
+  const k = m.g.scale.x
+  const legs = Object.entries(bind).map(([name, xyz]) => [m.g.getObjectByName(name), new T.Vector3(...xyz)])
+  const parent = new T.Vector3()
+  let frames = 0
   const N = skin.geometry.attributes.position.count
   const weight = skin.geometry.attributes.skinWeight
   if (weight.normalized)
@@ -78,6 +83,13 @@
         m.y = m.g.position.y
         d.wolfDrive(m, 1 / 30, 3)
         m.g.updateMatrixWorld(true)
+        frames++
+        for (const [bone, rest] of legs) {
+          const length = v.setFromMatrixPosition(bone.matrixWorld)
+            .distanceTo(parent.setFromMatrixPosition(bone.parent.matrixWorld))
+          if (!bone.position.equals(rest) || Math.abs(length - rest.length() * k) > 1e-10)
+            throw Error(n + ' 第 ' + i + ' 格 ' + bone.name + ' 骨長不符 ' + length + '/' + rest.length() * k)
+        }
         let low = 99,
           j0
         for (let j = 0; j < N; j++) {
@@ -104,5 +116,5 @@
       ]
     }
   }
-  return out
+  return [out, frames]
 }

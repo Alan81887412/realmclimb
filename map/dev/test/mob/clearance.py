@@ -1,4 +1,5 @@
 """T96｜在本機 Chromium 逐格量測所有蒙皮頂點，與播放模組採用不同的計算路徑。"""
+import json
 import sys
 import threading
 from functools import partial
@@ -34,6 +35,11 @@ def check():
           return d.creaturesReady && d.sceneryReady
         }""", timeout=120000)
         scan = Path(__file__).with_suffix('.js').read_text()
+        model = json.loads((ROOT / 'map/g/lynx.json').read_text())
+        bind = {o['name'].replace('.', ''): o['translation'] for o in model['nodes']
+                if o.get('name', '').startswith(('front', 'rear', 'clavicle'))}
+        if len(bind) != 20:
+            raise RuntimeError('四肢原始骨頭數量有變')
         failed = False
         for sp in ('lynx', 'wolf', 'boar'):
             allowed = page.evaluate("""sp => {
@@ -52,7 +58,9 @@ def check():
             }""", sp)
             print(sp, '樹、石楠、散石中心誤放行次數', allowed)
             failed |= any(allowed)
-            result = page.evaluate(scan, sp)
+            result, frames = page.evaluate(scan, [sp, bind if sp == 'lynx' else {}])
+            if sp == 'lynx':
+                print('夜鉤猞四肢局部位置與世界骨長檢查', frames, '格，每格', len(bind), '節')
             print(sp, result, flush=True)
             failed |= any(row[0] is None or row[0] < -3 for row in result.values())
         browser.close()

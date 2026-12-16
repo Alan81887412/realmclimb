@@ -9,7 +9,12 @@ export function wolfRig(THREE, root, clips, model = root, species = wolf) {
   const mixer = new THREE.AnimationMixer(model),
     actions = {}
   for (const [name, c] of Object.entries(clips)) {
-    const a = mixer.clipAction(THREE.AnimationClip.parse(c))
+    const clip = THREE.AnimationClip.parse(c)
+    // 四肢保留原模型局部位移與比例，連受擊、死亡的混合格也只採旋轉。
+    if (species.fixedLegs) {
+      clip.tracks = clip.tracks.filter(t => !/^(front|rear|clavicle).*\.(position|scale)$/.test(t.name))
+    }
+    const a = mixer.clipAction(clip)
     a.paused = true
     a.setLoop(THREE.LoopOnce, 1)
     a.clampWhenFinished = true
@@ -33,6 +38,11 @@ export function wolfRig(THREE, root, clips, model = root, species = wolf) {
     prev = a
     other = b
     mixer.update(0)
+    // 壓縮片段的四元數不一定是單位長度，會讓子骨世界矩陣帶有微量縮放。
+    if (species.fixedLegs) {
+      const bones = skin.skeleton.bones
+      for (let i = 0; i < bones.length; i++) bones[i].quaternion.normalize()
+    }
     root.updateMatrixWorld(true)
   }
   return {

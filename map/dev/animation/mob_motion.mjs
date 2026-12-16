@@ -61,7 +61,8 @@ export function mobMotion(T, r, model, species) {
     model.quaternion.copy(rotation)
   }
   const clips = r.species.clips
-  const contact = meshContacts(T, r)
+  // 夜鉤猞的上臂起點就是肘骨，平移它會改變原始上臂長度。
+  const contact = meshContacts(T, r, !boar)
   const brake = brakeSteps(boar)
   const turn = turnSteps(boar)
   const pos = (o, v) => v.setFromMatrixPosition(o.matrixWorld)
@@ -119,6 +120,13 @@ export function mobMotion(T, r, model, species) {
   }
   function update(dt, dist, M = null, t = 0, ha = null) {
     if (Math.abs(ratio - 1) < 1e-6) return solve(dt, dist, M, t, ha)
+    // 脫困、網路跳位等非步行位移必須先清掉四掌的世界錨點與轉步起點。
+    if (dist > Math.max(0.45, dt * 12)) {
+      turn.reset()
+      terrain.reset()
+      brake.reset()
+      for (let i = 0; i < 4; i++) states[i].locked = states[i].early = states[i].stair = false
+    }
     physical.copy(root.position)
     const k = root.scale.x
     heightAt = ha
@@ -370,8 +378,8 @@ export function mobMotion(T, r, model, species) {
         lock = false
       }
       if (swipe && i === 1) {
-        x += swipeW * (-0.149 + 0.092 * Math.sin((t - hit) * 12))
-        z1 += 0.288 * swipeW
+        x += swipeW * (-0.076 + 0.074 * Math.sin((t - hit) * 12))
+        z1 += 0.154 * swipeW
         up = 0.14 * swipeW
         angle = -0.28 * swipeW
         lock = !swipeW
