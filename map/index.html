@@ -3967,7 +3967,7 @@ async function pileModels(){try{if(!PLSEG.length)return;const gl=await loadGLB('
 //   梅朵原西側空地做成牧場：木柵欄 FN1 圍一圈（東側留門）、乾草捆 HB1、稻草人 SC1
 const ACT1={obs:null,obsB:null,lamps:[]};
 window.__act1={obsBroken:b=>{if(ACT1.obs){ACT1.obs.root.visible=!b;ACT1.obsB.root.visible=!!b}},lampBroken:(i,b)=>{const L=ACT1.lamps[i];if(L){L.ok.root.visible=!b;L.bk.root.visible=!!b;L.gl.forEach(o=>o.visible=!b)}}};
-const ACT_MODELS=['TP1','TP1f','ST1','ST1f','SG1','SG1f','OT1','OT1f','OB1','OB1f','LP1','LP1f','LB1','LB1f','FN1','FN1f','HB1','HB1f','HS1','MB1','MB1f','SC1','SC1f','SHD','SHDf','A18','A38L','P5'];
+const ACT_MODELS=['TP1','TP1f','ST1','ST1f','SG1','SG1f','OT1','OT1f','OB1','OB1f','LP1','LP1f','LB1','LB1f','FN1','FN1f','HB1','HB1f','HS1','MB1','MB1f','SC1','SC1f','SHD','SHDf','P17','P17f','A18','A38L','P5'];
 async function act1Models(){try{
  const g={};await Promise.all(ACT_MODELS.map(n=>planModel(n).then(t=>g[n]=t).catch(e=>console.log('act1 load fail',n,e.message))));
  const LZ=(n,d1,d2,d3)=>g[n]?[[{lazy:n+'n',mid:g[n],d:d1},0],[g[n],d1],...(g[n+'f']?[[g[n+'f'],d2]]:[]),...(d3?[[null,d3]]:[])]:null;
@@ -4004,6 +4004,9 @@ async function act1Models(){try{
   {const X=183.3,Y=430,r=P('SHD',{X,Y,rot:Math.PI/2,h:2.6,col:null},20,60,150);if(r)colBox(X,Y,Math.PI/2,r.hx*.92,r.hz*.85,r.top)}
   for(const[X,Y]of[[206,428],[188,440]]){const r=P('SC1',{X,Y,rot:face(240,430,X,Y),h:2.3,col:null},20,60,150);if(r)colCircle(X,Y,.25,r.top)}
   console.log('act1 models ok fence',n0)}
+ // 12-16 晚 P17 晾魚架（製作人 Meshy 建模；近 1.2 萬／中 3000／遠 700 面）：河口北岸 2 公頃空草坡（12-12 空曠檢查建議放晾魚架），
+ //   沿岸邊平地一排三座，長邊南北向、正面朝西對著河口；高 1.7 m（長約 3.5 m）。位置取地面坡度 < 0.1、離水邊 6～10 m 的平地。
+ for(const[X,Y,dr]of[[687,192.5,.05],[688.5,199,-.04],[687.5,205.5,.08]]){const rot=-Math.PI/2+dr,r=P('P17',{X,Y,rot,h:1.7,col:null},18,55,150);if(r)colBox(X,Y,rot,r.hx*.9,r.hz*.55,r.top)}
  // 12-15 T30：舊郵筒 (420,250) 往西一整段沒有中景 → 半開的牧地邊界：兩段木柵成 L、開口朝東南的環道，裡面兩捆乾草
  {for(const[X,Y,rot]of[[403.6,249.5,0],[402.4,250.95,Math.PI/2]]){const sl=2.2,r=P('FN1',{X,Y,rot,s:sl/1.9,col:null},15,45,150);if(r)colBox(X,Y,rot,sl/2,.12,r.top)}
   for(const[X,Y,a]of[[404.3,251.1,.4],[405.4,252.35,1.9]]){const r=P('HB1',{X,Y,rot:a,s:.68,col:null},15,40,110);if(r)colCircle(X,Y,.55,r.top)}}
@@ -5330,7 +5333,7 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  // 版本與登入互不相依。標題未確認前不載入模型，也不讀取角色外觀。
  const cacheReady=(async()=>{
   try{
-   const [api,versions]=await bounded(Promise.all([import('./dev/render/model_cache.mjs'),fetch('./dev/render/model_versions.json?v=7c3669ce3a').then(r=>r.json())]),'模型版本');
+   const [api,versions]=await bounded(Promise.all([import('./dev/render/model_cache.mjs'),fetch('./dev/render/model_versions.json?v=53e874ff42').then(r=>r.json())]),'模型版本');
    models=await api.modelCache(versions)
   }catch(e){console.warn('略過模型快取',e.message)}
  })();
