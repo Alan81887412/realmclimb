@@ -9,11 +9,12 @@ const src=readFileSync(new URL('../../combat/combat.js',import.meta.url),'utf8')
 const config=src.slice(src.indexOf('const MOBCB='),src.indexOf('const ang=a=>',src.indexOf('const MOBCB=')))
 const code=src.slice(src.indexOf('function chaseClear('),src.indexOf('function placeTel('))
 const shrub={x:0,y:0,t:'sb',s:1}
-const grid=new Map([[0,[shrub]]])
-const {MOBCB,detour,aimMove,chooseMove}=runInNewContext(config+code+';({MOBCB,detour,aimMove,chooseMove})',{
+const grid=new Map([[0,[shrub]]]),rocks=new Map()
+const {MOBCB,detour,aimMove,chooseMove,chaseClear}=runInNewContext(config+code+';({MOBCB,detour,aimMove,chooseMove,chaseClear})',{
   PR:.35, L:(a,b,t)=>a+(b-a)*t, CL:(x,a,b)=>Math.min(b,Math.max(a,x)),ang:a=>Math.atan2(Math.sin(a),Math.cos(a)),
   gridH:()=>0,blocked:()=>false,slopeAt:()=>0,waterAt:()=>0,
-  wildCover:(...args)=>brushBlocked(grid,16,...args),
+  WOLFMOD:{R:{brushBlocked}},rockGrid:rocks,CVS:16,
+  wildCover:(...args)=>brushBlocked(grid,16,...args)||brushBlocked(rocks,16,...args),
   mobFree:()=>false,mobSweep:()=>0,locoAnim:()=>{}
 })
 for (const [sp,dist,move,behind] of [
@@ -48,4 +49,20 @@ test('所有戰鬥物種的遠距突進仍要求全寬',()=>{
     const m={sp,rig:{},cb:{moves:MOBCB[sp].moves,cd:0},X:8,Y:8,head:0}
     assert.equal(detour(m,{X:8,Y:13},5,1/30),true)
   }
+})
+test('灌木只碰到玩家遠側時能用爪擊，不能低撲。換到另一側、站進灌木或碰到岩石仍須繞路',()=>{
+  const c={moves:MOBCB.lynx.moves,cd:0,mcd:{}}
+  const m={sp:'lynx',rig:{},cb:c,X:8,Y:4,head:0}
+  const target={X:8,Y:8.3}
+  shrub.x=8;shrub.y=9.3
+  assert.equal(chaseClear(m,8,4,8,8.3,true),false)
+  assert.equal(detour(m,target,4.3,1/30),false)
+  assert.equal(chooseMove(m,4.3,target),'tiger_swipe')
+  rocks.set(0,[shrub])
+  assert.equal(detour(m,target,4.3,1/30),true)
+  rocks.clear()
+  c.route=null;shrub.y=7.3
+  assert.equal(detour(m,target,4.3,1/30),true)
+  c.route=null;shrub.y=8.8
+  assert.equal(detour(m,target,4.3,1/30),true)
 })

@@ -1,5 +1,7 @@
-/* 12-15 地圖試玩版用的複本（原檔 js/sb/room.js 是舊版萬獸原野在用，不改它）。和原檔只差兩處：
+import { chatSeq } from './chat.mjs';
+/* 12-15 地圖試玩版用的複本（原檔 js/sb/room.js 是舊版萬獸原野在用，不改它）。差異如下：
    1. 動態 import 改指到 ../../js/sb/（同一套 client、config、傳輸層）；2. opts.rateHz(N) 可以自訂有變化時的送出頻率（地圖試玩版約 10 Hz）。
+   3. 每次連線首份快照記下 sayBase，讓新玩家與重連者略過聊天歷史。
    以下是原檔說明。
    room 轉接層（M3）：用 Supabase Realtime 提供和 window.claude.use('room') 一模一樣的介面。
    介面：presence(patch)｜peers()｜connected()｜onConnection(cb, errCb)｜onPeers(cb, errCb)。
@@ -138,7 +140,10 @@ export function createRoom(opts = {}) {
     if (event !== 'p' && event !== 'f') return;
     const o = getOther(p, payload.u, true); o.uid = payload.u || o.uid; o.entry.isMe = !!o.uid && o.uid === uid; const t = now(); o.entry.updatedAt = t;
     const d = payload.d && typeof payload.d === 'object' ? payload.d : null, s = typeof payload.s === 'number' ? payload.s : 0;
-    if (event === 'f') { stats.recvF++; o.last = s; o.hasBase = true; if (d && applyD(o, d, true)) notifyPeers(); return; }
+    if (event === 'f') {
+      // 重連時 others 仍留著舊位置，不能將離線期間累積的聊天當成新訊息。
+      if (o.entry.sayBase == null) o.entry.sayBase = chatSeq(d?.say);
+      stats.recvF++; o.last = s; o.hasBase = true; if (d && applyD(o, d, true)) notifyPeers(); return; }
     stats.recvP++;
     if (!o.hasBase || (o.last && s !== o.last + 1)) { if (o.hasBase) stats.gaps++; if (t - o.qAt > 1000) { o.qAt = t; o.hasBase = o.hasBase && false; rawSend('q', { p: peerId, to: p }, nOthers()); } }
     o.last = s; if (d && applyD(o, d, false)) notifyPeers();
@@ -157,7 +162,7 @@ export function createRoom(opts = {}) {
   }
   function onStatus(v) {
     if (destroyed) return;
-    if (v) { needSnap = true; for (const o of others.values()) { o.hasBase = false; o.last = 0; } setConnected(true); rawSend('q', { p: peerId, to: '*' }, nOthers()); schedule(); }
+    if (v) { needSnap = true; for (const o of others.values()) { o.hasBase = false; o.last = 0; if (!connected) o.entry.sayBase = null; } setConnected(true); rawSend('q', { p: peerId, to: '*' }, nOthers()); schedule(); }
     else setConnected(false);
   }
   function dropSilent() {

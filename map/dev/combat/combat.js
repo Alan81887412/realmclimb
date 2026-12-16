@@ -1012,7 +1012,7 @@ function capOn(m){const c=m.cb;return !!(c&&c.agg&&c.capW&&!(c.lift>.3)&&(m.net?
 function capStep(m,x,y,g0){const g=capGap(m,x,y);return g>=0||g>=g0}
 function leapLen(c,M,d){return CL(d-(c.capW?c.capF+c.capW+HERO_R:0),M.min||0,M.max)}
 function capGap(m,x,y,A=m.net?.focus||P){return capDistance(m,A.X-x,A.Y-y)}
-function capDistance(m,dx,dy){const c=m.cb;if(!c||!c.capW)return 9;const fx=Math.sin(m.head),fy=Math.cos(m.head),al=CL(dx*fx+dy*fy,-c.capB,c.capF);return Math.hypot(dx-fx*al,dy-fy*al)-c.capW-HERO_R}
+function capDistance(m,dx,dy,h=m.head){const c=m.cb;if(!c||!c.capW)return 9;const fx=Math.sin(h),fy=Math.cos(h),al=CL(dx*fx+dy*fy,-c.capB,c.capF);return Math.hypot(dx-fx*al,dy-fy*al)-c.capW-HERO_R}
 function separateLocalHero(m){
  const c=m.cb;
  if(!m.o||!m.g.visible||!c.capW||c.st==='dead'||c.lift>.3||CB.dead||CB.dodge||P.climb||P.y>=m.y+m.r)return;
@@ -1075,16 +1075,28 @@ function chaseClear(m,x,y,tx,ty,swipe=false){
  }
  return true
 }
+// T122：站在灌木邊緣時，玩家中心可能在植被的 PR 膨脹圈內。
+// 只有短招能碰玩家朝外的一面。仍以原寬驗到接觸點，最後一段不能穿過實體。
+function contactClear(m,x,y,tx,ty,d){
+ if(chaseClear(m,x,y,tx,ty,true))return true
+ if(!m.rig||d<=PR||!wildCover(tx,ty,0,0,0,PR))return false
+ if(WOLFMOD.R.brushBlocked(rockGrid,CVS,tx,ty,0,0,0,PR))return false
+ const u=(x-tx)/d,v=(y-ty)/d,g=gridH(tx,ty)
+ if(blocked(tx,ty,g,true)||slopeAt(tx,ty)>.75||waterAt(tx,ty)-g>.5||
+    wildCover(tx+u*PR/2,ty+v*PR/2,u,v,PR/2,0))return false
+ return chaseClear(m,x,y,tx+u*PR,ty+v*PR,true)
+}
 function detour(m,A,d,dt){
  const c=m.cb,x=m.X,y=m.Y
  // 近招只探玩家寬的植被通道，轉身與位移仍走全身掃掠。牆、樹、坡、水不放寬。
- // 灰狼 2.4–2.6 m 可選兩招，只有全寬被擋時才鎖短咬，不能從窄縫發動直線撲咬。
+ // 短招與突進距離重疊時，全寬被擋就鎖短咬或爪擊。
  if(c.cd<=0&&!c.force?.length){
   const M=c.moves,back=M.boar_kick&&Math.abs(ang(Math.atan2(A.X-x,A.Y-y)-m.head))>Math.PI/2
   let close=M.wolf_snap
-  if(M.tiger_swipe&&d<M.tiger_lunge.min)close=M.tiger_swipe
+  if(M.tiger_swipe)close=M.tiger_swipe
   if(M.boar_spin)close=back?M.boar_kick:M.boar_spin
-  if(close&&d>=(close.min||0)&&d<=close.max&&chaseClear(m,x,y,A.X,A.Y,true)){
+  if(close&&d>=(close.min||0)&&d<=close.max&&contactClear(m,x,y,A.X,A.Y,d)){
+   if(M.tiger_swipe&&d>=M.tiger_lunge.min&&!chaseClear(m,x,y,A.X,A.Y))c.aimKey='tiger_swipe'
    if(M.wolf_snap&&d>=M.wolf_bite.min&&!chaseClear(m,x,y,A.X,A.Y))c.aimKey='wolf_snap'
    c.route=null;c.jam=0;return false
   }
@@ -1131,7 +1143,50 @@ function navPop(){
  return first
 }
 const navNear={pl:[],wk:[]}
+// 近身先沿目前身體朝向側移或退開，不能沿著指向玩家中心的捷徑硬擠。
+// 與一般 A* 共用 navTick 的時間預算和工作區，最多搜尋周圍 3 m。
+function* navFlank(m,r){
+ const {tx,ty}=r,sx=m.X,sy=m.Y,h=m.head,M=m.cb.moves
+ const reach=(M.wolf_snap||M.boar_spin||M.tiger_swipe).max
+ const mid=12,w=mid*2+1,start=mid*w+mid
+ navPrev.fill(-1,0,w*w);navPrev[start]=start
+ navFloor[start]=mobSupport(sx,sy,m)
+ navHeap[0]=start
+ let count=1
+ for(let k=0;k<count;k++){
+  const i=navHeap[k],a=i%w,b=i/w|0,x=sx+(a-mid)*.25,y=sy+(b-mid)*.25
+  const d=Math.hypot(tx-x,ty-y),face=Math.atan2(tx-x,ty-y)
+  if(i!==start&&d<=reach&&capDistance(m,tx-x,ty-y,face)>=0&&
+     mobFree(x,y,m,face,navFloor[i]+.05)&&contactClear(m,x,y,tx,ty,d)){
+   for(let j=i;j!==start;j=navPrev[j])r.points.push(sy+((j/w|0)-mid)*.25,sx+(j%w-mid)*.25)
+   r.points.reverse()
+   return true
+  }
+  const gap=capDistance(m,tx-x,ty-y,h)
+  for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){
+   const j=i+u+w*v
+   if(a+u<0||a+u>=w||j<0||j>=w*w||navPrev[j]!==-1)continue
+   const X=x+u*.25,Y=y+v*.25,z=navFloor[i]
+   if(capDistance(m,tx-X,ty-Y,h)<Math.min(0,gap))continue
+   if(u&&v){
+    const mx=(x+X)/2,my=(y+Y)/2
+    if(capDistance(m,tx-mx,ty-my,h)<Math.min(0,gap)||slopeAt(mx,my)>=.75||
+       waterAt(mx,my)-gridH(mx,my)>=.5||!mobFree(mx,my,m,h,z+.05))continue
+   }
+   if(slopeAt(X,Y)>=.75||waterAt(X,Y)-gridH(X,Y)>=.5||!mobFree(X,Y,m,h,z+.05))continue
+   const floor=mobSupport(X,Y,m,z+.05)
+   if(floor-z>STEP)continue
+   navFloor[j]=floor;navPrev[j]=i;navHeap[count++]=j
+  }
+  yield
+ }
+ return false
+}
 function* navSearch(m,r){
+ if(r.flank){
+  if(yield* navFlank(m,r))return
+  r.flank=false
+ }
  // 主控距離超過 100 m 時 stepMobs 不跑解卡。先處理出生點本身埋在植被內的情況。
  if(m.net?.focus?.remote&&Math.hypot(m.X-P.X,m.Y-P.Y)>=100&&mobClipN(m.X,m.Y,m,m.head)>0){
   mobUnstick(m)
@@ -1233,6 +1288,15 @@ function navTick(){
 }
 function navMove(m,dt,speed){
  const c=m.cb
+ if(c.route?.flank){
+  m.v1=0
+  const dx=c.vx1-m.X,dy=c.vy1-m.Y,d=Math.hypot(dx,dy)
+  if(d>.001){
+   const f=Math.min(1,dt*Math.min(speed,3.5)/d)
+   mobSweep(m,m.X+dx*f,m.Y+dy*f,m.head)
+  }
+  return
+ }
  // 等候搜尋時只減速，不以 atan2(0,0) 強迫野獸轉向正北。
  if(c.vx1===m.X&&c.vy1===m.Y)mobAccel(m,dt,0)
  else mobMoveTo(m,dt,c.vx1,c.vy1,speed)
@@ -1247,18 +1311,22 @@ function navFollow(m,tx,ty,dt,orbit=false){
  }
  // 每 0.4 秒重新驗前方路段；有效的路線繼續沿用。
  let blockedAhead=false
- if(r&&!r.job&&r.age>=.4&&r.i<r.points.length){
+ if(r&&!r.flank&&!r.job&&r.age>=.4&&r.i<r.points.length){
   r.age=0
   blockedAhead=!navLine(m,x,y,r.points[r.i],r.points[r.i+1],mobSupport(x,y,m))
  }
- if(!r||r.mob!==m||r.retry||r.orbit!==orbit||blockedAhead||Math.hypot(r.tx-tx,r.ty-ty)>1.5||!r.job&&(r.still>.32||r.age>.4&&r.i>=r.points.length)){
-  r=c.route={mob:m,tx,ty,orbit,x,y,points:[],age:0,i:0,still:0}
+ // capBlk 也可能是上一次攻擊留下的，依實際位移判斷。目標貼著灌木時直接找側面。
+ const near=!orbit&&c.capW&&Math.hypot(tx-x,ty-y)<5.5
+ const stuck=near&&r&&!r.job&&r.still>.2
+ if(stuck||!r||r.mob!==m||r.retry||r.orbit!==orbit||blockedAhead||Math.hypot(r.tx-tx,r.ty-ty)>(r.flank ? .35 : 1.5)||!r.job&&(r.still>.32||r.age>.4&&r.i>=r.points.length)){
+  const flank=near&&(stuck||m.rig&&wildCover(tx,ty,0,0,0,PR))
+  r=c.route={mob:m,tx,ty,orbit,flank,x,y,points:[],age:0,i:0,still:0}
   r.job=navSearch(m,r);navQueue.push(r)
  }
  const p=r.points
- while(r.i<p.length&&Math.hypot(p[r.i]-x,p[r.i+1]-y)<.36)r.i+=2
+ while(r.i<p.length&&Math.hypot(p[r.i]-x,p[r.i+1]-y)<(r.flank ? .01 : .36))r.i+=2
  if(r.i<p.length){c.vx1=p[r.i];c.vy1=p[r.i+1]}
- else if(r.job&&r.age>.05&&navQueue[0]!==r){
+ else if(!r.flank&&r.job&&r.age>.05&&navQueue[0]!==r){
   // 其他野獸正在算路，先朝安全的短路段靠近；輪到自己才固定搜尋起點。
   if(r.waitUntil>r.age)return true
   r.waitUntil=r.age+.2

@@ -39,13 +39,68 @@ window.runChase=async label=>{
   m.cb.route=null
   await scheduler.yield()
  }
+ async function measure(m,offset=0){
+  const path=[[m.X-offset,m.Y-offset]]
+  let attack=0,stall=0
+  for(let i=1;i<=240;i++){
+   await scheduler.yield()
+   const start=performance.now()
+   stepMobs(1/30)
+   if(typeof navTick==='function')navTick()
+   times.push(performance.now()-start)
+   if(m.cb.st==='wind'){attack=i/30;break}
+   const x=m.X-offset,y=m.Y-offset
+   for(let j=i-1;j>=0&&Math.hypot(x-path[j][0],y-path[j][1])<.2;j--)
+    stall=Math.max(stall,(i-j)/30)
+   path.push([x,y])
+  }
+  return {path,attack:+attack.toFixed(3),stall:+stall.toFixed(3)}
+ }
+ // T122：先用萊特岬實景。第三個起點還原停手瞬間的朝向與膠囊。
+ await scheduler.yield()
+ const begin=performance.now(),cape=[]
+ if(typeof navTick==='function'){
+  P.X=597.3;P.Y=347.9;P.y=gridH(P.X,P.Y)
+  if(!wildCover(P.X,P.Y,0,0,0,PR))throw Error('萊特岬灌木位置已變更')
+  for(const sp of ['lynx','wolf','boar']){
+   const m=all.find(o=>o.sp===sp),c=m.cb
+   const cases=[[604.68,351.2],[590,344]]
+   if(sp==='lynx')cases.push([597.976051119169,349.8775590902768,-2.34])
+   for(const [x,y,h] of cases){
+    MOBS.length=0;MOBS.push(m)
+    PACK=null;PACK_T=0
+    Object.assign(m,{X:x,Y:y,y:gridH(x,y),head:h??Math.atan2(P.X-x,P.Y-y),v1:0,hide:false,bfOk:false,net:null,uT:1})
+    Object.assign(c,{st:'chase',jam:0,agg:true,t:0,cd:0,mcd:{},aimKey:null,route:null,capT:0})
+    if(sp==='lynx'){
+     CAPS.lynx={W:.6,F:2.51932,B:1.19}
+     Object.assign(c,{capW:.6,capF:1.91932,capB:1.19,capT:10})
+    }
+    if(h!==undefined){
+     // 舊路點 (596.476,348.378) 方向的第一小步，確實會更深地撞入玩家。
+     if(mobSweep(m,x-.05,y-.05)!==0||!c.capBlk)throw Error('原路點未觸發玩家碰撞')
+     c.capBlk=false
+    }
+    const {attack,stall}=await measure(m)
+    if(attack&&label==='after'){
+     if(['line','leap'].includes(c.moves[c.mv].shape))throw Error('隔灌木突進 '+c.mv)
+     if(!contactClear(m,m.X,m.Y,P.X,P.Y,Math.hypot(m.X-P.X,m.Y-P.Y)))throw Error('短招通道不通')
+     if(mobClipN(m.X,m.Y,m,m.head))throw Error('出招時身體卡入障礙物 '+sp)
+    }
+    if(attack)hideTel(m)
+    cape.push({sp,x,attack,stall,move:attack?c.mv:null})
+    c.route=null
+   }
+  }
+ }
  const base=600
  gridH=walkTop=slopeAt=()=>0;waterAt=()=>-10
  CB.dead=false;P.X=base+6;P.Y=base
  rockGrid.clear()
  let seed=116
  Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
- const begin=performance.now()
+ // 樹幹、灌木換物種重測，前六景仍輸出原圖。
+ for(const sp of ['boar','lynx'])for(const [name,,walls,brush] of scenes.slice(0,2))
+  scenes.push([name+' '+sp,sp,walls,brush])
  for(const [name,sp,walls,brush=[]] of scenes){
   seed=116
   const m=all.find(o=>o.sp===sp),c=m.cb
@@ -62,20 +117,9 @@ window.runChase=async label=>{
   blocked=(x,y)=>walls.some(([a,b,r,h])=>h?
    Math.abs(x-base-a)<r+PR&&Math.abs(y-base-b)<h+PR:
    Math.hypot(x-base-a,y-base-b)<r+PR)
-  const path=[],index=rows.length
-  let attack=0,stall=0
-  for(let i=0;i<240;i++){
-   await scheduler.yield()
-   const start=performance.now()
-   stepMobs(1/30)
-   if(typeof navTick==='function')navTick()
-   times.push(performance.now()-start)
-   if(c.st==='wind'){attack=(i+1)/30;break}
-   path.push([m.X-base,m.Y-base])
-   for(let j=i-1;j>=0&&Math.hypot(m.X-base-path[j][0],m.Y-base-path[j][1])<.2;j--)
-    stall=Math.max(stall,(i-j)/30)
-  }
-  rows.push({name,attack:+attack.toFixed(3),stall:+stall.toFixed(3)})
+  const index=rows.length,{path,attack,stall}=await measure(m,base)
+  rows.push({name,attack,stall})
+  if(index>=6)continue
   g.save();g.translate(180+360*(index%3),208+320*Math.floor(index/3))
   g.fillStyle='#1c3341';g.fillRect(-170,-148,340,304)
   g.fillStyle='white';g.font='bold 17px "Noto Sans CJK TC",sans-serif';g.fillText(name+'  /  '+m.cb.name,-152,-119)
@@ -94,6 +138,6 @@ window.runChase=async label=>{
  await new Promise(resolve=>setTimeout(resolve,150))
  observer.disconnect()
  times.sort((a,b)=>a-b)
- return {rows,remote,frames:times.length,p95:times[Math.floor(times.length*.95)],max:times.at(-1),
+ return {rows,cape,remote,frames:times.length,p95:times[Math.floor(times.length*.95)],max:times.at(-1),
   long:longs.filter(e=>e.startTime<end&&e.startTime+e.duration>begin).length}
 }

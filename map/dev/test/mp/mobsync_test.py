@@ -1,4 +1,5 @@
 """T44 兩個獨立遊戲頁面與 bot。依賴同 mp_test.py，MP_DELAY_MS 預設單向 200。
+加 --chat 測雙頁連發與重入。
 加 --mixed 以 Git 內的 7836838 舊頁面與新版同房，需本機有該提交。
 加 --overlap 測 4 野豬、4 灰狼圍攻隊友和離線換手。MP_NEAR=1 讓主控也在場。
 """
@@ -240,6 +241,44 @@ def run(b, port):
     print('換手、重送、未出傷不領獎通過')
     assert not errors,errors[:2]
 
+def chat(b, port):
+    a = open_game(b, port, '夕照')
+    z = open_game(b, port, '夜溪')
+    for page, other in [(a, z), (z, a)]:
+        page.wait_for_function('id=>__mpRoom.peers().some(p=>p.peer===id&&p.sayBase!=null&&p.presence.s)',
+                               arg=other.evaluate('__mobSync.me'))
+        page.evaluate("""()=>{
+          window.received=[]
+          addEventListener('rc:chat', e=>{if(!e.detail.me) received.push(e.detail.text)})
+        }""")
+    lines = ['請先等等', '我在買藥', '在城門會合']
+    a.evaluate("""messages=>{
+      for(const t of messages){
+        const enter=el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',bubbles:true}))
+        enter(document)
+        const el=document.querySelector('#rcChat input')
+        el.value=t
+        enter(el)
+      }
+    }""", lines)
+    z.wait_for_function('received.length>=3', timeout=5000)
+    z.evaluate("RC_CHAT.say('收到')")
+    a.wait_for_function('received.length', timeout=5000)
+    assert z.evaluate('received') == lines and a.evaluate('received') == ['收到']
+    print('雙向聊天及同一工作內連發三句通過')
+    peer = z.evaluate('__mobSync.me')
+    z.close()
+    a.wait_for_function('id=>!RCMP.remotes.has(id)', arg=peer)
+    a.evaluate("RC_CHAT.say('離線期間')")
+    z = open_game(b, port, '夜溪')
+    z.wait_for_function('id=>__mpRoom.peers().some(p=>p.peer===id&&p.sayBase===4)', arg=a.evaluate('__mobSync.me'))
+    a.evaluate("RC_CHAT.say('回來了')")
+    z.wait_for_function("rcChat.innerText.includes('回來了')", timeout=5000)
+    assert all(t not in z.evaluate('rcChat.innerText') for t in lines + ['離線期間'])
+    assert not errors, errors[:2]
+    print('重入後未重播舊話，正常收到新訊息')
+
+
 def overlap(b, port):
     a = open_game(b, port, '主控')
     z = open_game(b, port, '隊友')
@@ -339,7 +378,7 @@ try:
         b=pw.chromium.launch(executable_path=which('chromium'), env=dict(os.environ,EGL_PLATFORM='surfaceless',LIBGL_ALWAYS_SOFTWARE='1'),args=['--use-gl=angle','--use-angle=gl-egl','--ignore-gpu-blocklist','--enable-gpu','--disable-background-timer-throttling','--disable-renderer-backgrounding'])
         bot=subprocess.Popen(['node',str(HERE/'bot.mjs'),URL,'觀測員',''],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
         threading.Thread(target=watch,daemon=True).start()
-        (overlap if '--overlap' in sys.argv else mixed if '--mixed' in sys.argv else run)(b,hs.server_port)
+        (chat if '--chat' in sys.argv else overlap if '--overlap' in sys.argv else mixed if '--mixed' in sys.argv else run)(b,hs.server_port)
         b.close()
 finally:
     if bot: bot.terminate()

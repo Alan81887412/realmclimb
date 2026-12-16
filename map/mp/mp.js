@@ -1,6 +1,6 @@
 /* 登界 REALMCLIMB 地圖試玩版：多人連線＋雲端存檔（12-15）
    沿用舊版（萬獸原野）同一套伺服器與資料表，不改伺服器、不開新表：
-   - 連線：./room.js（js/sb/room.js 的複本，只多了 rateHz 選項；原檔舊版在用不改）→ config.js 的 relayUrl（Cloudflare Durable Object 中繼，房間 realmclimb-08）。
+   - 連線：./room.js（js/sb/room.js 的複本，加了 rateHz 選項與聊天起始序號；原檔舊版在用不改）→ config.js 的 relayUrl（Cloudflare Durable Object 中繼，房間 realmclimb-08）。
      舊版遊戲也在同一房間：舊版只畫 presence 有數字 x 的人，所以這裡完全不用 x 這個鍵，改用 g（遊戲代號 'm1'）＋ s（狀態陣列）；
      這裡也只畫 g==='m1' 的人，兩邊互不干擾。
    - 身分／存檔：../../js/sb/client.js 匿名登入（session 存在這個瀏覽器的 localStorage）＋ db.js 的 players/<uid>。
@@ -15,6 +15,7 @@
      ?sbfake=… 假後端（client.js 原有，測試用）｜?nopos 進遊戲不回到上次位置。
    每幀執行的 tick() 不新建物件或陣列（字串、物件只在收到訊息、約每秒 10 次的送出時才建）。 */
 
+import { chatOutbox, receiveChat } from './chat.mjs';
 import { swordStyle } from '../dev/game/sword_styles.mjs';
 import { createSaver, decide, KEY as SAVE_KEY, PKEY, K } from './save.js';   /* 事件式存檔佇列（版本、合併、重試、防過期覆蓋） */
 
@@ -274,7 +275,7 @@ async function netInit() {
   });
   window.__mpRoom = room;
   import('./mobsync.mjs').then(({createMobSync}) => { window.__mobSync = createMobSync(room, window.__mobWorld); }).catch(e => LOG('野獸同步停用', e.message));
-  room.onConnection(c => { connected = !!c; hudUpd(); if (c) idSync(true); });
+  room.onConnection(c => { connected = !!c; hudUpd(); if (c) idSync(true); else { outbox.clear(); room.presence({ say: null }) } });
   room.onPeers(onPeers);
   idSync(true);
 }
@@ -315,9 +316,8 @@ function sendTick(dt) {
 /* ============================== 其他玩家 ============================== */
 const NS = 8;   /* 每人保留最近 8 筆位置（環狀） */
 const AQ = 8;   /* 每人最多排 8 個待套用的動作變化 */
-// 12-16 聊天（製作人：沒有和其他玩家對話的功能，萬獸原野那版有）：照萬獸原野的做法，把「說的話」放進 presence 的 say:{n,t}，
-// 對方看到 n 變了就顯示一行聊天＋頭上泡泡；第一次看到某人時只記下 n，不重播舊話。最多 80 字。
-let sayN = 0
+const outbox = chatOutbox()
+function showChat(r, t) { chatLine(r.name, t, false); sayBubble(r.lab, t) }
 function chatLine(name, text, me) { window.dispatchEvent(new CustomEvent('rc:chat', { detail: { name, text, me } })) }
 function sayBubble(lab, text) {
   if (!lab || !lab.d || !lab.d.parentElement) return
@@ -327,7 +327,8 @@ function sayBubble(lab, text) {
 window.RC_CHAT = {
   say(text) {
     text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 80); if (!text) return false
-    sayN++; if (room) room.presence({ say: { n: sayN, t: text } }); chatLine(myName(), text, true); return true
+    if (room && connected) room.presence({ say: outbox.push(text) })
+    chatLine(myName(), text, true); return true
   },
   online() { return nOnline },
 }
@@ -477,7 +478,7 @@ function onPeers(list) {
     if (p.isMe && p.sameTab) continue;
     const pr = p.presence || {}; if (pr.g !== GAME || !Array.isArray(pr.s) || pr.s.length < 9) continue;
     n++; seen.add(p.peer);
-    let r = remotes.get(p.peer); if (!r) { r = addRemote(p.peer); r.sayN = pr.say?.n ?? 0; remotes.set(p.peer, r); RL.push(r); }
+    let r = remotes.get(p.peer); if (!r) { r = addRemote(p.peer); r.sayN = 0; remotes.set(p.peer, r); RL.push(r); }
     r.seenAt = performance.now();
     if (pr.n !== r.name) { r.name = String(pr.n || '旅人').slice(0, 16); if (r.lab) r.lab.d.textContent = r.name; }
     if ((pr.k || '') !== r.look) { r.look = pr.k || ''; r.err = ''; r.gen++; r.retry = 0; }
@@ -490,7 +491,7 @@ function onPeers(list) {
     }
     if (pr.s !== r.lastS) { r.lastS = pr.s; ingest(r, pr.s); }
     r.pty = pr.pty; r.pinv = pr.pinv;
-    { const sy = pr.say; if (sy && typeof sy.t === 'string' && sy.n !== r.sayN) { r.sayN = sy.n; const t = sy.t.slice(0, 80); chatLine(r.name, t, false); sayBubble(r.lab, t) } }
+    receiveChat(r, p.sayBase, pr.say, showChat)
   }
   for (const [id, r] of remotes) if (!seen.has(id)) { removeRemote(r); remotes.delete(id); const i = RL.indexOf(r); if (i >= 0) RL.splice(i, 1); }
   nOnline = n; hudUpd();
