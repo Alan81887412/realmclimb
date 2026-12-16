@@ -1,10 +1,11 @@
 // 地圖限定。登入完成並選好角色之後，才讓地圖讀 rc_grow、讓多人模組啟動。
-import { enableMapPKCE, getClient, ensureSession, withTimeout } from '../../js/sb/client.js'
+import { enableMapPKCE, getClient, ensureSession, withTimeout, SESSION_KEY } from '../../js/sb/client.js'
 
 const FLOW = 'realm.map.oauth'
 const OWNER = 'realm.map.owner'
 const SWITCH = 'realm.map.switch'
 const BACKUP = 'realm.map.local.'
+const SIGNOUT = 'realm.map.signout'
 const syncKeys = ['mp_uid','mp_pos','mp_post','mp_saveT','mp_sv','mp_svc','mp_svh','mp_svt','mp_yield']
 const ownKey = k => k.startsWith('rc_') || syncKeys.includes(k)
 const conflict = e => /identity_already_exists|identity_already_linked|email_exists|already (?:exists|linked|registered)/i.test([e?.code,e?.message].join(' '))
@@ -84,9 +85,10 @@ function stopSync() {
   if (window.RCMP?.save_) window.RCMP.save_.ready = false
 }
 
-function choose(text) {
+function choose(text, ok = '改用 Google 帳號的角色') {
   const dialog = document.getElementById('accountChoice')
   dialog.querySelector('p').textContent = text
+  dialog.querySelector('button[value="switch"]').textContent = ok
   dialog.returnValue = ''
   return new Promise(resolve => {
     dialog.onclose = () => resolve(dialog.returnValue === 'switch')
@@ -96,6 +98,14 @@ function choose(text) {
 
 export async function startAccount() {
   const $ = id => document.getElementById(id)
+  // 12-17 上一頁按了登出：遊戲讀資料、存檔器啟動之前，先照切換帳號的方式備份本機角色（可能有未上雲的進度，不含憑證），再清掉回到訪客
+  const signedOut = localStorage.getItem(SIGNOUT)
+  if (signedOut) {
+    const mine = localCopy(localStorage)
+    if (signedOut !== '?' && Object.keys(mine).length) try { localStorage.setItem(BACKUP + signedOut, JSON.stringify(mine)) } catch (e) {}
+    for (const k of Object.keys(mine)) localStorage.removeItem(k)
+    for (const k of [OWNER, SWITCH, SESSION_KEY, SIGNOUT]) localStorage.removeItem(k)
+  }
   const title = $('accountStatus'), login = $('googleLogin')
   const cb = callback(location.href)
   if (cb.returned) history.replaceState(history.state,'',cb.url)
@@ -105,11 +115,12 @@ export async function startAccount() {
   const session = async () => data(await wait(auth.getSession())).session?.user
   const flow = JSON.parse(sessionStorage.getItem(FLOW) || 'null')
   sessionStorage.removeItem(FLOW)
-  let notice = '', busy = false, menu
+  let notice = '', busy = false, menu, leaving = false
   const msg = t => { title.textContent = t; if (menu) menu.textContent = t }
   const lock = yes => {
     busy = yes
-    for (const id of ['googleLogin','bStart','bNew','linkGoogle']) if ($(id)) $(id).disabled = yes
+    for (const id of ['googleLogin','googleLogout','bStart','bNew','linkGoogle']) if ($(id)) $(id).disabled = yes
+    for (const b of document.querySelectorAll('#unlinkGoogle')) b.disabled = yes
   }
   async function collision() {
     if (await choose('這個 Google 帳號已有另一個角色。改用該角色後，目前訪客角色會留在這台裝置，不再同步。')) {
@@ -138,7 +149,8 @@ export async function startAccount() {
         return
       }
       if (link && (await session())?.id !== user.id) throw new Error('登入身分已變更')
-      const request = {provider:'google',options:{redirectTo:cb.url,skipBrowserRedirect:true}}
+      // 12-17 製作人有多個 Google 帳號：每次都讓 Google 顯示帳號選擇畫面，不自動沿用瀏覽器目前登入的那個
+      const request = {provider:'google',options:{redirectTo:cb.url,skipBrowserRedirect:true,queryParams:{prompt:'select_account'}}}
       sessionStorage.setItem(FLOW,JSON.stringify({kind,uid:user?.id || '',at:Date.now()}))
       const result = data(await wait(link ? auth.linkIdentity(request) : auth.signInWithOAuth(request)))
       if (!result?.url) throw new Error('無法開始登入')
@@ -148,6 +160,45 @@ export async function startAccount() {
       lock(false)
       msg('未完成登入。請確認連線及 Google 測試資格後重試。')
       if (kind === 'link' && conflict(err)) await collision()
+    }
+  }
+
+  // 12-17 製作人：「總要有可以登出的功能吧」。只登出這個瀏覽器（scope local），其他裝置的登入不受影響。
+  // 先存到雲端，再清掉這個帳號在本機的角色資料（雲端仍保留，之後登入同一帳號會讀回來），重新整理後回到訪客。
+  // 先前切換帳號時備份的訪客資料（realm.map.local.*）不動。
+  async function logout() {
+    if (busy) return
+    if (!await choose('登出後，這個瀏覽器會回到訪客模式。Google 帳號的角色保存在雲端，之後用同一個帳號登入就會讀回來。', '登出')) return
+    lock(true)
+    try {
+      msg('正在存檔…')
+      // 遊戲中才有存檔器；標題畫面不知道是否還有沒上雲的進度，一律先在本機備份（Astra T115）
+      let saved = !!window.RCMP?.save && await withTimeout(window.RCMP.save(), 15000, '存檔').then(ok => ok !== false, () => false)
+      const uid = localStorage.getItem(OWNER) || (await session())?.id
+      let kept = false
+      try {
+        const mine = localCopy(localStorage)
+        if (uid && Object.keys(mine).length) localStorage.setItem(BACKUP + uid, JSON.stringify(mine))
+        kept = !!uid
+      } catch (e) {}
+      if (!saved && !kept && !await choose('最近的進度可能還沒存到雲端，這台電腦也沒有空間備份。現在登出可能遺失這段進度。仍要登出嗎？', '仍要登出')) {
+        msg('已取消登出，角色維持原狀。')
+        lock(false)
+        return
+      }
+      leaving = true
+      stopSync()
+      // 這一頁不動本機資料：重試中的存檔讀到的仍是完整角色，不會把空資料送上雲端（Astra T115 重現）。
+      // 重新整理後在任何遊戲程式啟動前，才清除這個帳號的本機資料（見 startAccount 開頭）。
+      localStorage.setItem(SIGNOUT, uid || '?')
+      sessionStorage.removeItem('mp_reload')
+      // 等遠端撤銷完成（或逾時）才重新整理一次；SIGNED_OUT 事件在這一頁只停同步，不搶先重新整理
+      await withTimeout(auth.signOut({scope:'local'}), 8000, '登出').catch(() => {})
+      localStorage.removeItem(SESSION_KEY)
+      location.reload()
+    } catch (err) {
+      lock(false)
+      msg('登出未完成，請再試一次。')
     }
   }
 
@@ -191,6 +242,8 @@ export async function startAccount() {
   const label = accountLabel(user)
   login.hidden = !!label
   login.onclick = () => begin('login')
+  const out = $('googleLogout')
+  if (out) { out.hidden = !label; out.onclick = logout }
   msg([notice,label].filter(Boolean).join('　') || '用 Google 登入，換電腦或瀏覽器也能玩同一個角色。')
   let active = user?.id
   // 從瀏覽器的上一頁快取回來時，舊遊戲記憶體可能仍是訪客角色。
@@ -201,7 +254,8 @@ export async function startAccount() {
     }
   })
   auth.onAuthStateChange((event,s) => {
-    if (event === 'SIGNED_OUT' || (s?.user && s.user.id !== active && (active || linked(s.user)))) {
+    if (event === 'SIGNED_OUT' && leaving) stopSync()
+    else if (event === 'SIGNED_OUT' || (s?.user && s.user.id !== active && (active || linked(s.user)))) {
       stopSync()
       location.reload()
     } else if (!active && s?.user) {
@@ -217,6 +271,8 @@ export async function startAccount() {
       menu.textContent = label || '訪客進度跟隨此瀏覽器。'
       button.hidden = !!label
       button.onclick = () => begin('link')
+      const out = dialog.querySelector('#unlinkGoogle')
+      if (out) { out.hidden = !label; out.onclick = logout }
     }
   }
 }
