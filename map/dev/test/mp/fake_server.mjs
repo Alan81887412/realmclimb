@@ -51,6 +51,43 @@ const server = http.createServer((req, res) => {
 const wss = new WebSocketServer({ noServer: true });
 const delay = Math.max(0, Number(process.env.MP_DELAY_MS) || 0);
 const rooms = new Map();
+/* 僅弱網測試啟用。每 25 次轉送捨棄一則遊戲訊息，延遲 150～400 ms。
+   同一條線按序交付，連線關閉後不讓排隊中的訊息復活已離線的玩家。 */
+const weak = process.env.MP_WEAK === '1';
+const blocked = new Map();
+let count = 0, lostChat = false, seed = Number(process.env.MP_SEED || 138) >>> 0;
+function forward(ws, x, out, msg) {
+  /* 週期丟包未必碰到聊天。另丟一次含第八句的連發更新，驗證後續能補齊。 */
+  const burst = !lostChat && msg.d?.d?.say?.q?.length === 7;
+  if (++count % 25 === 0 || burst) {
+    if (burst) lostChat = true;
+    console.log('DROP', count, msg.e, Object.keys(msg.d?.d || {}).join(','), burst ? 'burst' : '');
+    return;
+  }
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  const now = Date.now();
+  const queue = x.queue ||= [];
+  queue.push({ ws, out, due: now + 150 + seed % 251 });
+  if (queue.length === 1) drain(x);
+}
+function drain(x) {
+  while (x.queue.length) {
+    const { ws, out, due } = x.queue[0], left = due - Date.now();
+    if (left > 0) return setTimeout(drain, left, x);
+    x.queue.shift();
+    if (ws.readyState === 1 && x.readyState === 1) x.send(out);
+  }
+}
+/* 父行程透過 stdin 指定 peer 與斷線毫秒數，不開控制用網路端點。 */
+if (weak) {
+  const { createInterface } = await import('node:readline');
+  createInterface({ input: process.stdin }).on('line', line => {
+    const [peer, ms] = line.split(' ');
+    blocked.set(peer, Date.now() + Number(ms));
+    for (const ws of wss.clients) if (ws.a?.peer === peer) ws.close(1012, 'test');
+    console.log('CUT', peer, ms, count);
+  });
+}
 server.on('upgrade', (req, sock, head) => {
   const m = /^\/room\/([A-Za-z0-9_-]{1,40})\/?$/.exec(req.url || ''); if (!m) { sock.destroy(); return; }
   wss.handleUpgrade(req, sock, head, ws => {
@@ -60,6 +97,7 @@ server.on('upgrade', (req, sock, head) => {
       const s = String(raw); if (s === 'ping') { ws.send('pong'); return; }
       let msg; try { msg = JSON.parse(s); } catch (e) { return; }
       if (!ws.a.hello) { if (msg.t !== 'hello' || typeof msg.peer !== 'string' || typeof msg.uid !== 'string') { ws.close(4005, 'bad_hello'); return; }
+        if (weak && blocked.get(msg.peer) > Date.now()) { ws.close(1012, 'test'); return; }
         const dup = others().find(x => x.a.peer === msg.peer); if (dup) { dup.a.left = true; dup.close(4002, 'replaced'); for (const x of others()) x.send(JSON.stringify({ t: 'leave', peer: msg.peer })); }
         ws.a = { hello: true, peer: msg.peer, uid: msg.uid };
         ws.send(JSON.stringify({ t: 'welcome', peer: msg.peer, members: others().map(x => ({ peer: x.a.peer, uid: x.a.uid, guest: false, kind: 'viewer' })), now: Date.now() }));
@@ -68,7 +106,8 @@ server.on('upgrade', (req, sock, head) => {
       if (msg.t !== 'm' || typeof msg.e !== 'string') return;
       const out = JSON.stringify({ t: 'm', from: ws.a.peer, e: msg.e, d: msg.d });
       for (const x of others()) if (!msg.to || msg.to === '*' || msg.to === x.a.peer) {
-        if (delay) setTimeout(() => { if (x.readyState === 1) x.send(out); }, delay);
+        if (weak) forward(ws, x, out, msg);
+        else if (delay) setTimeout(() => { if (x.readyState === 1) x.send(out); }, delay);
         else x.send(out);
       }
     });
