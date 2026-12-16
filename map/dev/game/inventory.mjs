@@ -13,9 +13,16 @@ export const WP_NAME = '單手劍'
 export const npcText = (t) => String(t || '').replace(/布蘿娜/g, '布洛克')
 // 12-15 試玩版新道具：傳送卷軸（製作人 12-15 決定；本體沒有這個道具，只加在地圖試玩版，不改 js/core.js）。
 // 瑟琳的藥草屋賣，30 金、可堆疊；在背包裡使用 → 選一個走到過的傳送點（dev/game/waypoints.mjs）→ 施放 1.5 秒後傳送、扣一張。商會不收（沒有 sell）。
-if (!ITEMS.tpscroll) ITEMS.tpscroll = { name: '傳送卷軸', glyph: '傳', color: '#8fb3d9', desc: '撕開後專心唸 1.5 秒，就能回到曾經走到過的地方（傳送點）。唸的時候移動、翻滾或被打中會中斷，卷軸不會用掉；交戰中不能用。', buy: 30, tp: 1 }
+if (!ITEMS.tpscroll) ITEMS.tpscroll = { name: '傳送卷軸', glyph: '傳', color: '#8fb3d9', desc: '使用後打開大地圖：走過的地方會亮起來，點亮的位置就能精確傳送過去。專心唸 1.5 秒，移動、翻滾或被打中會中斷，卷軸不會用掉；交戰中不能用。', buy: 30, tp: 1 }
+// 12-16 晚 製作人：回血道具被怪打到會中斷 → 分成兩種（試玩版數值，地圖這邊定，不改 js/core.js）：
+//   速效藥水 qpot：按下立刻回 25% 生命，不會被打斷，冷卻 10 秒（和治療藥水各算各的冷卻，可以接著喝）。
+//   治療藥水 potion：喝 1 秒（被打中斷、藥不扣），喝完 10 秒內慢慢回 60% 生命（回復中挨打不中斷），冷卻 15 秒。
+if (!ITEMS.qpot) ITEMS.qpot = { name: '速效藥水', glyph: '劑', color: '#ff8a7a', heal: 0.25, desc: '一口灌下，立刻回復 25% 生命。不會被打斷，但量不多；冷卻 10 秒，和治療藥水各算各的。', buy: 20, sell: 6 }
+export const QUICK = { heal: 0.25, cd: 10 }
+export const SLOW = { use: 1.0, heal: 0.6, dur: 10, cd: 15 }
+if (ITEMS.potion) ITEMS.potion = Object.assign({}, ITEMS.potion, { desc: '慢慢喝 1 秒（這時被打中會中斷，藥不會用掉），喝完後 10 秒內回復 60% 生命。冷卻 15 秒。' })
 // 商店：本體 data06.js SHOP.merchant 賣的東西裡，第一幕用得到的只有治療藥水（礦鎬、食譜沒有對應的採集與料理系統）；另加試玩版的傳送卷軸
-export const SHOPS = { selene: ['potion', 'tpscroll'] }
+export const SHOPS = { selene: ['qpot', 'potion', 'tpscroll'] }
 // 本體 game.js room：有 max 的道具有攜帶上限
 export const room = (P, id) => Math.max(0, ((ITEMS[id] && ITEMS[id].max) || 9999) - (P.inv[id] || 0))
 // 本體 ui.js renderShop：可賣＝有 sell、背包裡有、不是商店賣的東西
@@ -24,7 +31,7 @@ export const sellable = (P) => Object.keys(P.inv).filter((id) => ITEMS[id] && IT
 const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d)
 
 export function createInventory({ store = globalThis.localStorage, key = KEY, now = () => Date.now(), heal = null, inCombat = () => false, gear = null, sfx = () => {} } = {}) {
-  const P = { gold: 0, inv: {}, wps: {}, td: 0, cloak: '', lastDeath: 0, bag: null, potCd: 0 }
+  const P = { gold: 0, inv: {}, wps: {}, td: 0, cloak: '', lastDeath: 0, bag: null, potCd: 0, qCd: 0 }
   const subs = new Set()
   const msgs = [] // 最近的訊息（toast／loot），介面拿去顯示
   const say = (kind, text, icons) => {
@@ -175,6 +182,27 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
         say('toast', it.kind === 'charm' ? '獸飾要請布洛克裝到武器上' : '這個道具現在還用不到')
         return false
       }
+      if (id === 'qpot') {
+        const ql = Math.max(0, (P.qCd - now()) / 1000)
+        if (ql > 0) {
+          say('toast', `速效藥水還要 ${Math.ceil(ql)} 秒`)
+          return false
+        }
+        if (hp01 >= 0.999) {
+          say('toast', '生命已滿')
+          return false
+        }
+        const fin = () => {
+          if (!(P.inv.qpot > 0)) return false
+          take('qpot', 1)
+          P.qCd = now() + QUICK.cd * 1000
+          sfx('heal')
+          changed()
+          return true
+        }
+        if (!heal) return fin()
+        return heal(QUICK.heal, 0.05, false, 0, fin) !== false
+      }
       const left = api.potLeft()
       if (left > 0) {
         say('toast', `還要 ${Math.ceil(left)} 秒才能再用回復道具`)
@@ -184,7 +212,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
         say('toast', '生命已滿')
         return false
       }
-      const K = id === 'potion' ? POTION : MEAT
+      const K = id === 'potion' ? SLOW : MEAT
       // 本體：喝藥／進食要 POTION.use 秒的動作，做完才扣道具、開始冷卻（被打中斷不扣）；沒有戰鬥那邊（heal 未給）就直接生效
       // 做完動作時道具已經不在（例如進食中賣掉）→ 回 false，戰鬥那邊就不回血、不進冷卻
       const finish = () => {
@@ -199,8 +227,9 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
         return true
       }
       if (!heal) return finish()
-      return heal(K.heal, K.dur, id !== 'potion', POTION.use, finish) !== false
+      return heal(K.heal, K.dur, id !== 'potion', id === 'potion' ? SLOW.use : POTION.use, finish) !== false
     },
+    qLeft: () => Math.max(0, (P.qCd - now()) / 1000),
     // 傳送卷軸：施放完成才扣一張（中斷不扣）；扣不到（例如施放中賣掉、存檔被換掉）回 false，就不傳送
     useScroll() {
       if (!(P.inv.tpscroll > 0)) {
@@ -213,8 +242,10 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
     },
     // 快速回復（本體 quickHeal）：戰鬥中喝藥水（沒有才吃肉）；沒在戰鬥先吃肉
     quick(hp01 = 0) {
+      // 戰鬥中先用速效藥水（不會被打斷）；冷卻中或沒有就用治療藥水，再沒有才吃肉
+      const qok = P.inv.qpot > 0 && api.qLeft() <= 0
       const pot = P.inv.potion > 0 ? 'potion' : ''
-      const id = pot && (inCombat() || !(P.inv.meat > 0)) ? pot : P.inv.meat > 0 ? 'meat' : pot
+      const id = inCombat() && qok ? 'qpot' : pot && (inCombat() || !(P.inv.meat > 0)) ? pot : P.inv.meat > 0 ? 'meat' : qok ? 'qpot' : pot
       if (!id) {
         say('toast', '沒有可用的回復道具')
         return false

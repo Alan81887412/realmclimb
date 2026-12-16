@@ -60,7 +60,9 @@ const HOT={r:0,t:0,brk:false};
 // 12-15 喝藥／進食是一個動作（照本體 game.js useItem＋drinkDone，Astra 審查 #100）：use 秒內站著不能出手，被打中、倒下就中斷、道具不扣；做完才扣道具、開始回復與冷卻（done 由背包給）
 const DRINK={t:0,u:0,frac:0,dur:0,brk:false,done:null};
 function drinkStop(msg){if(DRINK.u<=0)return;DRINK.u=0;DRINK.done=null;if(msg)toast(msg)}
-window.__heal=(frac,dur,brk,use,done)=>{if(CB.dead||CB.dodge||CB.atk||CB.cast||CB.stun>0||CB.hurt||DRINK.u>0)return false;
+window.__heal=(frac,dur,brk,use,done)=>{if(CB.dead)return false;
+ /* 12-16 晚 速效藥水（use＝0）：攻擊、閃避、挨打中也能喝，立刻生效 */ if(!(use>0)){if(done&&done()===false)return false;if(dur<=.1){CB.hp=Math.min(D.maxHp,CB.hp+D.maxHp*frac);dmgNum(headPos(2.3),'+'+Math.round(D.maxHp*frac),'heal');return true}HOT.r=D.maxHp*frac/dur;HOT.t=dur;HOT.brk=!!brk;return true}
+ if(CB.dodge||CB.atk||CB.cast||CB.stun>0||CB.hurt||DRINK.u>0)return false;
  if(!(use>0)){if(done&&done()===false)return false;HOT.r=D.maxHp*frac/dur;HOT.t=dur;HOT.brk=!!brk;return true}
  DRINK.t=0;DRINK.u=use;DRINK.frac=frac;DRINK.dur=dur;DRINK.brk=!!brk;DRINK.done=done||null;CB.charge=null;CB.guard=false;CB.queued=null;return true};
 const SPELLS_ID=new Set(['fire','missile','nova']);   // 地圖物種 → 遊戲 MON 種類、是否菁英
@@ -1624,7 +1626,7 @@ function hbName(q){if(!q)return '';if(q.t==='sk')return SK[q.id]?SK[q.id].name:'
 function hbUse(i){const q=HB[i];if(!q){dmgNum(headPos(),'這格是空的（按 K 拖技能過來）','warn');return}
  if(q.t==='sk'){trySkill(q.id);return}
  const I=hbInv();if(!I||CB.dead||window.RC_MODAL)return;if(!(I.count(q.id)>0)){dmgNum(headPos(),hbName(q)+' 用完了','warn');return}
- const T=GROW.core&&GROW.core.ITEMS;if(T&&T[q.id]&&T[q.id].tp){const sh=window.__inv.SHOP;if(sh)sh.open('tp');return}
+ const T=GROW.core&&GROW.core.ITEMS;if(T&&T[q.id]&&T[q.id].tp){if(window.__tpMap)window.__tpMap();return}
  I.use(q.id,CB.hp/(D.maxHp||1))}
 function skPageSet(){hbRender()}   // 舊名字仍在讀檔、升級時呼叫
 function hbRender(){if(hbCid!==hbKey())hbLoad();skBar.dataset.lv=GROW.lv||1;skBar.dataset.n=GROW.sk.length;
