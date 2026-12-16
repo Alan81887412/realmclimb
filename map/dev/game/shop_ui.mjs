@@ -5,6 +5,7 @@
 import { ITEMS } from '../../../js/core.js'
 import { TIERS, TIER_MAX, CHARMS, CHARM_IDS, CHARM_FEE, CHARM_TIER, CLOAKS } from '../../../js/data06.js'
 import { SHOPS, sellable, npcText } from './inventory.mjs'
+import { itemIcon } from './item_icons.mjs'
 
 // NPC 職能（照 rebuild/design：布洛克＝鐵匠鋪、瑟琳＝藥草屋、卡斯帕＝費瑞商會）
 export const ROLES = {
@@ -57,6 +58,8 @@ const CSS = `
 #rcPanel .cell{position:relative;height:68px;padding:0;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:25px;color:#1a1a14}
 #rcPanel .cell u{position:absolute;right:4px;bottom:3px;padding:0 3px;text-decoration:none;font:700 13.5px system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
 #rcPanel .cell.sel{outline:2px solid var(--gold);outline-offset:1px}
+#rcPanel .rcIco{width:62%;height:62%;display:block;pointer-events:none}
+#rcPanel .gl.ic{background:var(--ui-slot,#00000040)!important;border:1px solid var(--ui-edge-dim,#0006)}
 #rcPanel .empty{color:var(--muted);font-size:15px;padding:10px 0}#rcPanel .grid>.empty{grid-column:1/-1}
 #rcPanel .det{margin-top:12px;border-top:1px solid #cda86555;padding-top:10px;min-height:76px}
 #rcPanel .det b{color:var(--gold)}
@@ -91,7 +94,8 @@ const CSS = `
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const glyph = (id) => {
   const it = ITEMS[id] || {}
-  return `<span class="gl" style="background:${it.color || '#999'}">${esc(it.glyph || '？')}</span>`
+  const ic = itemIcon(id, it) // 12-16 道具圖示；沒畫到的道具維持原本的字
+  return ic ? `<span class="gl ic">${ic}</span>` : `<span class="gl" style="background:${it.color || '#999'}">${esc(it.glyph || '？')}</span>`
 }
 const desc = (id) => esc(npcText((ITEMS[id] && ITEMS[id].desc) || ''))
 const tierName = (t) => (t > 0 ? `${'一二三四五'[t - 1]}階「${TIERS[t].name}」` : '基礎款')
@@ -146,7 +150,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     const ck = P.cloak ? `<b>${esc(ITEMS[P.cloak].name)}</b><small>受到的傷害 −${Math.round(CLOAKS[P.cloak].dr * 100)}%</small>` : '<small>沒有穿</small>'
     const ids = Object.keys(P.inv).filter((id) => ITEMS[id] && P.inv[id] > 0)
     if (sel && !ids.includes(sel)) sel = ''
-    const cells = ids.map((id) => `<button class="cell${id === sel ? ' sel' : ''}" data-sel="${id}" style="background:${ITEMS[id].color}" title="${esc(ITEMS[id].name)}">${esc(ITEMS[id].glyph || '？')}<u>${P.inv[id]}</u></button>`).join('')
+    const cells = ids.map((id) => `<button class="cell${id === sel ? ' sel' : ''}" data-sel="${id}" style="background:${ITEMS[id].color}" title="${esc(ITEMS[id].name)}">${itemIcon(id, ITEMS[id]) || esc(ITEMS[id].glyph || '？')}<u>${P.inv[id]}</u></button>`).join('')
     let det = '<p class="empty">點一格看說明。</p>'
     if (sel) {
       const it = ITEMS[sel],
