@@ -47,7 +47,10 @@ async ([sex, hair, shoulder, node]) => {
   renderer.setPixelRatio(1)
   renderer.setSize(innerWidth, innerWidth, false)
   renderer.shadowMap.enabled = false
-  function views() {
+  function views(half = .72, yaw = 0) {
+    camera.left = camera.bottom = -half
+    camera.right = camera.top = half
+    camera.updateProjectionMatrix()
     const { hero } = d, parent = hero.parent, images = {}
     scene.add(hero)
     try {
@@ -55,7 +58,7 @@ async ([sex, hair, shoulder, node]) => {
       const center = hero.getObjectByName('mixamorigSpine2').getWorldPosition(new T.Vector3())
       center.y += .06
       for (const [name, angle] of [['front', 0], ['side', -Math.PI / 2], ['back', Math.PI]]) {
-        const a = hero.rotation.y + angle
+        const a = hero.rotation.y + yaw + angle
         camera.position.set(Math.sin(a), .04, Math.cos(a)).multiplyScalar(3).add(center)
         camera.lookAt(center)
         light.position.copy(camera.position).sub(center)

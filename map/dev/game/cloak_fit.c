@@ -18,6 +18,7 @@ typedef struct {
   int sign;
 } Tri;
 static Tri proj[F];
+static float front[W * W], back[W * W];
 static int heads[W * W], next[MAX], which[MAX], start[W * W], end[W * W], list[MAX];
 static float ox, oy, minX, minY, maxX, maxY;
 static inline float sq(float x) { return x * x; }
@@ -32,8 +33,11 @@ static inline int col(float x) { return (int)((x - ox) * 120 + W / 2); }
 static inline int row(float y) { return (int)((y - oy) * 120 + W / 2); }
 // 將投影三角形分箱，只對落在同一格的三角形做射線測試。
 static int build(int nf) {
-  for (int i = 0; i < W * W; i++)
+  for (int i = 0; i < W * W; i++) {
     heads[i] = 0;
+    front[i] = -1e5f;
+    back[i] = 1e5f;
+  }
   int n = 1;
   for (int i = 0; i < nf; i++) {
     V p = body[faces[3 * i]], q = body[faces[3 * i + 1]], r = body[faces[3 * i + 2]];
@@ -49,11 +53,14 @@ static int build(int nf) {
     if (ab(d) < 1e-13f)
       continue;
     proj[i] = (Tri){p.x, p.y, p.z, b.y / d, -b.x / d, -a.y / d, a.x / d, a.z, b.z, d > 0 ? 1 : -1};
+    float near = hi(p.z, hi(q.z, r.z)), far = lo(p.z, lo(q.z, r.z));
     for (int j = y < 0 ? 0 : y; j <= v && j < W; j++)
       for (int k = x < 0 ? 0 : x; k <= u && k < W; k++) {
         if (n == MAX)
           return 0;
         int cell = j * W + k;
+        front[cell] = hi(front[cell], near);
+        back[cell] = lo(back[cell], far);
         next[n] = heads[cell];
         which[n] = i;
         heads[cell] = n++;
@@ -132,7 +139,7 @@ static struct Column *column(int x, int y) {
   return c;
 }
 // 在鄰近深度列找外表面，避免選到胸背與手臂交疊的內側面。
-static V nearby(V p, int lining) {
+static V nearby(V p) {
   int x = (int)((p.x - ox) / R + G / 2 + .5f), y = (int)((p.y - oy) / R + G / 2 + .5f);
   float best = 1;
   V win = {0, 0, 0};
@@ -161,26 +168,160 @@ static V nearby(V p, int lining) {
 static U clothFaces[NF * 3];
 static float limit[NF * 3];
 static unsigned char dirty[N];
+static U edgeA[NF * 3], edgeB[NF * 3];
+static int ne;
+static int links[N], link[NF * 3];
 API(init) void init(void) {
+  // 共邊只處理一次。重複處理會讓內邊比邊界更硬。
+  ne = 0;
+  for (int i = 0; i < N; i++)
+    links[i] = -1;
   for (int k = 0; k < NF * 3; k++) {
     U i = clothFaces[k], j = clothFaces[k % 3 == 2 ? k - 2 : k + 1];
+    if (i > j) {
+      U swap = i;
+      i = j;
+      j = swap;
+    }
+    int h = links[i];
+    while (h >= 0 && edgeB[h] != j)
+      h = link[h];
+    if (h >= 0)
+      continue;
+    edgeA[ne] = i;
+    edgeB[ne] = j;
+    link[ne] = links[i];
+    links[i] = ne;
     float r = __builtin_sqrtf(len(sub(cloak[i], cloak[j])));
-    limit[k] = sq(lo(r * 1.12f + .0008f, r + .00485f));
+    limit[ne++] = sq(lo(r * 1.12f + .0008f, r + .00485f));
   }
 }
+// 以最近的真實面法線處理投影輪廓附近的接觸。只查碰撞點周圍的小區域。
+// 若表面仍在另一肢體內，改由外層深度列尋找出口。
+static inline float dot(V a, V b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static inline V segment(V d, V t) { return sub(d, mul(t, lo(1.f, hi(0.f, dot(d, t) / hi(len(t), 1e-18f))))); }
+static inline V nearest(V p, int face) {
+  U *tri = faces + face * 3;
+  V u = body[tri[0]], a = sub(body[tri[1]], u), b = sub(body[tri[2]], u);
+  V d = sub(p, u);
+  float e = len(a), f = dot(a, b), g = len(b), k = dot(d, a), l = dot(d, b), s = e * g - f * f;
+  float r = g * k - f * l, t = e * l - f * k;
+  if (r >= 0 && t >= 0 && r + t <= s && s > 1e-18f)
+    return sub(add(mul(a, r / s), mul(b, t / s)), d);
+  V x = segment(d, a), y = segment(d, b), z = segment(sub(d, a), sub(b, a));
+  if (len(y) < len(x))
+    x = y;
+  return mul(len(z) < len(x) ? z : x, -1.f);
+}
+static unsigned seen[F], serial;
+static V surface(V p, int rad) {
+  int x = col(p.x), y = row(p.y);
+  V best = {1, 1, 1};
+  if (!++serial) {
+    for (int i = 0; i < F; i++)
+      seen[i] = 0;
+    ++serial;
+  }
+  for (int j = y - rad; j <= y + rad; j++)
+    for (int k = x - rad; k <= x + rad; k++) {
+      if ((unsigned)k >= W || (unsigned)j >= W)
+        continue;
+      int cell = j * W + k;
+      for (int t = start[cell]; t < end[cell]; t++) {
+        int idx = list[t];
+        if (seen[idx] == serial)
+          continue;
+        seen[idx] = serial;
+        V d = nearest(p, idx);
+        if (len(d) < len(best))
+          best = d;
+      }
+    }
+  return best;
+}
 static V contact(V p, int lining) {
+  if (!lining) {
+    int x = col(p.x), y = row(p.y), cell = y * W + x;
+    if ((unsigned)x >= W || (unsigned)y >= W || p.z > front[cell] || p.z < back[cell])
+      return (V){0, 0, 0};
+  }
   int in = ray(p.x, p.y, p.z);
-  if (!in && !lining)
-    return (V){0, 0, 0};
-  if (!in)
+  if (!in) {
+    if (!lining)
+      return (V){0, 0, 0};
     for (int i = 0; i < count; i++)
-      if (ab(z[i] - p.z) < .023f)
+      if (ab(z[i] - p.z) < .022f)
         return (V){0, 0, 0};
-  V f = nearby(p, lining);
+    V f = nearby(p);
+    float d = __builtin_sqrtf(len(f));
+    if (d > .018f) {
+      f = surface(p, 4);
+      d = __builtin_sqrtf(len(f));
+      if (d > .021f && d < .24f)
+        return mul(f, 1.f - .017f / d);
+    }
+    return (V){0, 0, 0};
+  }
+  V f = surface(p, 1);
   float d = __builtin_sqrtf(len(f));
-  if (in)
-    return d < .0015f ? (V){0, 0, 0} : mul(f, lo(.94f, .023f / d));
-  return d < .018f ? (V){0, 0, 0} : mul(f, .96f * (1 - .014f / d));
+  if (d < .00015f)
+    return (V){0, 0, 0};
+  if (d < .012f) {
+    V push = mul(f, 1.f + .00135f / d);
+    V q = add(p, push);
+    if (!ray(q.x, q.y, q.z))
+      return push;
+  }
+  f = nearby(p);
+  d = __builtin_sqrtf(len(f));
+  return d < .0001f ? (V){0, 0, 0} : mul(f, lo(1.02f, .023f / d));
+}
+// 手臂掃過肩線時，相鄰點的最近出口可能剛好相反。將殘餘位移攤開至局部披片，
+// 避免單點每次剛推出去便被兩側的邊長約束拉回。
+static void spread(int id, V f, int iter, float radius) {
+  V center = cloak[id];
+  float r = 1 / (radius * radius);
+  for (int j = 0; j < N; j++) {
+    float t = 1 - len(sub(cloak[j], center)) * r;
+    if (t <= 0)
+      continue;
+    out[j] = add(out[j], mul(f, t * t * (3 - 2 * t)));
+    dirty[j] = iter + 2;
+  }
+}
+// 兩端各在上臂一側時，嘗試平移整塊。選能讓同一片上的點一起離開、代價最小的方向。
+static V escape(int id, V hit) {
+  V center = out[id], best = hit;
+  int ids[24], n = 0;
+  for (int i = 0; i < N && n < 24; i++)
+    if (len(sub(out[i], center)) < sq(.021f))
+      ids[n++] = i;
+  float score = 1e6f;
+  for (int l = 1; l <= 3; l++) {
+    for (int x = -1; x <= 1; x++)
+      for (int y = -1; y <= 1; y++)
+        for (int z = -1; z <= 1; z++) {
+          if (!x && !y && !z)
+            continue;
+          V d = {x, y, z};
+          d = mul(d, .012f * l / __builtin_sqrtf(len(d)));
+          V p = add(center, d);
+          if (ray(p.x, p.y, p.z))
+            continue;
+          float cost = l * .25f - dot(d, hit) * 180;
+          for (int j = 0; j < n && cost < score; j++) {
+            V q = add(out[ids[j]], d);
+            cost += ray(q.x, q.y, q.z);
+          }
+          if (cost < score) {
+            score = cost;
+            best = d;
+          }
+        }
+    if (score < l * .25f + .1f)
+      break;
+  }
+  return best;
 }
 API(solve) int solve(int nf, float amount) {
   minX = minY = 1e6f;
@@ -202,14 +343,33 @@ API(solve) int solve(int nf, float amount) {
   if (!build(nf))
     return 0;
   frame++;
+  // 越接近已驗過的姿勢，修正越輕。進入一般插值區後必須足量解碰撞。
+  amount = lo(1.f, amount * 8);
   // 對上輪有位移的區域再作投影，交錯限制邊長。
-  for (int iter = 0; iter < 4; iter++) {
+  // 一般幀提早收斂即跳出。先小幅修正，第四輪後才處理卡在肢體兩側的局部披片，
+  // 最後八輪只做局部接觸和邊長約束，避免整片平移後來不及鬆弛。
+  for (int iter = 0; iter < 18; iter++) {
+    int again = 0;
+    int worst = -1, loose = -1;
+    V hit = {0}, gap = {0};
     for (int i = 0; i < N; i++)
       if (dirty[i] > iter) {
         V f = contact(out[i], inner[i]);
+        if (iter >= 3 && len(f) > sq(.0015f)) {
+          if (inner[i] && !ray(out[i].x, out[i].y, out[i].z)) {
+            if (len(f) > len(gap)) {
+              gap = f;
+              loose = i;
+            }
+          } else if (len(f) > len(hit)) {
+            hit = f;
+            worst = i;
+          }
+        }
         if (len(f) > 0) {
           out[i] = add(out[i], mul(f, amount));
           dirty[i] = iter + 2;
+          again = 1;
         }
       }
     for (int k = 0; k < NF * 3; k += 3) {
@@ -223,20 +383,50 @@ API(solve) int solve(int nf, float amount) {
           int id = clothFaces[j];
           out[id] = add(out[id], mul(f, amount * .85f));
           dirty[id] = iter + 2;
+          again = 1;
         }
     }
+    for (int k = 0; k < ne; k++) {
+      int a = edgeA[k], b = edgeB[k];
+      if (dirty[a] <= iter && dirty[b] <= iter)
+        continue;
+      V f = contact(mul(add(out[a], out[b]), .5f), 0);
+      if (len(f) > 0) {
+        f = mul(f, amount * .9f);
+        out[a] = add(out[a], f);
+        out[b] = add(out[b], f);
+        dirty[a] = dirty[b] = iter + 2;
+        again = 1;
+      }
+    }
+    if (iter >= 3 && iter < 10) {
+      if (worst >= 0) {
+        if (iter >= 4 && len(hit) > sq(.003f))
+          spread(worst, mul(escape(worst, hit), amount), iter, .065f);
+        else
+          spread(worst, mul(hit, amount * .94f), iter, .04f);
+      }
+      if (loose >= 0)
+        spread(loose, mul(gap, amount * .64f), iter, .058f);
+    }
     for (int r = 0; r < 3; r++)
-      for (int k = 0; k < NF * 3; k++) {
-        U a = clothFaces[k], b = clothFaces[k % 3 == 2 ? k - 2 : k + 1];
+      for (int k = 0; k < ne; k++) {
+        U a = edgeA[k], b = edgeB[k];
+        if (dirty[a] <= iter && dirty[b] <= iter)
+          continue;
         V d = sub(out[a], out[b]);
         float l = len(d);
-        if (l > limit[k]) {
+        if (l > limit[k] + 1e-7f) {
           V adjust = mul(d, amount * .49f * (1 - __builtin_sqrtf(limit[k] / l)));
           out[a] = sub(out[a], adjust);
           out[b] = add(out[b], adjust);
           dirty[a] = dirty[b] = iter + 2;
+          if (l > limit[k] + .000004f)
+            again = 1;
         }
       }
+    if (!again)
+      break;
   }
   return 1;
 }

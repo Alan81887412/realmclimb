@@ -3,7 +3,7 @@
 let loading
 export function collision() {
   if (!loading)
-    loading = fetch(new URL('./cloak_fit.wasm?v=a9ab1affad', import.meta.url))
+    loading = fetch(new URL('./cloak_fit.wasm?v=d1f5405751', import.meta.url))
       .then((r) => r.arrayBuffer())
       .then((b) => WebAssembly.instantiate(b))
       .then(({ instance }) => instance.exports)

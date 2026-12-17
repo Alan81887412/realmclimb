@@ -78,6 +78,7 @@
       cloth: geo(cloth),
       frames: {},
     }
+    if (steps == null) return JSON.stringify(data) // 連續測試只要網格，不碰動畫混合器。
     for (const key in roles) {
       data.frames[key] = []
       for (let i = 0; i <= steps; i++) {
