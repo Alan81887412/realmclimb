@@ -69,6 +69,7 @@ async ([sex, hair, shoulder, node]) => {
   const stowed = () => !CB.atk && CB.blade.p === 0 && !CB.blade.dir && !CB.sword.userData.pick
   let model, vein = 0
   window.cloakQA = {
+    views,
     async equip(id) {
       d.teleport(560, 240)
       tick(45)

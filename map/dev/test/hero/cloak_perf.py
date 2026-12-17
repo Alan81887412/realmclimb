@@ -1,0 +1,35 @@
+"""隔離男角短披肩，交替測空場景、純蒙皮、蒙皮加外推。"""
+
+from playwright.sync_api import sync_playwright
+import os, json, sys
+from shutil import which
+from pathlib import Path
+
+T = Path(os.environ["THREE"])
+with sync_playwright() as pw:
+    b = pw.chromium.launch(
+        executable_path=which("chromium"), args=["--enable-unsafe-swiftshader"]
+    )
+    p = b.new_page()
+    p.on("console", lambda m: print(m.text[:300]) if m.type == "error" else None)
+    p.route(
+        "http://localhost/**",
+        lambda r: (
+            r.fulfill(body="<!doctype html>", content_type="text/html")
+            if r.request.url.endswith("/")
+            else r.fulfill(path="m/cloak_wolf.glb")
+        ),
+    )
+    p.goto("http://localhost/")
+    for path in [T / "build/three.min.js", T / "examples/js/loaders/GLTFLoader.js"]:
+        p.add_script_tag(path=path)
+    p.add_script_tag(
+        content=Path("dev/game/cloak_wear.mjs").read_text().replace("export ", "")
+    )
+    d = json.loads((Path(sys.argv[1])).read_text())
+    print(
+        p.evaluate(
+            Path(__file__).with_suffix(".js").read_text(),
+            [d["names"], d["frames"]["idle"][0]],
+        )
+    )

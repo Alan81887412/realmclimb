@@ -1,8 +1,7 @@
 // 12-17 狼皮短肩披外觀（製作人 Meshy「Frostfang Mantle」）。
 // 素材 m/cloak_wolf.glb：男、女各一個蒙皮 mesh，共用一張 1024 顏色＋法線貼圖。
-//   製作：Meshy 低模減到 1 萬面重展 UV，從高模烤顏色與法線；在待機姿勢放到肩上（男 ×0.30、女 ×0.29），
-//   從身體最近 8 個頂點複製權重（只取 Spine～Neck、肩、上臂），上臂權重上限 25%，
-//   胸扣附近固定跟 Spine2（扣環不變形），權重在披肩網格上平滑 6 次，再反蒙皮回身體的綁定姿勢。
+//   綁定姿勢用鄰近 12 個身體頂點的權重插值，保留 16% 原始權重。
+//   沿肩線平滑並保留前四個影響，依最近身體三角面法線外推。
 //   JOINTS_0 對的是 extras.bones[性別] 的骨名，載入時換成主角骨架的索引。
 // 用法：const W = createCloakWear(THREE, url)；W.apply(root, sex, on) 每次外觀或穿脫改變時呼叫（重複呼叫無害）。
 export const CLOAK_NODE = 'cloak_wolf'
@@ -10,7 +9,7 @@ export const CLOAK_NODE = 'cloak_wolf'
 export function bodyMesh(root) {
   let sk = null
   root?.traverse((o) => {
-    if (!o.isSkinnedMesh || o.skeleton.bones.length < 50) return
+    if (o.name === CLOAK_NODE || !o.isSkinnedMesh || o.skeleton.bones.length < 50) return
     if (!sk || o.geometry.attributes.position.count > sk.geometry.attributes.position.count) sk = o
   })
   return sk
@@ -65,6 +64,59 @@ export function createCloakWear(THREE, url) {
     root.userData.cloak = null
   }
 
+  // r128 的 GLTFLoader 把沒有獨立 skin 的模板當靜態材質。
+  // 顏色與陰影都要開蒙皮；每種骨序只編譯一次，沒有逐幀 JS 或額外的 uniform 更新。
+  const materials = new Map()
+  function surfaces(src, sex, bones) {
+    const at = name => bones.findIndex(b => b.name === 'mixamorig' + name)
+    const ids = ['Spine', 'Spine1', 'Head', 'LeftShoulder', 'LeftArm', 'RightShoulder', 'RightArm', 'LeftForeArm', 'LeftHand', 'RightForeArm', 'RightHand'].map(at)
+    const key = 'wolf-' + sex + '-' + ids.join('-')
+    if (materials.has(key)) return materials.get(key)
+    // 綁定空間的胸、肩、臂膠囊。跟著同一份骨矩陣，在混合後沿碰撞面法線補回折角體積。
+    const z = sex === 'f' ? .022 : -.013
+    const point = (i, x, y, z) => `(bindMatrixInverse * getBoneMatrix(${ids[i]}.0) * vec4(${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)},1.)).xyz`
+    const arm = (s, i) => `{
+      vec3 shoulder = ${point(i,.066*s,1.045,z+.01)};
+      vec3 upper = ${point(i+1,.155*s,1.042,z)};
+      vec3 elbow = ${point(i+1,.25*s,sex === 'f' ? .88 : .865,z)};
+      vec3 fore = ${point(i+4,.25*s,sex === 'f' ? .88 : .865,z)};
+      vec3 wrist = ${point(i+4,.35*s,sex === 'f' ? .75 : .735,z+.014)};
+      vec3 palm = ${point(i+5,.41*s,sex === 'f' ? .70 : .66,z+.01)};
+      cloakPush(transformed, wrist, palm, .059);
+      cloakPush(transformed, fore, wrist, .068);
+      cloakPush(transformed, upper, elbow, .079);
+      cloakPush(transformed, shoulder, upper, .095);
+    }`
+    const patch = shader => {
+      if (ids.includes(-1)) return
+      shader.vertexShader = `
+        void cloakPush(inout vec3 p, vec3 a, vec3 b, float r) {
+          vec3 u = b-a;
+          vec3 v = p-a-u*clamp(dot(p-a,u)/max(dot(u,u),1.e-8),0.,1.);
+          float d = length(v);
+          p += v * (max(0.,r-d)/max(.034,d));
+        }
+      ` + shader.vertexShader.replace('#include <skinning_vertex>', `
+        #include <skinning_vertex>
+        vec3 chin = ${point(2,0,1.376,.043)};
+        cloakPush(transformed, chin, chin, .243);
+        ${arm(1,3)}
+        ${arm(-1,5)}
+        cloakPush(transformed, ${point(0,0,.94,z+.04)}, ${point(1,0,1.04,z+.033)}, .127);
+      `)
+    }
+    const material = src.material.clone()
+    const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })
+    for (const m of [material, depth]) {
+      m.skinning = true
+      m.onBeforeCompile = patch
+      m.customProgramCacheKey = () => key
+    }
+    const pair = { material, depth }
+    materials.set(key, pair)
+    return pair
+  }
+
   async function wear(root, sex) {
     const g = await load()
     const want = root.userData.cloakWant
@@ -79,7 +131,9 @@ export function createCloakWear(THREE, url) {
     const idx = new Uint16Array(J.count * 4)
     for (let i = 0; i < J.count; i++) for (let k = 0; k < 4; k++) idx[i * 4 + k] = map[J.array[i * 4 + k]] ?? 0
     geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4))
-    const mesh = new THREE.SkinnedMesh(geo, src.material)
+    const { material, depth } = surfaces(src, sex, sk.skeleton.bones)
+    const mesh = new THREE.SkinnedMesh(geo, material)
+    mesh.customDepthMaterial = depth
     mesh.name = CLOAK_NODE
     mesh.castShadow = true
     mesh.frustumCulled = false
