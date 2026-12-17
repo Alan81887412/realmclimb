@@ -20,7 +20,7 @@ def run(browser, port):
         p.route(src, lambda r: r.fulfill(path=files[r.request.url], content_type='application/javascript'))
     p.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
     offline = True
-    auto = os.getenv('AUTO_RETRY') == '1'  # 與 #247 合測
+    auto = os.getenv('AUTO_RETRY', '1') == '1'  # 與 #247 合測
 
     def intercept(route):
         name = Path(urlparse(route.request.url).path).name

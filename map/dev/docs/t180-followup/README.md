@@ -4,7 +4,7 @@
 
 ![極限模型未完成時的遊戲選單](retry.jpg)
 
-在 1366 × 768 的 Chromium 本機房測試。從 map 執行 `python3 dev/test/perf/retry_models.py`，整合 #247 後用 `AUTO_RETRY=1 python3 dev/test/perf/retry_models.py`。截圖時保留原畫面，測試手動步進，沒有量 FPS。
+在 1366 × 768 的 Chromium 本機房測試。從 map 執行 `python3 dev/test/perf/retry_models.py`，預設驗證 #247 的自動重試。若要對照舊版下載器可設 `AUTO_RETRY=0`。截圖時保留原畫面，測試手動步進，沒有量 FPS。
 
 * 先擋一次 hqx.mjs。按重試時僅對失敗模組加重試參數，保留版本雜湊。
 * 再擋極限 SBc_x.bin。低畫質沒有該提示。切回極限仍斷線時，重新出現提示。恢復後按一次只下載 SBc_x.bin，成功後隱藏，位置不變。灌木恢復 176,618 個三角面，切超高再切回極限共 54 個唯一近景檔。
