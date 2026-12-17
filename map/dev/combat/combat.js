@@ -243,6 +243,8 @@ function sw1Apply(g,style=swStyle()){
 }
 // T82：獨立取樣上半身，保留原本走跑、轉向和混合器時間。遠端也用同一套掛點。
 const DRAW_GRIP=24/54,DRAW_TIME=.46,SHEATHE_TIME=.69,STOW_DELAY=4;
+// 12-17 穿狼皮肩披時背劍整把往外移（Spine2 本地 −z＝背後），劍身不穿進毛皮。冠編長髮的掛點本來就在頭髮外，不動。
+const CLOAK_OUT=.045;
 function swordRig(root,sw,draw,sheathe,look){
  const hand=sw.parent,back=root.getObjectByName('mixamorigSpine2');
  if(!hand||!back)return null;
@@ -314,6 +316,7 @@ function swordRig(root,sw,draw,sheathe,look){
     if(walk){sw.position.lerp(walkSlot,walk);sw.quaternion.slerp(walkRack,walk)}
     if(run){sw.position.lerp(runSlot,run);sw.quaternion.slerp(runRack,run)}
    }
+   if(!long&&root.userData.cloak)sw.position.z-=CLOAK_OUT;
    return
   }
   if(sw.parent!==hand)hand.add(sw);
@@ -322,7 +325,7 @@ function swordRig(root,sw,draw,sheathe,look){
   // 換掛點時先保留背架世界姿勢，隨手抽出，劍尖從右側繞過肩膀再回正。
   hand.getWorldQuaternion(inv).invert();back.getWorldQuaternion(q).premultiply(inv);
   const pick=SS(DRAW_GRIP,.62,p);
-  back.localToWorld(v.copy(rest));hand.worldToLocal(v);
+  v.copy(rest);if(!long&&root.userData.cloak)v.z-=CLOAK_OUT;back.localToWorld(v);hand.worldToLocal(v);
   sw.position.lerpVectors(v,grip,pick);
   if(long)tip.set(.67,-.71,rackZ);else tip.copy(across);
   tip.z-=(long?.38:.64)*SS(.46,.55,p)*(1-SS(.62,.72,p));
