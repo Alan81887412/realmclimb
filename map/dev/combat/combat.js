@@ -127,7 +127,10 @@ function eliteFight(){
  }
  return false
 }
-let RCA=null;import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:()=>CB.engagedT>0,zone:()=>window.__rcZone,elite:eliteFight,pursued:()=>!CB.dead&&tpHunted(true)});window.RC_AUDIO=RCA;return RCA.init()}).catch(()=>{});
+// 12-17 萊特岬地點曲：信號柱 (585,352) 28 m 內進入、40 m 外才離開（留緩衝，邊界走動不會來回切；北門 33.5 m、主線 03 石碑 40 m 都不會觸發進入）。只看主角座標，不建物件。
+let laiteIn=false;
+function laiteSpot(){const d=Math.hypot(P.X-585,P.Y-352);laiteIn=laiteIn?d<40:d<28;return laiteIn?'laite':null}
+let RCA=null;import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:()=>CB.engagedT>0,zone:()=>window.__rcZone,elite:eliteFight,pursued:()=>!CB.dead&&tpHunted(true),spot:laiteSpot});window.RC_AUDIO=RCA;return RCA.init()}).catch(()=>{});
 // 標題曲跟第一首區域／戰鬥曲同步淡出，音樂開關仍可隨時中止。
 function fadeTitleMusic(seconds){
  const b=document.getElementById('bgmA');
@@ -148,7 +151,7 @@ const CRY_T={};
 // 野獸發現主角（開打）時叫一聲：灰狼嚎、野豬哼、夜鉤猞低吼；roar＝夜鉤猞對峙結束撲上來前的咆哮。同一種野獸 3 秒內只叫一次（狼群一起衝過來不會疊成一團）
 function mobCry(m,roar){const d=Math.hypot(P.X-m.X,P.Y-m.Y);if(d>40)return;const sp=(GMON[m.sp]||[m.sp])[0],now=performance.now();if(!roar&&now-(CRY_T[sp]||0)<3000)return;CRY_T[sp]=now;const v=Math.max(.3,1-d/45);if(!rca('growl/'+sp+(roar?'/roar':''),v))sfx('growl',.45*v)}
 // 出招預備：野豬、夜鉤猞用短的錄音；灰狼的錄音只有長嚎，預備時仍用合成的低吼
-function mobWind(m){const sp=(GMON[m.sp]||[m.sp])[0];if(sp==='boar'&&rca('growl/boar',.5))return;if(sp==='tiger'&&rca('growl/tiger',.55))return;sfx('growl',.45)}
+function mobWind(m){const sp=(GMON[m.sp]||[m.sp])[0];if(sp==='wolf'&&rca('wolfBite',Math.max(.35,1-Math.hypot(P.X-m.X,P.Y-m.Y)/40)))return;if(sp==='boar'&&rca('growl/boar',.5))return;if(sp==='tiger'&&rca('growl/tiger',.55))return;sfx('growl',.45)}
 const CAST_SFX={fire:'cast/fire',blink:'cast/blink',missile:'cast',nova:'boom/magic'};
 // 腳步：每走約 1.3 m 一步，依地面換聲音（城內石板、橋與碼頭木板、淺水、其他草地）；跳躍、游泳、瞬移時不響
 const STP={d:0,x:null,y:null};
@@ -915,13 +918,14 @@ function hitMob(m,a,dx,dy){const A=a.A,c=m.cb;if(Math.random()<(D.miss||0)){dmgN
  if(res==='armor')return;
  if(c.immune<=0&&!(c.timid&&c.st==='chase'&&!big))mobStagger(m,A.stag?A.stag/10:big?.4:.18)}
 // 回饋和傷害共用命中事件。霸體優先，技能多段及遠程小彈保留短停頓。
-function impact(m,G,x,y,res,crit,skill){
+function impact(m,G,x,y,res,crit,skill,ownSound=false){
  const armor=res==='armor',kill=res==='kill',strong=G!==FEEL.light;
  const profile=armor?G:kill?FEEL.kill:res==='brk'?G:crit?FEEL.crit:skill&&strong?FEEL.skill:G;
  feelHit(m,OLD_FX&&crit&&!armor?FEEL.crush:OLD_FX?G:profile,x,y,armor);
  const l=Math.hypot(m.X-P.X,m.Y-P.Y),r=Math.min(l,Math.max(.25,l-1.18*bodyR(m),tgSurf(m,l)-.03));
  contactFX?.emit(_hp.set(P.X-600+x*r,m.y+(m.cb.h||.6)+.28,550-P.Y-y*r),.52+.68*profile.rc,armor,kill||crit,camera);
- sfx(armor?'armor':strong||crit||kill?'hitH':'hit',armor?.55:1,kill?.8:crit?1.16:skill?1.06:strong?.92:1)
+ if(ownSound)return; // 突進斬整段只播一次專屬命中聲，逐隻保留停頓與接觸特效
+ if(armor||!rca('beastHit',kill?1.05:strong||crit?1:.9,kill?.9:crit?1.08:skill?1.04:strong?.95:1))sfx(armor?'armor':strong||crit||kill?'hitH':'hit',armor?.55:1,kill?.8:crit?1.16:skill?1.06:strong?.92:1)   /* 12-17 野獸受擊改用製作人選的 ElevenLabs 斬擊（兩版輪流） */
 }
 function feelHit(m,G,ux,uy,armored,ks=1){
  const len=Math.hypot(ux,uy)||1;ux/=len;uy/=len;
@@ -2230,7 +2234,7 @@ function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;co
    if(!c.fx&&T>=1){const p=hero.position.clone().add(new THREE.Vector3(0,.9,0));burst(p,T>=3?6:3,T>=2?col:0xe8f0ff,2,.3,.2)}
    if(!c.fx&&Math.random()<.6)dust(E(P.X,P.Y,gridH(P.X,P.Y)+.15),1,.3,1.2,.5,0xc8b898,1)}
   CB.trailOn=t<S.at+.04;
-  if(!c.done&&t>=S.at){c.done=true;const x0=c.x0,y0=c.y0,len=Math.hypot(P.X-x0,P.Y-y0);let any=0;for(const m of cbEnemies())if(dashHitTest(c,m,len)){any=1;skillHit(m,S.dmg,{fx:c.fx,strong:1,G:FEEL.heavy,critSure:m===c.tg});
+  if(!c.done&&t>=S.at){c.done=true;const x0=c.x0,y0=c.y0,len=Math.hypot(P.X-x0,P.Y-y0);let any=0;for(const m of cbEnemies())if(dashHitTest(c,m,len)){any=1;skillHit(m,S.dmg,{fx:c.fx,strong:1,G:FEEL.heavy,ownSound:true,critSure:m===c.tg});
      if(!c.fx)cresc(m.X,m.Y,gridH(m.X,m.Y)+.7,c.dir+Math.PI/2,.35,1.6,T>=2?col:0xffffff,.22)}
    if(!c.fx)crack(x0,y0,c.dir,Math.hypot(P.X-x0,P.Y-y0),.25,T>=2?col:0xffffff,.5);if(any)rca('dashHit')||sfx('hitH',.9)}}   /* 砍中才有斬擊聲（兩版隨機） */
  else if(id==='quake'){const span=S.span,cd=heroActs[S.clip]?heroActs[S.clip].getClip().duration:1;const land=.62*cd*span;hHold(S.clip,t<=S.at?t/S.at*land:land+Math.min(1,(t-S.at)/(S.cast-S.at))*(cd*span-land));
@@ -2283,7 +2287,7 @@ function stepSpears(dt){stepPillars(dt);for(let i=SPEARS.length-1;i>=0;i--){cons
 function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter||!!o.critSure||Math.random()<(D.crit+GEAR.crit)*(o.crit2?2:1);const mk=o.mul!==undefined?o.mul:CB.cast&&CB.cast.id==='quake'?1+(GROW.st.end-5)*.03:(D.dmgMul||1);const d=Math.max(1,Math.round(dmg*mk*GEAR.dmg*growLvDeal(c)*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));
  const acting=c.st==='wind'||c.st==='strike';if(!m.net?.follow){c.hp-=d;c.agg=true}CB.target=m;let G=o.G||FEEL.light,res='hit';
  if(c.hp<=0)res='kill';else if(acting){if(c.st==='wind'&&(o.strong||o.kick)){res='brk';G=FEEL.brk}else{res='armor';G=FEEL.armor}}
- const dx=m.X-P.X,dy=m.Y-P.Y,l=Math.hypot(dx,dy)||1;impact(m,G,dx/l,dy/l,res,crit,true);
+ const dx=m.X-P.X,dy=m.Y-P.Y,l=Math.hypot(dx,dy)||1;impact(m,G,dx/l,dy/l,res,crit,true,o.ownSound);
  if(!m.net?.follow&&o.kick&&res!=='armor'){c.vx+=dx/l*5.5;c.vy+=dy/l*5.5}if(!m.net?.follow&&o.up&&res!=='armor'){c.vx+=dx/l*3;c.vy+=dy/l*3}
  const hp=hitPoint(m,dx,dy),grade=res==='armor'?0:crit||res==='brk'?3:o.strong?2:1;
  if(o.magic)o.magic.impact(o.kind,hp,grade,res==='armor');else if(o.fx)o.fx.hit(m,hp,grade,res==='armor');else{burst(hp,[6,12,20,28][grade],[0xb8c8d8,0xfff0d0,0xffd27a,0xffc14a][grade],[4,6,8,10][grade],[.2,.26,.32,.38][grade]);flash(hp,[.45,.75,1.0,1.3][grade],[0xd8e8ff,0xfff6e8,0xffe0a0,0xffd070][grade],[.08,.1,.13,.16][grade]);}

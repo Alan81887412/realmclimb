@@ -191,7 +191,7 @@ async function musicFixture(t, options, onFirstTrack) {
     currentTime: 0,
     createWaveShaper: node,
     createGain: () => ({ ...node(), gain: { cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} } }),
-    createBufferSource: () => ({ ...node(), start() { starts.push(this) } }),
+    createBufferSource: () => ({ ...node(), playbackRate: {}, start() { starts.push(this) } }),
     decodeAudioData(file) {
       const pcm = new Float32Array(90000).fill(.5)
       return { file, sampleRate: 1000, numberOfChannels: 1, length: pcm.length, duration: pcm.length / 1000, getChannelData: () => pcm }
@@ -209,7 +209,7 @@ async function musicFixture(t, options, onFirstTrack) {
     tick()
     await new Promise(setImmediate)
   }
-  return { starts, at }
+  return { starts, at, audio }
 }
 
 test('原野跨區滿六秒才切，整首循環播放（不截中段）', async t => {
@@ -279,4 +279,86 @@ test('夜鉤猞追擊可直接進菁英曲，混戰與短暫停手不切歌，�
   boss = fighting = true
   await advance(8000)
   assert.equal(tracks().at(-1), 'town')
+})
+
+test('萊特岬地點曲優先於薩洛坡區域曲，戰鬥曲仍優先，離開後換回區域曲', async t => {
+  let here = null, fighting = false
+  const { starts, at } = await musicFixture(t, { zone: () => '薩洛坡', spot: () => here, combat: () => fighting })
+  const files = () => starts.map(s => s.buffer.file.split('/').pop())
+  await at(6000)
+  assert.deepEqual(files(), ['salo_open_grassland_full.mp3'])
+  here = 'laite'
+  await at(7000)
+  await at(13000)
+  assert.equal(files().at(-1), 'laite_majestic_full.mp3')
+  fighting = true
+  await at(14000)
+  await at(15500)
+  assert.equal(files().at(-1), 'battle_fangs_in_the_grass_full.mp3')
+  fighting = false
+  here = null
+  await at(16000)
+  await at(23500)
+  assert.equal(files().at(-1), 'salo_open_grassland_full.mp3')
+})
+
+test('第一幕結尾曲播一次不循環、立即換上，播完回到區域曲；途中交戰就取消', async t => {
+  let fighting = false
+  const { starts, at, audio } = await musicFixture(t, { zone: () => '梅朵原', combat: () => fighting })
+  const files = () => starts.map(s => s.buffer.file.split('/').pop())
+  await at(6000)
+  audio.story('ending')
+  await at(6500)
+  assert.equal(files().at(-1), 'ending_chapter_one_full.mp3')
+  const s = starts.at(-1)
+  assert.equal(s.loop, false)
+  s.onended()
+  await at(7000)
+  await at(13500)
+  assert.equal(files().at(-1), 'meadow_grassland_air_full.mp3')
+  audio.story('ending')
+  await at(14000)
+  assert.equal(files().at(-1), 'ending_chapter_one_full.mp3')
+  fighting = true
+  await at(14500)
+  await at(16000)
+  assert.equal(files().at(-1), 'battle_fangs_in_the_grass_full.mp3')
+  fighting = false
+  await at(16500)
+  await at(24000)
+  assert.equal(files().at(-1), 'meadow_grassland_air_full.mp3')
+})
+
+test('城內殘留交戰計時不蓋過結尾曲，曲終立即回城鎮曲，關開音樂不重播', async t => {
+  let on = true
+  const { starts, at, audio } = await musicFixture(t, { zone: () => '艾柏城', combat: () => true, musicOn: () => on })
+  await at(6000)
+  audio.story('ending')
+  await at(6500)
+  assert.match(starts.at(-1).buffer.file, /ending_chapter_one/)
+  starts.at(-1).onended()
+  await at(7000)
+  assert.match(starts.at(-1).buffer.file, /town_ember/)
+  audio.story('ending')
+  await at(8000)
+  assert.match(starts.at(-1).buffer.file, /ending_chapter_one/)
+  on = false
+  await at(8500)
+  on = true
+  await at(9000)
+  await at(16000)
+  assert.match(starts.at(-1).buffer.file, /town_ember/)
+})
+
+test('野獸受擊按實播順序輪流，解碼前取消不跳版', async t => {
+  const { starts, at, audio } = await musicFixture(t, { zone: () => '艾柏城', sfxOn: () => true })
+  audio.play('beastHit')
+  audio.stop('beastHit')
+  for (let i = 1; i <= 3; i++) {
+    await at(100 * i)
+    audio.play('beastHit')
+    await new Promise(setImmediate)
+  }
+  assert.deepEqual(starts.map(s => s.buffer.file.split('/').pop()),
+    ['beast_hit_a.mp3', 'beast_hit_b.mp3', 'beast_hit_a.mp3'])
 })

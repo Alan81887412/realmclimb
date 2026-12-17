@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=6f0ba31344","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./mp/progress.mjs":"./mp/progress.mjs?v=d18b416271","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=fb1e25d8ea","./dev/render/packed.mjs":"./dev/render/packed.mjs?v=61d6c96019","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=af917f37ef","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=4721795304","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=cb8e18fc39","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/mob_surface.mjs":"./dev/animation/mob_surface.mjs?v=a6f841994d","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=c994f98942","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","./dev/animation/deer.mjs":"./dev/animation/deer.mjs?v=122758b9cc","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/game/chat_ui.mjs":"./dev/game/chat_ui.mjs?v=a615ef9406","./dev/game/audio.mjs":"./dev/game/audio.mjs?v=3dcb5ff5db","./dev/game/cues.mjs":"./dev/game/cues.mjs?v=d76a0f869a","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=d173045d9f","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/game/item_icons.mjs":"./dev/game/item_icons.mjs?v=ba606f1c48","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=588b01eba6","./dev/animation/hero_arms.mjs":"./dev/animation/hero_arms.mjs?v=339c78f0bd","./dev/animation/hero_stride.mjs":"./dev/animation/hero_stride.mjs?v=303021e422","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/mouse_view.mjs":"./dev/game/mouse_view.mjs?v=41c76d6b79","./dev/game/first_person.mjs":"./dev/game/first_person.mjs?v=dddf8958dc","./dev/game/input.mjs":"./dev/game/input.mjs?v=b639b272aa","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=142a511d06","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=974a877b22","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/sword_styles.mjs":"./dev/game/sword_styles.mjs?v=d9514b4de4","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=11009769d8","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=cd24274d38","./dev/game/waypoints.mjs":"./dev/game/waypoints.mjs?v=d82cf4fcd8","./dev/game/party_ui.mjs":"./dev/game/party_ui.mjs?v=74776bf3b0","./dev/game/cloak_wear.mjs":"./dev/game/cloak_wear.mjs?v=65822a0ce5","./dev/game/mining.mjs":"./dev/game/mining.mjs?v=d51f6146f8","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=01d2f3980a","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=9ad82575cd","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=d919105159","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=f50f3e896f","./dev/render/model_cache.mjs":"./dev/render/model_cache.mjs?v=24df5f6aa5","./dev/render/mesh_workers.mjs":"./dev/render/mesh_workers.mjs?v=ab41db4424","./mp/mp.js":"./mp/mp.js?v=36f947d184","./mp/chat.mjs":"./mp/chat.mjs?v=f2f477b28b","./mp/save.js":"./mp/save.js?v=02f7af4c6f","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=f0d3d15fde","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/mobsync.mjs":"./mp/mobsync.mjs?v=c5a7d4fa7b","./mp/mobview.mjs":"./mp/mobview.mjs?v=a901b4f1e6","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=dc8ab5700f","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=73ceba42aa","./dev/render/detail.mjs":"./dev/render/detail.mjs?v=36935e629e","./dev/render/dusk_tower.mjs":"./dev/render/dusk_tower.mjs?v=3bd836c804","./dev/render/look.mjs":"./dev/render/look.mjs?v=a894185462","./dev/render/surfaces.mjs":"./dev/render/surfaces.mjs?v=e1ee13b60e","./dev/render/landscape.mjs":"./dev/render/landscape.mjs?v=5fb3ffb03d"}}</script>
+<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=6f0ba31344","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./mp/progress.mjs":"./mp/progress.mjs?v=d18b416271","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=fb1e25d8ea","./dev/render/packed.mjs":"./dev/render/packed.mjs?v=61d6c96019","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=af917f37ef","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=4721795304","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=cb8e18fc39","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/mob_surface.mjs":"./dev/animation/mob_surface.mjs?v=a6f841994d","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=c994f98942","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","./dev/animation/deer.mjs":"./dev/animation/deer.mjs?v=122758b9cc","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/game/chat_ui.mjs":"./dev/game/chat_ui.mjs?v=a615ef9406","./dev/game/audio.mjs":"./dev/game/audio.mjs?v=4fb0f38664","./dev/game/cues.mjs":"./dev/game/cues.mjs?v=c6b3416954","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=d173045d9f","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/game/item_icons.mjs":"./dev/game/item_icons.mjs?v=ba606f1c48","./dev/render/fx_signal.mjs":"./dev/render/fx_signal.mjs?v=ac6612474c","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=588b01eba6","./dev/animation/hero_arms.mjs":"./dev/animation/hero_arms.mjs?v=339c78f0bd","./dev/animation/hero_stride.mjs":"./dev/animation/hero_stride.mjs?v=303021e422","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/mouse_view.mjs":"./dev/game/mouse_view.mjs?v=41c76d6b79","./dev/game/first_person.mjs":"./dev/game/first_person.mjs?v=dddf8958dc","./dev/game/input.mjs":"./dev/game/input.mjs?v=b639b272aa","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=142a511d06","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=974a877b22","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/sword_styles.mjs":"./dev/game/sword_styles.mjs?v=d9514b4de4","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=11009769d8","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=cd24274d38","./dev/game/waypoints.mjs":"./dev/game/waypoints.mjs?v=d82cf4fcd8","./dev/game/party_ui.mjs":"./dev/game/party_ui.mjs?v=74776bf3b0","./dev/game/cloak_wear.mjs":"./dev/game/cloak_wear.mjs?v=65822a0ce5","./dev/game/mining.mjs":"./dev/game/mining.mjs?v=d51f6146f8","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=01d2f3980a","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=9ad82575cd","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=d919105159","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=f50f3e896f","./dev/render/model_cache.mjs":"./dev/render/model_cache.mjs?v=24df5f6aa5","./dev/render/mesh_workers.mjs":"./dev/render/mesh_workers.mjs?v=ab41db4424","./mp/mp.js":"./mp/mp.js?v=36f947d184","./mp/chat.mjs":"./mp/chat.mjs?v=f2f477b28b","./mp/save.js":"./mp/save.js?v=02f7af4c6f","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=f0d3d15fde","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/mobsync.mjs":"./mp/mobsync.mjs?v=c5a7d4fa7b","./mp/mobview.mjs":"./mp/mobview.mjs?v=a901b4f1e6","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=dc8ab5700f","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=73ceba42aa","./dev/render/detail.mjs":"./dev/render/detail.mjs?v=36935e629e","./dev/render/dusk_tower.mjs":"./dev/render/dusk_tower.mjs?v=3bd836c804","./dev/render/look.mjs":"./dev/render/look.mjs?v=a894185462","./dev/render/surfaces.mjs":"./dev/render/surfaces.mjs?v=e1ee13b60e","./dev/render/landscape.mjs":"./dev/render/landscape.mjs?v=5fb3ffb03d"}}</script>
 
 
 <meta charset="utf-8">
@@ -1959,7 +1959,10 @@ function eliteFight(){
  }
  return false
 }
-let RCA=null;import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:()=>CB.engagedT>0,zone:()=>window.__rcZone,elite:eliteFight,pursued:()=>!CB.dead&&tpHunted(true)});window.RC_AUDIO=RCA;return RCA.init()}).catch(()=>{});
+// 12-17 萊特岬地點曲：信號柱 (585,352) 28 m 內進入、40 m 外才離開（留緩衝，邊界走動不會來回切；北門 33.5 m、主線 03 石碑 40 m 都不會觸發進入）。只看主角座標，不建物件。
+let laiteIn=false;
+function laiteSpot(){const d=Math.hypot(P.X-585,P.Y-352);laiteIn=laiteIn?d<40:d<28;return laiteIn?'laite':null}
+let RCA=null;import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:()=>CB.engagedT>0,zone:()=>window.__rcZone,elite:eliteFight,pursued:()=>!CB.dead&&tpHunted(true),spot:laiteSpot});window.RC_AUDIO=RCA;return RCA.init()}).catch(()=>{});
 // 標題曲跟第一首區域／戰鬥曲同步淡出，音樂開關仍可隨時中止。
 function fadeTitleMusic(seconds){
  const b=document.getElementById('bgmA');
@@ -1980,7 +1983,7 @@ const CRY_T={};
 // 野獸發現主角（開打）時叫一聲：灰狼嚎、野豬哼、夜鉤猞低吼；roar＝夜鉤猞對峙結束撲上來前的咆哮。同一種野獸 3 秒內只叫一次（狼群一起衝過來不會疊成一團）
 function mobCry(m,roar){const d=Math.hypot(P.X-m.X,P.Y-m.Y);if(d>40)return;const sp=(GMON[m.sp]||[m.sp])[0],now=performance.now();if(!roar&&now-(CRY_T[sp]||0)<3000)return;CRY_T[sp]=now;const v=Math.max(.3,1-d/45);if(!rca('growl/'+sp+(roar?'/roar':''),v))sfx('growl',.45*v)}
 // 出招預備：野豬、夜鉤猞用短的錄音；灰狼的錄音只有長嚎，預備時仍用合成的低吼
-function mobWind(m){const sp=(GMON[m.sp]||[m.sp])[0];if(sp==='boar'&&rca('growl/boar',.5))return;if(sp==='tiger'&&rca('growl/tiger',.55))return;sfx('growl',.45)}
+function mobWind(m){const sp=(GMON[m.sp]||[m.sp])[0];if(sp==='wolf'&&rca('wolfBite',Math.max(.35,1-Math.hypot(P.X-m.X,P.Y-m.Y)/40)))return;if(sp==='boar'&&rca('growl/boar',.5))return;if(sp==='tiger'&&rca('growl/tiger',.55))return;sfx('growl',.45)}
 const CAST_SFX={fire:'cast/fire',blink:'cast/blink',missile:'cast',nova:'boom/magic'};
 // 腳步：每走約 1.3 m 一步，依地面換聲音（城內石板、橋與碼頭木板、淺水、其他草地）；跳躍、游泳、瞬移時不響
 const STP={d:0,x:null,y:null};
@@ -2747,13 +2750,14 @@ function hitMob(m,a,dx,dy){const A=a.A,c=m.cb;if(Math.random()<(D.miss||0)){dmgN
  if(res==='armor')return;
  if(c.immune<=0&&!(c.timid&&c.st==='chase'&&!big))mobStagger(m,A.stag?A.stag/10:big?.4:.18)}
 // 回饋和傷害共用命中事件。霸體優先，技能多段及遠程小彈保留短停頓。
-function impact(m,G,x,y,res,crit,skill){
+function impact(m,G,x,y,res,crit,skill,ownSound=false){
  const armor=res==='armor',kill=res==='kill',strong=G!==FEEL.light;
  const profile=armor?G:kill?FEEL.kill:res==='brk'?G:crit?FEEL.crit:skill&&strong?FEEL.skill:G;
  feelHit(m,OLD_FX&&crit&&!armor?FEEL.crush:OLD_FX?G:profile,x,y,armor);
  const l=Math.hypot(m.X-P.X,m.Y-P.Y),r=Math.min(l,Math.max(.25,l-1.18*bodyR(m),tgSurf(m,l)-.03));
  contactFX?.emit(_hp.set(P.X-600+x*r,m.y+(m.cb.h||.6)+.28,550-P.Y-y*r),.52+.68*profile.rc,armor,kill||crit,camera);
- sfx(armor?'armor':strong||crit||kill?'hitH':'hit',armor?.55:1,kill?.8:crit?1.16:skill?1.06:strong?.92:1)
+ if(ownSound)return; // 突進斬整段只播一次專屬命中聲，逐隻保留停頓與接觸特效
+ if(armor||!rca('beastHit',kill?1.05:strong||crit?1:.9,kill?.9:crit?1.08:skill?1.04:strong?.95:1))sfx(armor?'armor':strong||crit||kill?'hitH':'hit',armor?.55:1,kill?.8:crit?1.16:skill?1.06:strong?.92:1)   /* 12-17 野獸受擊改用製作人選的 ElevenLabs 斬擊（兩版輪流） */
 }
 function feelHit(m,G,ux,uy,armored,ks=1){
  const len=Math.hypot(ux,uy)||1;ux/=len;uy/=len;
@@ -4062,7 +4066,7 @@ function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;co
    if(!c.fx&&T>=1){const p=hero.position.clone().add(new THREE.Vector3(0,.9,0));burst(p,T>=3?6:3,T>=2?col:0xe8f0ff,2,.3,.2)}
    if(!c.fx&&Math.random()<.6)dust(E(P.X,P.Y,gridH(P.X,P.Y)+.15),1,.3,1.2,.5,0xc8b898,1)}
   CB.trailOn=t<S.at+.04;
-  if(!c.done&&t>=S.at){c.done=true;const x0=c.x0,y0=c.y0,len=Math.hypot(P.X-x0,P.Y-y0);let any=0;for(const m of cbEnemies())if(dashHitTest(c,m,len)){any=1;skillHit(m,S.dmg,{fx:c.fx,strong:1,G:FEEL.heavy,critSure:m===c.tg});
+  if(!c.done&&t>=S.at){c.done=true;const x0=c.x0,y0=c.y0,len=Math.hypot(P.X-x0,P.Y-y0);let any=0;for(const m of cbEnemies())if(dashHitTest(c,m,len)){any=1;skillHit(m,S.dmg,{fx:c.fx,strong:1,G:FEEL.heavy,ownSound:true,critSure:m===c.tg});
      if(!c.fx)cresc(m.X,m.Y,gridH(m.X,m.Y)+.7,c.dir+Math.PI/2,.35,1.6,T>=2?col:0xffffff,.22)}
    if(!c.fx)crack(x0,y0,c.dir,Math.hypot(P.X-x0,P.Y-y0),.25,T>=2?col:0xffffff,.5);if(any)rca('dashHit')||sfx('hitH',.9)}}   /* 砍中才有斬擊聲（兩版隨機） */
  else if(id==='quake'){const span=S.span,cd=heroActs[S.clip]?heroActs[S.clip].getClip().duration:1;const land=.62*cd*span;hHold(S.clip,t<=S.at?t/S.at*land:land+Math.min(1,(t-S.at)/(S.cast-S.at))*(cd*span-land));
@@ -4115,7 +4119,7 @@ function stepSpears(dt){stepPillars(dt);for(let i=SPEARS.length-1;i>=0;i--){cons
 function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter||!!o.critSure||Math.random()<(D.crit+GEAR.crit)*(o.crit2?2:1);const mk=o.mul!==undefined?o.mul:CB.cast&&CB.cast.id==='quake'?1+(GROW.st.end-5)*.03:(D.dmgMul||1);const d=Math.max(1,Math.round(dmg*mk*GEAR.dmg*growLvDeal(c)*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));
  const acting=c.st==='wind'||c.st==='strike';if(!m.net?.follow){c.hp-=d;c.agg=true}CB.target=m;let G=o.G||FEEL.light,res='hit';
  if(c.hp<=0)res='kill';else if(acting){if(c.st==='wind'&&(o.strong||o.kick)){res='brk';G=FEEL.brk}else{res='armor';G=FEEL.armor}}
- const dx=m.X-P.X,dy=m.Y-P.Y,l=Math.hypot(dx,dy)||1;impact(m,G,dx/l,dy/l,res,crit,true);
+ const dx=m.X-P.X,dy=m.Y-P.Y,l=Math.hypot(dx,dy)||1;impact(m,G,dx/l,dy/l,res,crit,true,o.ownSound);
  if(!m.net?.follow&&o.kick&&res!=='armor'){c.vx+=dx/l*5.5;c.vy+=dy/l*5.5}if(!m.net?.follow&&o.up&&res!=='armor'){c.vx+=dx/l*3;c.vy+=dy/l*3}
  const hp=hitPoint(m,dx,dy),grade=res==='armor'?0:crit||res==='brk'?3:o.strong?2:1;
  if(o.magic)o.magic.impact(o.kind,hp,grade,res==='armor');else if(o.fx)o.fx.hit(m,hp,grade,res==='armor');else{burst(hp,[6,12,20,28][grade],[0xb8c8d8,0xfff0d0,0xffd27a,0xffc14a][grade],[4,6,8,10][grade],[.2,.26,.32,.38][grade]);flash(hp,[.45,.75,1.0,1.3][grade],[0xd8e8ff,0xfff6e8,0xffe0a0,0xffd070][grade],[.08,.1,.13,.16][grade]);}
@@ -5024,7 +5028,28 @@ async function act1Models(){try{
  // 12-15 T30：舊郵筒 (420,250) 往西一整段沒有中景 → 半開的牧地邊界：兩段木柵成 L、開口朝東南的環道，裡面兩捆乾草
  {for(const[X,Y,rot]of[[403.6,249.5,0],[402.4,250.95,Math.PI/2]]){const sl=2.2,r=P('FN1',{X,Y,rot,s:sl/1.9,col:null},15,45,150);if(r)colBox(X,Y,rot,sl/2,.12,r.top)}
   for(const[X,Y,a]of[[404.3,251.1,.4],[405.4,252.35,1.9]]){const r=P('HB1',{X,Y,rot:a,s:.68,col:null},15,40,110);if(r)colCircle(X,Y,.55,r.top)}}
+ sigFxInit();
 }catch(e){console.log('act1 fail',e.message)}}
+// 12-17 萊特岬信號燈＋遠岸第一盞燈的點燈特效（dev/render/fx_signal.mjs；製作人：原本點燈的光和音效很假，要做到營火的水準）。
+//   兩盞燈改由特效模組畫：裝燈件前信號燈是暗的、遠岸回光前第一盞燈是暗的（任務文字「遠岸亮起了一盞燈」），之後一直亮著微微閃動。
+//   狀態看任務進度（任務 04 第 3 步起信號燈亮、第 4 步起第一盞燈亮、04 完成兩盞都亮），讀檔與每 2 秒同步一次。
+let SIGFX=null,SIGL=null,FARL=null,FARHOLD=0;   /* FARHOLD：回光演出期間（約 3 秒）不讓定時同步先把燈點亮，免得鏡頭還沒到燈就先亮了 */
+async function sigFxInit(){try{const M=await import('./dev/render/fx_signal.mjs');
+ SIGFX=M.createSignalFx(THREE,scene,{renderer,fire:(p,s)=>fire(p.x+600,550-p.z,p.y-.62*s,s)});
+ const sp=PH.sig.find(q=>q.x===585&&q.y===352),lp=PH.lamp.find(q=>q.x===702&&q.y===352);
+ if(sp&&sp.gl[0]){sp.gl.forEach(o=>o.visible=false);const pos=sp.gl[0].position.clone();
+  SIGL=SIGFX.lamp({pos,ground:E(585,352,gridH(585,352)),dir:new THREE.Vector3(0,0,-1),size:1,beamLen:46,minPx:6,flame:false,globe:{y:.37,r:.32}})   /* SG1 頂端是玻璃燈球（直徑約 0.64 m，中心比原光點高 0.37 m），燈球本身發亮，不另放火焰 */}
+ if(lp&&lp.gl[0]){lp.gl.forEach(o=>o.visible=false);const pos=lp.gl[0].position.clone(),to=E(585,352,0);
+  FARL=SIGFX.lamp({pos,ground:E(702,352,gridH(702,352)),dir:new THREE.Vector3(to.x-pos.x,0,to.z-pos.z),size:2.2,beamLen:70,minPx:16})}
+ window.__sigfx={get s(){return SIGL},get f(){return FARL},play:(id,count=1)=>qPlay({id,count})};   /* 驗收腳本用 */
+ sigSync(true);setInterval(()=>sigSync(false),2000)}catch(e){console.log('signal fx fail',e.message)}}
+// 12-17 18:36 製作人：其他六盞燈也改成暗的，之後任務點亮時要有音效，點亮過的玩家依存檔一直亮著。
+//   第二～七盞看任務旗標 lamp2～lamp7（第二幕任務設這些旗標即可）；由暗轉亮時播點燈音效。第一盞由 FARL 特效負責。
+const LAMPON=[];
+function lampsSync(v){for(let i=1;i<LAMPS.length;i++){const q=PH.lamp.find(o=>o.x===LAMPS[i][0]&&o.y===LAMPS[i][1]);if(!q)continue;const on=!!v?.flags?.['lamp'+(i+1)];
+ if(LAMPON[i]===false&&on)window.RC_AUDIO?.play('lampFlash',.8);LAMPON[i]=on;q.gl.forEach(o=>o.visible=on)}}
+function sigSync(now){const v=window.__quest?.view?.();lampsSync(v);if(!v)return;const done=(v.completed||[]).includes('04'),q4=v.quest==='04';
+ SIGL?.set(done||q4&&v.step>=2?.6:0,now);if(performance.now()>FARHOLD)FARL?.set(done||q4&&v.step>=3?1:0,now)}
 async function wallModels(){try{
  const gls=await Promise.all(['WL1n','WL1','WL1f'].map(k=>loadGLB('m/'+k+'.json')));
  const lv=gls.map(gl=>{let me=null;gl.scene.traverse(o=>{if(o.isMesh&&!me)me=o});gl.scene.updateMatrixWorld(true);return{g:me.geometry,mat:me.material,loc:me.matrixWorld.clone()}});
@@ -5717,7 +5742,7 @@ function talkTarget(){
   return {kind:'npc',X,Y,y:gridH(X,Y),h:1.5,m,w,rot0:m?m.g.rotation.y:0}}
  if(intNear)return {kind:'obj',X:intNear.X,Y:intNear.Y,y:walkTop(intNear.X,intNear.Y,999),h:1.1};
  return null}
-function talkCam(dt){stepBeams(dt);document.body.classList.toggle('rc-talk',TALKC.k>.05);   /* 12-16 晚 製作人：對話時背景 NPC／玩家名牌穿透過來 → 對話期間隱藏世界名牌 */
+function talkCam(dt){stepBeams(dt);SIGFX?.update(dt,scene.fog?.density);document.body.classList.toggle('rc-talk',TALKC.k>.05);   /* 12-16 晚 製作人：對話時背景 NPC／玩家名牌穿透過來 → 對話期間隱藏世界名牌 */
  // 即使點燈鏡頭接手，也要繼續完成關框和 NPC 復位。
  const open=!!document.querySelector('.rcq-modal[open] :is(.rcq-go,.rcq-choice)')||!!(SHOP&&SHOP.npc&&npcNear);   /* 12-17：閒聊（rcq-chat 也有 rcq-go）、跟 NPC 交易也拉近 */
  if(open&&(!TALKC.t||!TALKC.open)){
@@ -6630,8 +6655,9 @@ function qEvent(e){try{
  else if(e.type==='playEvent')qPlay(e)}catch(err){console.log('quest event fail',err.message)}}
 function qPlay(e){const id=e.id;
  if(id==='mailKnocks'){for(let k=0;k<3;k++)setTimeout(()=>sfx('hitL',.5),k*450)}
- else if(id==='signalFlash'){const g=walkTop(585,352,999);flash(E(585,352,g+6.5),2+e.count*.6,0xffe7a0,.45);beam(585,352,g+6.5,0,.9);sfx('perfect',.6);cine(585,352+40,g+8,1.6)}   /* 12-16 每次點亮：朝北打出一道光束，鏡頭跟著往北看 */
- else if(id==='firstLightReply'){const g=walkTop(702,352,999);cine(702,352,g+9,4.2);setTimeout(()=>{flash(E(702,352,g+9),6,0xffe2a0,1.6);beam(702,352,g+9,Math.atan2(585-702,352-352),1.6)},900);toast('遠岸亮起了一盞燈。')}   /* 12-16 遠岸回光：鏡頭轉向遠岸 4 秒，等鏡頭到位才亮 */
+ else if(id==='signalNorth'){if(SIGL){SIGL.set(.6);SIGL.flash(.45)}window.RC_AUDIO?.play('lampFlash',.55)}
+ else if(id==='signalFlash'){const g=walkTop(585,352,999);if(SIGL){SIGL.set(.6);SIGL.flash(.75+.15*(e.count||1))}else{flash(E(585,352,g+6.5),2+e.count*.6,0xffe7a0,.45);beam(585,352,g+6.5,0,.9)}if(!window.RC_AUDIO?.play('lampFlash',.75+.1*(e.count||1)))sfx('perfect',.6);cine(585,352+40,g+8,1.6)}   /* 12-16 每次點亮：朝北打出一道光束，鏡頭跟著往北看 */
+ else if(id==='firstLightReply'){const g=walkTop(702,352,999);cine(702,352,g+9,4.2);FARHOLD=performance.now()+3500;setTimeout(()=>{window.RC_AUDIO?.play('lampReply',1);if(FARL){FARL.set(1);FARL.flash(1);setTimeout(()=>FARL.flash(.8),650);setTimeout(()=>FARL.flash(1.1),1300)}else{flash(E(702,352,g+9),6,0xffe2a0,1.6);beam(702,352,g+9,Math.atan2(585-702,352-352),1.6)}},900);toast('遠岸亮起了一盞燈。')}   /* 12-16 遠岸回光：鏡頭轉向遠岸 4 秒，等鏡頭到位才亮 */
  else if(id==='lynxImpact'){if(window.__act1)__act1.obsBroken(true);CB.shake=Math.max(CB.shake,.4);sfx('down',1);toast('有東西撞上了觀測台！')}
  else if(id==='gavinInjured')toast('蓋文被撞下觀測台，受了傷。')
  else if(id==='lynxFight'){QLYNX=true;window.__demo.lynx(true,592,343);
@@ -6647,9 +6673,9 @@ function qPlay(e){const id=e.id;
   }
   toast('菁英「夜鉤猞」現身！');setTimeout(()=>{const h=window.__healAdvice?window.__healAdvice():[];toast('提示：地面出現預警時翻滾閃開；牠撲空後有破綻。'+(h.length?'生命不足時'+h.join('，或')+'。':(gameInput?.label('guard')==='—'?'':'按住 '+(gameInput?.label('guard')||'右鍵')+' 格擋，')+'生命不足時先拉開距離。'))},2500)   /* 12-17 T119 A1／A12：只提示真的能用的回復（按鍵列上的治癒之光、背包裡的藥水），舊的「切技能組」已移除 */   /* 12-16 Astra T84 P2：治療要 Lv.4 才學會，依等級提示 */}   /* T36 建議：打菁英前提示閃避與治療 */
  else if(id==='lumiTakesGavin')toast('露米扶著蓋文回城了。你先走北門，去藥草屋報信。')
- else if(id==='act1Complete'){QLYNX=false;setTimeout(()=>toast('第一幕〈信落艾柏〉完成，感謝試玩！'),1500)}}
+ else if(id==='act1Complete'){QLYNX=false;window.RC_AUDIO?.story?.('ending');setTimeout(()=>toast('第一幕〈信落艾柏〉完成，感謝試玩！'),1500)}}   /* 12-17 第一幕結尾曲播一次 */
 // 讀檔還原：觀測台撞壞、任務菁英
-function qRestore(){const v=QST.view();if(v.flags&&v.flags.obsBroken){const t=setInterval(()=>{if(window.__act1&&ACT1.obs){__act1.obsBroken(true);clearInterval(t)}},1000)}
+function qRestore(){sigSync(true);const v=QST.view();if(v.flags&&v.flags.obsBroken){const t=setInterval(()=>{if(window.__act1&&ACT1.obs){__act1.obsBroken(true);clearInterval(t)}},1000)}
  const m=v.marker;if(m&&m.on==='kill'){QLYNX=true;window.__demo.lynx(true,592,343)}}
 async function questInit(){try{
  const[{createQuestEngine},{mountQuestUI},data]=await Promise.all([import('./dev/game/quest.mjs'),import('./dev/game/quest_ui.mjs'),fetch('./dev/game/quests_act1.json?v=af9d63decc').then(r=>{if(!r.ok)throw Error('任務資料 '+r.status);return r.json()})]);
