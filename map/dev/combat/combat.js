@@ -120,12 +120,13 @@ import('./dev/game/chat_ui.mjs').then(m=>m.mountChat({
 // 12-17 菁英戰曲：夜鉤猞已交戰（agg）、還活著、45 m 內（同 tpHunted 的距離）→ 換成 elite（audio.mjs 會一直播到脫戰，不會因夜鉤猞倒下就切回）
 // 12-17 23:10 製作人：「不小心揮劍到就會被判定成戰鬥，進而播放戰鬥音樂」。
 // 配樂的交戰判定改成「真的打起來」，不再用 engagedT（揮空劍、翻滾、鎖定都會設 engagedT）：
-//   一、4 秒內打中怪，或被怪攻擊（含格擋、閃避掉的）；
+//   一、2.5 秒內打中怪，或被怪攻擊（含格擋、閃避掉的）（12-18 由 4 秒縮短：追擊中的怪另有第二條判定，不需要長緩衝）；
 //   二、附近 30 m 有怪正在追或攻擊（受驚逃跑的野鹿不算、回巢中的不算）。
 // fightCalm＝已收劍且沒有交戰 → 戰鬥曲不等 3 秒直接淡回區域曲（製作人：「收劍了就應該停止戰鬥音樂」）。
 function fightNow(){
  if(CB.dead)return false
- if(CB.fightT>0)return true
+ // 12-18：已收劍時不看「4 秒內打過」，只看附近有沒有怪還在追 → 收劍立刻回區域曲（實測原本收劍後還要等 4 秒交戰計時跑完）
+ if(CB.fightT>0&&!(CB.blade.p===0&&CB.blade.dir<=0))return true
  for(const m of MOBS){
   const c=m.cb
   if(!c||m.hide||!m.g.visible||c.st==='dead'||c.hp<=0||!c.agg||c.returning||c.timid||c.introT>0)continue
@@ -944,7 +945,7 @@ const _hp=new THREE.Vector3();
 function hitPoint(m,dx,dy){const l=Math.hypot(dx,dy)||1,c=m.cb;return _hp.set(m.g.position.x-dx/l*bodyR(m)*.6,m.g.position.y+(c.h||.6),m.g.position.z+dy/l*bodyR(m)*.6).clone()}
 function hitMob(m,a,dx,dy){const A=a.A,c=m.cb;if(Math.random()<(D.miss||0)){dmgNum(hitPoint(m,dx,dy),'失手','warn');return}const counter=CB.counter>0,crit=counter||Math.random()<(D.crit+GEAR.crit)*(A.crit||1);
  const acting=c.st==='wind'||c.st==='strike';const dmg=Math.max(1,Math.round(a.dmg*(D.dmgMul||1)*GEAR.dmg*(a.code===8||a.code===10||a.code===11?GEAR.heavy:1)*growLvDeal(c)*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));const big=!!A.heavy||a.code===8||dmg>=c.max*AI.big;
- if(!m.net?.follow){c.hp-=dmg;c.agg=true}CB.engagedT=6;if(!c.timid)CB.fightT=4;CB.target=m;CB.stats.hits++;let G=FEEL.light,res='hit';
+ if(!m.net?.follow){c.hp-=dmg;c.agg=true}CB.engagedT=6;if(!c.timid)CB.fightT=2.5;CB.target=m;CB.stats.hits++;let G=FEEL.light,res='hit';
  if(c.hp<=0){G=big||crit?FEEL.crush:FEEL.heavy;res='kill'}
  else if(acting){if(c.st==='wind'&&big){G=FEEL.brk;res='brk'}else{G=FEEL.armor;res='armor'}}
  else G=crit||(a.code===8&&a.k>=1)?FEEL.crush:big?FEEL.heavy:FEEL.light;
@@ -1010,7 +1011,7 @@ function ringFx(p,grade,col,flat){const R=RINGS.find(q=>q.t>=q.L)||RINGS[0];R.t=
 function stepRings(dt){for(const R of RINGS){if(R.t>=R.L){R.m.visible=false;continue}R.t+=dt;const u=Math.min(1,R.t/R.L),s=R.r*(.2+.8*(1-(1-u)*(1-u)));R.m.scale.set(s,s,s);R.m.material.opacity=(1-u)*.8;
  if(R.flat)R.m.rotation.set(-Math.PI/2,0,0);else R.m.quaternion.copy(camera.quaternion)}}
 // ---------- 玩家被打（照遊戲 hurtMe） ----------
-function hurtHero(raw,m,heavy){if(CB.dead||window.RC_MODAL)return'none';CB.fightT=4;   /* 12-15 任務對話開著時不受傷（Codex #87） */
+function hurtHero(raw,m,heavy){if(CB.dead||window.RC_MODAL)return'none';CB.fightT=2.5;   /* 12-15 任務對話開著時不受傷（Codex #87） */
  if(CB.dodgeI>0){perfectDodge(m);return'dodged'}
  if(CB.iframe>0)return'immune';
  let dmg=raw,kb=9,res='hit';const wall=CB.buff&&CB.buff.wall>0;const fa=Math.atan2(m.X-P.X,m.Y-P.Y);const bp=hero.position.clone().add(new THREE.Vector3(Math.sin(fa)*.55,1.1,-Math.cos(fa)*.55));
@@ -1119,7 +1120,9 @@ function alertDeer(m){
   o.cb.startled=true
 }
 function mobStagger(m,dur){const c=m.cb;if(c.st==='dead')return;if(c.timid&&c.st==='roam')alertDeer(m);c.lift=0;c.lp=0;m.v1=0;c.st='stag';c.t=0;c.stagD=dur;c.immune=dur+.9;hideTel(m);freePack(m);mobAnim(m,dur>=.35?c.hitH:c.hitL,.05,true,dur>=.35?Math.max(.8,1.8/(dur+.4)):1.4,dur>=.35?(c.hitHoff||0):0)}
-function mobDie(m,dir){mobVoice(m,'die');const c=m.cb,k=m.net?m.net.credit():1;if(k===1)growKill(m);else if(k===2)growShare(m);c.lift=0;c.lp=0;m.v1=0;c.st='dead';c.t=0;c.hp=0;hideTel(m);freePack(m);mobAnim(m,c.death[Math.random()<.5?0:1],.06,true,1);if(!m.net||Math.hypot(m.X-P.X,m.Y-P.Y)<30)rca('beastDown',.9)||sfx('down',.6)}
+// 12-18：打倒最後一隻追擊中的怪，交戰計時縮到 0.5 秒（配樂再等 3 秒脫戰緩衝或收劍立刻），不用再多等 4 秒
+function lastFoe(m){for(const o of MOBS){const c=o.cb;if(o===m||!c||o.hide||c.st==='dead'||c.hp<=0||!c.agg||c.returning||c.timid)continue;if(c.st!=='roam'&&c.st!=='idle'&&Math.hypot(o.X-P.X,o.Y-P.Y)<30)return false}return true}
+function mobDie(m,dir){mobVoice(m,'die');if(lastFoe(m))CB.fightT=Math.min(CB.fightT,.5);const c=m.cb,k=m.net?m.net.credit():1;if(k===1)growKill(m);else if(k===2)growShare(m);c.lift=0;c.lp=0;m.v1=0;c.st='dead';c.t=0;c.hp=0;hideTel(m);freePack(m);mobAnim(m,c.death[Math.random()<.5?0:1],.06,true,1);if(!m.net||Math.hypot(m.X-P.X,m.Y-P.Y)<30)rca('beastDown',.9)||sfx('down',.6)}
 const FTONE=[[.95,.9,.85],[.35,.45,.6],[1,.75,.35]];   // 12-14 Codex #12：色調常數不每格新建
 function mobFlash(m,dt){const c=m.cb;c.flash=Math.max(0,c.flash-dt*7);const k=c.flash,tone=FTONE[c.ftone===1?1:c.ftone===2?2:0];
  for(let i=0;i<c.mats.length;i++){const mt=c.mats[i],o=c.em0[i];mt.emissive.setRGB(o.r+tone[0]*k*.7,o.g+tone[1]*k*.7,o.b+tone[2]*k*.7)}}
@@ -2334,7 +2337,7 @@ function stepSpears(dt){stepPillars(dt);for(let i=SPEARS.length-1;i>=0;i--){cons
  s.m.scale.set(1+u*.6,1+u*.6,s.len*Math.min(1,u*4));s.m.material.opacity=(1-u)*.75;s.m.rotation.z+=dt*(s.T>=2?18:0)}}
 // 技能命中（遊戲 hitMon 的 skill 版：strong＝能打斷預備）
 function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter||!!o.critSure||Math.random()<(D.crit+GEAR.crit)*(o.crit2?2:1);const mk=o.mul!==undefined?o.mul:CB.cast&&CB.cast.id==='quake'?1+(GROW.st.end-5)*.03:(D.dmgMul||1);const d=Math.max(1,Math.round(dmg*mk*GEAR.dmg*growLvDeal(c)*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));
- const acting=c.st==='wind'||c.st==='strike';if(!m.net?.follow){c.hp-=d;c.agg=true}if(!c.timid)CB.fightT=4;CB.target=m;let G=o.G||FEEL.light,res='hit';
+ const acting=c.st==='wind'||c.st==='strike';if(!m.net?.follow){c.hp-=d;c.agg=true}if(!c.timid)CB.fightT=2.5;CB.target=m;let G=o.G||FEEL.light,res='hit';
  if(c.hp<=0)res='kill';else if(acting){if(c.st==='wind'&&(o.strong||o.kick)){res='brk';G=FEEL.brk}else{res='armor';G=FEEL.armor}}
  const dx=m.X-P.X,dy=m.Y-P.Y,l=Math.hypot(dx,dy)||1;impact(m,G,dx/l,dy/l,res,crit,true,o.ownSound);
  if(!m.net?.follow&&o.kick&&res!=='armor'){c.vx+=dx/l*5.5;c.vy+=dy/l*5.5}if(!m.net?.follow&&o.up&&res!=='armor'){c.vx+=dx/l*3;c.vy+=dy/l*3}

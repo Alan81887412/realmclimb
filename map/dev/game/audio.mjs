@@ -340,7 +340,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     const T = MAP_TRACKS[track] || M.tracks[track]
     if (!T) return
     if (cur && cur.name === track) return
-    const fade = M.switchFade || 2.2
+    // 12-18 製作人：配樂反應要快。開戰（一般戰鬥曲、菁英曲）0.6 秒淡入、舊曲同時淡出，一打起來就聽得到；
+    // 脫戰回區域曲 1.5 秒；一般換區維持原本的 2.2 秒（慢慢換比較自然）
+    const fade = isBattle(track) || track === 'elite' ? .6 : (isBattle(cur?.name) || cur?.name === 'elite') ? 1.5 : M.switchFade || 2.2
     const V = idx.volumes || {}
     const target = (V.master ?? 0.8) * (V.music ?? 0.5) * (T.gain || 1) * 0.8
     if (!musicGain) {
@@ -378,6 +380,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     g.gain.linearRampToValueAtTime(target, a.currentTime + fade)
     s.connect(g).connect(musicGain)
     s.start()
+    lastPlay = { name: track, t: performance.now() }
     // 短暫交戰可能在進曲等待或解碼時結束，實際開播才算一首。
     if (isBattle(track)) nextBattle = track === 'battle' ? 'battle2' : 'battle'
     mine.src = s
@@ -420,7 +423,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   }
 
   // 每 100 毫秒檢查區域、交戰、開關，避免 0.3 秒的進曲緩衝被半秒輪詢拖長
-  let started = false, handoff = null, story = null
+  let started = false, handoff = null, story = null, lastPlay = null
   // 12-17 一般戰鬥曲兩首（Fangs in the Grass／Steel and Wildblood）：每場新戰鬥換另一首；脫戰 7 秒內又開打（舊曲還在播）就沿用，不中途換歌
   let nextBattle = 'battle'
   const isBattle = (n) => n === 'battle' || n === 'battle2'
@@ -649,12 +652,12 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     // 12-17 23:10 製作人：反應要快。
     //   第一首（剛進遊戲、什麼都沒在播）不等；
     //   開戰 0.3 秒（交戰判定已改成「真的打起來」，不會被揮空劍誤觸，所以可以很快）；
-    //   脫戰 3 秒（原 7 秒）；已收劍（calm）就不等，直接淡回區域曲；
+    //   脫戰 2 秒（原 7 秒→3 秒→12-18 實測後再縮成 2 秒，加上交戰計時 2.5 秒，拔劍狀態離開戰鬥約 4.5 秒回區域曲）；已收劍（calm）就不等，直接淡回區域曲；
     //   跨區 3 秒（原 6 秒；河面、橋已不算換區，邊界來回切的情況少很多）。
     const fromFight = isBattle(cur?.name) || cur?.name === 'elite'
     const hold = !cur || !fight && (story || cur?.finished) ? 0
       : fight ? .3
-      : fromFight ? (calm() ? 0 : 3)
+      : fromFight ? (calm() ? 0 : 2)
       : 3
     if ((!cur || cur.name !== want) && now - lastSwitch + 1e-9 >= hold) switchTo(want)
   }
@@ -693,5 +696,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     stopMusic,
     // 測試用：目前的環境音（'wind'／'market'／null）
     get ambience() { return amb?.name ?? null },
+    // 測試用：目前與想要的曲目，以及最近一次真正開始播放的曲目和時間（performance.now 毫秒）
+    get music() { return { cur: cur?.name ?? null, want, last: lastPlay } },
   }
 }

@@ -247,7 +247,7 @@ test('第一首立刻播；跨區滿 3 秒才切；艾柏河（河面、橋）�
   assert.doesNotMatch(src, /return 'forest'|return 'canyon'/)
 })
 
-test('開戰 0.3 秒、脫戰 3 秒、收劍立刻回區域曲；夜鉤猞追擊延續菁英曲；城內不播戰鬥曲', async t => {
+test('開戰 0.3 秒、脫戰 2 秒、收劍立刻回區域曲；夜鉤猞追擊延續菁英曲；城內不播戰鬥曲', async t => {
   let now = 0, fighting = false, boss = false, chasing = false, sheathed = false, zone = '梅朵原'
   const { starts, at } = await musicFixture(t, {
     zone: () => zone, combat: () => fighting, elite: () => boss, pursued: () => chasing, calm: () => sheathed,
@@ -264,7 +264,7 @@ test('開戰 0.3 秒、脫戰 3 秒、收劍立刻回區域曲；夜鉤猞追擊
   await advance(1000)
   assert.deepEqual(tracks(), ['meadow', 'elite'])
   boss = false
-  await advance(2500)
+  await advance(1500)
   assert.equal(tracks().length, 2)
   await advance(1000)
   assert.deepEqual(tracks(), ['meadow', 'elite', 'meadow'])
@@ -276,11 +276,11 @@ test('開戰 0.3 秒、脫戰 3 秒、收劍立刻回區域曲；夜鉤猞追擊
   chasing = true
   await advance(5000)
   chasing = false
-  await advance(2500)
+  await advance(1500)
   assert.deepEqual(tracks(), ['meadow', 'elite', 'meadow', 'battle', 'elite'])
   await advance(1000)
   assert.equal(tracks().at(-1), 'meadow')
-  // 收劍：不等 3 秒
+  // 收劍：不等 2 秒
   fighting = true
   await advance(1000)
   assert.match(starts.at(-1).buffer.file, /steel_and_wildblood/)
@@ -420,11 +420,11 @@ test('一般戰鬥曲兩首輪流：每場新戰鬥換另一首，脫戰換回�
   fighting = true
   await at(16500); await at(18000)
   assert.equal(last(), 'battle_steel_and_wildblood_full.mp3')
-  // 脫戰 3 秒（還沒換回原野曲）又開打：沿用同一首
+  // 脫戰 2 秒內（還沒換回原野曲）又開打：沿用同一首
   fighting = false
-  await at(18500); await at(21000)
+  await at(18500); await at(19500)
   fighting = true
-  await at(21500); await at(23000)
+  await at(20000); await at(21500)
   assert.equal(last(), 'battle_steel_and_wildblood_full.mp3')
   fighting = false
   await at(23500); await at(31000)
@@ -669,7 +669,7 @@ test('實際艾柏河水面與橋中央沿用原曲，兩岸依陸地分區，�
   assert.equal(zone(), '梅朵原')
 })
 
-test('揮空、受驚的鹿和回巢都不觸發配樂，追擊與命中會觸發，收劍須等交戰結束', () => {
+test('揮空、受驚的鹿和回巢都不觸發配樂，追擊與命中會觸發，收劍後只看還有沒有怪在追', () => {
   const src = readFileSync(new URL('../combat/combat.js', import.meta.url), 'utf8')
   const CB = { engagedT: 6, fightT: 0, blade: { p: 0, dir: 0 } }
   const cb = { hp: 100, st: 'chase', agg: false }
@@ -686,9 +686,14 @@ test('揮空、受驚的鹿和回巢都不觸發配樂，追擊與命中會觸�
   }
   cb.hp = 0
   assert.equal(fight(), false)
-  CB.fightT = 4
+  // 拔劍中：2.5 秒內打過仍算交戰；已收劍：只看有沒有怪在追（12-18 收劍立刻回區域曲）
+  CB.fightT = 2.5
+  CB.blade.p = 1
   assert.equal(fight(), true)
   assert.equal(calm(), false)
+  CB.blade.p = 0
+  assert.equal(fight(), false)
+  assert.equal(calm(), true)
   CB.fightT = 0
   assert.equal(calm(), true)
   CB.blade.dir = 1
