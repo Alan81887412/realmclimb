@@ -128,6 +128,8 @@ def capture(p, w, h, z):
     snap("settings")
     e("rcResume.click();bMm.click();d.frame(1,0)")
     p.wait_for_timeout(350)
+    # 首次開圖要建羊皮紙底圖。等合成完成才觸發 3.5 秒的短提示，避免慢機取景時已淡出。
+    p.screenshot(type="jpeg", quality=70, timeout=90000)
     pickups(p)
     data["bigKeys"] = e("getComputedStyle(skBar).visibility")
     snap("big")
