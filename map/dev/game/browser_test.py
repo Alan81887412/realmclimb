@@ -242,6 +242,20 @@ def check(p, url, dev=False):
     click('#rcPanel [data-a=buySword][data-id=steel]')
     assert '青鋼已放入背包' in p.inner_text('#rcPanel .say')
     assert '青鋼' not in p.inner_text('#rcFeed')
+    melt = '#rcPanel [data-a=melt][data-id=steel]'
+    click('#rcPanel [data-tab=tier]')
+    click(melt)
+    assert p.inner_text(melt) == '確定熔掉'
+    click('#rcPanel [data-tab=charm]')
+    click('#rcPanel [data-tab=tier]')
+    assert p.inner_text(melt) == '熔掉'
+    click(melt)
+    key('Escape')
+    p.wait_for_function('rcPanel.hidden && !!document.pointerLockElement')
+    get('d.frame(2)')
+    key('f')
+    p.wait_for_selector(melt)
+    assert p.inner_text(melt) == '熔掉' and get("__inv.INV.owns('steel')")
     key('Escape')
     p.wait_for_function('rcPanel.hidden && !!document.pointerLockElement')
     get('d.frame(2)')

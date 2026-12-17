@@ -232,3 +232,18 @@ test('鹿皮照本體 45% 邊界，披肩不能從一般商店買到', () => {
   assert.equal(inv.P.gold, 100)
   assert.equal(inv.gear.dr, 0)
 })
+
+test('四張狼皮能抽到預覽上限，背包放不下時不熔劍、不吞獸飾', () => {
+  const store = mem()
+  store.d.rc_inv = JSON.stringify({ v: 2, gold: 10, inv: { charm_tusk: 9999 }, h6: { w: [[0, 2, 1, 0, 1], [1, 2, 0, 0, 0]] } })
+  const inv = createInventory({ store, rand: () => .999999 })
+  assert.equal(inv.removeCharm(), false)
+  assert.equal(inv.P.gold, 10)
+  assert.ok(inv.equipSword('steel'))
+  assert.equal(inv.melt('plain'), false)
+  assert.ok(inv.setCharm('charm_tusk'))
+  assert.deepEqual(inv.meltBack('plain').pelt_wolf, [1, 2])
+  assert.ok(inv.melt('plain'))
+  assert.equal(inv.count('pelt_wolf'), 2)
+  assert.equal(inv.count('charm_tusk'), 9999)
+})
