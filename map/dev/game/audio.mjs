@@ -219,6 +219,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
   const MAP_TRACKS = {
     meadow: { file: '~/bgm/meadow_grassland_air.mp3', loopAt: 84.57, gain: 1 },
     salo: { file: '~/bgm/salo_open_grassland.mp3', loopAt: 79.78, gain: 1 },
+    // 12-17 16:14 艾柏城（白天）＝Ember Harbor Market（製作人 Suno 生成）：約 108 BPM、比兩首原野曲明亮（頻譜重心約 2000 Hz），響度對齊後再壓 1 dB 免得城裡聽起來比較吵
+    town: { file: '~/bgm/town_ember_harbor.mp3', loopAt: 74.30, gain: 0.89 },
   }
   function zoneTrack(name) {
     if (!name) return 'meadow'
