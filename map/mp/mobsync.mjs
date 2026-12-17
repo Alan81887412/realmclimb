@@ -10,6 +10,8 @@ const valid = (v, max) => Number.isSafeInteger(v) && v >= 0 && v <= max
 const coord = (v) => Number.isFinite(v) && Math.abs(v) < 2000
 const shared = (m) => m.sp === 'wolf' || m.sp === 'boar'
 
+// 組隊共享經驗的距離（公尺）：隊友擊倒野獸時，在這個距離內、自己沒出傷的隊員也分到全額經驗（掉落仍要自己出傷）
+export const SHARE_R = 40
 export function createMobSync(room, world) {
   const fx = createMobView(world)
   const { MOBS, P, CB } = world,
@@ -102,9 +104,18 @@ export function createMobSync(room, world) {
       this.deathX = round(mobs[this.id].X)
       this.deathY = round(mobs[this.id].Y)
     }
-    if (this.paid || !this.mine || !this.book.has(me)) return false
+    // 回傳 1＝自己有出傷：經驗與掉落；2＝12-17 製作人選 C3-B：自己沒出傷，但同隊隊友有出傷、且自己在 SHARE_R 公尺內：只分經驗；0＝都沒有
+    if (this.paid) return 0
+    if (this.mine && this.book.has(me)) { this.paid = true; return 1 }
+    const pt = typeof window !== 'undefined' && window.RC_PARTY?.state?.()
+    if (!pt || !pt.id || !pt.members || pt.members.length < 2 || !world.P) return 0
+    const mates = new Set(pt.members.map(x => x.peer))
+    let mate = false
+    for (const [peer, v] of this.book) if (v > 0 && peer !== me && mates.has(peer)) { mate = true; break }
+    const x = this.deathX ?? mobs[this.id]?.X, y = this.deathY ?? mobs[this.id]?.Y
+    if (!mate || x == null || Math.hypot(world.P.X - x, world.P.Y - y) > SHARE_R) return 0
     this.paid = true
-    return true
+    return 2
   }
   function solo() {
     return players.length === 1
@@ -341,7 +352,7 @@ export function createMobSync(room, world) {
     c.st = st
     c.t = r[7]
     c.sink = st === 'dead' ? Math.min(1.2, Math.max(0, (c.t - 3.5) * 0.5)) : 0
-    if (st === 'dead' && n.credit()) world.reward(m)
+    if (st === 'dead') { const k = n.credit(); if (k === 1) world.reward(m); else if (k === 2) world.share?.(m) }
   }
   function view(m, dt) {
     const c = m.cb,
