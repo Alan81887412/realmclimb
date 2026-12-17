@@ -3,14 +3,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMobSync, SHARE_R } from './mobsync.mjs'
 
-function setup({ party = null, px = 0, py = 0 } = {}) {
+function setup({ party = null, px = 0, py = 0, hooks = {} } = {}) {
   globalThis.window = { RC_PARTY: { state: () => party } }
   const wolf = { sp: 'wolf', X: 0, Y: 0, head: 0, cb: { max: 100, hp: 100, st: 'roam', moves: {}, mcd: {} } }
-  const world = { MOBS: [wolf], P: { X: px, Y: py }, CB: {} }
-  const room = { peerId: 'me', connected: () => true }
+  const world = { MOBS: [wolf], P: { X: px, Y: py }, CB: {}, ...hooks }
+  const room = { peerId: 'me', connected: () => true, peers: () => [], presence() {} }
   const sync = createMobSync(room, world)
-  try { sync.tick(1) } catch (e) {}  // 只需要 register 建好 m.net，後面的房間同步在這裡不測
-  return { wolf, sync }
+  sync.tick(1)
+  return { wolf, sync, world, room }
 }
 
 test('自己有出傷：經驗與掉落（1），只結算一次', () => {
@@ -40,4 +40,49 @@ test('太遠、不同隊、沒組隊：都不給', () => {
   r = setup({ party: null })
   r.wolf.net.book.set('mate', 100)
   assert.equal(r.wolf.net.credit(), 0)
+})
+
+test('死亡當下剛好 40 m 可領，超過後走近或事後入隊不能補領，重生後重新判定', () => {
+  const party = { id: 'p1', members: [{ peer: 'me' }, { peer: 'mate' }] }
+  const { wolf, world } = setup({ party, px: SHARE_R + .01 })
+  const n = wolf.net
+  n.book.set('mate', 100)
+  assert.equal(n.credit(), 0)
+  world.P.X = SHARE_R
+  assert.equal(n.credit(), 0)
+  n.respawn()
+  n.book.set('mate', 100)
+  assert.equal(n.credit(), 2)
+  n.respawn()
+  party.id = ''
+  n.book.set('mate', 100)
+  assert.equal(n.credit(), 0)
+  party.id = 'p1'
+  assert.equal(n.credit(), 0)
+})
+
+test('跟隨端首次入房不補領屍體，下一代按死亡位置領一次，重播快照不重複領', () => {
+  const party = { id: 'p1', members: [{ peer: 'me' }, { peer: 'mate' }] }
+  const awards = []
+  const { wolf, sync, room } = setup({ party, hooks: {
+    hideTel() {}, freePack() {}, mobAnim() {},
+    mobDie(m) { awards.push(m.net.credit()) },
+    reward() { awards.push(1) }, share() { awards.push(2) },
+  } })
+  const presence = { g: 'm1', mv: 2, b72: [1, 1], s: [0, 0] }
+  room.peers = () => [{ peer: 'mate', presence }]
+  function frame(gen, dead) {
+    // 屍體滑到 42 m，死亡格仍是 40 m。
+    const row = Array(26).fill(0)
+    Object.assign(row, { 0: wolf.net.id, 1: gen, 2: 42, 5: dead ? 0 : 100, 6: dead ? 6 : 0,
+      8: '', 19: SHARE_R, 24: dead ? [['mate', 100]] : [], 25: [] })
+    presence.w72 = [row]
+    sync.tick(1)
+  }
+  frame(1, true)
+  frame(1, true)
+  frame(2, false)
+  frame(2, true)
+  frame(2, true)
+  assert.deepEqual(awards, [0, 2])
 })

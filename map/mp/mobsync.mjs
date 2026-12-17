@@ -62,6 +62,7 @@ export function createMobSync(room, world) {
         book: new Map(),
         mine: 0,
         paid: false,
+        shareChecked: false,
         follow: false,
         focus: null,
         attack: 0,
@@ -93,6 +94,7 @@ export function createMobSync(room, world) {
     this.mine = 0
     this.deathX = this.deathY = undefined
     this.paid = false
+    this.shareChecked = false
     this.tested = -1
     this.attack = 0
     this.seen = false
@@ -107,13 +109,17 @@ export function createMobSync(room, world) {
     // 回傳 1＝自己有出傷：經驗與掉落；2＝12-17 製作人選 C3-B：自己沒出傷，但同隊隊友有出傷、且自己在 SHARE_R 公尺內：只分經驗；0＝都沒有
     if (this.paid) return 0
     if (this.mine && this.book.has(me)) { this.paid = true; return 1 }
+    // 死亡後還會連續收到屍體快照。只在第一次判定距離和隊伍，保留本人傷害補帳的路徑。
+    if (this.shareChecked) return 0
+    this.shareChecked = true
     const pt = typeof window !== 'undefined' && window.RC_PARTY?.state?.()
-    if (!pt || !pt.id || !pt.members || pt.members.length < 2 || !world.P) return 0
+    if (!pt?.id || pt.pending || !pt.members || pt.members.length < 2 || !P) return 0
     const mates = new Set(pt.members.map(x => x.peer))
+    if (!mates.has(me)) return 0
     let mate = false
     for (const [peer, v] of this.book) if (v > 0 && peer !== me && mates.has(peer)) { mate = true; break }
     const x = this.deathX ?? mobs[this.id]?.X, y = this.deathY ?? mobs[this.id]?.Y
-    if (!mate || x == null || Math.hypot(world.P.X - x, world.P.Y - y) > SHARE_R) return 0
+    if (!mate || !(Math.hypot(P.X - x, P.Y - y) <= SHARE_R)) return 0
     this.paid = true
     return 2
   }
@@ -320,6 +326,8 @@ export function createMobSync(room, world) {
       c.lstop = 0
     }
     n.attack = r[9]
+    // 剛加入房間就看到的屍體不補發隊伍經驗。
+    if (!n.seen && st === 'dead') n.shareChecked = true
     if (!n.seen && st === 'recover') n.tested = n.attack
     n.seen = true
     c.hp = r[5]
