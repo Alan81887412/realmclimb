@@ -54,25 +54,43 @@ export function createVitalOrb(host) {
   host.appendChild(cv)
   const g = cv.getContext('2d')
   let px = 0, size = 0, R = 0, k = 1
-  const st = SIDES.map((c, i) => ({ c, tex: null, pat: null, f: 1, show: 1, ghost: 1, slosh: 0, cur: 0, max: 1, txt: '', phase: i * 2.1 }))
+  const st = SIDES.map((c, i) => ({ c, tex: null, glass: null, shade: null, f: 1, show: 1, ghost: 1, slosh: 0, cur: 0, max: 1, txt: '', phase: i * 2.1 }))
   let low = false, t0 = performance.now(), last = t0, raf = 0, dirty = true, built = false
 
   function build() {
     if (built) return
     built = true
-    for (const s of st) { s.tex = swirlTexture(s.c.ramp); s.pat = g.createPattern(s.tex, 'repeat') }
+    for (const s of st) s.tex = swirlTexture(s.c.ramp)
   }
+  let band, rim, pulse, shine, divider, font
   function fit() {
     const w = cv.clientWidth || 90, d = Math.min(3, window.devicePixelRatio || 1)
     if (Math.round(w * d) === px) return
     px = Math.round(w * d); cv.width = cv.height = px
     size = px; R = px / 2; k = px / 90; dirty = true
-    if (built) for (const s of st) s.pat = g.createPattern(s.tex, 'repeat')
+    // 漸層只在尺寸改變時重建。液面以平移、縮放套用單位漸層。
+    for (const s of st) {
+      s.glass = g.createRadialGradient(R, R * .75, R * .1, R, R, R)
+      s.glass.addColorStop(0, s.c.glass[0]); s.glass.addColorStop(1, s.c.glass[1])
+      s.shade = g.createLinearGradient(0, 0, 0, 1)
+      s.shade.addColorStop(0, s.c.top); s.shade.addColorStop(.2, 'rgba(0,0,0,0)'); s.shade.addColorStop(1, 'rgba(0,0,0,.36)')
+    }
+    band = g.createLinearGradient(0, 0, 0, 7 * k)
+    band.addColorStop(0, 'rgba(0,0,0,.28)'); band.addColorStop(1, 'rgba(0,0,0,0)')
+    rim = g.createRadialGradient(R * .95, R * .85, R * .45, R, R, R)
+    rim.addColorStop(0, 'rgba(0,0,0,0)'); rim.addColorStop(.8, 'rgba(0,0,0,.2)'); rim.addColorStop(1, 'rgba(0,0,0,.7)')
+    pulse = g.createRadialGradient(R, R, R * .6, R, R, R)
+    pulse.addColorStop(0, 'rgba(160,0,0,0)'); pulse.addColorStop(1, 'rgb(200,20,20)')
+    shine = g.createLinearGradient(R * .3, R * .3, R * .9, R * .9)
+    shine.addColorStop(0, 'rgba(255,255,255,.42)'); shine.addColorStop(1, 'rgba(255,255,255,0)')
+    divider = g.createLinearGradient(0, 0, 0, size)
+    divider.addColorStop(0, 'rgba(214,178,108,0)'); divider.addColorStop(.18, 'rgba(236,206,140,.9)'); divider.addColorStop(.82, 'rgba(236,206,140,.9)'); divider.addColorStop(1, 'rgba(214,178,108,0)')
+    const fs = Math.round(size * .17)
+    font = `600 ${fs}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif`
   }
   function set(hp, maxHp, mp, maxMp, isLow) {
-    const v = [[hp, maxHp], [mp, maxMp]]
     for (let i = 0; i < 2; i++) {
-      const s = st[i], [cur, max] = v[i], f = max > 0 ? Math.min(1, Math.max(0, cur / max)) : 0
+      const s = st[i], cur = i ? mp : hp, max = i ? maxMp : maxHp, f = max > 0 ? Math.min(1, Math.max(0, cur / max)) : 0
       if (Math.abs(f - s.f) > .002) {
         if (f < s.f) s.ghost = Math.max(s.ghost, s.show)
         s.slosh = Math.min(1, s.slosh + Math.abs(f - s.f) * 5)
@@ -101,9 +119,7 @@ export function createVitalOrb(host) {
     g.save()
     g.beginPath(); g.arc(R, R, R, 0, Math.PI * 2); g.clip()
     g.beginPath(); g.rect(left ? 0 : R, 0, R, size); g.clip()
-    let gr = g.createRadialGradient(R, R * .75, R * .1, R, R, R)
-    gr.addColorStop(0, c.glass[0]); gr.addColorStop(1, c.glass[1])
-    g.fillStyle = gr; g.fillRect(0, 0, size, size)
+    g.fillStyle = s.glass; g.fillRect(0, 0, size, size)
     const x0 = left ? 0 : R, x1 = left ? R : size
     if (s.ghost > s.show + .004) {
       surface(s, x0, x1, size * (1 - s.ghost), t, A * .5)
@@ -129,13 +145,12 @@ export function createVitalOrb(host) {
       }
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'
       // 越往下越暗、靠近液面略亮
-      gr = g.createLinearGradient(0, ys, 0, size)
-      gr.addColorStop(0, c.top); gr.addColorStop(.2, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.36)')
-      g.fillStyle = gr; g.fillRect(0, ys - 6 * k, size, size)
+      g.save(); g.translate(0, ys); g.scale(1, size - ys)
+      g.fillStyle = s.shade; g.fillRect(0, -6 * k / (size - ys), size, 1 + 6 * k / (size - ys))
+      g.restore()
       // 液面下方的暗帶
-      gr = g.createLinearGradient(0, ys, 0, ys + 7 * k)
-      gr.addColorStop(0, 'rgba(0,0,0,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)')
-      g.fillStyle = gr; g.fillRect(0, ys - 4 * k, size, 12 * k)
+      g.translate(0, ys)
+      g.fillStyle = band; g.fillRect(0, -4 * k, size, 12 * k)
       g.restore()
       // 液面細亮線
       g.beginPath()
@@ -155,34 +170,25 @@ export function createVitalOrb(host) {
     g.save()
     g.beginPath(); g.arc(R, R, R, 0, Math.PI * 2); g.clip()
     // 球體：內側邊緣變暗（厚玻璃）
-    let gr = g.createRadialGradient(R * .95, R * .85, R * .45, R, R, R)
-    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.8, 'rgba(0,0,0,.2)'); gr.addColorStop(1, 'rgba(0,0,0,.7)')
-    g.fillStyle = gr; g.fillRect(0, 0, size, size)
+    g.fillStyle = rim; g.fillRect(0, 0, size, size)
     if (low) {
       const a = .22 + .18 * Math.sin(t * 5.5)
-      gr = g.createRadialGradient(R, R, R * .6, R, R, R)
-      gr.addColorStop(0, 'rgba(160,0,0,0)'); gr.addColorStop(1, `rgba(200,20,20,${a.toFixed(3)})`)
-      g.fillStyle = gr; g.fillRect(0, 0, size, size)
+      g.globalAlpha = a; g.fillStyle = pulse; g.fillRect(0, 0, size, size); g.globalAlpha = 1
     }
     // 左上弧形反光（玻璃球面）：細長月牙，不是白色圓斑
     g.save()
     g.beginPath(); g.arc(R, R, R * .86, Math.PI * 1.05, Math.PI * 1.62); g.arc(R * 1.06, R * 1.08, R * .86, Math.PI * 1.58, Math.PI * 1.1, true); g.closePath()
-    gr = g.createLinearGradient(R * .3, R * .3, R * .9, R * .9)
-    gr.addColorStop(0, 'rgba(255,255,255,.42)'); gr.addColorStop(1, 'rgba(255,255,255,0)')
-    g.fillStyle = gr; g.fill()
+    g.fillStyle = shine; g.fill()
     g.restore()
     // 右下環境反光
     g.beginPath(); g.arc(R, R, R * .9, Math.PI * .12, Math.PI * .45)
     g.lineWidth = 2 * k; g.strokeStyle = 'rgba(255,240,220,.16)'; g.lineCap = 'round'; g.stroke()
     // 中線：細金線＋暗邊
     g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(R - 1.5 * k, 0, 3 * k, size)
-    gr = g.createLinearGradient(0, 0, 0, size)
-    gr.addColorStop(0, 'rgba(214,178,108,0)'); gr.addColorStop(.18, 'rgba(236,206,140,.9)'); gr.addColorStop(.82, 'rgba(236,206,140,.9)'); gr.addColorStop(1, 'rgba(214,178,108,0)')
-    g.fillStyle = gr; g.fillRect(R - .6 * k, 0, 1.2 * k, size)
+    g.fillStyle = divider; g.fillRect(R - .6 * k, 0, 1.2 * k, size)
     g.restore()
     // 數字：無描邊，乾淨字體＋柔和陰影
-    const fs = Math.round(size * .17)
-    g.font = `600 ${fs}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif`
+    g.font = font
     g.textAlign = 'center'; g.textBaseline = 'middle'
     g.save()
     g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 4 * k; g.shadowOffsetY = 1 * k
@@ -201,6 +207,5 @@ export function createVitalOrb(host) {
     draw(now)
   }
   raf = requestAnimationFrame(loop)
-  addEventListener('resize', () => { px = 0 })
   return { set, canvas: cv, stop: () => cancelAnimationFrame(raf) }
 }

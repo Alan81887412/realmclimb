@@ -872,26 +872,26 @@ body #rcChat header .fold { all: unset; cursor: pointer; width: 22px; height: 18
   color: rgba(255, 230, 190, .85); font-size: 13px }
 body #rcChat header .fold:hover { background: rgba(255, 255, 255, .12) }
 body #rcChat .log, body[data-ui] #rcChat .log {
-  opacity: 1 !important; height: 150px; overflow-y: auto; overscroll-behavior: contain; gap: 1px; padding: 2px 6px 4px;
+  opacity: 1 !important; height: 150px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; gap: 1px; padding: 2px 6px 4px;
   scrollbar-width: thin; scrollbar-color: rgba(255, 230, 190, .35) transparent;
 }
 body #rcChat .log p, body[data-ui] #rcChat .log p {
-  background: none !important; padding: 1px 4px; width: auto; border-radius: 4px; font-size: 13.5px; line-height: 19px;
+  flex: none; background: none !important; padding: 1px 4px; width: auto; border-radius: 4px; font-size: 13.5px; line-height: 19px;
   overflow-wrap: anywhere; text-shadow: 0 1px 2px #000;
 }
 body #rcChat .log p:hover { background: rgba(255, 255, 255, .06) !important }
 body #rcChat .log p time { color: rgba(255, 255, 255, .38); font-size: 11px; margin-right: 6px; font-variant-numeric: tabular-nums }
 body #rcChat .log p.sys { color: #c9c2b2; font-size: 12.5px }
 body #rcChat .log p.sys.warn { color: #ffb39a }
-body #rcChat .new { all: unset; cursor: pointer; align-self: center; margin: -26px 0 6px; padding: 2px 12px; border-radius: 999px;
-  font-size: 12px; color: #1d1408; background: #ffd58a; position: relative; z-index: 1 }
+body #rcChat .new { all: unset; cursor: pointer; align-self: center; bottom: 24px; padding: 2px 12px; border-radius: 999px;
+  font-size: 12px; color: #1d1408; background: #ffd58a; position: absolute; z-index: 1 }
 body #rcChat .new[hidden] { display: none }
 body #rcChat .in { margin: 0 6px 6px; width: auto }
 body #rcChat .hint { padding: 0 10px 5px; font-size: 11px; color: rgba(255, 255, 255, .35) }
 body #rcChat.typing .hint { display: none }
 body #rcChat.folded .log, body #rcChat.folded .hint, body #rcChat.folded .new { display: none }
 body #rcChat.folded { width: auto; min-width: 120px }
-@media (max-height: 720px) { body #rcChat .log { height: 104px } }
+@media (max-height: 720px) { body[data-ui] #rcChat .log, body #rcChat .log { height: 104px } }
 body.rc-touch #rcChat { width: min(300px, 46vw); bottom: auto; top: 120px }
 body.rc-touch #rcChat .log { height: 90px }
 
@@ -920,7 +920,7 @@ body.rc-touch #rcChat .log { height: 90px }
 body.rc-grace:has(#cbHud.v2) #rcGold { top: 186px !important }
 body.rc-grace:has(#cbHud.v2) .rc-tut { top: 230px !important }
 /* 聊天視窗不要蓋到下方正中的技能列：寬度最多到技能列左邊 */
-body #rcChat, body[data-ui] #rcChat { width: min(400px, calc(50vw - 4.5 * var(--hud-cell, 58px) - 44px)) }
+body:not(.rc-touch) #rcChat:not(.folded) { width: clamp(150px, 50vw - 4.5 * var(--hud-cell, 58px) - 44px, 400px) }
 
 /* 體力外圈：原本亮黃粗線很搶眼、廉價 → 細一點、偏金褐、底軌更暗，配液體球 */
 #cbHud.v2.liquid .ring circle { stroke-width: 3.2 }

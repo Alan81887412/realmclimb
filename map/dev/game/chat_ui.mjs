@@ -17,7 +17,7 @@ export function mountChat({ blocked, sync }) {
   const more = box.querySelector('.new')
   const fold = box.querySelector('.fold')
   const KEEP = 200
-  let fadeT = 0
+  let fadeT = 0, fraction = 0, anchoredTop = 0
   try { if (localStorage.getItem('rc_chat_fold') === '1') box.classList.add('folded') } catch (e) {}
 
   function wake() {
@@ -27,7 +27,7 @@ export function mountChat({ blocked, sync }) {
       if (input.hidden && !box.matches(':hover')) box.classList.remove('awake')
     }, 10000)
   }
-  const atBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 24
+  const atBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight <= 1
   function toBottom() { log.scrollTop = log.scrollHeight; more.hidden = true }
 
   function line(name, text, cls) {
@@ -45,7 +45,20 @@ export function mountChat({ blocked, sync }) {
     }
     p.append(document.createTextNode(text))
     log.appendChild(p)
-    while (log.children.length > KEEP) log.firstElementChild.remove()
+    if (log.children.length > KEEP) {
+      // 換行、行距都算進去，瀏覽器不支援自動捲動錨定時也能留在同一行。
+      const top = log.scrollTop
+      // scrollTop 會按裝置像素取整，保留小數誤差，避免連收數十行後逐漸漂移。
+      const anchor = log.children[1]
+      const y = stick ? 0 : anchor.getBoundingClientRect().top
+      log.firstElementChild.remove()
+      if (!stick) {
+        const target = Math.max(0, top + anchor.getBoundingClientRect().top - y + (top === anchoredTop ? fraction : 0))
+        log.scrollTop = target
+        anchoredTop = log.scrollTop
+        fraction = target - anchoredTop
+      }
+    }
     // 在看舊訊息時不要把畫面拉走，改顯示「新訊息 ↓」
     if (stick) toBottom()
     else if (cls !== 'sys') more.hidden = false

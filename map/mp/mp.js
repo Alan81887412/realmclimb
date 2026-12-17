@@ -366,7 +366,7 @@ let idT = 0;
 function idSync(force) { if (!room) return; const n = myName(), k = myLook(); room.presence({ g: GAME, n, k, style: window.__inv?.INV?.P.style || 'plain', cloak: window.__inv?.INV?.P.cloak || '', lv: myLv() }); }
 /* 12-17 製作人：隊伍介面要秀隊友等級 → 等級放進 presence，升級時立即送一次 */
 function myLv() { try { return window.__grow?.get().lv || 1 } catch (e) { return 1 } }
-(function lvHook() { const lv = myLv(); if (room && lv !== lvHook.lv) { lvHook.lv = lv; room.presence({ lv }); } setTimeout(lvHook, 1500); })();
+addEventListener('rc:grow', e => { if (room && e.detail?.why === 'level') room.presence({ lv: myLv() }); });
 setInterval(() => { if (room) idSync(); }, 1500);   /* 名字、外觀改了（創角、貼設定碼）才會真的送出；沒變 room.js 會略過 */
 function hudUpd() {
   if (OFF) return;

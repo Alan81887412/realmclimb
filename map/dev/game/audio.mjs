@@ -2,7 +2,7 @@
 // 比如打到怪身上就沒有打擊音效；萬獸原野那邊都有做過」）。
 // 直接沿用萬獸原野的音效庫 assets/audio（audio-index.json：Kenney CC0、0 A.D. CC BY-SA 3.0 等，出處見該檔 credits）。
 // - 音效：sfx(kind) 先問這裡，對得到的事件播真的錄音（揮劍、打擊、受傷、翻滾、格擋、擊殺、升級、任務），沒有才退回原本的合成音。
-// - 音樂：依所在區域換曲（城內 town、野外 meadow、森林 forest、高地 canyon），交戰時換戰鬥曲（城內不換），曲與曲之間淡入淡出。
+// - 音樂：依所在區域換曲（城內 town、野外 meadow、坡地與林谷 salo），交戰時換戰鬥曲（城內不換），曲與曲之間淡入淡出。
 //   標題與載入畫面播 bgm/title_theme_full.mp3（index.html 的 #bgmA），進入遊戲後才換成區域音樂。
 // - 開關：沿用右下 ♪（rcMus）與設定裡的音效開關（sfxOn）。
 
@@ -36,7 +36,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     bus.connect(a.destination)
     return bus
   }
-  let cur = null // { name, src, gain }
+  let cur = null // { name, file, src, gain }
   let want = null
   let lastSwitch = 0
 
@@ -254,11 +254,13 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   const ZONE_MUSIC = {
     艾柏城: 'town',
     薩洛坡: 'salo', '葛雷高地・惠斯崖': 'salo', 邊界山: 'salo', 法倫谷: 'salo', 界門谷: 'salo', 迷斯林: 'salo',
+    梅朵原: 'meadow', 波默園: 'meadow', 克雷渡: 'meadow', '瑞德灣・霍姆洲': 'meadow',
+    諾德水道: 'meadow', 貝洛池: 'meadow', 河口: 'meadow', 艾柏環道: 'meadow',
     艾柏河: null,
   }
   function zoneTrack(name) {
     if (!name) return 'meadow'
-    return name in ZONE_MUSIC ? ZONE_MUSIC[name] : 'meadow'
+    return Object.hasOwn(ZONE_MUSIC, name) ? ZONE_MUSIC[name] : 'meadow'
   }
   let lastRegion = 'meadow'
 
@@ -266,7 +268,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   // 12-17 製作人：「沒有即時響應播放對應的 BGM」。原本每首整曲要等切換當下才下載＋解碼（2～4 MB），
   // 而且解碼後的波形全部留在記憶體（一首約 40～60 MB，全部播過一輪會超過 300 MB）。
   // 改成：進遊戲就在背景依序把所有曲子的「壓縮檔」先抓下來（共約 20 MB），切歌時只剩解碼（約 0.2～0.5 秒）；
-  // 解碼後的波形只留最近用到的 4 首（目前曲＋兩首戰鬥曲＋上一首），其餘丟掉，要用再從壓縮檔解碼。
+  // 解碼後的波形只留最近用到的 4 首（保留播放中曲目），其餘丟掉，要用再從壓縮檔解碼。
   const bytes = {}
   const mbufs = new Map()
   const MBUF_KEEP = 4
@@ -279,31 +281,29 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     }
     return bytes[file]
   }
-  function mbuf(file, loopAt) {
-    if (mbufs.has(file)) {
-      const p = mbufs.get(file)
-      mbufs.delete(file)
-      mbufs.set(file, p)
-      return p
+  // 解碼中的工作另外去重。慢請求不佔用已解碼名額，失敗也不會刪掉後來的快取。
+  const decoding = new Map()
+  function remember(file, buffer) {
+    mbufs.delete(file)
+    mbufs.set(file, buffer)
+    if (mbufs.size > MBUF_KEEP) {
+      for (const key of mbufs.keys()) {
+        if (key === cur?.file) continue
+        mbufs.delete(key)
+        break
+      }
     }
-    // decodeAudioData 會把傳入的 ArrayBuffer 清空，所以每次解碼都用複本，壓縮檔留著下次用
+    return buffer
+  }
+  function mbuf(file, loopAt) {
+    if (mbufs.has(file)) return Promise.resolve(remember(file, mbufs.get(file)))
+    if (decoding.has(file)) return decoding.get(file)
+    // 解碼會移交 ArrayBuffer 的所有權，保留壓縮原檔供下次使用。
     const p = fetchBytes(file).then(ab => ctx().decodeAudioData(ab.slice(0))).then(b => {
       if (loopAt) smoothLoop(b, loopAt)
-      return b
-    }).catch(err => { mbufs.delete(file); throw err })
-    mbufs.set(file, p)
-    while (mbufs.size > MBUF_KEEP) {
-      const oldest = mbufs.keys().next().value
-      if (oldest === file || cur && MAP_TRACKS[cur.name]?.file === oldest) {
-        // 正在播的不能丟：移到最後面，改丟下一首
-        const keep = mbufs.get(oldest)
-        mbufs.delete(oldest)
-        mbufs.set(oldest, keep)
-        if (mbufs.keys().next().value === oldest) break
-        continue
-      }
-      mbufs.delete(oldest)
-    }
+      return remember(file, b)
+    }).finally(() => decoding.delete(file))
+    decoding.set(file, p)
     return p
   }
   function smoothLoop(b, loopAt) {
@@ -348,25 +348,29 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       musicGain.connect(output(a))
     }
     // 解碼成功才交接曲目，避免中途關音樂或換區後遺留舊曲。
-    if (pending === track) return
-    pending = track
+    if (pending?.track === track) return
+    const request = pending = { track }
     let b
     try {
       b = await mbuf(T.file, MAP_TRACKS[track]?.loopAt)
     } catch {
-      if (pending === track) pending = null
+      if (pending === request) pending = null
       return
     }
-    if (pending !== track) return
+    if (pending !== request) return
     pending = null
     if (!musicOn() || want !== track) return
     const old = cur
-    const mine = cur = { name: track, src: null, gain: null }
+    const mine = cur = { name: track, file: T.file, src: null, gain: null }
     const s = a.createBufferSource()
-    s.buffer = b
+    s.buffer = remember(T.file, b)
     // once：劇情曲（第一幕結尾）只播一次，播完交還區域曲
     s.loop = !T.once
-    if (T.once) s.onended = () => { if (cur === mine && story === track) { story = null; mine.finished = true; tick() } }
+    s.onended = () => {
+      s.disconnect()
+      g.disconnect()
+      if (T.once && cur === mine && story === track) { story = null; mine.finished = true; tick() }
+    }
     s.loopStart = 0
     s.loopEnd = T.loopAt || b.duration
     const g = a.createGain()
@@ -415,7 +419,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     }, 800)
   }
 
-  // 每半秒看一次：區域、交戰、開關
+  // 每 100 毫秒檢查區域、交戰、開關，避免 0.3 秒的進曲緩衝被半秒輪詢拖長
   let started = false, handoff = null, story = null
   // 12-17 一般戰鬥曲兩首（Fangs in the Grass／Steel and Wildblood）：每場新戰鬥換另一首；脫戰 7 秒內又開打（舊曲還在播）就沿用，不中途換歌
   let nextBattle = 'battle'
@@ -562,6 +566,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     const t = fight ? (boss || keepElite ? 'elite' : battle) : z
     const now = performance.now() / 1000
     if (t !== want) {
+      // 取消舊的交接資格，折返同一區也要重新等跨區時間。解碼工作仍可共用。
+      pending = null
       want = t
       lastSwitch = now
     }
@@ -576,9 +582,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       : fight ? .3
       : fromFight ? (calm() ? 0 : 3)
       : 3
-    if ((!cur || cur.name !== want) && now - lastSwitch >= hold) switchTo(want)
+    if ((!cur || cur.name !== want) && now - lastSwitch + 1e-9 >= hold) switchTo(want)
   }
-  setInterval(tick, 500)
+  setInterval(tick, 100)
 
   return {
     init,

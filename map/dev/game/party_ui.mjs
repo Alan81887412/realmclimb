@@ -138,7 +138,7 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
     const on = !!(st && st.id && st.members.length > 1)
     frame.hidden = !on
     if (!on) return
-    const html = '<em>隊伍</em>' + st.members.map((m) => `<div class="${m.me ? 'me' : ''}"><i class="crown${m.leader ? ' on' : ''}"></i>${esc(m.name)}</div>`).join('')
+    const html = '<em>隊伍</em>' + st.members.map((m) => `<div class="${m.me ? 'me' : ''}"><i class="crown${m.leader ? ' on' : ''}"></i>${m.lv ? `Lv.${m.lv} ` : ''}${esc(m.name)}</div>`).join('')
     if (frame.innerHTML !== html) frame.innerHTML = html
   }
 

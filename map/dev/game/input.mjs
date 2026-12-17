@@ -316,6 +316,8 @@ export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack
   function keyboard(e) {
     const down = e.type === 'keydown',
       code = e.code
+    // 即使 Ctrl 已自訂成遊戲鍵，被能力值提示攔下的 Ctrl+S 也不能同時後退。
+    if (down && e.defaultPrevented && code === 'KeyS' && (e.ctrlKey || e.metaKey)) return
     if (!down) {
       if (chords.has(code)) {
         input.release(chords.get(code))
