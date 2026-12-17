@@ -128,7 +128,19 @@ function eliteFight(){
  return false
 }
 let RCA=null;import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:()=>CB.engagedT>0,zone:()=>window.__rcZone,elite:eliteFight,pursued:()=>!CB.dead&&tpHunted(true)});window.RC_AUDIO=RCA;return RCA.init()}).catch(()=>{});
-{const iv=setInterval(()=>{const L=document.getElementById('load');if(!RCA||!RCA.ready||L&&!L.classList.contains('out')||document.body.classList.contains('ccm'))return;clearInterval(iv);window.RC_INGAME_MUSIC=true;const b=document.getElementById('bgmA');if(b)b.pause();RCA.startMusic()},1000)}
+// 標題曲跟第一首區域／戰鬥曲同步淡出，音樂開關仍可隨時中止。
+function fadeTitleMusic(seconds){
+ const b=document.getElementById('bgmA');
+ if(!b||b.paused)return;
+ const start=performance.now(),volume=b.volume;
+ b.dataset.fading='1';
+ const timer=setInterval(()=>{
+  const t=(performance.now()-start)/(seconds*1000);
+  if(b.paused||t>=1){clearInterval(timer);b.pause();delete b.dataset.fading;return}
+  b.volume=volume*(1-t)
+ },40)
+}
+{const iv=setInterval(()=>{const L=document.getElementById('load');if(!RCA||!RCA.ready||L&&!L.classList.contains('out')||document.body.classList.contains('ccm'))return;clearInterval(iv);window.RC_INGAME_MUSIC=true;RCA.startMusic(fadeTitleMusic)},1000)}
 /* 12-16 製作人：「音樂音效沒問題，未接入的也都先接入」→ 音效庫裡有、原本沒接的全部接上：野獸吼叫（依物種）、升級、任務接受／完成、撿東西、買賣、施法、治療、開關介面、按鈕、腳步（依地面）。
    rca(事件)＝直接播音效庫的錄音，播不出來（還沒載好、關音效、事件不存在）回傳 false，呼叫端可再退回合成音。 */
 function rca(ev,v=1,r=1){return !!(RCA&&RCA.ready&&RCA.play(ev,v,r))}

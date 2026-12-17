@@ -278,6 +278,12 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     s.start()
     mine.src = s
     mine.gain = g
+    // 第一首解碼成功且已播放才交接，避免把跨區等待時間變成靜音。
+    if (handoff) {
+      const done = handoff
+      handoff = null
+      done(fade)
+    }
     if (old && old.gain) {
       old.gain.gain.cancelScheduledValues(a.currentTime)
       old.gain.gain.setValueAtTime(old.gain.gain.value, a.currentTime)
@@ -309,7 +315,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   }
 
   // 每半秒看一次：區域、交戰、開關
-  let started = false
+  let started = false, handoff = null
   function tick() {
     if (!started || !idx) return
     if (!musicOn()) {
@@ -344,7 +350,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     get ready() {
       return ready
     },
-    startMusic() {
+    startMusic(onFirstTrack) {
+      handoff = onFirstTrack
       started = true
       want = null
       tick()
