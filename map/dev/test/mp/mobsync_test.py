@@ -87,23 +87,23 @@ def mixed(b, port):
 def mixed_room(b, port, legacy_port):
     old = open_game(b, legacy_port, '舊版')
     new = open_game(b, port, '新版')
-    before, after = groups(old, 17), groups(new, 27)
+    before, after = groups(old, 17), groups(new, 32)
     assert all(after.get(k)==v for k,v in before.items())
-    assert set(map(int,after.keys()-before.keys())) == set(range(8,14)) | set(range(109,113))
+    assert set(map(int,after.keys()-before.keys())) == set(range(8,14)) | set(range(109,113)) | set(range(150,155))
     # 等兩端真的收到彼此心跳且角色已顯示，再檢查雙向選主與傷害隔離。
     for page, peer, hb in [(old,new,'b72'),(new,old,'b44')]:
         pid=peer.evaluate('__mobSync.me')
         page.wait_for_function("""([id,k])=>RCMP.remotes.get(id)?.g.visible && RCMP.remotes.get(id).mix &&
             __mpRoom.peers().some(p=>p.peer===id && p.presence[k]?.[1])""",arg=[pid,hb],timeout=30000)
         assert page.evaluate('__mobSync.host===__mobSync.me && __dbg.MOBS.every(m=>!m.net?.follow)')
-    print('兩端角色互見、各自選主、舊 17 個編號和新增 10 個編號通過')
+    print('兩端角色互見、各自選主、舊 17 個編號和新增 15 個編號通過')
     # bot 先只說舊協定，再送相同格式但不同版本的新版傷害，最後才加入新版。
     send(s=[470,243,6,0,'Idle',0,1,0,0], b44=[1,0,0,1], d44=[[0,1,11]])
     old.wait_for_function('boar.cb.hp===149')
-    send(mv=3,b72=[1,0,0,1],d72=[[0,1,21]])
+    send(mv=4,b72=[1,0,0,1],d72=[[0,1,21]])
     new.wait_for_function("document.getElementById('toast').textContent.includes('遊戲已更新')")
     assert new.evaluate('boar.cb.hp===boar.cb.max && __mobSync.host===__mobSync.me')
-    send(mv=2,b72=[2,0,0,1],d72=[[0,1,31]])
+    send(mv=3,b72=[2,0,0,1],d72=[[0,1,31]])
     new.wait_for_function('boar.cb.hp===boar.cb.max-31')
     time.sleep(1)
     assert old.evaluate('boar.cb.hp===149 && __mobSync.host===__mobSync.me')
@@ -126,9 +126,16 @@ def run(b, port):
     assert full==z.evaluate('[boar.cb.max,wolf.cb.max]')
     aid=a.evaluate('__mobSync.me')
     z.wait_for_function('id=>__mobSync.host===id&&boar.net.seen&&wolf.net.seen',arg=aid)
-    assert groups(a,27)==groups(z,27)
+    current=groups(a,32)
+    assert current==groups(z,32)
+    assert {int(k) for k,v in current.items() if v[0]=='deer'}==set(range(150,155))
+    for page in (a,z):
+        page.evaluate("window.deer=__dbg.MOBS.find(m=>m.net?.id===150);void 0")
+    # 主控已角頂過一次，切換主控後不可重置。
+    a.evaluate("deer.cb.rammed=true")
+    z.wait_for_function("deer.net.seen && deer.cb.rammed && !deer.cb.agg")
     z.wait_for_function('__dbg.MOBS.filter(m=>m.net).every(m=>m.net.follow&&m.net.seen)')
-    send(mv=2,s=[470,243,6,0,'Idle',0,1,0,0],b72=[1,0,0,1],e72=[],d72=[])
+    send(mv=3,s=[470,243,6,0,'Idle',0,1,0,0],b72=[1,0,0,1],e72=[],d72=[])
     a.evaluate("""()=>{
        __dbg.teleport(250,385)
        const {P}=__dbg
@@ -163,7 +170,7 @@ def run(b, port):
     h=a.evaluate('hp()')
     print('雙人命中',h,z.evaluate('hp()'))
     assert h[0]==z.evaluate('boar.cb.hp')==full[0]-h[2]-z.evaluate('boar.net.mine')
-    # 每隻共享野獸一列（野豬＋灰狼數量隨 SPAWN 調整，12-15 加怪後 27 隻）
+    # 每隻共享野獸一列（野豬＋灰狼＋野鹿共 32 隻）
     shared=a.evaluate('__dbg.MOBS.filter(m=>m.net).length')
     assert packets and len(packets[-1])==shared==z.evaluate('__dbg.MOBS.filter(m=>m.net).length'),(len(packets[-1]),shared)
     # bot 只有施法事件，沒有傷害帳；重播不得再對野豬扣血。
@@ -227,6 +234,7 @@ def run(b, port):
     }""")
     a.close()
     z.wait_for_function('__mobSync.host===__mobSync.me&&!wolf.net.follow',timeout=10000)
+    assert z.evaluate('!deer.net.follow && deer.cb.rammed && !deer.cb.agg')
     assert z.evaluate('window.resetOK===true'), '接管時未重設碰撞紀錄'
     damage(17)
     assert z.evaluate('wolf.cb.hp')==full[1]-17
@@ -282,7 +290,7 @@ def chat(b, port):
 def overlap(b, port):
     a = open_game(b, port, '主控')
     z = open_game(b, port, '隊友')
-    z.wait_for_function('id=>__mobSync.host===id&&__dbg.MOBS.filter(m=>m.net?.seen).length===27',
+    z.wait_for_function('id=>__mobSync.host===id&&__dbg.MOBS.filter(m=>m.net?.seen).length===32',
                         arg=a.evaluate('__mobSync.me'))
     if os.getenv('MP_NEAR') == '1':
         a.evaluate('__dbg.teleport(260,393)')
@@ -327,9 +335,9 @@ def overlap(b, port):
     z.wait_for_function('rows.length>2')
     time.sleep(8)
     host = a.evaluate('rows')
-    sizes = [len(json.dumps(w, separators=(',', ':')).encode()) for w in packets if len(w)==27]
+    sizes = [len(json.dumps(w, separators=(',', ':')).encode()) for w in packets if len(w)==32]
     assert sizes and all(len(row)==26 for row in packets[-1])
-    print('27 隻共享快照平均位元組', round(sum(sizes)/len(sizes)))
+    print('32 隻共享快照平均位元組', round(sum(sizes)/len(sizes)))
     assert a.evaluate('track.some(m=>m.net.attack>0)&&track.every(m=>m.cb.agg&&!m.net.follow)')
     a.close()
     z.wait_for_function('!track[0].net.follow', timeout=10000)
