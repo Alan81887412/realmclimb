@@ -86,3 +86,31 @@ OUT="$(mktemp -d)" SHOTS='[]' EVAL="$(cat map/dev/test/perf.js)" node map/dev/te
 - `stepMobs`、`cbUpdate`、`updTrees`、`updGrass`、`updLazy` 是各函式每格累計耗時（毫秒）。只暫時包裝可替換的全域函式，結束時還原。若無法替換，或地圖使用區塊內部的函式而未經包裝，結果為 `null`，原因列在 `unavailable`。在 `74bab07` 實測，五個函式都能從 `window` 取得，但 `frame` 呼叫的是主程式區塊內的版本，所以五項都為 `null`。若將來包裝成功，計時解析度也可能讓短函式顯示 0。
 - `calls`、`triangles` 分別取自每格更新後的 `renderer.info.render`，表示繪圖呼叫次數與三角形數。
 - 各項的 `median` 是排序後第 150、151 筆平均，`p95` 是第 285 筆。比較時請固定瀏覽器、硬體、視窗大小與畫質。總耗時包含提交繪圖指令與可能的佇列等待，無法單獨代表 GPU 完成一格的時間。
+
+## 狼皮短肩披穿模驗收
+
+使用上面的 Playwright、Chromium 和 three 依賴。從儲存庫根目錄執行，建議每次用不同的輸出目錄。
+
+```sh
+python3 map/dev/test/hero/cloak.py --out /tmp/cloak-before
+python3 map/dev/test/hero/cloak.py --out /tmp/cloak-one --looks f201 --widths 115 --swords copper
+```
+
+接入後加上 `--cloak-node 實際節點名稱`，填主角底下披肩物件的 Three.js name。腳本會等到該節點及其祖先可見、下方有可見網格，並逐姿勢檢查。未指定時只驗證披肩已穿戴，供模型到位前拍基準圖。兩種模式都要人工比對穿插。
+
+開啟輸出目錄的 `index.html` 看正面、持劍側與背面，點圖放大。每組另存 `poses.json`，可查動作名稱、拔劍進度、敲礦時間與武器狀態。預設 640 × 640，可用 `--size` 改邊長。
+
+- `--looks` 支援男性短髮 m1、女性精靈長直髮 f14 和女性冠編長髮 f201，依創角可選的髮型分組。
+- `--widths` 支援 85、115。身高與頭部採預設值。
+- `--swords` 支援 plain 原劍、steel 青鋼、copper 赤銅。
+- 完整矩陣共 18 組，每組 9 個姿勢、3 個角度，共 486 張。每個體型使用獨立本機訪客存檔、關閉多人，以 low 載入正式地圖並補足測試用金錢與材料。攝影時單獨渲染主角與子物件，固定光源，三視角之間不推進動作。
+
+先對照背劍、拔劍、收劍三排，查髮尾、護手與上背的前後層次。再看第三段直劈起手與判定時的右肩、領口、繫扣。最後看舉鎬、兩次敲擊、換回原劍，確認披肩沒有消失、被手臂拖走或卡進背架。截圖取離散時刻，仍須另看連續播放時的短暫穿插。
+
+### 披肩模型接入前的基準圖
+
+| 組合 | 正面 | 持劍側 | 背面 |
+|---|---|---|---|
+| 男 115% 青鋼直劈 | ![正](../docs/t157/m1-115-steel-chop-front.jpg) | ![側](../docs/t157/m1-115-steel-chop-side.jpg) | ![背](../docs/t157/m1-115-steel-chop-back.jpg) |
+| 精靈長直髮 115% 赤銅拔劍 | ![正](../docs/t157/f14-115-copper-draw-front.jpg) | ![側](../docs/t157/f14-115-copper-draw-side.jpg) | ![背](../docs/t157/f14-115-copper-draw-back.jpg) |
+| 冠編長髮 85% 原劍換鎬第一敲 | ![正](../docs/t157/f201-85-plain-hit1-front.jpg) | ![側](../docs/t157/f201-85-plain-hit1-side.jpg) | ![背](../docs/t157/f201-85-plain-hit1-back.jpg) |
