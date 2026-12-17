@@ -1149,8 +1149,9 @@ function navTurnClear(m,x,y,h,face,z,tx,ty,orbit){
  }
  return true
 }
+const NAV_NEAR=5.5
 function detour(m,A,d,dt){
- const c=m.cb,x=m.X,y=m.Y
+ const c=m.cb,x=m.X,y=m.Y,r=c.route
  // 搜盡局部窗口且多次找不到出口才守候。換路段不重置，接近半公尺或玩家移動就重新追。
  if(!c.searchT||Math.hypot(A.X-c.goalX,A.Y-c.goalY)>.25||d<c.bestD-.5||c.force?.length){
   c.goalX=A.X;c.goalY=A.Y;c.bestD=d;c.searchT=dt;c.failures=0;c.wall=c.sealed=c.guard=false
@@ -1174,8 +1175,11 @@ function detour(m,A,d,dt){
  // 同一塊地方反覆「轉不過去 → 退開 → 再轉」時，不能因為換路線就把停滯時間歸零。
  if(c.cd>0||!c.lockT||Math.hypot(x-c.lockX,y-c.lockY)>.45){
   c.lockX=x;c.lockY=y;c.lockT=dt
- }else c.lockT+=dt
- const r=c.route
+ }else{
+  // 遠處等第一個路點時保留累計，避免剛起步就丟掉路線。近身和繞位照常偵測卡住。
+  const waiting=d>=NAV_NEAR&&r?.job&&!r.flank&&!r.points.length
+  if(!waiting)c.lockT+=dt
+ }
  if(r?.flank&&r.escape&&(r.job||r.i<r.points.length)&&Math.hypot(A.X-r.tx,A.Y-r.ty)<.35)
   return navFollow(m,A.X,A.Y,dt)
  if(r?.flank&&r.escape&&!r.job&&r.i===r.points.length){c.route=null;c.lockT=0}
@@ -1328,7 +1332,8 @@ function* navFlank(m,r){
    // 不只對角線。貼著弧形灌木橫移時，兩端都能站，半格處仍可能被實際掃掠擋回。
    if(slopeAt(X,Y)>=.75||waterAt(X,Y)-gridH(X,Y)>=.5||!mobFree(X,Y,m,h,z+.05))continue
    // 陡坡格的角落和橋墩可能只佔一小段，岸邊提高取樣密度。
-   const steps=r.bank||pivot?4:2
+   // 回巢時貼著灌木退開，第一小步可能被擋，不能只驗半格與終點。
+   const steps=r.orbit&&m.cb.returning&&i===start?8:r.bank||pivot?4:2
    for(let t=1;t<steps;t++){
     const mx=L(x,X,t/steps),my=L(y,Y,t/steps)
     if((!r.orbit&&capDistance(m,tx-mx,ty-my,h)<Math.min(0,gap))||slopeAt(mx,my)>=.75||
@@ -1540,7 +1545,7 @@ function navFollow(m,tx,ty,dt,orbit=false,escape=false){
   blockedAhead=!navLine(m,x,y,r.points[r.i],r.points[r.i+1],mobSupport(x,y,m))
  }
  // capBlk 也可能是上一次攻擊留下的，依實際位移判斷。目標貼著灌木時直接找側面。
- const near=!orbit&&c.capW&&Math.hypot(tx-x,ty-y)<5.5
+ const near=!orbit&&c.capW&&Math.hypot(tx-x,ty-y)<NAV_NEAR
  const stuck=r&&!r.job&&r.still>(near ? .2 : .32)
  if(escape||stuck||!r||r.mob!==m||r.retry||r.orbit!==orbit||blockedAhead||Math.hypot(r.tx-tx,r.ty-ty)>(r.flank ? .35 : 1.5)||!r.job&&r.age>.4&&r.i>=r.points.length){
   escape=escape||!!(stuck&&c.capW)

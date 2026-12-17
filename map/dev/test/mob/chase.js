@@ -39,14 +39,20 @@ window.runChase=async label=>{
   m.cb.route=null
   await scheduler.yield()
  }
- async function measure(m,offset=0){
+ async function measure(m,offset=0,budget=0){
   const path=[[m.X-offset,m.Y-offset]]
   let attack=0,stall=0
   for(let i=1;i<=240;i++){
    await scheduler.yield()
    const start=performance.now()
    stepMobs(1/30)
-   if(typeof navTick==='function')navTick()
+   if(budget){
+    // T149：固定每幀搜尋步數，重播第一段剛走就誤觸繞位。只在同步的 navTick 內替換時鐘。
+    const steps=m.cb.route?.flank?budget:120
+    let t=0
+    performance.now=()=>t+=2/(steps-.1)
+    try{navTick()}finally{delete performance.now}
+   }else if(typeof navTick==='function')navTick()
    times.push(performance.now()-start)
    if(m.cb.st==='wind'){attack=i/30;break}
    const x=m.X-offset,y=m.Y-offset
@@ -68,7 +74,8 @@ window.runChase=async label=>{
    if(sp==='lynx')cases.push([597.976051119169,349.8775590902768,-2.34])
    // T129：玩家被擊退至灌木邊緣後停手。原地可用爪尖碰到玩家，不能撲。
    if(sp==='lynx')cases.push([598.2868382775745,349.1433173220485,-1.8355048460549719,true])
-   for(const [x,y,h,edge] of cases){
+   if(label==='after'&&sp!=='wolf')cases.push([604.68,351.2,undefined,false,sp==='lynx'?40:120])
+   for(const [x,y,h,edge,budget] of cases){
     P.X=edge?595.7155107861399:597.3;P.Y=edge?349.16464045301285:347.9;P.y=gridH(P.X,P.Y)
     MOBS.length=0;MOBS.push(m)
     PACK=null;PACK_T=0
@@ -88,17 +95,29 @@ window.runChase=async label=>{
      if(mobSweep(m,x-.05,y-.05)!==0||!c.capBlk)throw Error('原路點未觸發玩家碰撞')
      c.capBlk=false
     }
-    const {attack,stall}=await measure(m)
+    const {attack,stall}=await measure(m,0,budget)
     if(attack&&label==='after'){
      if(['line','leap'].includes(c.moves[c.mv].shape))throw Error('隔灌木突進 '+c.mv)
      if(!contactClear(m,m.X,m.Y,P.X,P.Y,Math.hypot(m.X-P.X,m.Y-P.Y)))throw Error('短招通道不通')
      if(mobClipN(m.X,m.Y,m,m.head))throw Error('出招時身體卡入障礙物 '+sp)
     }
     if(attack)hideTel(m)
-    cape.push({sp,x,attack,stall,move:attack?c.mv:null})
+    cape.push({sp,x,budget,attack,stall,move:attack?c.mv:null})
     c.route=null
    }
   }
+ }
+ // T149：#297 回巢。原對角路點的中點能站，但沿該方向走第一小步就碰到灌木。
+ if(label==='after'){
+  const src=all.find(o=>o.sp==='lynx'),X=587.2592770724038,Y=350.8569729240849
+  const m={...src,X,Y,y:gridH(X,Y),head:3.3792769793870883,net:null,
+   cb:{...src.cb,st:'roam',agg:false,returning:true,capW:.6,capF:1.91932,capB:1.19}}
+  MOBS.length=0;MOBS.push(m)
+  const r=m.cb.route={tx:585,ty:362,wx:587.2613019817256,wy:353.86533120892767,
+   orbit:true,escape:true,flank:true,i:0,points:[]}
+  for(const _ of navFlank(m,r))await scheduler.yield()
+  navMove(m,1/30,1.72)
+  if(Math.hypot(m.X-X,m.Y-Y)<.05||mobClipN(m.X,m.Y,m,m.head))throw Error('#297 回巢第一步受阻')
  }
  // T121 四區 23 個實景端點中，六點落在 wildCover。另保留製作組回報的兩位小數座標。
  const meadow=[]
