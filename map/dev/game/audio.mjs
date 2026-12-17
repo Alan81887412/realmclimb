@@ -224,8 +224,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     town: { file: '~/bgm/town_ember_harbor_full.mp3', gain: 0.89 },
     // 戰鬥曲（一般野獸）＝Fangs in the Grass
     battle: { file: '~/bgm/battle_fangs_in_the_grass_full.mp3', gain: 1 },
-    // 菁英戰（夜鉤猞）＝Night Hook
-    elite: { file: '~/bgm/elite_night_hook_full.mp3', gain: 1 },
+    // 菁英戰（夜鉤猞）＝Night Hook 第二版（12-17 17:38 製作人重新生成，157 秒；頻譜重心約 1340 Hz，比第一版 2290 Hz 暗很多，比一般戰鬥曲低沉）
+    elite: { file: '~/bgm/elite_night_hook_v2_full.mp3', gain: 1 },
   }
   function zoneTrack(name) {
     if (!name) return 'meadow'
