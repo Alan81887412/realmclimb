@@ -131,8 +131,18 @@ function sprintOn(){return !!(gameInput&&gameInput.isDown('sprint'))}
 function stepSfx(){if(!RCA||!RCA.ready||document.body.classList.contains('ccm'))return;const x=P.X,y=P.Y;if(STP.x===null){STP.x=x;STP.y=y;return}const dd=Math.hypot(x-STP.x,y-STP.y);STP.x=x;STP.y=y;if(dd>2.5||!P.onG||P.swim){STP.d=0;return}STP.d+=dd;if(performance.now()-STP.feet<1200){STP.d=0;return}if(STP.d<1.3)return;STP.d=0;stepPlay(.32)}
 function stepPlay(vol){const x=P.X,y=P.Y;
  const g=gridH(x,y),w=waterAt(x,y);let k='step/grass';const ds=deckSurf(x,y,P.y);if(ds)k='step/'+ds;else if(w>g&&w>P.y-.02)k='step/water';else if(P.y>g+.25)k='step/plank';else if((window.__rcZone||'')==='艾柏城')k='step/stone';else if(ROUTES.ring&&near(ROUTES.ring.P,x,y).d<=ROUTES.ring.w/2)k='step/gravel';   /* 12-16：只有艾柏城算石板；艾柏環道是路線（ROUTES.ring）不是區域，照路寬判斷碎石（Astra T114） */rca(k,vol)}
-{let mo=false;setInterval(()=>{const v=!!(window.RC_MODAL||document.getElementById('rcSettings')?.open)&&!document.body.classList.contains('ccm');   /* Astra T98：Esc 選單用 dialog，不設 RC_MODAL */if(v!==mo){mo=v;rca(v?'win/open':'win/close',.5)}},120)}
-document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('button');if(b&&!b.disabled)rca('click',.4)},true);
+// 面板實際切換才響。點按開關時用面板自己的起音，不再疊一次通用點擊。
+let panelSeq=0
+function panelSound(open){
+ if(CB.dead||document.body.classList.contains('ccm'))return
+ panelSeq++;rca(open?'panelOpen':'panelClose')
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest?.('button');if(!b||b.disabled)return
+ const seq=panelSeq
+ setTimeout(()=>{if(seq===panelSeq)rca('click',.4)},0)
+},true)
+addEventListener('rc:party',e=>{if(e.detail?.type==='invite')rca('partyInvite')})
 function sfx(kind,vol=1,rate=1){if(!sfxOn())return;if(RCA&&RCA.ready&&SFX_EV[kind]&&RCA.play(SFX_EV[kind],vol,rate))return;const a=acx();if(!a)return;const t0=a.currentTime,out=a.createGain();out.gain.value=.55*vol;out.connect(a.destination);
  const nz=(dur,f0,f1,q,g0,type='bandpass')=>{const s=a.createBufferSource();s.buffer=noiseBuf(a);const f=a.createBiquadFilter();f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t0);f.frequency.exponentialRampToValueAtTime(f1,t0+dur);
   const g=a.createGain();g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(g0,t0+.012);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);s.connect(f);f.connect(g);g.connect(out);s.start(t0);s.stop(t0+dur+.02)};
@@ -933,7 +943,7 @@ function heroDie(){
  CB.returnFirst=first;if(first)toggleView(true);
  const fall=hPlay('Death_A',.08,1,false);
  CB.reviveAt=Math.max(3.6,(fall?.getClip().duration||0)+.6);
- sfx('down');heroDeathSettle()
+ rca('heroDown');heroDeathSettle()
 }
 // 12-15 倒下結算（Astra 審查 #100）：倒下當下就結算一次（照本體 game.js die），不等 3.6 秒復活；倒地中重整也不會漏扣。
 //   經驗與金幣用同一個保護判定：復活後 5 分鐘內再倒，兩者都不扣（保護期的時間記在背包存檔 lastDeath）。復活時只傳送、顯示結果。
@@ -1927,7 +1937,7 @@ function stepCast(dt){const c=CB.cast,S=c.S,id=c.id;c.t+=dt;const t=c.t,T=c.T;co
   CB.trailOn=t<S.at+.04;
   if(!c.done&&t>=S.at){c.done=true;const x0=c.x0,y0=c.y0,len=Math.hypot(P.X-x0,P.Y-y0);for(const m of cbEnemies())if(dashHitTest(c,m,len)){skillHit(m,S.dmg,{fx:c.fx,strong:1,G:FEEL.heavy,critSure:m===c.tg});
      if(!c.fx)cresc(m.X,m.Y,gridH(m.X,m.Y)+.7,c.dir+Math.PI/2,.35,1.6,T>=2?col:0xffffff,.22)}
-   if(!c.fx)crack(x0,y0,c.dir,Math.hypot(P.X-x0,P.Y-y0),.25,T>=2?col:0xffffff,.5);sfx('swingH',1)}}
+   if(!c.fx)crack(x0,y0,c.dir,Math.hypot(P.X-x0,P.Y-y0),.25,T>=2?col:0xffffff,.5);rca('dashSlash')||sfx('swingH',1)}}
  else if(id==='quake'){const span=S.span,cd=heroActs[S.clip]?heroActs[S.clip].getClip().duration:1;const land=.62*cd*span;hHold(S.clip,t<=S.at?t/S.at*land:land+Math.min(1,(t-S.at)/(S.cast-S.at))*(cd*span-land));
   CB.hop=t<S.at?.55*Math.sin(Math.PI*t/S.at):0;
   if(!c.done&&t>=S.at){c.done=true;if(!c.fx){const g=E(P.X,P.Y,gridH(P.X,P.Y)+.08);ringFx(g,3,T>=2?col:0xe8dcc8,true);if(T>=2){setTimeout(()=>ringFx(g.clone(),3,0xfff0c0,true),60)}
@@ -2167,7 +2177,7 @@ function hbUp(ev){const d=hbDrag;if(!d||ev.pointerId!==d.id)return;hbCancel();
 // ---- 技能窗（K）----
 const skw=document.createElement('div');skw.id='skWin';skw.hidden=true;skw.setAttribute('role','dialog');document.body.appendChild(skw);let skwTab=0;
 const SKW_TABS=[['劍技',SK_KEYS],['魔法',SK_B],['道具',null]];
-function skwToggle(open){const o=open??skw.hidden;if(o===!skw.hidden)return;if(o&&window.RC_MODAL)return;skw.hidden=!o;window.RC_MODAL=window.RC_SAFE=o;if(gameInput)gameInput.reset();if(!o){hbCancel();hbPick=null}skwRender()}
+function skwToggle(open){const o=open??skw.hidden;if(o===!skw.hidden)return;if(o&&window.RC_MODAL)return;skw.hidden=!o;panelSound(o);window.RC_MODAL=window.RC_SAFE=o;if(gameInput)gameInput.reset();if(!o){hbCancel();hbPick=null}skwRender()}
 /* 12-17 T119 A8：學之前就看得到效果（數值取技能資料，Ⅰ 階基礎值） */
 const SK_FX={
  cleave:S=>'朝前方 '+S.len+' m 直線重斬，路上的敵人都會被砍到。',
@@ -2193,7 +2203,7 @@ function skwRender(){if(skw.hidden)return;const [title,list]=SKW_TABS[skwTab];
  skw.innerHTML=`<div class="hd"><strong>技能</strong><span class="orb">天賦球 ×${GROW.orb}</span><button class="x" data-x>關閉</button></div><div class="tabs">${SKW_TABS.map((t,i)=>`<button data-tab="${i}" class="${i===skwTab?'on':''}">${t[0]}</button>`).join('')}</div><div class="body">${rows}</div><p class="note">每升一級可獲得 1 顆天賦球。將技能或道具拖到按鍵列，或先點選再點格子。拖曳可交換位置，拖出按鍵列或按右鍵可清除。</p>`;
  skw.querySelector('[data-x]').onclick=()=>skwToggle(false);
  skw.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{skwTab=+b.dataset.tab;skwRender()});
- skw.querySelectorAll('[data-learn]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const k=b.dataset.learn;if(GROW.orb<1||!skLvOk(k)||!skLocked(k))return;GROW.orb--;GROW.sk.push(k);growSave('learn');rca('levelup',.6)||sfx('perfect',.5);   /* 12-17 T119 A2：自動放進空格時直接說第幾格、按哪個鍵，格子閃一下；按鍵列滿了才教拖曳替換 */
+ skw.querySelectorAll('[data-learn]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const k=b.dataset.learn;if(GROW.orb<1||!skLvOk(k)||!skLocked(k))return;GROW.orb--;GROW.sk.push(k);growSave('learn');rca('talent');   /* 12-17 T119 A2：自動放進空格時直接說第幾格、按哪個鍵，格子閃一下；按鍵列滿了才教拖曳替換 */
   const had=HB.findIndex(q=>q&&q.t==='sk'&&q.id===k),e=had>=0?had:HB.indexOf(null);if(had<0&&e>=0)hbSet(e,{t:'sk',id:k});else hbRender();skwRender();
   if(e>=0){const key=gameInput?gameInput.label('skill'+(e+1)):String(e+1);toast('學會「'+SK[k].name+'」：已放在按鍵列第 '+(e+1)+' 格'+(key==='—'?'，請先設定這格的按鍵':'，按 '+key+' 施放'));hbFlash(e)}
   else toast('學會「'+SK[k].name+'」：按鍵列已滿，把它拖到要替換的格子上')});
@@ -2248,10 +2258,10 @@ function chRender(){const g=window.__grow.get(),C=GROW.core,S=C&&C.STATS;
  chP.innerHTML=h;chP.scrollTop=top;if(chAsk)chP.querySelector('[data-back]').focus()}
 function chOpen(){if(!chP.hidden)return true;
  if(window.RC_MODAL){const sh=window.__inv&&window.__inv.SHOP;if(sh&&sh.isOpen())sh.close();if(window.RC_MODAL)return false}   // 背包／裝備開著就換成能力值；任務對話、創角中不開
- chClear();chP.hidden=false;window.RC_MODAL=window.RC_SAFE=true;if(gameInput)gameInput.reset();chRender();return true}
+ chClear();chP.hidden=false;panelSound(true);window.RC_MODAL=window.RC_SAFE=true;if(gameInput)gameInput.reset();chRender();return true}
 // force＝不問直接放棄暫存；later＝用按鍵關的，等這個按鍵事件跑完才放開遊戲輸入。回傳 false＝有暫存，已跳出詢問
 function chClose(force,later){if(chP.hidden)return true;if(!force&&chSum()>0){chAsk=true;chRender();return false}
- chClear();chP.hidden=true;const off=()=>{
+ chClear();chP.hidden=true;panelSound(false);const off=()=>{
   if(!chP.hidden)return;
   window.RC_MODAL=window.RC_SAFE=false;
   // 鍵盤關窗時 hidden 的觀察器先於計時器執行，解除輸入封鎖後再同步 T66 游標。

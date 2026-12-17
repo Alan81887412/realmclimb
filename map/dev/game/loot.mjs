@@ -185,7 +185,7 @@ export function mountLoot({ THREE, scene, ground, world, inv, luck = () => 1, on
     if (bagS && bagS.visible) {
       bagS.position.y = bagY + 0.5 + Math.sin(t0 * 2) * 0.1
       const g = dead ? 0 : inv.bagCheck(X, Y)
-      if (g > 0) onPick('撿回錢袋（' + g + ' 金幣）', g, null)
+      if (g > 0) onPick('撿回錢袋（' + g + ' 金幣）', g, null, 'bagReturn')
       if (!inv.P.bag) bagS.visible = false
     }
   }
