@@ -14,8 +14,9 @@ from playwright.sync_api import sync_playwright
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'smoke'))
 import smoke
+from relay_port import relay_port
 
-PORT = int(os.getenv('MPPORT', '18797'))
+PORT = int(os.getenv('MPPORT', '0'))
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/party-weak')
 OUT.mkdir(parents=True, exist_ok=True)
 INIT = """
@@ -48,6 +49,12 @@ def client(browser, port, name, errors, files):
     # bot 只替代場景、名牌與位置，組隊和聊天封包全部交由正式模組產生。
     bot = name != '阿蘭'
     page = 'dev/test/mp/party_bot' if bot else 'index'
+    if name == '小美':
+        # T149：延遲模組完成，超過舊版的 10 秒上限。沿用原本的上線時限。
+        src = (HERE.parents[2] / 'mp/room.js').read_text()
+        p.route('**/mp/room.js*', lambda r: r.fulfill(
+            body='await new Promise(r=>setTimeout(r,11500));window.lateRoom=true;\n' + src,
+            content_type='application/javascript'))
     response = p.goto(f'http://127.0.0.1:{port}/map/{page}.html?go&q=low&mp=1&nopos&relay=ws://127.0.0.1:{PORT}/room/realmclimb-08&sbfake=http://127.0.0.1:{PORT}', wait_until='domcontentloaded')
     assert response.ok, response.status
     if not bot:
@@ -64,6 +71,8 @@ def client(browser, port, name, errors, files):
           setInterval(()=>__dbg.frame(1),60)
         }""")
     p.wait_for_function('window.RC_PARTY?.online')
+    if name == '小美':
+        assert p.evaluate('window.lateRoom'), '未重播延遲載入'
     if bot:
         p.evaluate("__mpRoom.presence({s:[565,240,1,0,'Idle',0,1,0,0]})")
     return p
@@ -233,6 +242,7 @@ def check(pages, relay):
 
 
 def main():
+    global PORT
     files, errors, pages = smoke.scripts(), [], []
     with (OUT / 'server.log').open('w') as log, ThreadingHTTPServer(
         ('127.0.0.1', 0), partial(smoke.Local, directory=str(smoke.ROOT))
@@ -241,6 +251,7 @@ def main():
         relay = subprocess.Popen(['node', str(HERE/'fake_server.mjs'), str(PORT)],
                                  env=dict(os.environ, MP_WEAK='1'), text=True, stdin=subprocess.PIPE, stdout=log)
         try:
+            PORT = relay_port(relay, OUT / 'server.log')
             browser = pw.chromium.launch(executable_path=which('chromium'), args=['--enable-unsafe-swiftshader'])
             for name in ['阿蘭', '小美', '阿強']:
                 pages.append(client(browser, hs.server_port, name, errors, files))
