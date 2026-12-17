@@ -75,3 +75,67 @@ test('中線剛露出牆角但身體轉不過去時繼續走原路點',()=>{
  assert.equal(api.detour(m,target,7,.03),false)
  assert.equal(m.cb.route,null)
 })
+
+test('脫戰回巢只需到巡邏圈，取消回巢時不再續算',()=>{
+ const {m,api,drain,calls}=fixture()
+ m.rad=2
+ Object.assign(m.cb,{st:'roam',returning:true})
+ api.navFollow(m,8,0,.03,true)
+ // 圈內第一格 x=2.5，無須嘗試穿過 x=4 的長牆前往中心。
+ assert.deepEqual(drain(),[2.5,0])
+ m.cb.route=null
+ api.navFollow(m,9,0,.03,true)
+ m.cb.returning=false
+ const before=calls()
+ assert.deepEqual(drain(),[])
+ assert.equal(calls(),before)
+})
+
+test('目標空隙小於一格時，最後一段側移不壓進玩家，也不放寬短咬距離',()=>{
+ const {m,world,api,drain}=fixture()
+ Object.assign(world,{
+  ang:a=>Math.atan2(Math.sin(a),Math.cos(a)),
+  capDistance:(_,x,y)=>Math.hypot(x,y)-2.58
+ })
+ m.head=0
+ Object.assign(m.cb,{capW:.6,moves:{wolf_snap:{max:2.6,arc:.8}}})
+ api.navFollow(m,0,2.75,.03,false,true)
+ const path=drain()
+ assert.equal(path.length,2)
+ assert.equal(path[0],0)
+ assert.ok(2.75-path[1]>=2.58&&2.75-path[1]<=2.6)
+})
+
+test('信號柱 #325 橫移半格擦到灌木時，第一段不能反覆走同一條路',()=>{
+ const {m,world,api,drain}=fixture()
+ Object.assign(world,{
+  ang:a=>Math.atan2(Math.sin(a),Math.cos(a)),
+  capDistance:(_,x,y)=>Math.hypot(x,y)-2.55,
+  mobFree:(x,y)=>Math.hypot(x,y-.125)>.04
+ })
+ m.head=0
+ Object.assign(m.cb,{capW:.6,moves:{wolf_snap:{max:2.6,arc:.8}}})
+ api.navFollow(m,0,2.85,.03,false,true)
+ const path=drain()
+ assert.ok(path.length>=2)
+ assert.notEqual(path[0],0)
+ assert.ok(Math.hypot(path.at(-2),path.at(-1)-2.85)<=2.6)
+})
+
+test('水邊坡度格交界不因野獸起點的小數偏移而斷路',()=>{
+ for(const [x,y] of [[-1.13,-1.01],[-1.03,-1.15]]){
+  const {m,world,api,drain}=fixture()
+  Object.assign(world,{
+   blocked:()=>false,ang:a=>Math.atan2(Math.sin(a),Math.cos(a)),
+   capDistance:(_,x,y)=>Math.hypot(x,y)-1.5,
+   slopeAt:(x,y)=>(x<0)!==(y<0) ? .81 : 0
+  })
+  Object.assign(m,{X:x,Y:y,head:Math.PI/4})
+  Object.assign(m.cb,{capW:.6,moves:{wolf_snap:{max:2.6,arc:.8},wolf_bite:{max:3.1}}})
+  api.navFollow(m,2.4,2.4,.03)
+  const path=drain()
+  assert.ok(m.cb.route.bank)
+  assert.ok(path.some((x,i)=>i%2===0&&x===0&&path[i+1]===0))
+  assert.ok(path.at(-2)>0&&path.at(-1)>0)
+ }
+})
