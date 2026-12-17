@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=6f0ba31344","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./mp/progress.mjs":"./mp/progress.mjs?v=d18b416271","./dev/render/refine.mjs":"./dev/render/refine.mjs?v=4df35e3b7d","./dev/render/finish.mjs":"./dev/render/finish.mjs?v=07c96487e5","./dev/render/river_mirror.mjs":"./dev/render/river_mirror.mjs?v=dfe895882f","./dev/render/hqx.mjs":"./dev/render/hqx.mjs?v=b4b63e865f","./dev/render/detail.mjs":"./dev/render/detail.mjs?v=3fe0b76581","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=c1b3dfb106","./dev/render/packed.mjs":"./dev/render/packed.mjs?v=5d4c478c8f","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=af917f37ef","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=4721795304","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=cb8e18fc39","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/mob_surface.mjs":"./dev/animation/mob_surface.mjs?v=2a02c53964","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=c994f98942","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","./dev/animation/deer.mjs":"./dev/animation/deer.mjs?v=122758b9cc","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/game/chat_ui.mjs":"./dev/game/chat_ui.mjs?v=43bb56cd31","./dev/game/audio.mjs":"./dev/game/audio.mjs?v=d26b263452","./dev/game/cues.mjs":"./dev/game/cues.mjs?v=18fa55fce8","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=d173045d9f","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/game/item_icons.mjs":"./dev/game/item_icons.mjs?v=ba606f1c48","./dev/game/vital_orb.mjs":"./dev/game/vital_orb.mjs?v=424f5ff5f6","./dev/render/fx_signal.mjs":"./dev/render/fx_signal.mjs?v=ac6612474c","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=588b01eba6","./dev/animation/hero_arms.mjs":"./dev/animation/hero_arms.mjs?v=339c78f0bd","./dev/animation/hero_stride.mjs":"./dev/animation/hero_stride.mjs?v=303021e422","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/mouse_view.mjs":"./dev/game/mouse_view.mjs?v=41c76d6b79","./dev/game/first_person.mjs":"./dev/game/first_person.mjs?v=dddf8958dc","./dev/game/input.mjs":"./dev/game/input.mjs?v=093010801b","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=834b60d01d","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=974a877b22","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/sword_styles.mjs":"./dev/game/sword_styles.mjs?v=d9514b4de4","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=11009769d8","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=4e34fa1b79","./dev/game/waypoints.mjs":"./dev/game/waypoints.mjs?v=d82cf4fcd8","./dev/game/party_ui.mjs":"./dev/game/party_ui.mjs?v=a08e34b28c","./dev/game/cloak_wear.mjs":"./dev/game/cloak_wear.mjs?v=0ec24c68b4","./dev/game/cloak_fit.mjs":"./dev/game/cloak_fit.mjs?v=127934f90e","./dev/game/cloak_shapes.mjs":"./dev/game/cloak_shapes.mjs?v=d6fa412477","./dev/game/mining.mjs":"./dev/game/mining.mjs?v=d51f6146f8","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=01d2f3980a","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=9ad82575cd","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=d919105159","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=f50f3e896f","./dev/render/model_cache.mjs":"./dev/render/model_cache.mjs?v=a9728fd5cd","./dev/render/mesh_workers.mjs":"./dev/render/mesh_workers.mjs?v=ab41db4424","./mp/mp.js":"./mp/mp.js?v=05e34a4eef","./mp/chat.mjs":"./mp/chat.mjs?v=f2f477b28b","./mp/save.js":"./mp/save.js?v=02f7af4c6f","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=f0d3d15fde","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/mobsync.mjs":"./mp/mobsync.mjs?v=ed6b61fc04","./mp/mobview.mjs":"./mp/mobview.mjs?v=a901b4f1e6","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=dc8ab5700f","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=73ceba42aa","./dev/render/dusk_tower.mjs":"./dev/render/dusk_tower.mjs?v=db80088d9a","./dev/render/cloud_banks.mjs":"./dev/render/cloud_banks.mjs?v=f05a9f44cd","./dev/render/look.mjs":"./dev/render/look.mjs?v=e46de76f8b","./dev/render/surfaces.mjs":"./dev/render/surfaces.mjs?v=8cbd75fecf","./dev/render/landscape.mjs":"./dev/render/landscape.mjs?v=429d489167","./dev/render/quality_textures.mjs":"./dev/render/quality_textures.mjs?v=4eab5baf60"}}</script>
+<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=6f0ba31344","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./mp/progress.mjs":"./mp/progress.mjs?v=d18b416271","./dev/render/refine.mjs":"./dev/render/refine.mjs?v=4df35e3b7d","./dev/render/finish.mjs":"./dev/render/finish.mjs?v=07c96487e5","./dev/render/river_mirror.mjs":"./dev/render/river_mirror.mjs?v=dfe895882f","./dev/render/hqx.mjs":"./dev/render/hqx.mjs?v=b4b63e865f","./dev/render/detail.mjs":"./dev/render/detail.mjs?v=3fe0b76581","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=c1b3dfb106","./dev/render/packed.mjs":"./dev/render/packed.mjs?v=5d4c478c8f","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=af917f37ef","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=4721795304","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=cb8e18fc39","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/mob_surface.mjs":"./dev/animation/mob_surface.mjs?v=2a02c53964","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=c994f98942","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","./dev/animation/deer.mjs":"./dev/animation/deer.mjs?v=122758b9cc","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/game/chat_ui.mjs":"./dev/game/chat_ui.mjs?v=fc802255a8","./dev/game/audio.mjs":"./dev/game/audio.mjs?v=d26b263452","./dev/game/cues.mjs":"./dev/game/cues.mjs?v=18fa55fce8","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=d173045d9f","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/game/item_icons.mjs":"./dev/game/item_icons.mjs?v=ba606f1c48","./dev/game/vital_orb.mjs":"./dev/game/vital_orb.mjs?v=424f5ff5f6","./dev/render/fx_signal.mjs":"./dev/render/fx_signal.mjs?v=ac6612474c","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=588b01eba6","./dev/animation/hero_arms.mjs":"./dev/animation/hero_arms.mjs?v=339c78f0bd","./dev/animation/hero_stride.mjs":"./dev/animation/hero_stride.mjs?v=303021e422","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/mouse_view.mjs":"./dev/game/mouse_view.mjs?v=41c76d6b79","./dev/game/first_person.mjs":"./dev/game/first_person.mjs?v=dddf8958dc","./dev/game/input.mjs":"./dev/game/input.mjs?v=093010801b","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=834b60d01d","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=974a877b22","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/sword_styles.mjs":"./dev/game/sword_styles.mjs?v=d9514b4de4","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=11009769d8","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=4e34fa1b79","./dev/game/waypoints.mjs":"./dev/game/waypoints.mjs?v=d82cf4fcd8","./dev/game/party_ui.mjs":"./dev/game/party_ui.mjs?v=a08e34b28c","./dev/game/cloak_wear.mjs":"./dev/game/cloak_wear.mjs?v=0ec24c68b4","./dev/game/cloak_fit.mjs":"./dev/game/cloak_fit.mjs?v=127934f90e","./dev/game/cloak_shapes.mjs":"./dev/game/cloak_shapes.mjs?v=d6fa412477","./dev/game/mining.mjs":"./dev/game/mining.mjs?v=d51f6146f8","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=01d2f3980a","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=9ad82575cd","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=d919105159","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=f50f3e896f","./dev/render/model_cache.mjs":"./dev/render/model_cache.mjs?v=a9728fd5cd","./dev/render/mesh_workers.mjs":"./dev/render/mesh_workers.mjs?v=ab41db4424","./mp/mp.js":"./mp/mp.js?v=05e34a4eef","./mp/chat.mjs":"./mp/chat.mjs?v=f2f477b28b","./mp/save.js":"./mp/save.js?v=02f7af4c6f","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=f0d3d15fde","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/mobsync.mjs":"./mp/mobsync.mjs?v=ed6b61fc04","./mp/mobview.mjs":"./mp/mobview.mjs?v=a901b4f1e6","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=dc8ab5700f","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=73ceba42aa","./dev/render/dusk_tower.mjs":"./dev/render/dusk_tower.mjs?v=db80088d9a","./dev/render/cloud_banks.mjs":"./dev/render/cloud_banks.mjs?v=f05a9f44cd","./dev/render/look.mjs":"./dev/render/look.mjs?v=e46de76f8b","./dev/render/surfaces.mjs":"./dev/render/surfaces.mjs?v=8cbd75fecf","./dev/render/landscape.mjs":"./dev/render/landscape.mjs?v=429d489167","./dev/render/quality_textures.mjs":"./dev/render/quality_textures.mjs?v=4eab5baf60"}}</script>
 
 
 <meta charset="utf-8">
@@ -211,7 +211,7 @@ body.ccm #toast{opacity:0!important;visibility:hidden}
 body.dev #tideNow{display:none}.lb.qmk{border-left-color:#ffd24a!important;color:#ffe9a8;font-weight:700;font-size:14px}</style>
 <link rel="stylesheet" href="./dev/game/theme_parchment.css?v=f95da1ef69"><!-- 12-15 製作人選定：奇幻羊皮紙＋木框介面（放在各模組 CSS 之後覆蓋外觀） -->
 <link rel="stylesheet" href="./dev/game/hud2.css?v=94e0f0a6f0"><!-- 12-16 介面改版：三種風格 ?ui=a/b/c，新 HUD（血魔球、經驗條） -->
-<link rel="stylesheet" href="./dev/game/adventure.css?v=2dbdc97ae3">
+<link rel="stylesheet" href="./dev/game/adventure.css?v=2a2557aaae">
 </head>
 <body>
 <script>/* 12-15 試玩版：測試工具（潮汐、叫出生物、傳送、座標面板）只在網址加 ?dev 才出現 */window.RC_DEV=/[?&]dev\b/.test(location.search);if(RC_DEV)document.body.classList.add('dev')</script>
@@ -6537,6 +6537,9 @@ try{
  window.addEventListener('rc:fonts',()=>document.fonts.load('20px Macondo').then(refreshMapFont,()=>{}),{once:true})
 }catch(e){}
 let mmBig2=null,BEASTL=null;const MAPTB=[34,900,330,96];   /* 大地圖標題框（左下）：x、y、寬、高 */
+// 標題避開北方兩座橋、左上圖例及城內商店。生物標示也要避開移動後的字框。
+function bigOffsetX(r){return r===REG[2]?-60:r===REG[1]?55:0}
+function bigOffsetY(r){return r===REG[0]?-102:r===REG[5]?14:0}
 function buildBigMap(){
  /* 12-15 晚 第二版（製作人 20:50：還是太陽春，要有地形感，參考 High Rock 手繪地圖）：
     全褐墨單色；紙面用多層雜訊做斑漬、摺痕、焦邊；地形用等高線＋坡面短線（hachure）＋大量山形／丘陵符號；
@@ -6636,8 +6639,8 @@ function buildBigMap(){
  const spaced=(t,sx,sy,px,sp)=>{x.font='700 '+px+'px '+MAPF;const chars=[...t];const w=chars.reduce((a,ch)=>a+x.measureText(ch).width,0)+sp*(chars.length-1);let cx=sx-w/2;
   for(const ch of chars){const cw=x.measureText(ch).width;x.lineWidth=4.5;x.strokeStyle='rgba(232,214,174,.95)';x.strokeText(ch,cx+cw/2,sy);x.fillStyle='#2e1c0d';x.fillText(ch,cx+cw/2,sy);x.lineWidth=.9;x.strokeStyle='#2e1c0d';x.strokeText(ch,cx+cw/2,sy);cx+=cw+sp}};   /* 落雁體筆畫細，描一圈加粗 */
  REG.forEach(r=>{let cx=r.cx,cy=r.cy;if(cx===undefined&&r.poly){cx=r.poly.reduce((a,p)=>a+p[0],0)/r.poly.length;cy=r.poly.reduce((a,p)=>a+p[1],0)/r.poly.length}if(cx===undefined)return;const[sx,sy]=P2(cx,cy);
-  const t=r.n.split('・')[0];const ly=t==='艾柏城'?sy-34:sy;spaced(t,sx,ly,t==='艾柏城'?42:33,t==='艾柏城'?9:7);   /* 艾柏城上移，避開任務「！」 */   /* 製作人 22:10：地圖字太小；1366 寬時大地圖約縮成 0.6 倍，地名要 30px 以上 */
-  if(r.lv&&/\d/.test(r.lv)){x.font='700 24px '+MAPF;x.lineWidth=4.5;x.strokeStyle='rgba(232,214,174,.95)';x.strokeText('Lv '+r.lv,sx,ly+30);x.fillStyle='#4a2e16';x.fillText('Lv '+r.lv,sx,ly+30)}});
+  const t=r.n.split('・')[0],lx=sx+bigOffsetX(r),ly=sy+bigOffsetY(r);spaced(t,lx,ly,t==='艾柏城'?42:33,t==='艾柏城'?9:7);   /* 製作人 22:10：地圖字太小；1366 寬時大地圖約縮成 0.6 倍，地名要 30px 以上 */
+  if(r.lv&&/\d/.test(r.lv)){x.font='700 24px '+MAPF;x.lineWidth=4.5;x.strokeStyle='rgba(232,214,174,.95)';x.strokeText('Lv '+r.lv,lx,ly+30);x.fillStyle='#4a2e16';x.fillText('Lv '+r.lv,lx,ly+30)}});
  // 9. 卷軸標題框（左上）
  x.save();const[bx,by,bw,bh]=MAPTB;   /* 放左下，避開北邊葛雷高地的地名 */x.fillStyle='rgba(236,222,186,.96)';x.strokeStyle=ink(.95);x.lineWidth=1.8;
  x.beginPath();x.moveTo(bx,by+10);x.quadraticCurveTo(bx+bw/2,by-6,bx+bw,by+10);x.lineTo(bx+bw,by+bh-6);x.quadraticCurveTo(bx+bw/2,by+bh+8,bx,by+bh-6);x.closePath();x.fill();x.stroke();
@@ -6680,34 +6683,104 @@ function mmIcon(kind,x,y,r){const c=mx;c.save();c.translate(x,y);
 // 名單固定，同一攤販的近鄰重複點只在初始化時去重。巡邏 NPC 仍每次取當前位置。
 const mmShops=NPCS.filter(([id])=>KEYNPC[id]).filter(([id,x,y],i,list)=>
  list.findIndex(([k,u,v])=>k===id&&Math.round(u/4)===Math.round(x/4)&&Math.round(v/4)===Math.round(y/4))===i);
+// 市集各有三攤相隔不到六公尺。保留所有圖示，碰到玩家、任務或其他圖示才往近處挪，短線指回原位。
+// 依半徑由小到大嘗試。偏移表與圖釘在初始化配置一次，大小地圖共用。
+const mmOffsets=[0,0],mmPins=mmShops.map(()=>({x:0,y:0,kind:''}));
+for(let ring=1;ring<=10;ring++)for(let i=0;i<16;i++){
+ const a=i*Math.PI/8;mmOffsets.push(Math.cos(a)*ring*.5,Math.sin(a)*ring*.5)
+}
+let mmPinCount=0,mmQx=NaN,mmQy=NaN;
+// 任務與主角同點時仍看得見「！」。短線端點為原座標，只有顯示位置挪開；圓外仍貼邊指方向。
+function mmTarget(scale,round){
+ const px=round?212:P.X,py=round?212:1100-P.Y;
+ const dx=(qMX-P.X)*scale,dy=(P.Y-qMY)*scale,d=Math.hypot(dx,dy),gap=round?44:41;
+ const f=d<gap?gap/(d||1):round&&d>186?186/d:1;
+ mmQx=px+dx*f;mmQy=py+(d===0?-gap:dy*f);
+ if(d<gap){
+  mx.save();mx.strokeStyle='#5f4229';mx.lineWidth=2;mx.beginPath();
+  mx.moveTo(px+dx,py+dy);mx.lineTo(mmQx,mmQy);mx.stroke();mx.restore()
+ }
+}
 function mmKeyNpcs(scale,r,ox=0,oy=0,round=false){
+ const px=ox+P.X*scale,py=oy+(1100-P.Y)*scale;
+ const qx=!round&&scale!==1?qMX*scale:mmQx,qy=!round&&scale!==1?(1100-qMY)*scale:mmQy;
+ mmPinCount=0;
+ mx.save();mx.lineWidth=round?2:1.4;mx.strokeStyle='#5f4229';
  for(const n of mmShops){
   const id=n[0];let X=n[1],Y=n[2];
   if(mmCounts.get(id)===1)for(const w of WALKERS)if(w.n===id){X=w.X;Y=w.Y;break}
   const x=ox+X*scale,y=oy+(1100-Y)*scale;
   if(round&&(x-212)**2+(y-212)**2>=176*176)continue;
-  mmIcon(KEYNPC[id][0],x,y,r)
+  let tx=x,ty=y;
+  find:for(let k=0;k<mmOffsets.length;k+=2){
+   const u=x+mmOffsets[k]*r,v=y+mmOffsets[k+1]*r;
+   if(round&&(u-212)**2+(v-212)**2>181*181)continue;
+   if((u-px)**2+(v-py)**2<(21+r*1.2)**2||(u-qx)**2+(v-qy)**2<((round?23:19)+r*1.2)**2)continue;
+   for(let i=0;i<mmPinCount;i++){const p=mmPins[i];if((p.x-u)**2+(p.y-v)**2<(2.5*r)**2)continue find}
+   tx=u;ty=v;break
+  }
+  if((tx-x)**2+(ty-y)**2>r*r){mx.beginPath();mx.moveTo(x,y);mx.lineTo(tx,ty);mx.stroke()}
+  const pin=mmPins[mmPinCount++];pin.x=tx;pin.y=ty;pin.kind=KEYNPC[id][0]
  }
+ mx.restore();
+ for(let i=0;i<mmPinCount;i++){const p=mmPins[i];mmIcon(p.kind,p.x,p.y,r)}
+}
+// 小地圖以整個字框檢查圓邊，優先保留玩家、任務與商店位置。
+function mmRegionLabels(px,py,k){
+ mx.save();mx.textAlign='center';mx.textBaseline='middle';mx.lineWidth=7;mx.strokeStyle='rgba(240,226,190,.92)';mx.fillStyle='#3b2614';
+ const qx=mmQx-212,qy=mmQy-212;
+ for(const r of REG){
+  const sx=(r.cx*MS-px)*k,sy=((1100-r.cy)*MS-py)*k;
+  if(sx*sx+sy*sy>180*180)continue;
+  const t=r.mmN||(r.mmN=r.n.split('・')[0]),hw=mx.measureText(t).width/2+6;
+  const limit=Math.sqrt(Math.max(0,192**2-hw**2))-24,cy=CL(sy-(r===REG[0]?84:0),-limit,limit);
+  search:for(let j=0;j<85;j++){
+   const y=cy+(j%2?-(j+1):j)*4;
+   if(Math.abs(y)>limit)continue;
+   const edge=Math.sqrt(192**2-(Math.abs(y)+24)**2)-hw,x=CL(sx,-edge,edge);
+   if(Math.abs(x)<hw+22&&Math.abs(y)<46||Math.abs(x-qx)<hw+24&&Math.abs(y-qy)<48)continue;
+   for(let i=0;i<mmPinCount;i++){const p=mmPins[i];if(Math.abs(p.x-212-x)<hw+19&&Math.abs(p.y-212-y)<43)continue search}
+   mx.strokeText(t,212+x,212+y);mx.fillText(t,212+x,212+y);break
+  }
+ }
+ mx.restore()
 }
 /* 大地圖圖例（左上，原本固定的城內放大框拿掉了） */
 const mmLegendItems=Object.values(KEYNPC);
+const mmLegendX=36,mmLegendY=26,mmLegendW=178,mmLegendH=51+(mmLegendItems.length-1)*32+21;
 function mmLegend(){const items=mmLegendItems;
- const x0=40,y0=40,w=196,h=28+items.length*30;mx.save();mx.fillStyle='rgba(240,226,190,.93)';mx.strokeStyle='#3b2614';mx.lineWidth=1.6;mx.fillRect(x0,y0,w,h);mx.strokeRect(x0,y0,w,h);mx.strokeRect(x0+4,y0+4,w-8,h-8);
- mx.fillStyle='#2e1c0d';mx.font='700 20px '+MAPF;mx.textAlign='left';mx.textBaseline='middle';mx.fillText('圖例',x0+14,y0+20);mx.restore();
- for(let i=0;i<items.length;i++){const k=items[i][0],t=items[i][1],y=y0+48+i*30;mmIcon(k,x0+26,y,10);mx.save();mx.fillStyle='#3b2614';mx.font='600 18px '+MAPF;mx.textAlign='left';mx.textBaseline='middle';mx.fillText(t,x0+46,y+1);mx.restore()}}
+ const x0=mmLegendX,y0=mmLegendY,w=mmLegendW,h=mmLegendH;mx.save();mx.fillStyle='rgba(240,226,190,.93)';mx.strokeStyle='#3b2614';mx.lineWidth=1.6;mx.fillRect(x0,y0,w,h);mx.strokeRect(x0,y0,w,h);mx.strokeRect(x0+4,y0+4,w-8,h-8);
+ mx.fillStyle='#2e1c0d';mx.font='700 24px '+MAPF;mx.textAlign='left';mx.textBaseline='middle';mx.fillText('圖例',x0+14,y0+20);mx.restore();
+ for(let i=0;i<items.length;i++){const k=items[i][0],t=items[i][1],y=y0+51+i*32;mmIcon(k,x0+26,y,11);mx.save();mx.fillStyle='#3b2614';mx.font='600 22px '+MAPF;mx.textAlign='left';mx.textBaseline='middle';mx.fillText(t,x0+46,y+1);mx.restore()}}
 /* 12-17 製作人：大地圖要寫「哪些生物在哪區」，像地名一樣寫在那一區（字比區域名小）。依出生表把同種、同區的出生點併成一個標示，寫在中心 */
 
 function mmBeasts(){if(!BEASTL){const NM={wolf:'灰狼',boar:'野豬',deer:'野鹿',lynx:'夜鉤猞'};const cl=[];
   // 同一區、同一種只寫一次（寫在該區出生點的加權中心），標示才不會擠成一團
   for(const s of SPAWN){const nm=NM[s[0]];if(!nm||!MOBCB[s[0]])continue;const rg=regionAt(s[1],s[2]).n;let c=cl.find(c=>c.sp===s[0]&&c.rg===rg);
    if(!c){c={sp:s[0],nm,rg,x:s[1],y:s[2],n:0};cl.push(c)}const n=c.n+s[3];c.x=(c.x*c.n+s[1]*s[3])/n;c.y=(c.y*c.n+s[2]*s[3])/n;c.n=n}
-  // 互相重疊的往下讓，避開卷軸標題框與圖例
-  mx.save();mx.font='italic 700 17px '+MAPF;const box=[[138,189,196,149]];for(const r of REG){const rx=r.cx,ry=1100-r.cy;box.push([rx,ry,150],[rx,ry+28,110])}   /* 區名與等級字也當成障礙，不重疊 */
-  for(const c of cl){c.t=c.nm+(c.sp==='lynx'?'出沒（主線）':'出沒');const w=mx.measureText(c.t).width+8;c.lx=c.x;c.ly=1100-c.y-14;
-   for(let k=0;k<12;k++){const hit=box.some(b=>Math.abs(b[0]-c.lx)<(b[2]+w)/2&&Math.abs(b[1]-c.ly)<(b[3]??8)+12)||(c.lx>MAPTB[0]-w/2&&c.lx<MAPTB[0]+MAPTB[2]+w/2&&c.ly>MAPTB[1]-12&&c.ly<MAPTB[1]+MAPTB[3]+12);if(!hit)break;c.ly+=k%2?-22*(k+1):22*(k+1)}
-   box.push([c.lx,c.ly,w])}mx.restore();
+  // 只在建圖或字型改變時排版。每個障礙記錄中心、半寬、半高，含外框與描邊。
+  mx.save();mx.font='700 22px '+MAPF;
+  const box=[[mmLegendX+mmLegendW/2,mmLegendY+mmLegendH/2,mmLegendW/2,mmLegendH/2],[MAPTB[0]+MAPTB[2]/2,MAPTB[1]+MAPTB[3]/2,MAPTB[2]/2+10,MAPTB[3]/2+5],[561,854,78,82]];
+  for(const r of REG){
+   const rx=r.cx+bigOffsetX(r),ry=1100-r.cy+bigOffsetY(r);
+   box.push([rx,ry,85,22]);if(/\d/.test(r.lv))box.push([rx,ry+30,60,14])
+  }
+  if(MINEM)for(const c of MINEM.CLUSTERS)box.push([c.X,1100-c.Y,24,24]);
+  for(const [ax,ay,bx,by] of BRSEG)box.push([(ax+bx)/2,1100-(ay+by)/2,Math.abs(ax-bx)/2+6,Math.abs(ay-by)/2+6]);
+  for(const c of cl){
+   c.t=c.nm+(c.sp==='lynx'?'出沒（主線）':'出沒');
+   const hw=mx.measureText(c.t).width/2+5;
+   c.lx=c.x;c.ly=1100-c.y-14;
+   for(let k=0;k<mmOffsets.length;k+=2){
+    const x=c.x+mmOffsets[k]*28,y=1100-c.y-14+mmOffsets[k+1]*28;
+    if(x-hw<18||x+hw>1182||y<34||y>1066||box.some(b=>Math.abs(b[0]-x)<b[2]+hw&&Math.abs(b[1]-y)<b[3]+16))continue;
+    c.lx=x;c.ly=y;break
+   }
+   box.push([c.lx,c.ly,hw,15])
+  }
+  mx.restore();
   BEASTL=cl}
- mx.save();mx.textAlign='center';mx.textBaseline='middle';mx.font='italic 700 17px '+MAPF;mx.lineWidth=4;mx.strokeStyle='rgba(240,226,190,.95)';
+ mx.save();mx.textAlign='center';mx.textBaseline='middle';mx.font='700 22px '+MAPF;mx.lineWidth=4;mx.strokeStyle='rgba(240,226,190,.95)';
  for(const c of BEASTL){mx.strokeText(c.t,c.lx,c.ly);mx.fillStyle='#7a2414';mx.fillText(c.t,c.lx,c.ly)}
  mx.restore()}
 function mmBridges(x,map,sc,lw){for(const b of BRSEG){const[ax,ay,bx,by,wd]=b;const[a0,a1]=map(ax,ay),[b0,b1]=map(bx,by);
@@ -6718,14 +6791,17 @@ function mmBridges(x,map,sc,lw){for(const b of BRSEG){const[ax,ay,bx,by,wd]=b;co
 /* 12-17 23:10 製作人：「怪物死了還沒復活，小地圖卻一直顯示紅點，會誤判有怪能打」。原本只看 m.dead（沒有地方設過），
    改成看戰鬥狀態：死亡（倒地、等重生）就不畫，重生後才出現。多人模式由同步把 st 設成 dead，一樣適用。 */
 /* 12-18 製作人：熄燈塔附近那道黃色光柱玩家看不懂 → 大地圖標出「界門光縫」（世界座標 325,-542 → 地圖 925,1092） */
-function mmRift(x,y,s){mx.save();const g=mx.createRadialGradient(x,y,0,x,y,9*s);g.addColorStop(0,'rgba(255,238,190,.95)');g.addColorStop(1,'rgba(255,190,90,0)');mx.fillStyle=g;mx.fillRect(x-9*s,y-9*s,18*s,18*s);
+function mmRift(x,y,s){mx.save();
+ // 光縫緊貼北側邊框，沿原座標向內引線，符號與字都落在雙框內。
+ mx.strokeStyle='#794610';mx.lineWidth=1.5;mx.beginPath();mx.moveTo(x,y);y+=18*s;mx.lineTo(x,y);mx.stroke();
+ const g=mx.createRadialGradient(x,y,0,x,y,9*s);g.addColorStop(0,'rgba(255,238,190,.95)');g.addColorStop(1,'rgba(255,190,90,0)');mx.fillStyle=g;mx.fillRect(x-9*s,y-9*s,18*s,18*s);
  mx.strokeStyle='#fff6dc';mx.lineWidth=1.6*s;mx.beginPath();mx.moveTo(x+1*s,y-7*s);mx.lineTo(x-1.5*s,y-2*s);mx.lineTo(x+1.5*s,y+1*s);mx.lineTo(x-1*s,y+7*s);mx.stroke();
- mx.font='italic 700 '+Math.round(13*s)+'px '+MAPF;mx.textAlign='center';mx.lineWidth=4*s;mx.strokeStyle='rgba(240,226,190,.92)';mx.fillStyle='#7a4a12';mx.strokeText('界門光縫',x,y+20*s);mx.fillText('界門光縫',x,y+20*s);mx.restore()}
+ mx.font='700 '+Math.round(22*s)+'px '+MAPF;mx.textAlign='center';mx.lineWidth=4*s;mx.strokeStyle='rgba(240,226,190,.92)';mx.fillStyle='#7a4a12';mx.strokeText('界門光縫',x,y+32*s);mx.fillText('界門光縫',x,y+32*s);mx.restore()}
 function mobOnMap(m){return !m.hide&&!m.dead&&!(m.cb&&(m.cb.st==='dead'||m.cb.hp<=0))}
 function drawMinimap(){
  if(mmBig&&mmBig2){mx.setTransform(1,0,0,1,0,0);mx.drawImage(mmBig2,0,0);
-  mx.fillStyle='#8e2a1a';for(const m of MOBS){if(!mobOnMap(m))continue;const qx=m.X,qy=1100-m.Y;if(qx>MAPTB[0]&&qx<MAPTB[0]+MAPTB[2]&&qy>MAPTB[1]&&qy<MAPTB[1]+MAPTB[3]||qx<240&&qy<340)continue;mx.beginPath();mx.arc(qx,qy,3,0,7);mx.fill()}   /* 標題框內不畫野獸紅點 */
-  if(TPMAP)tpFog(1);else{mmBeasts();mmRift(925,1100-1092+6,1);mmKeyNpcs(1,7.5);mmOres((X,Y)=>[X,1100-Y],2.8);mmLegend()}{const b=mmBagGet();if(b)mmBag(b.x,1100-b.y,2.4,b)}if(qMX===qMX)mmQuest(qMX,1100-qMY,2.4);mmArrow(P.X,1100-P.Y,2.4);return}
+  mx.fillStyle='#8e2a1a';for(const m of MOBS){if(!mobOnMap(m))continue;const qx=m.X,qy=1100-m.Y;if(qx>MAPTB[0]&&qx<MAPTB[0]+MAPTB[2]&&qy>MAPTB[1]&&qy<MAPTB[1]+MAPTB[3]||qx<mmLegendX+mmLegendW&&qy<mmLegendY+mmLegendH)continue;mx.beginPath();mx.arc(qx,qy,3,0,7);mx.fill()}   /* 標題框內不畫野獸紅點 */
+  mmTarget(1,false);if(TPMAP)tpFog(1);else{mmBeasts();mmRift(925,1100-1092,1);mmKeyNpcs(1,10);mmOres((X,Y)=>[X,1100-Y],2.8);mmLegend()}{const b=mmBagGet();if(b)mmBag(b.x,1100-b.y,2.4,b)}if(qMX===qMX)mmQuest(mmQx,mmQy,2.4);mmArrow(P.X,1100-P.Y,2.4);return}
  if(mmBig){mx.setTransform(1,0,0,1,0,0);mx.drawImage(mmBase,0,0,480,440);
   mx.fillStyle='#8e2a1a';for(const m of MOBS){if(!mobOnMap(m))continue;mx.fillRect(m.X*MS-1,(1100-m.Y)*MS-1,2,2)}
   if(TPMAP)tpFog(MS);else{mmKeyNpcs(MS,6);mmOres((X,Y)=>[X*MS,(1100-Y)*MS],1.5)}{const b=mmBagGet();if(b)mmBag(b.x*MS,(1100-b.y)*MS,1,b)}if(qMX===qMX)mmQuest(qMX*MS,(1100-qMY)*MS,1);mmArrow(P.X*MS,(1100-P.Y)*MS,1);return}
@@ -6734,13 +6810,11 @@ function drawMinimap(){
  mx.setTransform(k,0,0,k,212-px*k,212-py*k);mx.drawImage(mmBaseNL||mmBase,0,0,480,440);
  mx.fillStyle='#8e2a1a';const r2=(MMR+6)*(MMR+6);for(const m of MOBS){if(!mobOnMap(m))continue;const dx=m.X-P.X,dy=m.Y-P.Y;if(dx*dx+dy*dy>r2)continue;mx.beginPath();mx.arc(m.X*MS,(1100-m.Y)*MS,2.4/k*2,0,7);mx.fill()}
  mx.setTransform(1,0,0,1,0,0);
- /* 地名：固定字級，只畫圓內的 */
- mx.textAlign='center';mx.lineWidth=7;mx.strokeStyle='rgba(240,226,190,.92)';mx.fillStyle='#3b2614';
- for(const r of REG){const sx=212+(r.cx*MS-px)*k,sy=212+((1100-r.cy)*MS-py)*k,dx=sx-212,dy=sy-212;if(dx*dx+dy*dy>180*180)continue;const t=r.mmN||(r.mmN=r.n.split('・')[0]);let tx=sx,ty=sy;const hw=mx.measureText(t).width/2+6,ox=tx-212,oy=ty-212,far=Math.max(Math.hypot(ox-hw,oy),Math.hypot(ox+hw,oy)),RR=192;if(far>RR){const sc=Math.max(0,(RR-hw)/Math.max(1,Math.hypot(ox,oy)));if(Math.hypot(ox,oy)+hw>RR){tx=212+ox*sc;ty=212+oy*sc}}mx.strokeText(t,tx,ty);mx.fillText(t,tx,ty)   /* Astra 審 #128：圓框邊的地名往內挪，整個字留在圓內 */}
- mmKeyNpcs(MS*k,15,212-px*k,212-py*k,true);
+ mmTarget(MS*k,true);mmKeyNpcs(MS*k,15,212-px*k,212-py*k,true);
+ mmRegionLabels(px,py,k);
  mmOres((X,Y)=>{const sx=212+(X*MS-px)*k,sy=212+((1100-Y)*MS-py)*k;return (sx-212)**2+(sy-212)**2<176*176?[sx,sy]:null},1.7);
  {const ms=window.RC_PARTY?window.RC_PARTY.mates(MATES):MATES;if(ms.length){mx.lineWidth=3;mx.strokeStyle='#123';for(const r of ms){let sx=(r.x*MS-px)*k,sy=((1100-r.y)*MS-py)*k;const d=Math.hypot(sx,sy);if(d>186){sx*=186/d;sy*=186/d}mx.beginPath();mx.arc(212+sx,212+sy,9,0,7);mx.fillStyle='#5ec8ff';mx.fill();mx.stroke()}}}   /* 12-17 組隊：隊友藍點（圓外貼邊指方向） */
- {const b=mmBagGet();if(b){let sx=(b.x*MS-px)*k,sy=((1100-b.y)*MS-py)*k;const d=Math.hypot(sx,sy);if(d>186){sx*=186/d;sy*=186/d}if(qMX===qMX){let qx=(qMX*MS-px)*k,qy=((1100-qMY)*MS-py)*k;const qd=Math.hypot(qx,qy);if(qd>186){qx*=186/qd;qy*=186/qd}
+ {const b=mmBagGet();if(b){let sx=(b.x*MS-px)*k,sy=((1100-b.y)*MS-py)*k;const d=Math.hypot(sx,sy);if(d>186){sx*=186/d;sy*=186/d}if(qMX===qMX){const qx=mmQx-212,qy=mmQy-212,qd=Math.hypot(qx,qy);
    // 兩圖示含外框的半徑和約 43，觸控版錢袋放大後約 55。用叉積選側，避免正西方跨過 ±π 時反向。
    const gap=document.body.classList.contains('rc-touch')?57:45;
    if(Math.hypot(qx-sx,qy-sy)<gap){
@@ -6756,7 +6830,7 @@ function drawMinimap(){
   }
   mmBag(212+sx,212+sy,3.4,null)}}   /* 12-17 T119 A11：倒下掉的錢袋（圓外貼邊指方向） */
  /* 任務目標：圓內畫在原位，圓外貼在圓邊、指向目標方向 */
- if(qMX===qMX){let sx=(qMX*MS-px)*k,sy=((1100-qMY)*MS-py)*k;const d=Math.hypot(sx,sy),R0=186;if(d>R0){sx*=R0/d;sy*=R0/d}mmQuest(212+sx,212+sy,3)}
+ if(qMX===qMX)mmQuest(mmQx,mmQy,3)
  mmArrow(212,212,2.2)}
 /* 12-17 製作人：小地圖標出 NPC（用 NPC 臉部快照縮小放進去），才知道鐵匠鋪等 NPC 在哪。
    頭像圖 ui/npc_faces.png（一列 64 px 一格，dev/test/perf 外的快照工具從遊戲內模型拍的）；大地圖另外寫名字。 */
@@ -7121,7 +7195,7 @@ async function cloakInit(){try{const M=await import('./dev/game/cloak_wear.mjs')
  CLOAKW=M.createCloakWear(THREE,'m/cloak_wolf.glb?v=d89e035b92',fit);window.__cloak=CLOAKW;
  if(fit&&!scene.userData.pre.includes(CLOAKW.render))scene.userData.pre.push(CLOAKW.render);
  setInterval(()=>{const S=CCH&&heroRoot&&heroRoot===CCH.root()&&CCH.api.S;if(!S)return;CLOAKW.apply(heroRoot,S.sex,window.__inv?.INV?.P.cloak==='cloak_wolf',CCH.api.C.hairId===14&&CCH.api.C.hairObj?.userData.sway?CCH.api.C.hairObj:null)},400)}catch(e){console.log('cloak init fail',e&&e.message)}}
-async function mineInit(cid){try{MINEM=await import('./dev/game/mining.mjs');MINE=MINEM.createMining({store:progressStore,key:MINEM.KEY+'_'+cid});MINEM.VEINS.forEach(veinBuild);
+async function mineInit(cid){try{MINEM=await import('./dev/game/mining.mjs');BEASTL=null;MINE=MINEM.createMining({store:progressStore,key:MINEM.KEY+'_'+cid});MINEM.VEINS.forEach(veinBuild);
  for(const o of VEINV){o.ready=MINE.ready(o.v.id);o.grow=o.ready?1:0;o.ore.visible=o.ready}
  window.__mine={M:MINE,MN,VEINV,start:id=>{const o=veinOf(id);if(o)mineStart(o)}};console.log('mine ok')}catch(e){console.log('mine init fail',e&&e.message)}}
 addEventListener('rc:interact',e=>{const id=String(e.detail&&e.detail.id||'');if(!id.startsWith('mine:'))return;const o=veinOf(id.slice(5));if(o)mineStart(o)});
