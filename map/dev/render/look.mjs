@@ -251,7 +251,10 @@ export function createLook(
     }
     world.fog.density = level === 2 ? (style === 'b' ? 0.00465 : 0.00376) : 0.005
     if (level !== 2) for (const t of filters.keys()) restore.call(t)
-    for (const m of mats.keys()) {
+    for (const [m, rec] of mats) {
+      // r128 命中舊程式時會沿用上一檔的 uniform 表。先換回該檔編譯時的參數。
+      const uniforms = rec.levels[level]
+      if (uniforms) renderer.properties.get(m).uniforms = uniforms
       if (level === 2) {
         filter(m.map)
         filter(m.normalMap)
@@ -324,7 +327,7 @@ export function createLook(
       tag(u.tW?.value)
       if (u.fogK) tag(u.map?.value)
     }
-    const rec = { hook: m.onBeforeCompile, key: m.customProgramCacheKey, map: m.map, emit: m.emissiveMap }
+    const rec = { levels: [], hook: m.onBeforeCompile, key: m.customProgramCacheKey, map: m.map, emit: m.emissiveMap }
     const id = rec.key.call(m)
     const kind = surfaceKind(m)
     rec.lookKey = () =>
@@ -343,6 +346,7 @@ export function createLook(
           tag(t)
           if (level === 2) filter(t)
         }
+      rec.levels[level] = sh.uniforms
       compile(T, this, sh, mode === 'D', inv)
       if (level) finish(sh, this, land, level, style, hero, world, sun, kind)
       else if (mode === 'C') applyColor(sh, sh.fragmentShader, style)
@@ -405,6 +409,13 @@ export function createLook(
       )
         rec = prepare(m)
       if (!rec) return draw.call(this, c, s, g, m, o, group)
+      // 釋放 GPU 副本會撤銷色域和過濾，材質與貼圖身分卻沒變。原著色器仍預期 sRGB。
+      if (m.map && m.map.encoding !== T.sRGBEncoding) tag(m.map)
+      // 法線和底色可以在不同格完成解碼。
+      if (level === 2) {
+        if (m.map && m.map.anisotropy < maxA) filter(m.map)
+        if (m.normalMap && m.normalMap.anisotropy < maxA) filter(m.normalMap)
+      }
       // r128 重用著色程式時可能保留上一方案的 uniform 表（尤其 D → A → D）。
       if (mode === 'D' && rec.version !== m.version) {
         const u = renderer.properties.get(m).uniforms
