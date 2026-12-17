@@ -102,7 +102,7 @@ const glyph = (id) => {
 }
 // 12-17 製作人否決過填色、Q 版的道具圖：劍圖示統一用能力值那套線條畫法，依款式換色（調淡）
 const paleTint = (t) => '#' + [16, 8, 0].map((k) => Math.round(((t >> k) & 255) + (255 - ((t >> k) & 255)) * 0.35).toString(16).padStart(2, '0')).join('')
-const swordIcon = (s) => weaponIcon('sword', s.tint === 0xffffff ? '#dfe6ee' : paleTint(s.tint))
+const swordIcon = (s) => weaponIcon(s.icon || 'sword', s.tint === 0xffffff ? '#dfe6ee' : paleTint(s.tint))   // 12-17 青鋼、赤銅各有照模型畫的圖示（item_icons.mjs）
 const swordNote = '每把劍各自整備、各自的獸飾格，換新劍要重新整備；不用的劍可以找布洛克熔掉，隨機拿回 10%～50% 的整備素材。'
 const pct = (v) => Math.round(v * 100)
 // 劍的傷害：總加成，後面小字拆成劍身與整備（兩者相乘）
