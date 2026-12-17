@@ -16,6 +16,7 @@ sys.path.insert(0, str(HERE.parent / 'smoke'))
 from smoke import Local, ROOT, scripts
 
 LOOKS = {'m1': ('m', 1), 'f14': ('f', 14), 'f201': ('f', 201)}
+EXTRA_LOOKS = {'m24': ('m', 24), 'm25': ('m', 25), 'f2': ('f', 2), 'f5': ('f', 5)}
 SWORDS = ['plain', 'steel', 'copper']
 
 STAGES = {
@@ -53,15 +54,34 @@ div{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}img{width:100%;disp
     (args.out / 'index.html').write_text('\n'.join(html), encoding='utf-8')
 
 
+TIMES = dict(idle=.5, walk=.2, run=.7, sprint=.4, roll=.5, rise=.5, jump=.7, land=.2,
+             a1=.4, a2=.5, a3=.4, heavy=.4, dash=.4, quake=.5, flurry=.6, flurry2=.2,
+             pierce=.7, block=.5, draw=.5, sheathe=.5, mine=.5, hit=.5, hurt=.4, fall=1, spin=.5)
+
+
+def motion(page, path, steps):
+    path.mkdir(parents=True, exist_ok=True)
+    page.evaluate("cloakQA.equip('plain')")
+    page.evaluate((HERE / 'cloak_motion.js').read_text())
+    (path / 'motion.json').write_text(page.evaluate('s=>extract(s)', steps))
+    for key, t in TIMES.items():
+        if key == 'mine':
+            continue
+        images = page.evaluate('([k,t])=>{testPose(k,t);return cloakQA.views()}', [key, t])
+        for view, data in images.items():
+            (path / f'{key}-{view}.jpg').write_bytes(base64.b64decode(data.split(',')[1]))
+
+
 def capture(browser, url, args, look, width):
-    sex, hair = LOOKS[look]
+    sex, hair = (LOOKS | EXTRA_LOOKS)[look]
     page = browser.new_page(viewport={'width': args.size, 'height': args.size})
     errors = []
     # 存檔用髮型選單位置，載入後另以實際素材 ID 驗證。
-    look_data = dict(sex=sex, hair={1: 0, 14: 8, 201: 10}[hair], shoulder=width / 100)
+    look_data = dict(sex=sex, hair={1: 0, 2: 0, 5: 2, 24: 8, 25: 9, 14: 8, 201: 10}[hair], shoulder=width / 100)
     encoded = base64.b64encode(json.dumps(look_data).encode()).decode()
     page.add_init_script(f"localStorage.rc_name='披肩驗收';localStorage.rc_look='{encoded}'")
     page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: errors.append(m.text) if 'Shader Error' in m.text else None)
     files = scripts()
     for src in files:
         page.route(src, lambda r: r.fulfill(path=files[r.request.url], content_type='application/javascript'))
@@ -76,6 +96,8 @@ def capture(browser, url, args, look, width):
           return d.sceneryReady && d.heroActs?.Idle && d.CCH?.api && window.__mine && window.__inv
         }""", timeout=150000, polling=200)
         page.evaluate((HERE / 'cloak.js').read_text(), [sex, hair, width / 100, args.cloak_node])
+        if args.motion:
+            motion(page, args.out / f'{look}-{width}-plain', args.steps)
         for sword in args.swords:
             path = args.out / f'{look}-{width}-{sword}'
             path.mkdir(parents=True, exist_ok=True)
@@ -97,16 +119,24 @@ def capture(browser, url, args, look, width):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--looks', nargs='+', choices=LOOKS, default=list(LOOKS))
+    parser.add_argument('--looks', nargs='+', choices=LOOKS | EXTRA_LOOKS, default=list(LOOKS))
     parser.add_argument('--widths', nargs='+', type=int, choices=[85, 115], default=[85, 115])
     parser.add_argument('--swords', nargs='+', choices=SWORDS, default=SWORDS)
     parser.add_argument('--size', type=int, default=640)
     parser.add_argument('--cloak-node', help='接入後必須載入的披肩節點名稱')
+    parser.add_argument('--motion', action='store_true', help='另取動畫關鍵幀與身體、披肩、骨架資料')
+    parser.add_argument('--steps',type=int,default=10,help='每個片段取 steps+1 幀')
     args = parser.parse_args()
+    if args.steps<1: parser.error('steps 要大於零')
+    if args.motion:
+        args.cloak_node = 'cloak_wolf'
+        args.swords = ['plain']
     with ThreadingHTTPServer(('127.0.0.1', 0), partial(Local, directory=str(ROOT))) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(executable_path=which('chromium'), args=['--enable-unsafe-swiftshader'])
         url = f'http://127.0.0.1:{server.server_port}/map/index.html?go&q=low&mp=0&nopos'
+        if args.motion:
+            url += "&cloakFit=1"
         for look in args.looks:
             for width in args.widths:
                 capture(browser, url, args, look, width)

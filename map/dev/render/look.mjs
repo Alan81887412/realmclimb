@@ -393,12 +393,19 @@ export function createLook(
       stage.children.length = 0
     }
   }
+  function sizeHook(r) {
+    r.getDrawingBufferSize(inv.value)
+    inv.value.set(1 / inv.value.x, 1 / inv.value.y)
+  }
   function start() {
-    scene.onBeforeRender = function (r, s, c, target) {
-      before.call(this, r, s, c, target)
-      r.getDrawingBufferSize(inv.value)
-      inv.value.set(1 / inv.value.x, 1 / inv.value.y)
-    }
+    // 12-18：地圖提供掛鉤清單時加進清單，不覆蓋別人的（披肩修正也掛在這裡）；沒有清單才沿用舊寫法
+    if (Array.isArray(scene.userData.pre)) {
+      if (!scene.userData.pre.includes(sizeHook)) scene.userData.pre.push(sizeHook)
+    } else
+      scene.onBeforeRender = function (r, s, c, target) {
+        before.call(this, r, s, c, target)
+        sizeHook(r)
+      }
     // 僅初次送畫時處理，涵蓋非同步載入、可見性切換、合批與角色換裝。
     renderer.renderBufferDirect = function (c, s, g, m, o, group) {
       if (s !== scene || m.isMeshDepthMaterial || m.isMeshDistanceMaterial || !m.toneMapped)
@@ -450,7 +457,10 @@ export function createLook(
     mode = next
     if (mode === 'A') {
       renderer.renderBufferDirect = draw
-      scene.onBeforeRender = before
+      if (Array.isArray(scene.userData.pre)) {
+        const i = scene.userData.pre.indexOf(sizeHook)
+        if (i >= 0) scene.userData.pre.splice(i, 1)
+      } else scene.onBeforeRender = before
       for (const m of mats.keys()) forgetMaterial.call(m)
       for (const t of maps.keys()) forgetTexture.call(t)
       renderer.outputEncoding = orig.encoding
