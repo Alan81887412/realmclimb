@@ -99,7 +99,7 @@ function meadow(T, w, band) {
   }
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
-  const cells = new T.InstancedBufferAttribute(new Float32Array(32000 * 4), 4).setUsage(T.DynamicDrawUsage)
+  let cells = new T.InstancedBufferAttribute(new Float32Array(32000 * 4), 4).setUsage(T.DynamicDrawUsage)
   g.setAttribute('cell', cells)
   g.instanceCount = 0
   const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
@@ -137,6 +137,14 @@ function meadow(T, w, band) {
     const r = radius + 14,
       right = Math.min(NX - 2, (x + r) / R),
       top = Math.min(NY - 2, (y + r) / R)
+    // 以整個網格外框作上限，避免大半徑截斷北側。重新綁定時清掉 r128 的實例上限。
+    const capacity = radius > 230 ? Math.ceil(2 * (360 + 14) / R + 2) ** 2 : 32000
+    if (capacity !== cells.count) {
+      g.dispose()
+      delete g._maxInstanceCount
+      cells = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(T.DynamicDrawUsage)
+      g.setAttribute('cell', cells)
+    }
     let n = 0
     for (let j = Math.max(0, Math.floor((y - r) / R)); j <= top; j++) {
       for (let i = Math.max(0, Math.floor((x - r) / R)); i <= right; i++) {
@@ -272,10 +280,12 @@ export function landscape(T, w) {
     hearth: { value: hearth ? new T.Vector3(hearth[0], hearth[1], hearth[2]) : new T.Vector3(0, -1000, 0) },
     band,
     ao,
-    update(level) {
+    update(level,tier) {
       const high = level === 2
       if (high) nearPeople()
-      band.value.set(high ? 52 : 33, high ? 64 : 42, high ? 195 : 112, high ? 230 : 142)
+      if(high&&tier==='extreme')band.value.set(99,121,310,360)
+      else if(high&&tier==='ultra')band.value.set(72,88,240,285)
+      else band.value.set(high ? 52 : 33, high ? 64 : 42, high ? 195 : 112, high ? 230 : 142)
       hedge.visible = level > 0 && band.ready
       // 近景網格晚到或失敗時，先用同款圖集補上近景。
       if (hedge.visible)

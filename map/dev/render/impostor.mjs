@@ -121,7 +121,9 @@ export async function createTreeCards(T, scene, capacity, url = new URL('./trees
     white = new T.Color(0xffffff)
   return {
     mesh,
-    range(high) {
+    range(high,q) {
+      if(q==='extreme')return band.value.set(300,335)
+      if(q==='ultra')return band.value.set(230,255)
       band.value.set(high ? 192 : 144, high ? 212 : 156)
     },
     bind(type, key, source) {

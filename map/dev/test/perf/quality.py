@@ -8,9 +8,36 @@ from shutil import which
 
 from detail import PROBE, ROOT, Local, scripts, sync_playwright
 
+RIVER = os.getenv('SITE') == 'river'
 READY = """()=>{const d=window.__dbg;if(!d)return false;d.manual(true)
  return d.heroActs?.Idle && d.creaturesReady && d.sceneryReady &&
  RC_HQ.ready&&!__gate().LN&&!__gate().LQ}"""
+# r128 的 info.memory 不含實例緩衝及多重取樣的附件。用弱集合去除重複刪除計數。
+TRACK = """
+const live172=new WeakMap()
+for(const proto of [WebGLRenderingContext.prototype,WebGL2RenderingContext.prototype]){
+  for(const kind of ['Buffer','Framebuffer','Renderbuffer','VertexArray']){
+    const make=proto['create'+kind],drop=proto['delete'+kind]
+    if(!make)continue
+    const objects=new WeakSet()
+    proto['create'+kind]=function(){
+      const o=make.call(this)
+      if(o){
+        if(!live172.has(this))live172.set(this,{})
+        const counts=live172.get(this)
+        counts[kind]=(counts[kind]||0)+1
+        objects.add(o)
+      }
+      return o
+    }
+    proto['delete'+kind]=function(o){
+      if(objects.delete(o))live172.get(this)[kind]--
+      return drop.call(this,o)
+    }
+  }
+}
+window.live172=live172
+"""
 SAMPLE = """q=>{
  const d=__dbg,r=d.renderer,gl=r.getContext()
 
@@ -26,17 +53,31 @@ SAMPLE = """q=>{
      t?.format,m.normalMap?.format,im.geometry.index?.count]
  }
  const sh=d.scene.children.find(o=>o.isDirectionalLight).shadow
- const grass=d.scene.children.find(o=>o.instanceMatrix?.count===36000)
+ const plus=q==='ultra'||q==='extreme'
+ const water=d.scene.children.find(o=>o.material?.uniforms?.tW)?.material
+ if(!water?.fragmentShader.includes(plus?'for(int o=0;o<6;o++)':'for(int o=0;o<4;o++)')||
+    water.uniforms.uQ.value!==['low','mid','high','ultra','extreme'].indexOf(q))throw Error('水面畫質未切換')
+ if(window.river172){
+   const prog=r.properties.get(water).currentProgram
+   const loc=gl.getUniformLocation(prog.program,'uQ')
+   if(gl.getUniform(prog.program,loc)!==water.uniforms.uQ.value)throw Error('波紋層數未套用')
+   if(!prog.cacheKey.includes(plus?'for(int o=0;o<6;o++)':'for(int o=0;o<4;o++)'))throw Error('水面快取未切換')
+ }
+ const grass=d.scene.children.find(o=>o.instanceMatrix?.count===(plus?110000:36000))
+ const sky=d.scene.getObjectByName('雲帶')
+ const clouds=sky.visible?sky.children.filter(x=>x.visible).length:0
+ const houses=d.scene.children.filter(o=>o.visible&&o.count&&o.name.startsWith('分級實例 '))
+   .map(o=>[o.name,o.count,o.geometry.index?.count]).sort()
  const cards=d.scene.children.find(o=>o.name==='遠景樹看板')
  const terrain=d.scene.children.find(o=>r.properties.get(o.material||o).uniforms?.tGr)
  const u=terrain&&r.properties.get(terrain.material).uniforms
  const bounds=Object.fromEntries(Object.entries(d.s1M).map(([key,s])=>{
-   const b=q==='high'?s.highBounds:s.bounds
+   const b=plus||q==='high'?s.highBounds:s.bounds
    return [key,[...b.min.toArray(),...b.max.toArray()]]
  }))
- return {rows,bounds,grass:[grass.count,grass.geometry.attributes.position.count],cards:cards.count,
+ return {rows,bounds,clouds,houses,grass:[grass.count,grass.geometry.attributes.position.count],cards:cards.count,
  terrain:[!!u?.hero79,!!u?.ao79],ratio:r.getPixelRatio(),fog:d.scene.fog.density,shadow:[sh.map.width,sh.camera.right,sh.bias,sh.normalBias],
- memory:[r.info.memory.geometries,r.info.memory.textures,textureMiB()],programs:r.info.programs.length,err:gl.getError()}
+ memory:[r.info.memory.geometries,r.info.memory.textures,textureMiB(),window.live172.get(gl)],programs:r.info.programs.length,err:gl.getError()}
 }"""
 
 
@@ -48,11 +89,9 @@ def run(browser, port, start):
     page.on('request', lambda r: requests.append(r.url) if '/map/m/' in r.url else None)
     files = scripts()
     for src in files:
-        page.route(
-            src, lambda r: r.fulfill(path=files[r.request.url], content_type='application/javascript')
-        )
+        page.route(src, lambda r: r.fulfill(path=files[r.request.url], content_type='application/javascript'))
     page.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
-    page.add_init_script(PROBE + """
+    page.add_init_script(PROBE + TRACK + """
       let seed169=137
       Math.random=()=>((seed169=Math.imul(seed169,1664525)+1013904223>>>0)/4294967296)
       Date.now=()=>1800000000000
@@ -60,38 +99,59 @@ def run(browser, port, start):
     page.goto(
         f'http://127.0.0.1:{port}/map/index.html?go&mp=0&q={start}',
         wait_until='domcontentloaded',
-        timeout=120000,
+        timeout=240000,
     )
     page.wait_for_function(READY, polling=100, timeout=240000)
     page.wait_for_timeout(3500)
-    print(
-        '進場', start, page.evaluate('[performance.now(),requests().reduce((n,r)=>n+r[3],0)]'), flush=True
+    print('進場', start, page.evaluate('[performance.now(),requests().reduce((n,r)=>n+r[3],0)]'), flush=True)
+    page.evaluate(
+        """river=>{const d=__dbg;d.setTide('mid',true);window.river172=river
+    if(river){d.teleport(635,224);d.cam.yaw=d.P.head=70*Math.PI/180;d.cam.pitch=.23}
+    else{d.teleport(407,239);d.cam.yaw=d.P.head=-42*Math.PI/180}
+    const draw=d.renderer.render;d.renderer.render=()=>{};d.frame(20);d.renderer.render=draw}""",
+        RIVER,
     )
-    page.evaluate("""()=>{const d=__dbg;d.teleport(407,239);d.cam.yaw=d.P.head=-42*Math.PI/180
-    const draw=d.renderer.render;d.renderer.render=()=>{};d.frame(20);d.renderer.render=draw}""")
+    if RIVER:
+        # 碼頭的 A47n 等近模分批串流。隊列短暫清空後仍有下一批，
+        # 讓 0.2 秒掃描週期跑過去，等連續兩輪無請求再取直接開頁的基準。
+        quiet = 0
+        for _ in range(40):
+            page.wait_for_function(READY, timeout=240000)
+            count = len(requests)
+            page.evaluate("""()=>{const d=__dbg,r=d.renderer,draw=r.render;r.render=()=>{}
+                try{d.frame(16,1/60)}finally{r.render=draw}} """)
+            page.wait_for_function(READY, timeout=240000)
+            quiet = quiet + 1 if len(requests) == count else 0
+            if quiet >= 2:
+                break
+        else:
+            raise AssertionError('河邊近模尚未載完')
     session = page.context.new_cdp_session(page)
     samples = []
-    if start == 'high':
+    cycle = ['low', 'extreme', 'mid', 'ultra', 'high']
+    if RIVER and start == 'high':
+        sequence = ['high', 'ultra', 'high', 'extreme'] + ['low', 'mid', 'ultra', 'extreme', 'high'] * 3
+    elif start == 'high':
         sequence = [start, 'low', 'high', 'mid', 'low', 'mid', 'high']
-        sequence += ['low', 'mid', 'high'] * int(os.getenv('ROUNDS', '2'))
+        sequence += cycle * int(os.getenv('ROUNDS', '3'))
     else:
-        sequence = [start, 'high', 'low', 'mid']
+        sequence = [start, 'ultra' if start != 'ultra' else 'extreme', 'high', start]
     for i, q in enumerate(sequence):
         if i:
             page.evaluate(
                 """q=>{
               const choose=k=>document.querySelector('#qSel [data-q='+k+']').click()
-              if(q==='mid'&&__dbg.quality==='low')for(const k of ['high','low','mid','high'])choose(k)
+              if(q==='mid'&&__dbg.quality==='low')for(const k of ['high','ultra','low','extreme','mid','high'])choose(k)
               choose(q)
             }""",
                 q,
             )
-        page.wait_for_function(READY, timeout=120000)
+        page.wait_for_function(READY, timeout=240000)
         for attempt in range(5):
             data = page.evaluate(SAMPLE, q)
             if page.evaluate('!__gate().LN && !__gate().LQ'):
                 break
-            page.wait_for_function(READY, timeout=120000)
+            page.wait_for_function(READY, timeout=240000)
         else:
             raise AssertionError('切換後載入未收斂')
         session.send('HeapProfiler.collectGarbage')
@@ -101,11 +161,27 @@ def run(browser, port, start):
             data.pop('memory'),
             data.pop('programs'),
             round(heap['usedSize'] / 1048576, 2),
+            round(heap.get('backingStorageSize', 0) / 1048576, 2),
         ]
         print(start, i, q, metrics, data, errors, flush=True)
         samples.append((q, data, metrics))
     page.close()
     return samples, errors
+
+
+def software_gl():
+    if os.getenv('AUDIT_MESA'):
+        return dict(
+            env=dict(os.environ, EGL_PLATFORM='surfaceless', LIBGL_ALWAYS_SOFTWARE='1'),
+            args=[
+                '--use-gl=angle',
+                '--use-angle=gl-egl',
+                '--ignore-gpu-blocklist',
+                '--disable-software-rasterizer',
+                '--enable-gpu',
+            ],
+        )
+    return dict(args=['--enable-unsafe-swiftshader', '--js-flags=--expose-gc'])
 
 
 if __name__ == '__main__':
@@ -115,19 +191,30 @@ if __name__ == '__main__':
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(
             executable_path=which('chromium'),
-            args=['--enable-unsafe-swiftshader', '--js-flags=--expose-gc'],
+            **software_gl(),
         )
-        runs = [run(browser, server.server_port, q) for q in os.getenv('START', 'high low mid').split()]
+        runs = [
+            run(browser, server.server_port, q)
+            for q in os.getenv('START', 'high low mid ultra extreme').split()
+        ]
         direct = {samples[0][0]: samples[0][1] for samples, _ in runs}
         for samples, errors in runs:
             assert not errors, errors
             for q, data, metrics in samples:
                 assert not data['err'] and data['rows']
                 assert all(row[4] == 3001 for row in data['rows'].values() if row[3])
-                if q == 'high':
+                assert data['clouds'] == dict(low=0, mid=14, high=14, ultra=19, extreme=24)[q]
+                if not RIVER and q in ('high', 'ultra', 'extreme'):
                     assert 'sbh' in data['rows'] and 'oakq' in data['rows']
+                    assert data['rows']['sbh'][-1] == 3 * dict(high=44156, ultra=77274, extreme=176624)[q]
+                assert data['shadow'][1] == dict(low=32, mid=55, high=55, ultra=72, extreme=108)[q]
+                assert (
+                    data['fog'] == dict(low=0.005, mid=0.005, high=0.00376, ultra=0.00325, extreme=0.0028)[q]
+                )
                 if q in direct:
                     assert data == direct[q], (q, data, direct[q])
-            if len(samples) >= 13:
-                for (_, _, a), (_, _, b) in zip(samples[-6:-3], samples[-3:]):
+            if len(samples) >= 14:
+                for (_, _, a), (_, _, b) in zip(samples[-10:-5], samples[-5:]):
+                    # 請求、GPU 物件與著色程式逐項相等。另容許少量測試紀錄和 JIT 差異。
                     assert a[:3] == b[:3], (a, b)
+                    assert b[3] <= a[3] + 2 and b[4] <= a[4] + 2, (a, b)

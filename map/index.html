@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=6f0ba31344","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./mp/progress.mjs":"./mp/progress.mjs?v=d18b416271","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=fb1e25d8ea","./dev/render/packed.mjs":"./dev/render/packed.mjs?v=5d4c478c8f","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=af917f37ef","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=4721795304","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=cb8e18fc39","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/mob_surface.mjs":"./dev/animation/mob_surface.mjs?v=2a02c53964","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=c994f98942","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","./dev/animation/deer.mjs":"./dev/animation/deer.mjs?v=122758b9cc","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/game/chat_ui.mjs":"./dev/game/chat_ui.mjs?v=43bb56cd31","./dev/game/audio.mjs":"./dev/game/audio.mjs?v=af91856149","./dev/game/cues.mjs":"./dev/game/cues.mjs?v=18fa55fce8","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=d173045d9f","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/game/item_icons.mjs":"./dev/game/item_icons.mjs?v=ba606f1c48","./dev/game/vital_orb.mjs":"./dev/game/vital_orb.mjs?v=424f5ff5f6","./dev/render/fx_signal.mjs":"./dev/render/fx_signal.mjs?v=ac6612474c","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=588b01eba6","./dev/animation/hero_arms.mjs":"./dev/animation/hero_arms.mjs?v=339c78f0bd","./dev/animation/hero_stride.mjs":"./dev/animation/hero_stride.mjs?v=303021e422","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/mouse_view.mjs":"./dev/game/mouse_view.mjs?v=41c76d6b79","./dev/game/first_person.mjs":"./dev/game/first_person.mjs?v=dddf8958dc","./dev/game/input.mjs":"./dev/game/input.mjs?v=093010801b","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=142a511d06","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=974a877b22","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/sword_styles.mjs":"./dev/game/sword_styles.mjs?v=d9514b4de4","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=11009769d8","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=4e34fa1b79","./dev/game/waypoints.mjs":"./dev/game/waypoints.mjs?v=d82cf4fcd8","./dev/game/party_ui.mjs":"./dev/game/party_ui.mjs?v=a08e34b28c","./dev/game/cloak_wear.mjs":"./dev/game/cloak_wear.mjs?v=65822a0ce5","./dev/game/mining.mjs":"./dev/game/mining.mjs?v=d51f6146f8","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=01d2f3980a","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=9ad82575cd","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=d919105159","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=f50f3e896f","./dev/render/model_cache.mjs":"./dev/render/model_cache.mjs?v=24df5f6aa5","./dev/render/mesh_workers.mjs":"./dev/render/mesh_workers.mjs?v=ab41db4424","./mp/mp.js":"./mp/mp.js?v=05e34a4eef","./mp/chat.mjs":"./mp/chat.mjs?v=f2f477b28b","./mp/save.js":"./mp/save.js?v=02f7af4c6f","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=f0d3d15fde","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/mobsync.mjs":"./mp/mobsync.mjs?v=ed6b61fc04","./mp/mobview.mjs":"./mp/mobview.mjs?v=a901b4f1e6","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=dc8ab5700f","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=73ceba42aa","./dev/render/detail.mjs":"./dev/render/detail.mjs?v=36935e629e","./dev/render/dusk_tower.mjs":"./dev/render/dusk_tower.mjs?v=6ffeb864d0","./dev/render/cloud_banks.mjs":"./dev/render/cloud_banks.mjs?v=083743a12f","./dev/render/look.mjs":"./dev/render/look.mjs?v=d6678f9f2c","./dev/render/surfaces.mjs":"./dev/render/surfaces.mjs?v=8cbd75fecf","./dev/render/landscape.mjs":"./dev/render/landscape.mjs?v=5fb3ffb03d","./dev/render/quality_textures.mjs":"./dev/render/quality_textures.mjs?v=4eab5baf60"}}</script>
+<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=6f0ba31344","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./mp/progress.mjs":"./mp/progress.mjs?v=d18b416271","./dev/render/refine.mjs":"./dev/render/refine.mjs?v=4df35e3b7d","./dev/render/finish.mjs":"./dev/render/finish.mjs?v=e3535f65aa","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=c1b3dfb106","./dev/render/packed.mjs":"./dev/render/packed.mjs?v=5d4c478c8f","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=af917f37ef","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=4721795304","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=cb8e18fc39","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/mob_surface.mjs":"./dev/animation/mob_surface.mjs?v=2a02c53964","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=c994f98942","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","./dev/animation/deer.mjs":"./dev/animation/deer.mjs?v=122758b9cc","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/game/chat_ui.mjs":"./dev/game/chat_ui.mjs?v=43bb56cd31","./dev/game/audio.mjs":"./dev/game/audio.mjs?v=af91856149","./dev/game/cues.mjs":"./dev/game/cues.mjs?v=18fa55fce8","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=d173045d9f","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/game/item_icons.mjs":"./dev/game/item_icons.mjs?v=ba606f1c48","./dev/game/vital_orb.mjs":"./dev/game/vital_orb.mjs?v=424f5ff5f6","./dev/render/fx_signal.mjs":"./dev/render/fx_signal.mjs?v=ac6612474c","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=588b01eba6","./dev/animation/hero_arms.mjs":"./dev/animation/hero_arms.mjs?v=339c78f0bd","./dev/animation/hero_stride.mjs":"./dev/animation/hero_stride.mjs?v=303021e422","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/mouse_view.mjs":"./dev/game/mouse_view.mjs?v=41c76d6b79","./dev/game/first_person.mjs":"./dev/game/first_person.mjs?v=dddf8958dc","./dev/game/input.mjs":"./dev/game/input.mjs?v=093010801b","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=834b60d01d","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=974a877b22","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/sword_styles.mjs":"./dev/game/sword_styles.mjs?v=d9514b4de4","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=11009769d8","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=4e34fa1b79","./dev/game/waypoints.mjs":"./dev/game/waypoints.mjs?v=d82cf4fcd8","./dev/game/party_ui.mjs":"./dev/game/party_ui.mjs?v=a08e34b28c","./dev/game/cloak_wear.mjs":"./dev/game/cloak_wear.mjs?v=65822a0ce5","./dev/game/mining.mjs":"./dev/game/mining.mjs?v=d51f6146f8","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=01d2f3980a","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=9ad82575cd","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=d919105159","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=f50f3e896f","./dev/render/model_cache.mjs":"./dev/render/model_cache.mjs?v=24df5f6aa5","./dev/render/mesh_workers.mjs":"./dev/render/mesh_workers.mjs?v=ab41db4424","./mp/mp.js":"./mp/mp.js?v=05e34a4eef","./mp/chat.mjs":"./mp/chat.mjs?v=f2f477b28b","./mp/save.js":"./mp/save.js?v=02f7af4c6f","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=f0d3d15fde","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/mobsync.mjs":"./mp/mobsync.mjs?v=ed6b61fc04","./mp/mobview.mjs":"./mp/mobview.mjs?v=a901b4f1e6","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=dc8ab5700f","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=73ceba42aa","./dev/render/detail.mjs":"./dev/render/detail.mjs?v=b0633dff5e","./dev/render/dusk_tower.mjs":"./dev/render/dusk_tower.mjs?v=6ffeb864d0","./dev/render/cloud_banks.mjs":"./dev/render/cloud_banks.mjs?v=f05a9f44cd","./dev/render/look.mjs":"./dev/render/look.mjs?v=cd0e8dce8c","./dev/render/surfaces.mjs":"./dev/render/surfaces.mjs?v=8cbd75fecf","./dev/render/landscape.mjs":"./dev/render/landscape.mjs?v=429d489167","./dev/render/quality_textures.mjs":"./dev/render/quality_textures.mjs?v=4eab5baf60"}}</script>
 
 
 <meta charset="utf-8">
@@ -250,7 +250,7 @@ body.dev #tideNow{display:none}.lb.qmk{border-left-color:#ffd24a!important;color
   <div class="grp"><span>畫面</span>
     <div class="seg"><button id="bOver">俯瞰</button><button id="bFog" class="on">霧</button><button id="bZone">分區顏色</button><button id="bRoute">動線標色</button><button id="bShadow" class="on">陰影</button><button id="bFps">效能數字</button></div></div>
   <div class="grp"><span>畫質（電腦會卡就調低）</span>
-    <div class="seg" id="qSel"><button data-q="auto">自動</button><button data-q="low">低</button><button data-q="mid">中</button><button data-q="high">高</button></div></div>
+    <div class="seg" id="qSel"><button data-q="auto">自動</button><button data-q="low">低</button><button data-q="mid">中</button><button data-q="high">高</button><button data-q="ultra">超高</button><button data-q="extreme">極限</button></div></div>
   <div class="grp"><span>主角外觀（在創角頁按「複製設定碼」，再到這裡貼上）</span>
      <div class="seg"><button id="bLook">貼上設定碼</button><button id="bLook0">預設外觀</button></div></div>
    <div class="grp"><span>戰鬥測試（灰狼三隻／野豬兩隻，倒下後確認重生）</span>
@@ -567,7 +567,7 @@ function updateGround(){
  terrain.geometry=v.low;
  v.fr.setFromProjectionMatrix(v.vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  // 遠裁面沿視線深度縮至霧濃度 99.8% 處。俯瞰、無霧保留完整距離。
- const depth=QN==='low'?500:QN==='mid'?580:740;
+ const depth=Q.depth||(QN==='low'?500:QN==='mid'?580:740);
  if(scene.fog===FOG&&!overSave&&camera.far>depth)v.fr.planes[4].constant=depth-v.fr.planes[4].normal.dot(camera.position);
  let dirty=false;
  for(let i=0;i<v.tiles.length;i++){
@@ -806,6 +806,14 @@ void main(){
  gl_FragColor=vec4(col,a);
 #include <fog_fragment>
 }`});
+// 保留原三檔的水面程式，避免裝置把額外兩層迴圈也展開。兩個版本共用原本的貼圖與時鐘。
+const waterBase=waterMat.fragmentShader;
+let waterPlus;
+function waterQuality(){
+ const shader=Q.plus?(waterPlus??=waterBase.replace('for(int o=0;o<4;o++)','for(int o=0;o<6;o++)')):waterBase;
+ if(waterMat.fragmentShader===shader)return;
+ waterMat.fragmentShader=shader;waterMat.needsUpdate=true
+}
 function waterFlow(g,fx,fz){const n=g.attributes.position.count;const a=new Float32Array(n*2);for(let i=0;i<n;i++){a[i*2]=fx;a[i*2+1]=fz}g.setAttribute('flow',new THREE.BufferAttribute(a,2));return g}
 function toHalf(v){const f=new Float32Array([v]),u=new Uint32Array(f.buffer)[0];const s=(u>>>16)&0x8000;let e=((u>>>23)&0xff)-112,m=u&0x7fffff;if(e<=0)return s;if(e>=31)return s|0x7c00;return s|(e<<10)|(m>>>13)}
 const waters=[];
@@ -1243,7 +1251,19 @@ function setTreeGLB(t,geo){treeGeo[t]=geo;const cnt=Math.min(1600,TREES.filter(e
 // 12-12 晚 畫質三段：只改樹的分級距離、影子範圍、草和地被的半徑、解析度；模型都一樣
 //   樹：貼近（<close，有影子）→近（<near，有影子）→中（<mid，無影子）→遠（遠景低模）；影子只到 near
 const HIGH_TREE_SHADOW=58;
-const QUAL={high:{close:40,near:120,mid:166,grass:60,cover:70,cv:[18,31,44],cvSh:0,npcNear:16,pr:1.75,sm:Math.min(3072,renderer.capabilities.maxTextureSize)},mid:{close:19,near:54,mid:87,grass:46,cover:48,cv:[5,11,25],cvSh:0,npcNear:12,pr:1.4,sm:2048},low:{close:7,near:16,mid:32,grass:28,cover:22,cv:[0,4,10],cvSh:0,npcNear:8,pr:1,sm:1024}};
+// 手選才啟用額外精模和後製。自動分級、碰撞、角色與遊戲規則維持原邏輯。
+let shadowLimit=0;
+function shadowSize(n){
+ if(!shadowLimit){
+  const gl=renderer.getContext();
+  shadowLimit=Math.min(renderer.capabilities.maxTextureSize,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))
+ }
+ return Math.min(n,shadowLimit)
+}
+const QUAL={
+ extreme:{hq:true,plus:true,close:80,near:185,mid:265,grass:72,spacing:.39,cover:130,cv:[36,58,82],cvFar:105,cvSh:0,npcNear:16,pr:2.5,get sm(){return shadowSize(6144)},radius:108,treeShadow:130,cut:650,depth:1000,house:145,landmark:180,waves:4},
+ ultra:{hq:true,plus:true,close:55,near:145,mid:205,grass:62,spacing:.44,cover:95,cv:[25,42,60],cvFar:75,cvSh:0,npcNear:16,pr:2,get sm(){return shadowSize(4096)},radius:72,treeShadow:80,cut:520,depth:860,house:100,landmark:125,waves:3},
+ high:{hq:true,close:40,near:120,mid:166,grass:60,cover:70,cv:[18,31,44],cvSh:0,npcNear:16,pr:1.75,sm:Math.min(3072,renderer.capabilities.maxTextureSize)},mid:{close:19,near:54,mid:87,grass:46,cover:48,cv:[5,11,25],cvSh:0,npcNear:12,pr:1.4,sm:2048},low:{close:7,near:16,mid:32,grass:28,cover:22,cv:[0,4,10],cvSh:0,npcNear:8,pr:1,sm:1024}};
 // 網址指定的畫質只覆蓋這次進場。首次自動偵測會記住結果，主動選自動則每次重測。
 const validQ=n=>n==='auto'||Object.prototype.hasOwnProperty.call(QUAL,n);
 const urlQ=new URLSearchParams(location.search).get('q');
@@ -1303,19 +1323,23 @@ function nearDist(d,q=QN){
 function applyModelLevels(lod,levels){
  for(let i=1;i<levels.length;i++){
   const d=levels[i][1];
-  const end=QN==='high'?235:QN==='mid'?175:0;
-  lod.levels[i].distance=!levels[i][0]?Math.max(d,end,QN==='low'?0:lod.levels[i-1].distance+16):i===1&&levels[0][0]?.lazy?nearDist(d):QN==='low'?d*.5:Math.max(d*(QN==='high'?1.55:1.2),lod.levels[i-1].distance+18)
+  const end=Q.hq?235:QN==='mid'?175:0;
+  lod.levels[i].distance=!levels[i][0]?Math.max(d,end,QN==='low'?0:lod.levels[i-1].distance+16):i===1&&levels[0][0]?.lazy?nearDist(d):QN==='low'?d*.5:Math.max(d*(Q.hq?1.55:1.2),lod.levels[i-1].distance+18)
  }
 }
 function qualityRanges(){
- for(const r of rockLevels)r.im.geometry=QN==='high'?r.high:r.low;
+ for(const r of rockLevels)r.im.geometry=Q.hq?r.high:r.low;
  if(groundView.full&&!groundView.low)prepareGround(groundView.full);
- const sc=sun.shadow.camera,r=QN==='low'?32:55;
+ const sc=sun.shadow.camera,r=Q.radius||(QN==='low'?32:55);
  sun.shadow.bias=QN==='low'?-.0006:-.00012;
  sun.shadow.normalBias=QN==='low'?.4:QN==='mid'?.115:.065;
- grassBand.value.set(QN==='high'?34:QN==='mid'?24:1e5,QN==='high'?47:QN==='mid'?35:1e5+1);
- lastAspect=0;
+ if(QN==='extreme')grassBand.value.set(55,69);
+ else if(QN==='ultra')grassBand.value.set(45,59);
+ else grassBand.value.set(Q.hq?34:QN==='mid'?24:1e5,Q.hq?47:QN==='mid'?35:1e5+1);
+ lastAspect=0;FCULL.D=Q.depth||560;
+ waterQuality();
  if(art)art.quality(QN);
+ premiumQuality();
  sc.left=sc.bottom=-r;sc.right=sc.top=r;sc.updateProjectionMatrix();
  for(const item of modelLevels)applyModelLevels(item.lod,item.levels);
  for(const h of houseSlots)syncHouse(h);
@@ -1332,7 +1356,7 @@ function setQual(n){
  const next=n==='auto'?deviceQuality():n;
  if(n==='auto'&&next==='high'&&qUnsafe){qNotice=true;applyQuality('mid');return}
  applyQuality(next);
- if(next==='high')prepareTextures()
+ if(QUAL[next].hq)prepareTextures()
 }
 // 只釋放 high 專用資源的 GPU 副本。保留已解碼資料，改回 high 時由 r128 重傳。
 function releaseHigh(){
@@ -1344,21 +1368,43 @@ function releaseHigh(){
  for(const group of [s1M,cvM])for(const k in group)for(const level of ['h','q','r'])release(group[k]?.[level])
 }
 function applyQuality(n){
- const leaving=QN==='high'&&n!=='high';
- QN=n;Q=QUAL[n];textureLevels?.select();dusk?.select(n);qualityRanges();syncTreeCards();
+ const leaving=Q.hq&&!QUAL[n].hq;
+ QN=n;Q=QUAL[n];textureLevels?.select();dusk?.select(textureTier());qualityRanges();syncTreeCards();
  if(detailAPI&&QN!=='low'){startHigh();hqNotify()}
  lazyT=0;DRS.k=1;DRS.t=0;DRS.ema=16.7;
  renderer.setPixelRatio(Math.min(devicePixelRatio,Q.pr));
  sun.shadow.mapSize.set(Q.sm,Q.sm);if(sun.shadow.map&&sun.shadow.map.width!==Q.sm){sun.shadow.map.dispose();sun.shadow.map=null}lastTreeUpd=null;lastGrass=null;if(typeof lastCover!=='undefined')lastCover=null;
  if(leaving)releaseHigh();paintQualityButtons();if(typeof resize==='function')resize()}
+function textureTier(){return Q.hq?'high':QN}
+let refiner=null,post=null,premiumLoad=null;
+function premiumQuality(){
+ if(!Q.plus){
+  refiner?.select(null);post?.release();return
+ }
+ if(!refiner){
+  if(!premiumLoad)premiumLoad=hqTrack(Promise.all([import('./dev/render/refine.mjs'),import('./dev/render/finish.mjs')]).then(([mesh,fx])=>{
+   refiner=mesh.createRefiner(THREE,hqTrack,lod=>{if(lod)detail?.changed(lod);else lastTreeUpd=lastCover=null});
+   post=fx.finishPass(THREE,renderer);
+   premiumQuality()
+  })).catch(e=>{premiumLoad=null;console.warn('進階畫質模組未就緒',e)});
+  return
+ }
+ refiner.select(QN);
+ for(const group of [s1M,cvM])for(const key in group)if(group[key].h)refiner.attach(group[key].h);
+ for(const h of houseSlots)refineHouse(h)
+}
+function refineHouse(h){
+ if(!refiner||!Q.plus||!h.fine)return;
+ h.fine.traverse(o=>{if(o.isMesh)refiner.attach(o,h.lod)})
+}
 const S1T={oak:'TA',birch:'TA',fir:'FR',pine:'FR'},s1M={},tc=new THREE.Color();
 /* 12-15 Astra T25 遠景樹看板：160 m 外每棵樹兩個三角形（五種樹共用一張圖集，依視角選格、吃霧、不投影），144～156 m 點陣漸變。
-   三種畫質共用遠樹圖集；?nocards 關閉。模組或圖集沒到就照舊用網格。 */
+   五種畫質共用遠樹圖集；?nocards 關閉。模組或圖集沒到就照舊用網格。 */
 let cards=null;
 function bindTrees(){if(!cards)return;for(const t in S1T)cards.bind(t,S1T[t],s1M[t]&&s1M[t].f);if(treeNear.dead)cards.bind('dead','dead',treeNear.dead);lastTreeUpd=null}
 let cardsPending=false;
 function loadTreeCards(){if(/nocards/.test(location.search)||cards||cardsPending)return;cardsPending=true;import('./dev/render/impostor.mjs').then(m=>m.createTreeCards(THREE,scene,TREES.length)).then(c=>{cards=c;syncTreeCards();bindTrees()}).catch(e=>console.warn('沿用樹網格',e&&e.message)).finally(()=>{cardsPending=false})}
-function syncTreeCards(){if(cards)cards.range?.(QN==='high');if(!cards&&TREES.length)loadTreeCards()}
+function syncTreeCards(){if(cards)cards.range?.(Q.hq,QN);if(!cards&&TREES.length)loadTreeCards()}
 function s1Geo(sc,X){sc.updateMatrixWorld(true);let ms=null;sc.traverse(o=>{if(o.isMesh&&!ms)ms=o});const A=ms.geometry.attributes,mw=ms.matrixWorld,nmx=new THREE.Matrix3().getNormalMatrix(mw);
  const dn=a=>!a.normalized?1:a.array instanceof Int16Array?1/32767:a.array instanceof Uint16Array?1/65535:a.array instanceof Int8Array?1/127:a.array instanceof Uint8Array?1/255:1;
  const n=A.position.count,p=new Float32Array(n*3),nr=new Float32Array(n*3),uv=new Float32Array(n*2),v=new THREE.Vector3(),kp=dn(A.position),kn=A.normal?dn(A.normal):1,ku=dn(A.uv);
@@ -1474,10 +1520,10 @@ function writePlant(S,cnt,L,cut){
 }
 function putPlant(S,cnt,d,a,b,c){
  let list=layers;
- if(QN==='high'&&S.h&&S.c&&S.q){
+ if(Q.hq&&S.h&&S.c&&S.q){
   list=S.r?hqTree:hqBaked;gates[0]=a;gates[1]=b;gates[2]=c
- }else if(QN==='high'&&S.h&&!S.mk){
-  list=hqCover;gates[0]=a;gates[1]=b;gates[2]=c;gates[3]=54
+ }else if(Q.hq&&S.h&&!S.mk){
+  list=hqCover;gates[0]=a;gates[1]=b;gates[2]=c;gates[3]=Q.cvFar||54
  }else{gates[0]=S.c?a:0;gates[1]=b;gates[2]=c}
  for(let j=0;j<list.length-1;j++){
   const edge=gates[j],w=QN==='low'||!detailAPI?0:Math.min(7,edge*.115);
@@ -1496,7 +1542,7 @@ function plantUpload(im,n){
 }
 function updCover(){if(!cvM.sb&&!cvM.ht&&!cvM.fe)return;CVP.value.set(P.X-600,550-P.Y,P.y);
  const CX=camera.position.x+600,CY=550-camera.position.z,CZ=camera.position.y;if(lastCover&&Math.hypot(CX-lastCover[0],CY-lastCover[1],CZ-lastCover[2])<(QN==='low'?3:.15)&&(QN==='low'||camDir.dot(plantDir)>.9998&&coverProj===camera.projectionMatrix.elements[0]))return;coverProj=camera.projectionMatrix.elements[0];plantDir.copy(camDir);lastCover=coverEye;coverEye[0]=CX;coverEye[1]=CY;coverEye[2]=CZ;
- for(const T of CVK){const S=cvM[T];if(S){S.n.castShadow=!!Q.cvSh;S.c.castShadow=QN!=='high'||!S.h;const C=CVC[T];C.h=C.c=C.n=C.m=C.f=0}}const R=Q.cover,[d0,d1,d2]=Q.cv;const i0=Math.floor((CX-R)/CVS),i1=Math.floor((CX+R)/CVS),j0=Math.floor((CY-R)/CVS),j1=Math.floor((CY+R)/CVS);
+ for(const T of CVK){const S=cvM[T];if(S){S.n.castShadow=!!Q.cvSh;S.c.castShadow=!Q.hq||!S.h;const C=CVC[T];C.h=C.c=C.n=C.m=C.f=0}}const R=Q.cover,[d0,d1,d2]=Q.cv;const i0=Math.floor((CX-R)/CVS),i1=Math.floor((CX+R)/CVS),j0=Math.floor((CY-R)/CVS),j1=Math.floor((CY+R)/CVS);
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const a=CVG.get(i*1000+j);if(!a)continue;for(const e of a){const d=Math.hypot(e.x-CX,e.y-CY,Math.max(0,CZ-e.h-e.s));if(d>R)continue;
   const S=cvM[e.t];if(!S)continue;const cnt=CVC[e.t];if(QN!=='low'&&d>9&&!inPlantView(e,1.7*e.s+.6+d*.022))continue;const v=e.r*3.17%1,k=e.s;
   o3.position.set(e.x-600,e.h-.05*k,550-e.y);o3.rotation.set(0,e.r,0);if(e.t==='sb')o3.scale.set(k*.95*(.92+.16*v),k*(.9+.2*e.u),k*1.35*(1.08-.16*v));else o3.scale.set(k*(.94+.12*v),k*(.88+.24*e.u),k*(1.06-.12*v));o3.updateMatrix();
@@ -1508,12 +1554,12 @@ const o3=new THREE.Object3D();
 let treeEyeY=0,plantProj=0;const casterMat=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,toneMapped:false});const camDir=new THREE.Vector3(),treeEye=new Float64Array(5),nf={},nn={},sc={},treeLayers=['h','r','c','n','m','q','f'];
 for(const t in TREE_T)sc[t]={c:0,n:0,m:0,q:0,f:0};
 function updTrees(){const CX=camera.position.x+600,CY=550-camera.position.z,CZ=camera.position.y;camera.getWorldDirection(camDir);let fX=camDir.x,fY=-camDir.z;const fl=Math.hypot(fX,fY)||1;fX/=fl;fY/=fl;
- if(lastTreeUpd&&Math.hypot(CX-lastTreeUpd[0],CY-lastTreeUpd[1],CZ-lastTreeUpd[2])<(QN==='low'?4:.35)&&fX*lastTreeUpd[3]+fY*lastTreeUpd[4]>(QN==='low'?.978:.9999)&&Math.abs(camDir.y-treeEyeY)<(QN==='low'?3:.01)&&plantProj===camera.projectionMatrix.elements[0])return;treeEyeY=camDir.y;plantProj=camera.projectionMatrix.elements[0];lastTreeUpd=treeEye;treeEye[0]=CX;treeEye[1]=CY;treeEye[2]=CZ;treeEye[3]=fX;treeEye[4]=fY;if(cards)cards.begin();const NR=QN==='low'?85:160,FCUT=scene.fog?380:1e9,top=CZ>120;
+ if(lastTreeUpd&&Math.hypot(CX-lastTreeUpd[0],CY-lastTreeUpd[1],CZ-lastTreeUpd[2])<(QN==='low'?4:.35)&&fX*lastTreeUpd[3]+fY*lastTreeUpd[4]>(QN==='low'?.978:.9999)&&Math.abs(camDir.y-treeEyeY)<(QN==='low'?3:.01)&&plantProj===camera.projectionMatrix.elements[0])return;treeEyeY=camDir.y;plantProj=camera.projectionMatrix.elements[0];lastTreeUpd=treeEye;treeEye[0]=CX;treeEye[1]=CY;treeEye[2]=CZ;treeEye[3]=fX;treeEye[4]=fY;if(cards)cards.begin();const rear=Q.treeShadow||60,NR=Q.treeShadow?Q.mid:QN==='low'?85:160,FCUT=scene.fog?(Q.cut||380):1e9,top=CZ>120;
  for(const t in TREE_T){nf[t]=nn[t]=0;if(s1M[t]?.caster)s1M[t].caster.count=0;const v=sc[t];v.r=v.h=v.c=v.n=v.m=v.q=v.f=0}
- for(const e of TREES){const d=Math.hypot(e.x-CX,e.y-CY,Math.max(0,CZ-e.h-e.s,e.h-CZ));if(d>FCUT||(!top&&d>60&&((e.x-CX)*fX+(e.y-CY)*fY)<-.25*d))continue;const S=s1M[e.t];
+ for(const e of TREES){const d=Math.hypot(e.x-CX,e.y-CY,Math.max(0,CZ-e.h-e.s,e.h-CZ));if(d>FCUT||(!top&&d>rear&&((e.x-CX)*fX+(e.y-CY)*fY)<-.25*d))continue;const S=s1M[e.t];
   if(S){const u=e.r*7.31%1,v=e.r*3.17%1,w=e.r*5.53%1,k=e.s;o3.position.set(e.x-600,e.h-.04*k,550-e.y);o3.rotation.set(0,e.r,0);o3.scale.set(k*(.92+.16*v),k*(.94+.12*w),k*(1.08-.16*v));o3.updateMatrix();
-   if(QN==='high'&&S.caster&&d<HIGH_TREE_SHADOW)S.caster.setMatrixAt(S.caster.count++,o3.matrix);
-   if(QN!=='low'&&(QN==='high'||d>Q.close+6)&&!(d>183?inPlantView(e,e.s+7):inTreeView(QN==='high'?S.highBounds:S.bounds,d)))continue;const b=.91+.18*u,hh=(w-.5)*(QN==='low'?.08:.21);tc.setRGB(b*(1+hh),b,b*(1-hh));if(d>=Q.mid&&cards&&cards.add(e.t,o3.matrix,d,tc))continue;putPlant(S,sc[e.t],d,Q.close,Q.near,Q.mid);continue}
+   if(Q.hq&&S.caster&&d<(Q.treeShadow||HIGH_TREE_SHADOW))S.caster.setMatrixAt(S.caster.count++,o3.matrix);
+   if(QN!=='low'&&(Q.hq||d>Q.close+6)&&!(d>183?inPlantView(e,e.s+7):inTreeView(Q.hq?S.highBounds:S.bounds,d)))continue;const b=.91+.18*u,hh=(w-.5)*(QN==='low'?.08:.21);tc.setRGB(b*(1+hh),b,b*(1-hh));if(d>=Q.mid&&cards&&cards.add(e.t,o3.matrix,d,tc))continue;putPlant(S,sc[e.t],d,Q.close,Q.near,Q.mid);continue}
   const isNear=d<NR&&treeNear[e.t]&&nn[e.t]<treeNear[e.t].userData.cap;
   o3.position.set(e.x-600,e.h-.3,550-e.y);o3.rotation.set(0,e.r,0);
   if(cards&&e.t==='dead'&&treeNear.dead){o3.scale.setScalar(e.s/1.15);o3.updateMatrix();if(cards.add(e.t,o3.matrix,d))continue}
@@ -1523,7 +1569,7 @@ function updTrees(){const CX=camera.position.x+600,CY=550-camera.position.z,CZ=c
  for(const t in TREE_T){if(treeFar[t]){treeFar[t].count=nf[t];treeFar[t+'_tr'].count=nf[t];treeFar[t].instanceMatrix.needsUpdate=true;treeFar[t+'_tr'].instanceMatrix.needsUpdate=true}
   if(treeNear[t]){treeNear[t].count=nn[t];treeNear[t].instanceMatrix.needsUpdate=true}
   if(s1M[t]?.caster){const sh=s1M[t].caster;sh.visible=sh.count>0;if(sh.count){sh.instanceMatrix.updateRange.count=sh.count*16;sh.instanceMatrix.needsUpdate=true}}
-  if(s1M[t])for(const L of treeLayers){const im=s1M[t][L];if(!im)continue;if(L==='n'||L==='c')im.castShadow=QN!=='high'||!s1M[t].caster;plantUpload(im,sc[t][L])}}}
+  if(s1M[t])for(const L of treeLayers){const im=s1M[t][L];if(!im)continue;if(L==='n'||L==='c')im.castShadow=!Q.hq||!s1M[t].caster;plantUpload(im,sc[t][L])}}}
 // 換畫質只切幾何。座標、亂數序列、碰撞、實例與可見清單都沿用。
 // 野獸用兩級石塊的水平包絡；保留角色原本能踩過小石的行為。
 const rockGrid=new Map()
@@ -1555,7 +1601,7 @@ function buildRocks(){seed=77;
  // 12-15 T30：梅朵原兩處、薩洛坡補幾顆小散石（靠坡腳、樹緣；0.6 m 以下不設碰撞）
  for(const[x,y,sz]of[[396.8,221.7,.45],[399.1,219.1,.3],[395.3,220.6,.26],[362.4,184.3,.5],[366.3,184.1,.3],[364.8,181.3,.36],[570.5,365.3,.5],[573.7,363.1,.34],[574.3,366.1,.27]]){const h=gridH(x,y);if(h>waterAt(x,y))list[2].push([x,y,h,sz])}
  const mat=triMat(GT.rock||TX.r,0xc2b8a8,1.8);list.forEach((l,gi)=>{const low=rockShape(gi,1),high=rockShape(gi,3);
-  const im=new THREE.InstancedMesh(QN==='high'?high:low,mat,l.length);rockLevels.push({im,low,high});l.forEach((p,i)=>{o3.position.copy(E(p[0],p[1],p[2]-p[3]*.15));o3.rotation.set(rnd()*.4,rnd()*6,rnd()*.4);o3.scale.set(p[3]*(.8+rnd()*.5),p[3],p[3]*(.8+rnd()*.5));o3.updateMatrix();addRockFoot(p[0],p[1],o3.matrix,low,high);im.setMatrixAt(i,o3.matrix)});im.castShadow=im.receiveShadow=true;scene.add(im);registerScenery(im,l,180)})}
+  const im=new THREE.InstancedMesh(Q.hq?high:low,mat,l.length);rockLevels.push({im,low,high});l.forEach((p,i)=>{o3.position.copy(E(p[0],p[1],p[2]-p[3]*.15));o3.rotation.set(rnd()*.4,rnd()*6,rnd()*.4);o3.scale.set(p[3]*(.8+rnd()*.5),p[3],p[3]*(.8+rnd()*.5));o3.updateMatrix();addRockFoot(p[0],p[1],o3.matrix,low,high);im.setMatrixAt(i,o3.matrix)});im.castShadow=im.receiveShadow=true;scene.add(im);registerScenery(im,l,180)})}
 // 散石、碼頭木樁、街燈按實例裁切。保留主角附近的投影，轉鏡頭時用加寬的外框球。
 // 原始座標取自擺放清單（模型矩陣可能含原點偏移），關霧或俯瞰時還原完整矩陣。
 const scenerySets=[],viewDir=new THREE.Vector3(),lastDir=new THREE.Vector3();
@@ -1580,7 +1626,7 @@ function updateScenery(){
   const {im,balls,range,src}=scenerySets[j],dst=im.instanceMatrix.array;
   let n=0;
   if(cull){
-   const limit=QN==='high'?360:QN==='mid'?265:range,keep=QN==='low'?65:108;
+   const limit=Q.hq?360:QN==='mid'?265:range,keep=QN==='low'?65:108;
    for(let i=0;i<balls.length;i++){
     const b=balls[i],dx=b.center.x-x,dz=b.center.z-z,d2=dx*dx+dz*dz;
     if(d2>limit*limit||d2>keep*keep&&!groundView.fr.intersectsSphere(b))continue;
@@ -1595,7 +1641,7 @@ function buildReeds(){seed=9;const l=[];for(let i=0;i<9000&&l.length<3500;i++){c
  const g=new THREE.ConeGeometry(.06,2.4,3);g.translate(0,1.2,0);const im=new THREE.InstancedMesh(g,M(0xb8a85c),l.length*3);let k=0;
  l.forEach(p=>{for(let j=0;j<3;j++){o3.position.copy(E(p[0]+rnd()*.8,p[1]+rnd()*.8,p[2]-.2));o3.rotation.set(rnd()*.25-.12,0,rnd()*.25-.12);o3.scale.set(1,.7+rnd()*.6,1);o3.updateMatrix();im.setMatrixAt(k++,o3.matrix)}});scene.add(im);reeds=im}
 // 草叢（跟著玩家）
-let grass,grassMat,lastGrass=null;const GN=36000;
+let grass,grassMat,lastGrass=null,GN=Q.plus?110000:36000;
 let bladesLow,bladesHigh;
 // 八片彎草葉共用一個 instance。葉鞘收暗，折點向外傾，尖端交錯留空。
 function bentGrass(){
@@ -1620,7 +1666,8 @@ function buildGrass(){const pos=[],col=[];const c0=[.36,.44,.2],c1=[.7,.78,.42];
  grassMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
  grassMat.onBeforeCompile=s=>{s.uniforms.grassBand=grassBand;s.uniforms.uT={value:0};grassMat.userData.sh=s;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float uT;uniform vec2 grassBand;').replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 ip=instanceMatrix*vec4(0.,0.,0.,1.);transformed.y*=1.-smoothstep(grassBand.x,grassBand.y,length(ip.xz-((-viewMatrix[3].xyz)*mat3(viewMatrix)).xz));float hh=transformed.y;transformed.x+=sin(uT*1.8+ip.x*.3+ip.z*.17)*.14*hh;transformed.z+=cos(uT*1.4+ip.x*.13)*.09*hh;');
   s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);');s.fragmentShader=s.fragmentShader.split(': vLightBack').join(': vLightFront').split(': vIndirectBack').join(': vIndirectFront')};
- bladesLow=g;bladesHigh=bentGrass();grass=new THREE.InstancedMesh(g,grassMat,GN);grass.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(GN*3),3);grass.frustumCulled=false;grass.receiveShadow=true;scene.add(grass)}
+ bladesLow=g;bladesHigh=bentGrass();makeGrassBatch()}
+function makeGrassBatch(){grass=new THREE.InstancedMesh(bladesLow,grassMat,GN);grass.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(GN*3),3);grass.frustumCulled=false;grass.receiveShadow=true;scene.add(grass)}
 const gcol=new THREE.Color(),grassEye=new Float64Array(3);
 // 12-15 野外的草避開道具佔地（FOOT）：原本只有城裡會避開，掘獸巢、野外小場景、第一幕道具都被草葉穿過。
 //   FOOT 依 8 m 格子分桶，FOOT 數量變了（延後載入的模型放好）才重建；每次重排草只查自己那一格
@@ -1634,7 +1681,14 @@ let grassMatBack=new Float32Array(GN*16),grassColBack=new Float32Array(GN*3);
 let grassRow=0,grassN=0,grassX=0,grassY=0,grassBuilding=false,grassTide;
 function updGrass(){
  if(!grass)return;
- const lush=QN==='high',threshold=lush?6:10,RAD=lush?54:Q.grass,st=lush?.49:.62;
+ const lush=Q.hq,threshold=lush?6:10,RAD=QN==='high'?54:Q.grass,st=Q.spacing||(lush?.49:.62);
+ // 大緩衝只在進階畫質使用，換回一般檔時釋放實例緩衝。
+ const capacity=Q.plus?110000:36000;
+ if(capacity!==GN){
+  scene.remove(grass);grass.dispose();GN=capacity;
+  grassMatBack=new Float32Array(GN*16);grassColBack=new Float32Array(GN*3);
+  makeGrassBatch();lastGrass=null
+ }
  grass.geometry=lush?bladesHigh:bladesLow;footGrid();
  const reset=!lastGrass||lastGrass[2]!==FOOT.length||grassTide!==tide||
    Math.hypot(P.X-grassX,P.Y-grassY)>=threshold*2;
@@ -1767,19 +1821,20 @@ function attachPlant(K){
   if(b.type)cvM[b.type][level]=b.mk(o,'c',true);
   else for(const t in S1T)if(S1T[t]===K&&s1M[t])s1M[t][level]=s1M[t].mk(o,false,true)
  }
+ if(Q.plus&&refiner)premiumQuality();
  lastCover=lastTreeUpd=null
 }
 // 民居與地標沿用舊模型的地基、碰撞及置中偏移。只換分級群組的內容，低畫質或下載失敗仍有原模型。
 const houseSlots=[],houseModels=new Map();
 function syncHouse(h){
- const [near,far]=h.lod.levels,mid=(QN==='high'||!h.landmark&&QN==='mid')&&houseModels.get(h.name),fine=QN==='high'&&houseModels.get(h.name+'n')
+ const [near,far]=h.lod.levels,mid=(Q.hq||!h.landmark&&QN==='mid')&&houseModels.get(h.name),fine=Q.hq&&houseModels.get(h.name+'n')
  if(mid&&!h.mid)h.mid=h.mk(mid)
- if(fine&&!h.fine)h.fine=h.mk(fine)
+ if(fine&&!h.fine){h.fine=h.mk(fine);refineHouse(h)}
  let a=h.base,b=h.far
  if(h.landmark){
   // 地標只在高畫質替換。其他畫質由 applyModelLevels 還原舊距離，保留原本的近模串流。
-  if(QN==='high'){
-   far.distance=90
+  if(Q.hq){
+   far.distance=Q.landmark||90
    if(fine)a=h.fine
    if(mid){
     b=h.mid
@@ -1788,7 +1843,7 @@ function syncHouse(h){
    }
   }
  }else{
-  near.distance=0;far.distance=fine?75:mid?0:45
+  near.distance=0;far.distance=fine?(Q.house||75):mid?0:45
   if(fine)a=h.fine
   b=mid?h.mid:fine?h.base:h.far
  }
@@ -1816,11 +1871,11 @@ function startHigh(){
   },e=>{houseModels.set(key,false);console.warn('民居回退',key,e.message)})
  }
  for(const h of houseSlots){
-  if(h.landmark&&QN!=='high')continue
+  if(h.landmark&&!Q.hq)continue
   requestHouse(h.name,h.name)
-  if(QN==='high')requestHouse(h.name,h.name+'n')
+  if(Q.hq)requestHouse(h.name,h.name+'n')
  }
- if(hqStarted||QN!=='high')return;
+ if(hqStarted||!Q.hq)return;
  hqStarted=true;
  for(const K of ['TA','FR','SB','HT']){
   const tree=K==='TA'||K==='FR';
@@ -1848,7 +1903,7 @@ async function parseLevel(file,input){
  if(path!=='m/'&&path!=='m/hq/')return parseModel(input,path);
  const [low]=await Promise.all([LOWTEX??=bounded(asset('m/low/index.json').then(r=>r.ok?r.json():{}),'低畫質索引').catch(()=>({})),prepareTextures()]);
  const shared=path==='m/'||/^m\/hq\/A21[ABC]\.json$/.test(file);
- const doc=typeof input==='string'?JSON.parse(input):input,q=shared?QN:'high',half=low[file];
+ const doc=typeof input==='string'?JSON.parse(input):input,q=shared?textureTier():'high',half=low[file];
  // 先保留原檔名，避免低檔的 low/ 前綴讓木構和信號柱失去材質分類。
  for(const t of doc.textures||[])if(!t.name)t.name=doc.images?.[t.source]?.uri||'';
  const small=q==='low'&&half;
@@ -4919,7 +4974,7 @@ function nearBytes(root,warm){
  return bytes
 }
 function trimNear(){
- const limit=QN==='high'?48*1048576:QN==='mid'?24*1048576:0;
+ const limit=Q.hq?48*1048576:QN==='mid'?24*1048576:0;
  while(lazyCold.size&&(lazyCold.size>16||lazyBytes>limit)){
   const z=lazyCold.values().next().value;
   lazyCold.delete(z);lazyBytes-=z.bytes;
@@ -4952,10 +5007,10 @@ function warmNear(){
 function updLazy(dt,spawn=false){
  lazyT-=dt;if(lazyT>0)return;lazyT=.2;camera.getWorldPosition(camW);
  const cX=spawn?P.X:camW.x+600,cY=spawn?P.Y:550-camW.z;
- const fx=Math.sin(cam.yaw),fy=Math.cos(cam.yaw),lead=QN==='high'?54:QN==='mid'?40:30;
+ const fx=Math.sin(cam.yaw),fy=Math.cos(cam.yaw),lead=Q.hq?54:QN==='mid'?40:30;
  lazyQueue.length=0;warming=null;let closest=Infinity;
  for(const n in LAZY){const z=LAZY[n];
-  if(z.landmark&&QN==='high'&&houseModels.has(n)&&houseModels.get(n)!==false)continue;
+  if(z.landmark&&Q.hq&&houseModels.has(n)&&houseModels.get(n)!==false)continue;
   if(z.st!==0&&z.st!==2)continue;
   let dm=Infinity,rank=Infinity,highMargin=Infinity;
   for(const sl of z.slots){
@@ -4974,7 +5029,7 @@ function updLazy(dt,spawn=false){
   }
   if(z.st===0){
    if((spawn?dm:rank)<lead&&!(z.retry>performance.now())){z.rank=rank;z.margin=dm;lazyQueue.push(z)}
-  }else if(dm>(QN==='high'?100:90)&&highMargin>=74){
+  }else if(dm>(Q.hq?100:90)&&highMargin>=74){
    if(!lazyCold.has(z)){lazyCold.add(z);lazyBytes+=z.bytes}
   }else if(lazyCold.delete(z))lazyBytes-=z.bytes
  }
@@ -5871,7 +5926,7 @@ async function setupControls(){
   return true
  }
  const clearDrag=()=>{drag=null;jv.x=jv.y=0;knob.style.transform=''}
- const menu=settingsUI({onPanel:panelSound,qualityInfo:()=>{const nm={high:'高',mid:'中',low:'低'},d=n=>nm[n]+'：草地 '+QUAL[n].grass+' m、植被 '+QUAL[n].cover+' m、樹影約 '+(n==='high'?HIGH_TREE_SHADOW:QUAL[n].near)+' m';return '目前生效：'+nm[QN]+(qualityChoice()==='auto'?'（自動依裝置選擇）':'')+'。切換立即生效，不用重新載入。\n'+['high','mid','low'].map(d).join('\n')+'\n卡頓時降一級：遠處的草、植被和樹影會減少，畫面較空，但更順。'},account,quality:qualityChoice,setQuality:setQual,clearDrag,refresh(){
+ const menu=settingsUI({onPanel:panelSound,qualityInfo:()=>{const nm={extreme:'極限',ultra:'超高',high:'高',mid:'中',low:'低'},d=n=>nm[n]+'　草地 '+(n==='high'?54:QUAL[n].grass)+' m、植被 '+QUAL[n].cover+' m、樹影約 '+(QUAL[n].treeShadow||(n==='high'?HIGH_TREE_SHADOW:QUAL[n].near))+' m';return '目前生效：'+nm[QN]+(qualityChoice()==='auto'?'（自動依裝置選擇）':'')+'。切換立即生效，不用重新載入。\n'+['extreme','ultra','high','mid','low'].map(d).join('\n')+'\n卡頓時降一級：遠處的草、植被和樹影會減少，畫面較空，但更順。'},account,quality:qualityChoice,setQuality:setQual,clearDrag,refresh(){
   refreshSkillKeys()
   window.__inv?.SHOP.render()
   const k=input.label
@@ -7118,19 +7173,19 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  const groundReady=cacheReady.then(loadGroundTex);
  const heroReady=cacheReady.then(loadHero);
  await Promise.all([setupControls(),cacheReady,import('./dev/render/quality_textures.mjs').then(api=>{
-  textureLevels=api.qualityTextures(THREE,renderer,loader,asset,gate,()=>QN)
+  textureLevels=api.qualityTextures(THREE,renderer,loader,asset,gate,textureTier)
  }).catch(e=>console.warn('貼圖切換模組未就緒',e.message))]);
  if(qualityChoice()==='auto')await prepareTextures();
  // 地形製作期間先排入建築描述與碰撞格，失敗由正式擺放處統一回報。
  for(const n of [...ACT_MODELS,...TOWN_MODELS])planModel(n).catch(()=>{});
  cgrid('A18');
  // 讓遠景塔的下載與地形運算重疊。失敗仍由 duskTower 的替代級處理。
- mdl(QN==='high'?'DT1':'DT1f').catch(()=>{});
+ mdl(Q.hq?'DT1':'DT1f').catch(()=>{});
  msg('準備地表與角色…',5);await wait();buildTextures();
  glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,230,160,1)');g.addColorStop(.3,'rgba(255,190,80,.6)');g.addColorStop(1,'rgba(255,170,60,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
  msg('載入地表貼圖…',10);await groundReady;msg('計算地形高度與地表…',18);await wait();buildTerrain();buildFarMountains();buildMountainModels();
  const towerReady=import('./dev/render/dusk_tower.mjs').then(m=>{
-  dusk=m.duskTower(THREE,scene,mdl,QN,HORIZ,SUNDIR,towerFlames);return dusk.ready
+  dusk=m.duskTower(THREE,scene,mdl,textureTier(),HORIZ,SUNDIR,towerFlames);return dusk.ready
  }).catch(e=>console.warn('熄燈之塔未就緒',e));
  msg('鋪水面、蓋城鎮與橋…',25);await wait();buildWater();buildObjects();buildLilies();
  msg('讀取建築尺寸與碰撞…',30);wallModels();towerModels();
@@ -7180,10 +7235,10 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
  function frame(dt,t){ccmTick(dt);const gdt=cbTime(dt);step(gdt);stepMobs(gdt);cbUpdate(dt,gdt);updLazy(dt);warmNear();updLilies();if(QN!=='low'){camera.updateMatrixWorld();plantFrustum.setFromProjectionMatrix(plantVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))}updTrees();updCover();updGrass();updPlants();UVT.value=t/1000;if(grassMat.userData.sh)grassMat.userData.sh.uniforms.uT.value=t/1000;
   if(window.RC_DEV)for(const p of PINS)p.position.y=p.userData.bob+Math.sin(t/500)*.2,p.rotation.y=t/800;questTick(dt,t);tpTick(dt);mineTick(dt);if(LOOT)LOOT.tick(dt,P.X,P.Y,CB.dead);
   CLOUDB?.update(camera,QN);
-  WU.uT.value=t/1000;WU.uQ.value=QN==='low'?0:QN==='mid'?1:2;
+  WU.uT.value=t/1000;WU.uQ.value=Q.waves||(QN==='low'?0:QN==='mid'?1:2);
   {const k=scene.fog?Math.min(.9,.42+.48*SS(60,600,cam.dist)):0;for(const m of ringMats)m.uniforms.fogK.value=k*(m.k??1)}   // 霧開著時鏡頭拉越遠，遠山越淡（不能比前景清楚）
   if(first)fp.warn(MOBS,P,cam.yaw)
-  cbShake(dt);if(dusk)dusk.clock.value+=dt;camera.updateMatrixWorld();updateGround();updateScenery();if(art)art.update();detail?.update(camera,QN);fogCull(dt);if(window.__mpTick)window.__mpTick(dt);updLabels();heroTagTick();drawMinimap();renderer.render(scene,camera);fpsTick(t);gameInput.endFrame()}
+  cbShake(dt);if(dusk)dusk.clock.value+=dt;camera.updateMatrixWorld();updateGround();updateScenery();if(art)art.update();detail?.update(camera,QN);fogCull(dt);if(window.__mpTick)window.__mpTick(dt);updLabels();heroTagTick();drawMinimap();if(Q.plus&&post)post.draw(scene,camera,QN);else renderer.render(scene,camera);fpsTick(t);gameInput.endFrame()}
  // 遮罩完全不透明時只繪製首幀預熱。讓出事件迴圈給揭幕計時器、模型與輸入，淡出起即恢復更新。
  let preview=false,running=false;
  (function loop(t){

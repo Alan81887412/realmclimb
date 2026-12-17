@@ -132,6 +132,10 @@ def check(p, url, dev=False):
     key("Escape")
     assert get("rcSettings.open&&!pad.isDown('forward')")
     p.keyboard.up("w")
+    assert get("rcGpu.textContent.includes('載入')&&rcSettings.scrollWidth<=rcSettings.clientWidth")
+    for tier in ['ultra', 'extreme']:
+        click(f"[data-quality={tier}]")
+        assert get(f"localStorage.rc_qual==='{tier}'&&d.quality==='{tier}'")
     click("[data-quality=mid]")
     assert get("localStorage.rc_qual==='mid'")
     click("[data-quality=low]")

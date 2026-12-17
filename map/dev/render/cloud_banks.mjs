@@ -54,14 +54,15 @@ void main(){
   }
   // 雲帶兩端淡出
   env*=smoothstep(0.,.12,p.x/${'${W}'})*(1.-smoothstep(.88,1.,p.x/${'${W}'}));
-  if(env<.02) discard;
+  if(env<.002) discard;
+  float edge=smoothstep(0.,.22,env);   // 12-18 雲帶兩端：雜訊翻捲跟著包絡一起收，透明度也一起淡出（原本 env<.02 直接丟掉，雲的側邊會被切成一條直線）
   vec2 q=p*vec2(.0027,.0042)+vec2(t+seed*3.1,seed*1.7);
   float coarse=cloud(q);
   vec2 detail=q*2.85+vec2(-t*1.6,coarse*.87);
   float mid=cloud(detail);
   float grain=cloud(detail*3.5+vec2(t,mid));
   float f=(coarse-.5)*.55+(mid-.5)*.32+(grain-.5)*.13;
-  float top=env*(520.+f*240.)+(mid-.5)*110.+(grain-.5)*40.;   // 雜訊只讓雲頂翻捲，不再把雲頂拉成尖峰
+  float top=env*(520.+f*240.)+((mid-.5)*110.+(grain-.5)*40.)*edge;   // 雜訊只讓雲頂翻捲，不再把雲頂拉成尖峰
   float bottom=26.+70.*f+18.*(grain-.5);
   float y=p.y;
   float a=smoothstep(bottom-24.,bottom+34.,y)*(1.-smoothstep(top-46.,top+26.,y));
@@ -76,7 +77,7 @@ void main(){
   color+=.14*slope+.16*f+.18*rim*vec3(1.,.93,.80);
   // 遠的雲帶、雲底往地平線色混
   color=mix(color,hz,clamp(far*.55+(1.-smoothstep(bottom,bottom+200.,y))*.18,0.,.7));
-  gl_FragColor=vec4(color,a*.97);
+  gl_FragColor=vec4(color,a*.97*edge);
 }`
 
 export function createCloudBanks(T, scene, { sunDir, horizon, quality }) {
@@ -93,31 +94,42 @@ export function createCloudBanks(T, scene, { sunDir, horizon, quality }) {
   const banks = []
   let r = 7
   const rnd = () => { r = (Math.imul(r, 16807) % 2147483647 + 2147483647) % 2147483647; return r / 2147483647 }
-  const N = 14
-  for (let i = 0; i < N; i++) {
-    const R = 2700 + rnd() * 1500, span = .42 + rnd() * .2, H = 1300, W = Math.round(R * span)
-    const th0 = (i / N) * Math.PI * 2 + rnd() * .3
-    const g = new T.CylinderGeometry(R, R, H, 24, 1, true, th0, span)
-    const m = new T.ShaderMaterial({
-      uniforms: { noiseMap: { value: noiseMap }, clock, seed: { value: rnd() * 10 }, far: { value: (R - 2700) / 1500 }, hz: { value: horizon }, sunDir: { value: sunDir } },
-      vertexShader: VS.replace('${W}', W.toFixed(1)).replace('${H}', H.toFixed(1)),
-      fragmentShader: FS.replaceAll('${W}', W.toFixed(1)),
-      transparent: true, depthWrite: false, toneMapped: false, fog: false, side: T.BackSide,
-    })
-    const mesh = new T.Mesh(g, m)
-    mesh.position.y = 380 + rnd() * 380 + H / 2
-    mesh.renderOrder = -8
-    mesh.frustumCulled = false
-    root.add(mesh)
-    banks.push(mesh)
+  // 額外雲帶延用同一亂數序列，保留前十四條的形狀與方位。
+  function extend(count) {
+    const N = 14
+    for (let i = banks.length; i < count; i++) {
+      const R = 2700 + rnd() * 1500, span = .42 + rnd() * .2, H = 1300, W = Math.round(R * span)
+      const th0 = (i<N ? i/N : (i-N)*.618034+.035) * Math.PI * 2 + rnd() * .3
+      const g = new T.CylinderGeometry(R, R, H, 24, 1, true, th0, span)
+      const m = new T.ShaderMaterial({
+        uniforms: { noiseMap: { value: noiseMap }, clock, seed: { value: rnd() * 10 }, far: { value: (R - 2700) / 1500 }, hz: { value: horizon }, sunDir: { value: sunDir } },
+        vertexShader: VS.replace('${W}', W.toFixed(1)).replace('${H}', H.toFixed(1)),
+        fragmentShader: FS.replaceAll('${W}', W.toFixed(1)),
+        transparent: true, depthWrite: false, toneMapped: false, fog: false, side: T.BackSide,
+      })
+      const mesh = new T.Mesh(g, m)
+      mesh.position.y = 380 + rnd() * 380 + H / 2
+      mesh.renderOrder = -8
+      mesh.frustumCulled = false
+      root.add(mesh)
+      banks.push(mesh)
+    }
   }
+  extend(14)
   scene.add(root)
+  let active=14
   const t0 = performance.now()
   return {
     root,
     update(camera, q) {
       root.visible = q !== 'low'
       if (!root.visible) return
+      const count=q==='extreme'?24:q==='ultra'?19:14
+      if(count!==active){
+        if(count>banks.length)extend(count)
+        for(let i=14;i<banks.length;i++)banks[i].visible=i<count
+        active=count
+      }
       const t = (performance.now() - t0) / 1000
       clock.value = t
       root.position.set(camera.position.x, 0, camera.position.z)   // 雲帶跟著鏡頭（永遠在天邊）
