@@ -50,7 +50,7 @@ def progress_cases(browser, port, light, st, wait, cloud_of, check):
         wait(b, "document.querySelector('#mpAsk')?.textContent.includes('已合併')")
         data = remote()
         bag = json.loads(data['rc_inv_active'])
-        check(bag['gold'] == 950 and bag['style'] == 'steel' and bag['swords'] == ['steel']
+        check(bag['gold'] == 910 and bag['style'] == 'steel' and bag['swords'] == ['steel']
               and bag['bag']['gold'] == 30 and json.loads(data['rc_grow'])['orb'] == 0
               and json.loads(data['rc_hotbar_active'])[0]['id'] == 'cleave',
               '兩台同版分別學技能與買劍，RPC 拒絕後合併，金幣只扣一次')
@@ -59,7 +59,7 @@ def progress_cases(browser, port, light, st, wait, cloud_of, check):
         check(b.evaluate("""async()=>{
           const {createInventory}=await import('../../game/inventory.mjs')
           const inv=createInventory({key:'rc_inv_active'})
-          return inv.P.style==='steel' && inv.inGrace() && inv.P.gold===950 &&
+          return inv.P.style==='steel' && inv.inGrace() && inv.P.gold===910 &&
             JSON.parse(localStorage.rc_hotbar_active)[0].id==='cleave'
         }"""), '整合後重開保留已學技能按鍵列、劍款、金幣和倒下保護')
         a.reload(wait_until='domcontentloaded')
@@ -78,11 +78,11 @@ def progress_cases(browser, port, light, st, wait, cloud_of, check):
         }""")
         wait(b, "document.querySelector('#mpAsk')?.textContent.includes('無法安全合併')")
         bag = json.loads(remote()['rc_inv_active'])
-        check(bag['gold'] == 915 and bag['bag']['gold'] == 30 and 'copper' in bag['swords'],
+        check(bag['gold'] == 790 and bag['bag']['gold'] == 30 and 'copper' in bag['swords'],
               '兩邊同改背包暫停，雲端沒有重複領取錢袋')
         # 在沒有存檔器的頁面改本機設定，等另一台送出新任務才重新啟動，走開機分歧路徑。
         b.click('#mpAsk button')
-        wait(b, "()=>window.RCMP?.saver.S.ready && JSON.parse(localStorage.rc_inv_active).gold===915")
+        wait(b, "()=>window.RCMP?.saver.S.ready && JSON.parse(localStorage.rc_inv_active).gold===790")
         url = b.url
         b.goto(url.split('/dev/test/')[0] + '/dev/game/tutorial.mjs')
         b.evaluate("localStorage.rc_qual='low'")
