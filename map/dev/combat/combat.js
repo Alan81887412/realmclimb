@@ -117,7 +117,9 @@ import('./dev/game/chat_ui.mjs').then(m=>m.mountChat({
  blocked:code=>!gameInput||CCMODE||window.RC_MODAL||mmBig||!chP.hidden||gameInput.action(code)||document.querySelector('#rcPanel:not([hidden])'),
  sync:()=>pointer?.sync()
 })).catch(()=>{});   /* 12-16 聊天（Enter 開輸入框） */
-let RCA=null;import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:()=>CB.engagedT>0,zone:()=>window.__rcZone});window.RC_AUDIO=RCA;return RCA.init()}).catch(()=>{});
+// 12-17 菁英戰曲：夜鉤猞已交戰（agg）、還活著、45 m 內（同 tpHunted 的距離）→ 換成 elite（audio.mjs 會一直播到脫戰，不會因夜鉤猞倒下就切回）
+function eliteFight(){for(const m of MOBS){const c=m.cb;if(m.sp!=='lynx'||m.hide||!c||!c.agg||c.st==='dead'||c.hp<=0)continue;if(Math.hypot(m.X-P.X,m.Y-P.Y)<45)return true}return false}
+let RCA=null;import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:()=>CB.engagedT>0,zone:()=>window.__rcZone,elite:()=>eliteFight()});window.RC_AUDIO=RCA;return RCA.init()}).catch(()=>{});
 {const iv=setInterval(()=>{const L=document.getElementById('load');if(!RCA||!RCA.ready||L&&!L.classList.contains('out')||document.body.classList.contains('ccm'))return;clearInterval(iv);window.RC_INGAME_MUSIC=true;const b=document.getElementById('bgmA');if(b)b.pause();RCA.startMusic()},1000)}
 /* 12-16 製作人：「音樂音效沒問題，未接入的也都先接入」→ 音效庫裡有、原本沒接的全部接上：野獸吼叫（依物種）、升級、任務接受／完成、撿東西、買賣、施法、治療、開關介面、按鈕、腳步（依地面）。
    rca(事件)＝直接播音效庫的錄音，播不出來（還沒載好、關音效、事件不存在）回傳 false，呼叫端可再退回合成音。 */
