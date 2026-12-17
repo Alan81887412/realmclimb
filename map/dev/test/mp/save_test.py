@@ -127,12 +127,18 @@ try:
         s1 = st(p)
         check(s1['ask'] and '另一個分頁' in s1['hud'], f'開第二個分頁：舊分頁提示並暫停存檔（{s1["hud"]}）')
         p.screenshot(path=str(OUT / 'two_tabs_old.png'))
-        lv_event(p2, 7); time.sleep(0.3)
+        lv_event(p2, 7)
+        wait(p2, "()=>RCMP.saver.state==='synced'")
         check(cloud_lv(uid) == 7, '新分頁升級 → 雲端 Lv.7')
-        lv_event(p, 1, 'level'); time.sleep(3.5); p.evaluate("()=>dispatchEvent(new Event('pagehide'))"); time.sleep(0.5)
-        check(cloud_lv(uid) == 7, f'舊分頁（舊狀態 Lv.1）再存也不會蓋掉雲端（{cloud_lv(uid)}）')
-        p.evaluate("()=>localStorage.setItem('rc_grow',JSON.stringify({lv:7,exp:0,st:{},pts:0,kc:{}}))")   # 模擬：新分頁的遊戲會再寫回自己的狀態
-        p.close(); lv_event(p2, 8); time.sleep(0.3)
+        # growSave 會先檢查 writable。不能用 lv_event 硬改兩頁共用的 rc_grow，
+        # 否則新分頁的 poll 會把測試塞進去的 Lv.1 當成自己的進度送出。
+        check(p.evaluate("()=>RCMP.writable===false"), '舊分頁已禁止寫入本機進度')
+        p.evaluate("""()=>dispatchEvent(new CustomEvent('rc:grow',{detail:{why:'level',lv:1}}))""")
+        time.sleep(3.5); p.evaluate("()=>dispatchEvent(new Event('pagehide'))")
+        check(st(p)['sent'] == s1['sent'] and json.loads(st(p2)['grow'])['lv'] == 7 and cloud_lv(uid) == 7,
+              '舊分頁收到遲來的升級事件再離頁，沒有送出存檔，本機與雲端仍是 Lv.7')
+        p.close(); lv_event(p2, 8)
+        wait(p2, "()=>RCMP.saver.state==='synced'")
         check(cloud_lv(uid) == 8, '關掉舊分頁後新分頁照常存檔')
         # 5. 另一台電腦（同一個帳號、不同瀏覽器資料）：較舊的那台不能覆蓋
         sess = p2.evaluate("()=>localStorage.getItem('fake-sb-session')")
@@ -142,16 +148,26 @@ try:
         py.goto(f'http://127.0.0.1:{port}/map/dev/test/mp/save_page.html?mp=1&relay=ws://127.0.0.1:9/none&sbfake=http://127.0.0.1:{PORT}', wait_until='domcontentloaded')
         wait(py, "()=>window.RCMP&&RCMP.saver.S.ready&&RCMP.saver.state==='synced'&&localStorage.getItem('rc_grow')", 30)   # 雲端較新 → 讀回（會自動重新載入一次）
         check(json.loads(st(py)['grow'])['lv'] == 8, '另一台電腦開頁：讀回雲端 Lv.8')
-        lv_event(p2, 9); time.sleep(0.3)
+        lv_event(p2, 9)
+        wait(p2, "()=>RCMP.saver.state==='synced'")
         check(cloud_lv(uid) == 9, '甲電腦升到 Lv.9')
-        lv_event(py, 8, 'kill', 37); time.sleep(3.5)   # 乙電腦還停在 Lv.8，打怪拿到經驗
+        lv_event(py, 8, 'kill', 37)   # 乙電腦還停在 Lv.8，打怪拿到經驗
+        # conflict 先暫停寫入，mp.js 還要重讀雲端、嘗試合併、備份並寫入 mp_yield。
+        # 提示出現前就重載會走分歧選擇，等待玩家決定，無法自動進入 synced。
+        reload_button = py.locator('#mpAsk').get_by_role('button', name='重新載入', exact=True)
+        reload_button.wait_for(state='visible', timeout=30000)
         s = st(py)
         check(cloud_lv(uid) == 9 and s['state'] == 'conflict' and s['ask'], f'乙電腦（還是 Lv.8 的舊狀態）存檔被擋下、提示有較新進度（雲端 Lv.{cloud_lv(uid)}，{s["hud"]}）')
+        check(py.evaluate("""uid => {
+            const backup = JSON.parse(localStorage.getItem('realm.map.conflict.' + uid))
+            return backup?.rc_grow === localStorage.rc_grow && JSON.parse(backup.rc_grow).exp === 37
+                && Number(localStorage.mp_yield) === RCMP.saver.S.conflict?.sv
+        }""", uid), '乙電腦已備份未上傳的經驗，重載將採用雲端版本')
         py.screenshot(path=str(OUT / 'conflict.png'))
         py.evaluate("()=>dispatchEvent(new Event('pagehide'))"); time.sleep(0.5)
         check(cloud_lv(uid) == 9, '衝突後離頁也不覆寫')
-        py.reload(wait_until='domcontentloaded')
-        wait(py, "()=>window.RCMP&&RCMP.saver.S.ready&&RCMP.saver.state==='synced'", 30); time.sleep(0.5)
+        reload_button.click()
+        wait(py, "()=>window.RCMP?.saver?.S.ready && RCMP.saver.state==='synced'", 30)
         check(json.loads(st(py)['grow'])['lv'] == 9 and cloud_lv(uid) == 9, '乙電腦重新載入：接續雲端 Lv.9')
         # 6. 位置與進度分開：只移動時只送 map1pos
         before = (cloud_of(uid).get('map1') or {}).get('sv')
