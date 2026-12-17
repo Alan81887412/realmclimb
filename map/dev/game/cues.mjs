@@ -1,11 +1,15 @@
 // T147。g 是 assets/audio/audio-index.json 的 sounds 鍵，n 是從 0 起算的片段。
-// 換成單檔時整列改為 { file: 'talent.ogg', vol: 0.8, gap: 0.4 }，路徑相對 assets/audio/。
+// 換成單檔時整列改為 { file: 'talent.ogg', vol: 0.8, gap: 0.4 }，路徑相對 assets/audio/；'~/' 開頭相對 map/。
+// pick：同一事件的幾個版本，依 w 權重隨機挑一個。
 // gap、delay、offset、duration、fade 均為秒。主音和疊音共用事件間隔。
 export const cues = {
-  dashSlash: { g: 'swing-pole', n: 0, rate: 1.14, vol: .76, gap: .18,
-    layers: [{ g: 'blade-draw', n: 0, rate: 1.18, vol: .53, delay: .035 }] },
-  scroll: { g: 'page', n: 1, vol: .62, gap: .8,
-    layers: [{ g: 'arrow-fly', n: 2, rate: .78, vol: .94, delay: .12 }] },
+  // 12-17 製作人 ElevenLabs 生成、選定（map/sfx/，Claude 後製：高通 80 Hz、2:1 壓縮、峰值 −2 dB）：
+  // 突進斬：起步播破風（第 4 版），砍中才播斬擊（第 2 版為主 7 成、第 4 版 3 成，連續衝刺不會每下同一聲）
+  dashWhoosh: { file: '~/sfx/dash_whoosh.mp3', vol: .8, gap: .18 },
+  dashHit: { gap: .12, pick: [{ file: '~/sfx/dash_hit_a.mp3', vol: .95, w: 7 }, { file: '~/sfx/dash_hit_b.mp3', vol: .9, w: 3 }] },
+  // 傳送卷軸：讀條開始播施放（第 4 版），讀到 0.71 秒播出發（第 4 版，最響處 0.79 秒正好落在讀條滿 1.5 秒、人消失）；讀條被打斷就收掉
+  tpCast: { file: '~/sfx/tp_cast.mp3', vol: .8, gap: .5 },
+  tpGo: { file: '~/sfx/tp_go.mp3', vol: .9, gap: .5 },
   talent: { g: 'ui-confirm', vol: .92, gap: .35,
     layers: [{ g: 'ui-confirm', rate: 1.5, vol: .82, delay: .14 }] },
   partyInvite: { g: 'invite-k', vol: 1.24, gap: 1 },

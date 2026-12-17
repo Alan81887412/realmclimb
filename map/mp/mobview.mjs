@@ -32,7 +32,7 @@ export function createMobView(game) {
     const c = m.cb,
       M = c.moves[c.mv]
     if (c.st === 'dead') {
-      const fall = m.sp === 'wolf' ? 1.37 : 1.19
+      const fall = m.sp === 'wolf' ? 1.37 : c.timid ? 1.43 : 1.19
       if (game.skillFX && m.g.visible && c.t >= fall && c.t < fall + 0.25 && !m.net.dust) {
         m.net.dust = true
         game.skillFX.feedback('fall', _hp.set(m.X - 600, m.y, 550 - m.Y))
@@ -60,13 +60,13 @@ export function createMobView(game) {
     }
     m.net.dust = false
     if (st === 'wind' || st === 'strike') {
-      if (st === 'wind' || prev !== 'wind') mobAnim(m, M.clip, 0.1, true, c.hp < c.max * 0.35 ? 1 / 0.72 : 1, M.off || 0)
+      if (st === 'wind' || prev !== 'wind') mobAnim(m, M.clip, 0.1, true, !c.timid && c.hp < c.max * 0.35 ? 1 / 0.72 : 1, M.off || 0)
       if (st === 'strike') {
         placeTel(m, c.mv)
         const u = c.tel[c.mv].material.uniforms
         u.uA.value = u.uF.value = 1
       }
-      if (Math.hypot(m.X - P.X, m.Y - P.Y) < 28)
+      if ((!c.timid || st !== 'wind') && Math.hypot(m.X - P.X, m.Y - P.Y) < 28)
         sfx(st === 'wind' ? 'growl' : M.shape === 'leap' ? 'swingH' : 'bite', 0.45)
     } else if (st === 'stag') mobAnim(m, c.stagD >= 0.35 ? c.hitH : c.hitL, 0.05, true, 1.4)
     else if (st !== 'recover') mobAnim(m, c.idle, 0.15)

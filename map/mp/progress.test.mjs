@@ -35,3 +35,11 @@ test('保留單邊刪除，拒絕超出存檔上限的合併', () => {
   const large = 'x'.repeat(14000)
   assert.equal(mergeProgress(base, {...skills,rc_grow:large,rc_hotbar_a:large}, {...steel,rc_inv_a:large}), null)
 })
+
+test('只保留本角色礦脈，採礦與學技能同時存檔仍保留礦石及長回時間', () => {
+  const mined = { ...base, rc_inv_a: '鐵礦石', rc_mine_a: '{"L2":12345}' }
+  assert.deepEqual(progressOf({ ls: { ...mined, rc_mine_b: '舊角色' } }), mined)
+  for (const [a, b] of [[skills, mined], [mined, skills]])
+    assert.deepEqual(mergeProgress(base, a, b), { ...skills, rc_inv_a: mined.rc_inv_a, rc_mine_a: mined.rc_mine_a })
+  assert.equal(mergeProgress(base, mined, steel), null)
+})
