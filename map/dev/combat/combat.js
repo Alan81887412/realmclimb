@@ -1079,7 +1079,13 @@ function heroDeathSettle(){CB.deathMsg='';if(window.RC_DEV)return;const inv=wind
  const gold=Math.max(0,before-(inv?.P.gold||0));CB.deathInfo={lost,gold,grace};
  CB.deathMsg='倒下了：已在西門外重生'+(gold?'。錢袋 '+gold+' 金留在原地（地圖上有標記，請在 15 分鐘內撿回）':'')+(grace?'（5 分鐘內再次倒下，不重複扣除）':lost?'（失去 '+lost+' 經驗）':'');if(window.__save&&window.__save.now)window.__save.now('death')}
 // ---------- 敵人 AI（照遊戲：預備→出招→收招、狼群輪流出手、撲空踉蹌、狂暴） ----------
-let PACK=null,PACK_T=0;
+let PACK=null,PACK_T=0,PACK_NEXT=null;
+// 本機輪攻：正在追擊、還沒拿到名額的野獸裡，等最久的那隻優先（只算 35 m 內、非遠端跟隨、非膽小的）
+// 只在「現在就打得到」的野獸之間挑（冷卻好了、距離在自己最遠招式範圍內、沒在找路、沒卡住）。不是硬性指定：別隻只要等的時間和牠差不到 1.5 秒也能拿，
+// 名額不會卡在一隻這一幀剛好轉不過身的野獸身上（只「指定等最久的」那版量測反而讓整群最久 19 秒沒出手）
+function packPick(){PACK_NEXT=null;if(PACK||PACK_T>0)return;let w=-1;for(const m of MOBS){const c=m.cb;if(!c||m.hide||c.timid||c.st!=='chase'||!c.agg||m.net?.follow)continue;
+ const reach=c.reachMax??(c.reachMax=Math.max(...Object.values(c.moves).map(M=>M.max||M.r||3)));
+ if(c.cd>0||Math.hypot(m.X-P.X,m.Y-P.Y)>reach+1||(c.searchT||0)>.5||(c.jam||0)>.25)continue;if((c.waitT||0)>w){w=c.waitT||0;PACK_NEXT=m}}}
 function mobInit(m){const C=MOBCB[m.sp];if(!C||m.cb)return;m.cb={...C,st:'roam',t:0,hp:C.hp,max:C.hp,flash:0,ftone:0,vx:0,vy:0,cd:.5+Math.random()*.5,mcd:{},orbit:Math.random()<.5?1:-1,immune:0,neck:m.g.getObjectByName("neck_01")||m.g.getObjectByName("neck1"),baseQ:new THREE.Quaternion(),basePos:new THREE.Vector3(),posed:false,rcV:0,rcP:0,rcX:0,rcY:0};
  if(C.timid){
   // Meshy 載入失敗時仍有舊片段，戰鬥與後續物種不受影響。
@@ -1098,7 +1104,7 @@ function mobInit(m){const C=MOBCB[m.sp];if(!C||m.cb)return;m.cb={...C,st:'roam',
 function mobAnim(m,name,fd=.12,once=false,ts=1,off=0){const a=m.acts[name];if(!a){m.cb.anim=name;m.la={n:name,once,ts,off};return}   /* 12-15 舊播放器沒有這段（夜鉤猞只有 Meshy 片段）：仍記下 m.la，近景播放器照名字播 */for(const k in m.acts)if(m.acts[k]!==a&&(m.acts[k].isRunning()||m.cb.timid&&m.acts[k].paused&&m.acts[k].enabled))m.acts[k].fadeOut(fd);a.reset();a.time=off;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.timeScale=ts;a.fadeIn(fd).play();m.cb.anim=name;m.la={n:name,once,ts,off}}   /* 12-14 m.la：給灰狼新播放器知道現在該播哪個單次動作 */
 function hideTel(m){for(const k in m.cb.tel)m.cb.tel[k].visible=false}
 // 異地玩家各自有一輪出手機會，遠處的野獸不占用本機劇情戰的攻擊名額。
-function takePack(m,a){
+function takePack(m,a){if(m.cb)m.cb.waitT=0;
  if(a?.remote){a.pack=m;m.net.packBy=a}
  else PACK=m
 }
@@ -1885,7 +1891,10 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
   return deerFlee(m,A,d,face,dt)
  }
  if(c.st==='chase'){if(m===PACK&&PACK.cb.st==='chase')PACK=null;
-  const mine=focus?.remote?!focus.pack&&!(focus.next>performance.now()):!PACK&&PACK_T<=0;
+  // 12-18 製作人：「怪物發呆」。量測：三隻狼一起追時，整群 2.6 秒內一定有一隻出手，但攻擊名額總是先被陣列前面的那隻拿走，
+  // 個別的狼最久 36 秒都輪不到、一直在旁邊繞圈，看起來就像在發呆 → 名額空出來時，交給「等最久」的那隻（PACK_WAIT 每幀在 cbUpdate 算好）
+  c.waitT=(c.waitT||0)+dt
+  const mine=focus?.remote?!focus.pack&&!(focus.next>performance.now()):!PACK&&PACK_T<=0&&(!PACK_NEXT||PACK_NEXT===m||(PACK_NEXT.cb.waitT||0)-c.waitT<1.5);
   if(!mine){c.searchT=0;c.guard=false;c.jam=0;c.aimKey=null}
   if(mine&&detour(m,A,d,dt)){navMove(m,dt,c.speed*(d>AI.far?AI.rush:1));locoAnim(m);return true}
   if(mine&&c.cd<=0){const k=chooseMove(m,d,A);if(k){const M=c.moves[k];
@@ -2077,7 +2086,7 @@ function mobSep(){
   if(a.net){a.g.position.x=a.X-600;a.g.position.z=550-a.Y}
   if(b.net){b.g.position.x=b.X-600;b.g.position.z=550-b.Y}
  }}
-function cbUpdate(dt,gdt){navTick();mobSep();stepSfx();PACK_T-=gdt;stepLockFx(dt);stepProj(gdt);stepBuffs(gdt);stepVig(dt);stepPunch(dt);stepSparks(dt);stepFlash(dt);stepNums(dt);stepRings(dt);stepFx2(gdt);stepSpears(dt);stepHud();stepSkBar();cbHeroFx(dt);
+function cbUpdate(dt,gdt){navTick();mobSep();packPick();stepSfx();PACK_T-=gdt;stepLockFx(dt);stepProj(gdt);stepBuffs(gdt);stepVig(dt);stepPunch(dt);stepSparks(dt);stepFlash(dt);stepNums(dt);stepRings(dt);stepFx2(gdt);stepSpears(dt);stepHud();stepSkBar();cbHeroFx(dt);
  window.__mobSync?.shots(gdt);stepSkillFX(gdt);
  const A=CB.atk?CB.atk.A:null,t=CB.atk?CB.atk.t:0;trailPush((!!A&&!CB.atk.fx&&A.fx!=='p'&&t>=(A.fx==='s'?.04:A.hit-.07)&&t<=A.hit+(A.fx==='s'?.14:.1))||(!CB.cast?.fx&&!!CB.trailOn),CB.cast?CB.cast.S.col:A&&(A.heavy||CB.counter>0?0xffd27a:0xdff6ff),gdt);
  contactFX?.step(dt,camera);
