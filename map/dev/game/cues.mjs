@@ -12,6 +12,11 @@ export const cues = {
   tpGo: { file: '~/sfx/tp_go.mp3', vol: .9, gap: .5 },
   // 12-17 學技能（天賦球）：製作人 ElevenLabs 生成、直接指定用這版（魔法吸收＋上揚閃光＋收尾鈴聲）
   talent: { file: '~/sfx/talent.mp3', vol: .9, gap: .35 },
+  // 12-17 萊特岬點燈（製作人 ElevenLabs 生成，Claude 分析後挑）：
+  // 信號燈閃亮＝第 2 版（低頻悶響＋火焰鼓起來撐約 0.6 秒再收，最像「燈火一亮」）；遠岸回光＝第 3 版（四版裡唯一有低沉共鳴長音、尾巴最長，其他三版只有高頻沙沙聲）
+  // 後製：高通 60／40 Hz（保留低頻悶響）、2:1 壓縮、響度對齊傳送音（約 −16～−20 LUFS）
+  lampFlash: { file: '~/sfx/lamp_flash.mp3', vol: .9, gap: .3 },
+  lampReply: { file: '~/sfx/lamp_reply.mp3', vol: .95, gap: 1 },
   // 12-17 製作人選的介面音（ElevenLabs 做不準音高的，改用 Claude 程式合成）：
   // 組隊邀請＝ElevenLabs 豎琴撥弦第 2 版（D4、G4 兩音，製作人生成）；有人入隊＝合成木琴兩個上行音（C5→G5）；低潮到了＝合成退水聲＋豎琴三個下行音（G5→E5→C5）
   partyInvite: { file: '~/sfx/party_invite.mp3', vol: .9, gap: 1 },
