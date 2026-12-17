@@ -280,3 +280,24 @@ test('夜鉤猞追擊可直接進菁英曲，混戰與短暫停手不切歌，�
   await advance(8000)
   assert.equal(tracks().at(-1), 'town')
 })
+
+test('萊特岬地點曲優先於薩洛坡區域曲，戰鬥曲仍優先，離開後換回區域曲', async t => {
+  let here = null, fighting = false
+  const { starts, at } = await musicFixture(t, { zone: () => '薩洛坡', spot: () => here, combat: () => fighting })
+  const files = () => starts.map(s => s.buffer.file.split('/').pop())
+  await at(6000)
+  assert.deepEqual(files(), ['salo_open_grassland_full.mp3'])
+  here = 'laite'
+  await at(7000)
+  await at(13000)
+  assert.equal(files().at(-1), 'laite_majestic_full.mp3')
+  fighting = true
+  await at(14000)
+  await at(15500)
+  assert.equal(files().at(-1), 'battle_fangs_in_the_grass_full.mp3')
+  fighting = false
+  here = null
+  await at(16000)
+  await at(23500)
+  assert.equal(files().at(-1), 'salo_open_grassland_full.mp3')
+})

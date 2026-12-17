@@ -13,7 +13,7 @@ const BASE = new URL('../../../assets/audio/', import.meta.url).href
 const MAP = new URL('../../', import.meta.url).href
 const url = (file) => (file.startsWith('~/') ? MAP + file.slice(2) : BASE + file)
 
-export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => false, pursued = () => false }) {
+export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => false, pursued = () => false, spot = () => null }) {
   let idx = null
   const bufs = {}
   const last = {}
@@ -226,6 +226,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     battle: { file: '~/bgm/battle_fangs_in_the_grass_full.mp3', gain: 1 },
     // 菁英戰（夜鉤猞）＝Night Hook
     elite: { file: '~/bgm/elite_night_hook_full.mp3', gain: 1 },
+    // 12-17 18:23 製作人選 C「壯麗」（Suno，法國號＋弦樂慢慢堆高，155 秒）。熄燈之塔在地圖外走不到，
+    // 依製作人決定放在萊特岬一帶（主線 04 點燈、看得到對岸亮燈的地方）：spot() 回傳 'laite' 時優先於區域曲，戰鬥曲仍優先。
+    laite: { file: '~/bgm/laite_majestic_full.mp3', gain: 1 },
   }
   function zoneTrack(name) {
     if (!name) return 'meadow'
@@ -323,7 +326,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       return
     }
     const M = idx.music
-    const z = zoneTrack(zone())
+    // 小範圍地點曲（萊特岬）優先於大區域曲；換曲仍走同一套 zoneHold，不會在邊界來回切
+    const z = spot() || zoneTrack(zone())
     // 登場對峙結束後，夜鉤猞追來就算交戰，不必等玩家出招或受傷。
     const allowed = !(M.noCombatIn || []).includes(z)
     const boss = allowed && elite()
