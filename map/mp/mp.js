@@ -297,7 +297,20 @@ addEventListener('rc:grow', e => saver.request((e && e.detail && e.detail.why) |
 for (const n of ['loot', 'pickup', 'item', 'equip', 'forge', 'shop', 'gold']) addEventListener('rc:' + n, () => saver.request(n));   /* 背包／商店／鍛造模組可直接發這些事件，或呼叫 window.__save.now(原因) */
 window.__save = { now: r => saver.request(r || 'force'), get state() { return saver.state; } };
 /* 背包、金幣、商店、鍛造、裝備、拾取（dev/game/inventory.mjs：每次變動先寫 rc_inv_<cid> 再通知 'change'）→ 立即排入雲端 */
-(function invHook() { const v = window.__inv && window.__inv.INV; if (v && v.on && v !== invHook.v) { invHook.v = v; v.on(k => { if (k === 'change') saver.request('item'); }); } setTimeout(invHook, 1000); })();
+(function invHook() {
+  const v = window.__inv?.INV;
+  if (v?.on && v !== invHook.v) {
+    invHook.v = v;
+    let style = v.P.style;
+    v.on(k => {
+      if (k !== 'change') return;
+      saver.request('item');
+      // 換劍不用等下一次名字、外觀輪詢，也不必等玩家移動。
+      if (style !== v.P.style) { style = v.P.style; room?.presence({ style }); }
+    });
+  }
+  setTimeout(invHook, 1000);
+})();
 /* 任務引擎：每次推進先寫 localStorage 再發事件 */
 (function qHook() { const q = window.__quest; if (q && q.subscribe) { if (q !== qHook.q) { qHook.q = q; q.subscribe(() => saver.request('quest')); } } setTimeout(qHook, 1000); })();
 
@@ -564,7 +577,6 @@ function onPeers(list) {
     // 款式獨立於創角碼，換劍時不重建角色。未知款式也不擴充材質快取。
     const style = swordStyle(pr.style);
     if (style !== r.style) { r.style = style; styleSword(r); }
-    else if (r.swWant) styleSword(r);
     if (pr.s !== r.lastS) { r.lastS = pr.s; ingest(r, pr.s); }
     r.pty = pr.pty; r.pinv = pr.pinv;
     receiveChat(r, p.sayBase, pr.say, showChat)
@@ -787,14 +799,16 @@ function needsSword(r) {
   const src = H.CB && H.CB.sword;
   return r.hand && src && src.children[0] && (!r.sword || (!realSword(r.sword.children[0]) && realSword(src.children[0])));
 }
-// 依遠端玩家的款式換成對應模型；模型還沒載好就記著，下次同步再換
-function styleSword(r) {
-  const sw = r.sword, cur = sw?.children[0]; if (!sw || !cur) return;
-  const want = (r.style && r.style.model) || 'SW1';
-  if (cur.name === want) { r.swWant = false; if (want === 'SW1') cur.material = swordMaterial(cur, r.style, true); return; }
+// 載入期間可能又換劍、重建外觀或離線。只替換原先的模型，不碰新角色。
+async function styleSword(r) {
+  const sw = r.sword, cur = sw?.children[0], style = r.style;
   if (!realSword(cur) || !H.swordMeshFor) return;
-  const mesh = H.swordMeshFor(r.style); if (!mesh) { r.swWant = true; return; }
-  r.swWant = false;
+  if (cur.name === (style?.model || 'SW1')) {
+    if (cur.name === 'SW1') cur.material = swordMaterial(cur, style, true);
+    return;
+  }
+  const mesh = await H.swordMeshFor(style);
+  if (!mesh || r.sword !== sw || r.style !== style || sw.children[0] !== cur) return;
   mesh.material = swordMaterial(mesh, r.style, true); mesh.castShadow = cur.castShadow;
   sw.remove(cur); sw.add(mesh);
   sw.userData.tipY = mesh.userData.tipY; sw.userData.baseY = mesh.userData.baseY;

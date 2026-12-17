@@ -134,7 +134,9 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
     Ars.load(h6, swordStyle(style).wp) // 沒有存檔＝手上這把，零階
     P.style = Ars.has(swordStyle(style).wp) ? style : ORIGINAL.id
     syncSwords()
-    onStyle(swordStyle(P.style).tint)
+    // 初次讀檔時 createInventory 尚未返回，外層還拿不到 INV。直接帶入完整款式。
+    const equipped = swordStyle(P.style)
+    onStyle(equipped.tint, equipped)
     applyGear()
   }
   load()
@@ -305,7 +307,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       }
       P.style = id
       changed()
-      onStyle(s.tint)
+      onStyle(s.tint, s)
       return true
     },
     weaponTint: () => swordStyle(P.style).tint,
