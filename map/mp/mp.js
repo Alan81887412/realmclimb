@@ -363,7 +363,10 @@ async function netInit() {
   idSync(true);
 }
 let idT = 0;
-function idSync(force) { if (!room) return; const n = myName(), k = myLook(); room.presence({ g: GAME, n, k, style: window.__inv?.INV?.P.style || 'plain', cloak: window.__inv?.INV?.P.cloak || '' }); }
+function idSync(force) { if (!room) return; const n = myName(), k = myLook(); room.presence({ g: GAME, n, k, style: window.__inv?.INV?.P.style || 'plain', cloak: window.__inv?.INV?.P.cloak || '', lv: myLv() }); }
+/* 12-17 製作人：隊伍介面要秀隊友等級 → 等級放進 presence，升級時立即送一次 */
+function myLv() { try { return window.__grow?.get().lv || 1 } catch (e) { return 1 } }
+(function lvHook() { const lv = myLv(); if (room && lv !== lvHook.lv) { lvHook.lv = lv; room.presence({ lv }); } setTimeout(lvHook, 1500); })();
 setInterval(() => { if (room) idSync(); }, 1500);   /* 名字、外觀改了（創角、貼設定碼）才會真的送出；沒變 room.js 會略過 */
 function hudUpd() {
   if (OFF) return;
@@ -469,7 +472,7 @@ function ptFind(who) {
 window.RC_PARTY = {
   get online() { return !!(room && connected) },
   state() { const me = myPeer(); return { id: PT.id, leader: PT.ld, me, isLeader: !!PT.id && PT.ld === me, pending: !!PT.wait,
-    members: PT.m.map(peer => ({ peer, name: ptName(peer), leader: peer === PT.ld, me: peer === me })),
+    members: PT.m.map(peer => ({ peer, name: ptName(peer), lv: peer === me ? myLv() : remotes.get(peer)?.lv ?? null, leader: peer === PT.ld, me: peer === me })),
     invited: PT.inv.map(v => ({ peer: v.to, name: ptName(v.to), left: Math.max(0, Math.ceil((INV_MS - (Date.now() - v.t)) / 1000)) })),
     incoming: [...PT.incoming.values()].map(v => ({ peer: v.from, name: v.name, size: v.size })) } },
   /* 隊友位置（小地圖畫藍點）；不在線上的隊友略過 */
@@ -583,6 +586,7 @@ function onPeers(list) {
     if (style !== r.style) { r.style = style; styleSword(r); }
     // 披肩：角色重建（換外觀）後 root 會換新，apply 會自己判斷要不要重掛；重複呼叫無害。
     r.cloak = typeof pr.cloak === 'string' ? pr.cloak : '';
+    r.lv = Number.isInteger(pr.lv) && pr.lv > 0 && pr.lv < 1000 ? pr.lv : null;
     if (r.root && r.sex) syncCloak(r);
     if (pr.s !== r.lastS) { r.lastS = pr.s; ingest(r, pr.s); }
     r.pty = pr.pty; r.pinv = pr.pinv;

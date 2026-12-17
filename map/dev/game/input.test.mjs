@@ -89,7 +89,7 @@ test('試玩版快捷鍵與角色組合鍵', () => {
   const p = input()
   for (const [id, k] of Object.entries({
     back: 'S',
-    char: 'Alt+S',
+    char: 'C',
     skills: 'K',
     journal: 'Q',
     map: 'M',
@@ -102,8 +102,17 @@ test('試玩版快捷鍵與角色組合鍵', () => {
     view: 'V',
   }))
     assert.equal(p.label(id), k)
-  assert.equal(p.action('Alt+KeyS'), 'char')
+  assert.equal(p.action('KeyC'), 'char')
   assert.equal(p.action('KeyS'), 'back')
+})
+test('已存鍵位的玩家：能力值仍是舊預設 Alt+S 就換成 C；C 已被自訂別的動作時保留', () => {
+  const mem = v => ({ getItem: () => JSON.stringify(v), setItem() {} })
+  const base = Object.fromEntries(actions.map(([id, , a, b]) => [id, [a, b || null]]))
+  const a = createInput(mem({ ...base, char: ['Alt+KeyS', null] }))
+  assert.equal(a.action('KeyC'), 'char')
+  const b = createInput(mem({ ...base, char: ['Alt+KeyS', null], heavy: ['KeyC', null] }))
+  assert.equal(b.action('Alt+KeyS'), 'char')
+  assert.equal(b.action('KeyC'), 'heavy')
 })
 test('舊自訂鍵優先；被占用的新預設另找空鍵，清空的不復原', () => {
   const data = {

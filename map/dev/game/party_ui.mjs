@@ -60,7 +60,7 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
     const slots = []
     for (let i = 0; i < 6; i++) {
       const m = st.members[i]
-      if (m) slots.push(`<div class="mem${m.me ? ' me' : ''}"><i class="crown${m.leader ? ' on' : ''}" title="${m.leader ? '隊長' : ''}"></i><b>${esc(m.name)}</b>${m.me ? '<small>你</small>' : ''}${st.isLeader && !m.me ? `<button data-kick="${esc(m.peer)}">移出</button>` : ''}</div>`)
+      if (m) slots.push(`<div class="mem${m.me ? ' me' : ''}"><i class="crown${m.leader ? ' on' : ''}" title="${m.leader ? '隊長' : ''}"></i><b>${esc(m.name)}</b>${m.lv ? `<em class="lv">Lv.${m.lv}</em>` : ''}${m.me ? '<small>你</small>' : ''}${st.isLeader && !m.me ? `<button data-kick="${esc(m.peer)}">移出</button>` : ''}</div>`)
       else {
         const w = st.invited[i - st.members.length]
         slots.push(w ? `<div class="mem wait"><i class="crown"></i><b>${esc(w.name)}</b><small>邀請中・${w.left} 秒</small></div>` : '<div class="mem empty"><i class="crown"></i><span>空位</span></div>')
