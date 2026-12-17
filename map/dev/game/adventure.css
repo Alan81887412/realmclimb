@@ -960,4 +960,9 @@ body.rc-grace:has(#cbHud.v2.liquid) .rc-tut { top: 254px !important }
   body.mmbig:not(.rc-touch):has(#rcChat:not(.folded)) #mm.big {
     left: max(50%, 436px + min(550px, 45vh * 1200 / 1100));
   }
+  /* 撿到物品隨即開圖時，最上面幾筆會躲在地圖下緣。改靠左排在聊天上方，收合時也避開置中的地圖。 */
+  body.mmbig:not(.rc-touch) #rcFeed {
+    left: 18px !important; bottom: 270px; transform: none; align-items: flex-start;
+    max-width: min(360px, 50vw - min(550px, 45vh * 1200 / 1100) - 42px) !important;
+  }
 }
