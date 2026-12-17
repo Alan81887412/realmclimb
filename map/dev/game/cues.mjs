@@ -12,8 +12,8 @@ export const cues = {
   tpGo: { file: '~/sfx/tp_go.mp3', vol: .9, gap: .5 },
   talent: { g: 'ui-confirm', vol: .92, gap: .35,
     layers: [{ g: 'ui-confirm', rate: 1.5, vol: .82, delay: .14 }] },
-  // 12-17 製作人選的介面音（Claude 程式合成，音高準、不花生成額度）：
-  // 組隊邀請＝豎琴撥弦兩個上行音（G5→C6）；有人入隊＝木琴兩個上行音（C5→G5）；低潮到了＝退水聲＋豎琴三個下行音（G5→E5→C5）
+  // 12-17 製作人選的介面音（ElevenLabs 做不準音高的，改用 Claude 程式合成）：
+  // 組隊邀請＝ElevenLabs 豎琴撥弦第 2 版（D4、G4 兩音，製作人生成）；有人入隊＝合成木琴兩個上行音（C5→G5）；低潮到了＝合成退水聲＋豎琴三個下行音（G5→E5→C5）
   partyInvite: { file: '~/sfx/party_invite.mp3', vol: .9, gap: 1 },
   partyJoin: { file: '~/sfx/party_join.mp3', vol: .9, gap: 1 },
   lowTide: { file: '~/sfx/low_tide.mp3', vol: .9, gap: 2 },
