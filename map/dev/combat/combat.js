@@ -366,7 +366,7 @@ function bladeInit(root,sw){
  b.rig?.restore();
  b.rig=swordRig(root,sw,heroActs.MH_DRAW?.getClip(),heroActs.MH_SHEATHE?.getClip());
  b.p=CB.engagedT>0||CB.atk||CB.guard||CB.cast||!heroActs.MH_DRAW?1:0;
- b.idle=b.dir=0;b.request='';b.rig?.pose(b.p,false)
+ b.drawCue='';b.idle=b.dir=0;b.request='';b.rig?.pose(b.p,false)
 }
 function waitBlade(request){
  const b=bladeState;
@@ -379,19 +379,26 @@ function cancelBlade(){
  const b=bladeState;
  b.request='';b.released=false;b.dir=0;b.p=b.p>=DRAW_GRIP?1:0
 }
+// 拔到一半翻滾，落地後會自動續拔。同一次拿取只響一次，格擋瞬間拔劍也走這裡。
+function bladeDrawSound(b){
+ const cue=CB.sword?.userData.pick?'pickHandle':'swordDraw';
+ if(b.drawCue!==cue){rca(cue);b.drawCue=cue}
+}
 function stepBlade(dt){
  const b=bladeState;
  if(!b.rig||!heroActs.MH_DRAW)return;
  if(CB.dead||CB.hurt||CB.stun>0||CB.dodge){cancelBlade();return}
  if(window.RC_MODAL||P.climb||P.swim){cancelBlade();return}
  // 格擋沿用原本即時防禦與精準窗，避免拔劍延誤反應。
- if(CB.guardHeld||CB.guard||CB.atk||CB.cast||CB.charge){cancelBlade();b.idle=0;b.p=1;return}
+ if(CB.guardHeld||CB.guard||CB.atk||CB.cast||CB.charge){if(b.p===0)bladeDrawSound(b);cancelBlade();b.idle=0;b.p=1;b.drawCue='';return}
  if(b.request||CB.lock||CB.engagedT>0){b.idle=0;if(b.p<1)b.dir=1}
  else if(b.p===1&&(b.idle+=dt)>=STOW_DELAY)b.dir=-1;
- if(!b.dir)return;
+ if(!b.dir){b.drawCue='';return}
+ if(b.dir>0&&b.p===0)bladeDrawSound(b);
+ else if(b.dir<0&&b.p===1)rca(CB.sword?.userData.pick?'pickHandle':'swordSheathe');
  b.p=CL(b.p+dt*b.dir/(b.dir>0?DRAW_TIME:SHEATHE_TIME),0,1);
  if(b.p>0&&b.p<1)return;
- b.dir=0;b.idle=0;
+ b.drawCue='';b.dir=0;b.idle=0;
  const cmd=b.request;b.request='';
  if(!cmd||!b.p)return;
  if(cmd==='atk')tryAttack();
@@ -1063,7 +1070,7 @@ function alertDeer(m){
   o.cb.startled=true
 }
 function mobStagger(m,dur){const c=m.cb;if(c.st==='dead')return;if(c.timid&&c.st==='roam')alertDeer(m);c.lift=0;c.lp=0;m.v1=0;c.st='stag';c.t=0;c.stagD=dur;c.immune=dur+.9;hideTel(m);freePack(m);mobAnim(m,dur>=.35?c.hitH:c.hitL,.05,true,dur>=.35?Math.max(.8,1.8/(dur+.4)):1.4,dur>=.35?(c.hitHoff||0):0)}
-function mobDie(m,dir){const c=m.cb,k=m.net?m.net.credit():1;if(k===1)growKill(m);else if(k===2)growShare(m);c.lift=0;c.lp=0;m.v1=0;c.st='dead';c.t=0;c.hp=0;hideTel(m);freePack(m);mobAnim(m,c.death[Math.random()<.5?0:1],.06,true,1);if(!m.net||Math.hypot(m.X-P.X,m.Y-P.Y)<30)sfx('down',.6)}
+function mobDie(m,dir){const c=m.cb,k=m.net?m.net.credit():1;if(k===1)growKill(m);else if(k===2)growShare(m);c.lift=0;c.lp=0;m.v1=0;c.st='dead';c.t=0;c.hp=0;hideTel(m);freePack(m);mobAnim(m,c.death[Math.random()<.5?0:1],.06,true,1);if(!m.net||Math.hypot(m.X-P.X,m.Y-P.Y)<30)rca('beastDown',.9)||sfx('down',.6)}
 const FTONE=[[.95,.9,.85],[.35,.45,.6],[1,.75,.35]];   // 12-14 Codex #12：色調常數不每格新建
 function mobFlash(m,dt){const c=m.cb;c.flash=Math.max(0,c.flash-dt*7);const k=c.flash,tone=FTONE[c.ftone===1?1:c.ftone===2?2:0];
  for(let i=0;i<c.mats.length;i++){const mt=c.mats[i],o=c.em0[i];mt.emissive.setRGB(o.r+tone[0]*k*.7,o.g+tone[1]*k*.7,o.b+tone[2]*k*.7)}}
@@ -1882,7 +1889,7 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
    if(M.shape==='cone')tryAimTurn(m,m.head+turn)
    else mobTurn(m,turn)
   }   /* 12-15 Astra T18：起手不再瞬間轉向（夜鉤猞一格轉 180°）；後蹬保持朝向，飛撲沿最短弧轉向落點 */
-  placeTel(m,c.mv);T.material.uniforms.uF.value=Math.min(1,u);if(c.t+(c.timid?1e-8:0)>=c.wind){c.st='strike';c.lstop=0;c.dsum=0;if(enr&&m.acts[M.clip])m.acts[M.clip].timeScale=1;c.t=0;c.hitDone=false;c.miss=false;c.dodged=false;c.sx=m.X;c.sy=m.Y;T.material.uniforms.uA.value=1;if(!m.net||Math.hypot(P.X-m.X,P.Y-m.Y)<28)sfx(M.shape==='leap'?'swingH':'bite',.6)}return true}
+  placeTel(m,c.mv);T.material.uniforms.uF.value=Math.min(1,u);if(c.t+(c.timid?1e-8:0)>=c.wind){c.st='strike';c.lstop=0;c.dsum=0;if(enr&&m.acts[M.clip])m.acts[M.clip].timeScale=1;c.t=0;c.hitDone=false;c.miss=false;c.dodged=false;c.sx=m.X;c.sy=m.Y;T.material.uniforms.uA.value=1;if(!m.net||Math.hypot(P.X-m.X,P.Y-m.Y)<28)(m.sp==='boar'&&c.mv==='boar_charge'&&rca('boarCharge',.85))||(M.shape==='leap'&&rca('beastLeap'))||sfx('bite',.6)}return true}
  if(c.st==='strike'){const st=M.strike;
   if(M.shape==='line'){const s=Math.min(M.dash/st*dt,Math.max(0,M.dash-(c.dsum||0)));c.dsum=(c.dsum||0)+s;   /* 12-15 dash 是整段公尺（js/game.js 1184：M.dash / 出招秒數）；原本當秒速，野豬衝撞只衝 6.6 m（本體 11）、狼撲咬 2.5 m（本體 7.4） */
    mobSweep(m,m.X+Math.sin(m.head)*s,m.Y+Math.cos(m.head)*s);c.dT=(c.dT||0)+dt;if(c.dT>.05){c.dT=0;dust(E(m.X,m.Y,gridH(m.X,m.Y)+.15),1,.3,M.dash>9?1.6:1.1,.6,0xb0a080,1.2,.45)}
