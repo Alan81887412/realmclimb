@@ -1,5 +1,8 @@
-// 只處理任務狀態。時間、移動、戰鬥和實體背包由遊戲負責。
-export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, onEvent } = {}) {
+// 時間、移動、戰鬥和實體背包由遊戲負責。接取補給沿用角色背包的入袋與存檔流程。
+export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, onEvent, inventory, nextLowAt, now = Date.now } = {}) {
+  // 只有正式角色的第一幕使用地圖背包。任務與背包平行載入，接取時才讀取實例。
+  if (!inventory && key.startsWith('rc_quest_act1_')) inventory = () => globalThis.__inv?.INV
+  const inscription = data.quests['03']?.steps.find(step => step.rubbing)?.rubbing
   const listeners = new Set(onEvent ? [onEvent] : [])
   const emit = (type, fields = {}) => {
     for (const fn of listeners) fn({ type, ...fields })
@@ -44,6 +47,7 @@ export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, o
   function save() {
     try {
       storage?.setItem(key, JSON.stringify(s))
+      return true
     } catch (e) {
       error = String(e)
       emit('saveError', { error })
@@ -70,7 +74,8 @@ export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, o
       flags: { ...s.flags },
       completed: [...s.completed],
       title: data.quests[s.quest]?.title,
-      objective: step?.text,
+      objective: step?.rubbing && water !== 'low' ? step.rubbing.objective : step?.text,
+      canRub: !!step?.rubbing && water !== 'low',
       total: step ? total(step) : 0,
       marker: marker(),
       dialog,
@@ -83,6 +88,9 @@ export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, o
   function show(step) {
     const lines = [...step.lines],
       v = step.variant
+    // 開始讀碑後不抽換玩家正在看的句子，選項與博特的分支仍在原步驟結算。
+    const rubbing = step.rubbing && water !== 'low'
+    if (step.rubbing) lines.unshift(...(rubbing ? [step.rubbing.prompt] : step.rubbing.lines))
     if (v) {
       const line = s.flags[v.flag] === v.equals ? v.line : v.otherwise
       if (line) lines.unshift(line)
@@ -91,6 +99,7 @@ export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, o
       speaker: step.speaker ?? data.targets[step.target].name,
       lines,
       choices: step.choices?.map((c) => c.label) ?? [],
+      ...(rubbing ? { rubbing: true, due: nextLowAt?.() } : {}),
       required: step.on === 'choice',
       accept: s.step === 0,
     }
@@ -100,16 +109,39 @@ export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, o
     emit('setMarker', { marker: marker() })
     emit('change')
   }
+  // 只解讀已確認的拓印。不移動任務、不打斷對話，也不重發完成獎勵。
+  function decode() {
+    if (!inscription || s.flags.rubbing !== 'pending') return false
+    const due = s.flags.rubbingDue
+    if (water !== 'low' && !(Number.isFinite(due) && now() >= due)) return false
+    s.flags.rubbing = 'read'
+    delete s.flags.rubbingDue
+    save()
+    emit('rubbingRead', { lines: [...inscription.lines] })
+    return true
+  }
   function advance(choice) {
     const quest = s.quest,
       q = data.quests[quest],
       step = current()
+    // 只在博特的待接取步驟發放，讀檔、同步或中途取消都不經這個轉換。
+    const supply = quest === '04' && s.step === 0 && inventory
+    const bag = supply && inventory()
+    if (supply && (!bag || globalThis.RCMP?.writable === false)) {
+      cancel()
+      emit('hint', { text: !bag ? '背包載入中，請稍後再向博特接取。' : '目前無法存檔，請回到使用中的分頁再接取。' })
+      return false
+    }
     const payload = { quest, step: s.step, target: step.target }
     const count = ++s.count,
       done = count === total(step)
     const accepted = done && s.step === 0
     let completed = false
     if (done) {
+      if (dialog?.rubbing) {
+        s.flags.rubbing = 'pending'
+        if (Number.isFinite(dialog.due)) s.flags.rubbingDue = dialog.due
+      }
       if (choice) s.flags[step.flag] = choice.value
       Object.assign(s.flags, step.set, choice?.set)
       s.count = 0
@@ -121,14 +153,24 @@ export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, o
       }
     }
     dialog = null
-    save()
-    if (accepted) emit('accepted', { quest, title: q.title })
+    if (!save() && bag) {
+      // 04 第一步沒有旗標或選項。進度無法寫入時保留待接取狀態，避免重開反覆領藥。
+      s.step = 0
+      publish()
+      return false
+    }
+    if (accepted) {
+      const event = { quest, title: q.title }
+      if (bag) event.qpot = bag.gain(0, [['qpot', 2]])[0]?.[1] ?? 0
+      emit('accepted', event)
+    }
     if (step.each) emit('playEvent', { ...payload, id: step.each, count })
     if (done) for (const id of step.events ?? []) emit('playEvent', { ...payload, id, flags: { ...s.flags } })
     if (completed) {
       emit('giveXP', { quest, amount: q.xp })
       emit('completed', { quest, title: q.title, amount: q.xp })
     }
+    decode()
     publish()
     return true
   }
@@ -169,8 +211,10 @@ export function createQuestEngine(data, { key = 'realmclimb.act1.v1', storage, o
     return Math.hypot(x - p.x, y - p.y) <= p.radius && send('enter', step.target)
   }
   function tide(value) {
-    if (!['low', 'mid', 'high'].includes(value) || water === value) return false
+    if (!['low', 'mid', 'high'].includes(value)) return false
+    const changed = water !== value
     water = value
+    if (!decode() && !changed) return false
     emit('change')
     return true
   }

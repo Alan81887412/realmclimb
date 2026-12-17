@@ -1,4 +1,29 @@
-import { panelKey } from './input.mjs'
+import { input, panelKey } from './input.mjs'
+
+// 回顧只摘錄該任務的原句。缺少選擇的舊檔不能用 otherwise 猜出另一條結局。
+export function questRecap(id, quest, flags) {
+  const rows = []
+  const step = quest.steps.find(s => s.choices)
+  const choice = step?.choices.find(c => c.value === flags[step.flag])
+  if (step) rows.push(['你的選擇', choice?.label ?? '存檔未記錄這次選擇。'])
+  if (id === '04') {
+    const reply = quest.steps.find(s => s.variant?.flag === 'reply')?.variant
+    if (choice && reply) rows.push(['遠岸的回信', choice.value === reply.equals ? reply.line : reply.otherwise])
+  } else {
+    const source = { '01': 'S5', '02': 'nest', '03': 'ST1' }[id]
+    const entry = quest.steps.find(s => s.target === source)
+    // 拓印歸在 03 回顧，低潮前只顯示進度。直接讀碑和舊存檔仍能回看原句。
+    if (id === '03' && entry?.rubbing && flags.rubbing) {
+      rows.push(['半埋石碑・拓印', flags.rubbing === 'read' ? entry.rubbing.lines.join('') : '已拓印。低潮時會自動解讀，不必回到石碑旁。'])
+      return rows
+    }
+    const lines = entry?.rubbing?.lines ?? entry?.lines
+    if (id === '02' && lines) rows.push(['尋回郵袋', lines[0]])
+    const quote = lines?.find(line => line.startsWith('「'))
+    if (quote) rows.push([{ '01': '舊郵筒裡的信', '02': '郵袋裡的信', '03': '半埋石碑' }[id], quote])
+  }
+  return rows
+}
 
 // UI 只讀任務狀態，遊戲自行提供位置、按鍵設定與暫停策略。
 export function mountQuestUI(
@@ -26,7 +51,7 @@ export function mountQuestUI(
   const chapter = make('em', 'rcq-chapter')
   const shortcut = make('kbd', 'rcq-shortcut')
   tracker.append(chapter, heading, task, distance, shortcut)
-  const toast = make('div', 'rcq-toast')
+  const toast = make('span', 'rcq-toast')
   toast.hidden = true
   toast.setAttribute('role', 'status')
   const modal = make('dialog', 'rcq-modal')
@@ -35,6 +60,7 @@ export function mountQuestUI(
   host.append(tracker, toast, modal)
   root.append(host)
   let journal = false,
+    review = null,
     active = null,
     line = 0,
     x,
@@ -45,11 +71,18 @@ export function mountQuestUI(
     // 12-17 製作人：隨意的互動對話（不是任務）也要有拉近的對話感 → 閒聊也用同一個對話框（標題為 NPC 名字）
     talk = null // { speaker, lines }
   const code = () => (typeof journalCode === 'function' ? journalCode() : journalCode)
-  function notify(text) {
+  let reading = null
+  function notify(text, use = '', duration = use ? 6800 : 3600) {
+    // 觸控的補給提示暫借追蹤卡的目標欄，避免遮住教學、隊伍或整備通知。
+    const inline = use && document.body.classList.contains('rc-touch')
+    toast.className = inline ? 'rcq-supply' : use ? 'rcq-toast rcq-supply' : 'rcq-toast'
+    const parent = inline ? tracker : host
+    if (toast.parentNode !== parent) parent.append(toast)
     toast.textContent = text
+    if (use) toast.append(make('span', '', use))
     toast.hidden = false
     clearTimeout(timer)
-    timer = setTimeout(() => (toast.hidden = true), 3600)
+    timer = setTimeout(() => (toast.hidden = true), duration)
   }
   function update(X, Y, TX, TY) {
     x = X
@@ -71,6 +104,7 @@ export function mountQuestUI(
         '・' +
         (r == null || d > r + 2.5 ? Math.round(d) + ' m'
           : d >= r ? '再靠近一點'
+          : marker.rubbing ? '可拓印'
           : waiting ? '等待' + TIDE_NAME[waiting]
           : marker.on === 'talk' || marker.speaker ? '可交談' : '可調查')
     }
@@ -78,6 +112,7 @@ export function mountQuestUI(
   }
   function toggleJournal() {
     if (active) return false
+    review = null
     journal = !journal
     render()
     return true
@@ -175,26 +210,49 @@ export function mountQuestUI(
       const total = quests.length
       const finished = quests.filter(([id]) => v.completed.includes(id)).length
       list.append(make('h3', '', '第一幕　信落艾柏'), make('small', '', '已完成　' + finished + ' / ' + total))
+      detail.setAttribute('aria-live', 'polite')
+      const selected = review ?? v.quest ?? v.completed.at(-1)
       for (const [id, quest] of quests) {
         const done = v.completed.includes(id)
         const here = v.quest === id
         const status = done ? '已完成' : here ? (v.step ? '進行中' : '待接取') : '尚未開放'
-        const row = make('section', here ? 'rcq-current' : done ? 'rcq-done' : 'rcq-later')
+        const row = make(done || here ? 'button' : 'section', here ? 'rcq-current' : done ? 'rcq-done' : 'rcq-later')
         if (here) row.setAttribute('aria-current', 'step')
+        if (done || here) {
+          row.type = 'button'
+          row.setAttribute('aria-pressed', String(id === selected))
+          row.onclick = () => {
+            review = done ? id : null
+            list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false')
+            row.setAttribute('aria-pressed', 'true')
+            showDetail()
+            if (matchMedia('(max-width:720px)').matches) modal.scrollTop = 0
+          }
+        }
         row.append(make('em', '', id), make('strong', '', quest.title),
           make('small', '', done ? status + '・' + quest.xp + ' 經驗' : status))
+        if (done) row.append(make('span', 'rcq-read', '回顧'))
         list.append(row)
-        if (here) {
-          const location = marker ? marker.name + (globalThis.RC_DEV ? '　(' + marker.x + ', ' + marker.y + ')' : '') : ''
-          detail.append(make('small', '', '主線 ' + id + '　·　' + status),
-            make('h2', '', quest.title), make('p', '', task.textContent))
-          if (location) detail.append(make('div', 'rcq-place', location))
-          const reward = make('div', 'rcq-reward', '任務獎勵')
-          reward.append(make('b', '', quest.xp + ' 經驗'))
-          detail.append(reward)
+        if (id === selected) showDetail()
+        function showDetail() {
+          detail.replaceChildren()
+          if (done) {
+            detail.append(make('small', '', '主線 ' + id + '　·　任務回顧'), make('h2', '', quest.title))
+            for (const [label, text] of questRecap(id, quest, v.flags)) {
+              detail.append(make('div', 'rcq-caption', label), make('div', 'rcq-extract', text))
+            }
+            if (!v.quest) detail.append(make('div', 'rcq-explore', '還可探索　梅朵原狩獵・鐵匠鋪整備・組隊同行'))
+          } else if (here) {
+            const location = marker ? marker.name + (globalThis.RC_DEV ? '　(' + marker.x + ', ' + marker.y + ')' : '') : ''
+            detail.append(make('small', '', '主線 ' + id + '　·　' + status),
+              make('h2', '', quest.title), make('p', '', task.textContent))
+            if (location) detail.append(make('div', 'rcq-place', location))
+            const reward = make('div', 'rcq-reward', '任務獎勵')
+            reward.append(make('b', '', quest.xp + ' 經驗'))
+            detail.append(reward)
+          }
         }
       }
-      if (!v.quest) detail.append(make('small', '', '第一幕'), make('h2', '', '信落艾柏'), make('p', '', '主線已完成'))
       box.append(list, detail)
     } else {
       if (active) box.append(make('small', '', v.title + '　' + (line + 1) + ' / ' + active.lines.length))
@@ -257,11 +315,17 @@ export function mountQuestUI(
     return (v.hint || v.objective) + (v.total > 1 ? '　' + v.count + '/' + v.total : '')
   }
   const tideTimer = setInterval(() => {
+    // 碑文只作提示，不開啟對話或搶走輸入。等既有通知和面板結束再顯示。
+    if (reading && toast.hidden && !document.hidden && !window.RC_MODAL &&
+        !document.querySelector('#load, dialog[open], body.mmbig')) {
+      notify('拓印解讀　' + reading, '', 10000)
+      reading = null
+    }
     if (waiting) task.textContent = taskText(q.view())
   }, 1000)
   function render() {
     const v = q.view()
-    marker = v.marker
+    marker = v.canRub ? { ...v.marker, rubbing: true } : v.marker
     if (active !== v.dialog) {
       active = v.dialog
       line = 0
@@ -318,7 +382,14 @@ export function mountQuestUI(
   if (listen) window.addEventListener('keydown', keydown, true)
   const off = q.subscribe((e) => {
     if (e.type === 'change') render()
-    if (e.type === 'accepted') notify('已接取　' + e.title)
+    if (e.type === 'rubbingRead') reading = e.lines.join('')
+    if (e.type === 'accepted') {
+      if (e.qpot) {
+        const key = input.label('heal')
+        const use = key === '—' || 'ontouchstart' in window ? '背包選藥水，點「使用」' : '交戰時按 ' + key + ' 優先使用'
+        notify('瑟琳送來速效藥水 × ' + e.qpot, use + '，立即回復 25% 生命。')
+      } else notify(e.qpot === 0 ? '速效藥水已達上限，無法再放入。' : '已接取　' + e.title)
+    }
     if (e.type === 'completed') notify('已完成　' + e.title + '　＋' + e.amount + ' 經驗')
     if (e.type === 'hint') {
       const v = q.view()
