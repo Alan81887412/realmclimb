@@ -183,7 +183,7 @@ test('入隊音從角色進場計時，靜音期也更新名單，離隊與重�
   assert.deepEqual(played, ['partyInvite', 'partyJoin', 'partyJoin'])
 })
 
-async function musicFixture(t, options) {
+async function musicFixture(t, options, onFirstTrack) {
   let now = 0, tick
   const starts = []
   const node = () => ({ connect(next) { return next } })
@@ -194,7 +194,7 @@ async function musicFixture(t, options) {
     createBufferSource: () => ({ ...node(), start() { starts.push(this) } }),
     decodeAudioData(file) {
       const pcm = new Float32Array(90000).fill(.5)
-      return { file, sampleRate: 1000, numberOfChannels: 1, length: pcm.length, getChannelData: () => pcm }
+      return { file, sampleRate: 1000, numberOfChannels: 1, length: pcm.length, duration: pcm.length / 1000, getChannelData: () => pcm }
     },
   }
   t.mock.method(performance, 'now', () => now)
@@ -203,7 +203,7 @@ async function musicFixture(t, options) {
   t.mock.method(globalThis, 'fetch', async u => ({ ok: true, json: () => index, arrayBuffer: () => String(u) }))
   const audio = createAudio({ ctx: () => ctx, musicOn: () => true, combat: () => false, ...options })
   assert.ok(await audio.init())
-  audio.startMusic()
+  audio.startMusic(onFirstTrack)
   async function at(ms) {
     now = ms
     tick()
@@ -212,27 +212,32 @@ async function musicFixture(t, options) {
   return { starts, at }
 }
 
-test('原野跨區滿六秒才切，保留循環長度並消除解碼接點落差', async t => {
+test('原野跨區滿六秒才切，整首循環播放（不截中段）', async t => {
   let zone = '梅朵原'
-  const { starts, at: poll } = await musicFixture(t, { zone: () => zone })
+  const fades = []
+  const { starts, at: poll } = await musicFixture(t, { zone: () => zone }, seconds => fades.push(seconds))
+  await poll(5500)
+  assert.deepEqual(fades, [])
   async function at(ms, name) {
     zone = name
     await poll(ms)
   }
   await at(6000, '梅朵原')
+  assert.deepEqual(fades, [index.music.switchFade || 2.2])
   await at(7000, '薩洛坡')
   await at(11000, '梅朵原')
   await at(12000, '薩洛坡')
   await at(17999, '薩洛坡')
   assert.equal(starts.length, 1)
   await at(18000, '薩洛坡')
-  assert.deepEqual(starts.map(s => s.loopEnd), [84.57, 79.78])
+  assert.equal(fades.length, 1)
+  assert.deepEqual(starts.map(s => s.buffer.file.split('/').pop()), ['meadow_grassland_air_full.mp3', 'salo_open_grassland_full.mp3'])
   for (const s of starts) {
     assert.ok(s.loop && s.buffer.file.includes('/map/bgm/'))
-    const pcm = s.buffer.getChannelData(0)
-    assert.equal(pcm[0], 0)
-    assert.equal(pcm[Math.round(s.loopEnd * 1000) - 1], 0)
-    assert.equal(pcm[1000], .5)
+    assert.equal(s.loopStart, 0)
+    assert.equal(s.loopEnd, s.buffer.duration)
+    // 整首檔已在製作時淡入淡出＋曲末靜音，不再於解碼後改動 PCM
+    assert.equal(s.buffer.getChannelData(0)[0], .5)
   }
 })
 

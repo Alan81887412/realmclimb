@@ -10,6 +10,7 @@
    presence 欄位：
      g：'m1'｜n：名字｜k：外觀設定碼（rc_look；room.js 只送有變的欄位，所以名字與外觀只在加入時（快照）與改變時送）
      style：單手劍款式（獨立於 k，缺值視為原劍）
+     cloak：披肩 id（'cloak_wolf' 或空字串，12-17 起）
      s：[X, Y, 高度, 朝向(弧度，就是 hero.rotation.y), 動作片段名, 片段時間, 播放倍率, 只播一次(0/1), 重播序號, 拔劍進度（千分比，收劍為負）]
    網址參數：?mp=0 關閉｜?mp=1 自動化瀏覽器也開（預設 navigator.webdriver 時不連線，冒煙測試不受影響）｜?relay=wss://… 換中繼（room.js 原有）｜
      ?sbfake=… 假後端（client.js 原有，測試用）｜?nopos 進遊戲不回到上次位置。
@@ -301,12 +302,14 @@ window.__save = { now: r => saver.request(r || 'force'), get state() { return sa
   const v = window.__inv?.INV;
   if (v?.on && v !== invHook.v) {
     invHook.v = v;
-    let style = v.P.style;
+    let style = v.P.style, cloak = v.P.cloak || '';
     v.on(k => {
       if (k !== 'change') return;
       saver.request('item');
       // 換劍不用等下一次名字、外觀輪詢，也不必等玩家移動。
       if (style !== v.P.style) { style = v.P.style; room?.presence({ style }); }
+      // 12-17 披肩外觀同樣立即同步（遠端用 window.__cloak 掛到他的角色骨架上）。
+      if (cloak !== (v.P.cloak || '')) { cloak = v.P.cloak || ''; room?.presence({ cloak }); }
     });
   }
   setTimeout(invHook, 1000);
@@ -360,7 +363,7 @@ async function netInit() {
   idSync(true);
 }
 let idT = 0;
-function idSync(force) { if (!room) return; const n = myName(), k = myLook(); room.presence({ g: GAME, n, k, style: window.__inv?.INV?.P.style || 'plain' }); }
+function idSync(force) { if (!room) return; const n = myName(), k = myLook(); room.presence({ g: GAME, n, k, style: window.__inv?.INV?.P.style || 'plain', cloak: window.__inv?.INV?.P.cloak || '' }); }
 setInterval(() => { if (room) idSync(); }, 1500);   /* 名字、外觀改了（創角、貼設定碼）才會真的送出；沒變 room.js 會略過 */
 function hudUpd() {
   if (OFF) return;
@@ -578,6 +581,9 @@ function onPeers(list) {
     // 款式獨立於創角碼，換劍時不重建角色。未知款式也不擴充材質快取。
     const style = swordStyle(pr.style);
     if (style !== r.style) { r.style = style; styleSword(r); }
+    // 披肩：角色重建（換外觀）後 root 會換新，apply 會自己判斷要不要重掛；重複呼叫無害。
+    r.cloak = typeof pr.cloak === 'string' ? pr.cloak : '';
+    if (r.root && r.sex) syncCloak(r);
     if (pr.s !== r.lastS) { r.lastS = pr.s; ingest(r, pr.s); }
     r.pty = pr.pty; r.pinv = pr.pinv;
     receiveChat(r, p.sayBase, pr.say, showChat)
@@ -695,6 +701,7 @@ async function pump() {
       if (gen !== r.gen || !r.vis) { runtime.dispose(cc); return; }
       disposeCC(r);
       r.cc = cc; r.root = cc.root; r.sex = cc.look.sex; r.ccLook = code;
+      syncCloak(r);
       r.g.add(r.root);
       buildActs(r); setupGrip(r); attachSword(r);
       playAnim(r, true);
@@ -720,7 +727,14 @@ function syncHair(r, dt) {
   window.F1.update(c, h, dt || 1 / 60);
 }
 
+function syncCloak(r) {
+  const hair = r.sex === 'f' && r.cc.look.hair === 8 ? r.cc.hairObj : null;
+  window.__cloak?.apply(r.root, r.sex, r.cloak === 'cloak_wolf', hair);
+}
+
 function disposeCC(r) {
+  // 先取消尚在載入的披肩並釋放角色專屬幾何，材質與貼圖留給其他玩家共用。
+  if (r.root) window.__cloak?.apply(r.root, r.sex, false);
   if (r.sword && r.sword.parent) r.sword.parent.remove(r.sword);
   if (r.mix) r.mix.stopAllAction();
   if (r.cc) { r.g.remove(r.root); runtime.dispose(r.cc); }

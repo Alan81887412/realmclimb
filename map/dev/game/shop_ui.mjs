@@ -289,7 +289,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     }).join('')
     const id = 'cloak_wolf', K = CLOAKS[id], why = inv.cloakCheck(id)
     const mats = matsHtml(inv.matRows(K.mats))
-    const wolf = `<div class="row">${glyph(id)}<div><b>${ITEMS[id].name}</b>　建議 Lv.${K.lv}<small>減傷 ${Math.round(K.dr * 100)}%（披肩外觀製作中，目前穿上只有減傷效果）</small>${mats}<small>${why || '訂做後自動穿上'}</small></div>
+    const wolf = `<div class="row">${glyph(id)}<div><b>${ITEMS[id].name}</b>　建議 Lv.${K.lv}<small>減傷 ${Math.round(K.dr * 100)}%・狼皮短肩披外觀</small>${mats}<small>${why || '訂做後自動穿上'}</small></div>
       <div class="bt"><button class="go" data-a="makeCloak" data-id="${id}" ${why ? 'disabled' : ''}>訂做　${K.fee} 金</button></div></div>`
     const later = ['cloak_bear', 'cloak_tiger'].map(k =>
       `<div class="row">${glyph(k)}<div><b>${ITEMS[k].name}</b><small>${k === 'cloak_bear' ? '需要熊皮與狼皮' : '需要虎皮與熊皮'}（第二幕開放）</small></div><button disabled>未開放</button></div>`).join('')

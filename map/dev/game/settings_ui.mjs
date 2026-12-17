@@ -65,7 +65,8 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, o
     if (value !== null && +value >= 0 && +value <= 100) volume = +value
   } catch {}
   function audio() {
-    if (music.volume !== volume / 100) music.volume = volume / 100
+    // 標題曲交接時的淡出不能被 volumechange 反覆拉回設定值。
+    if (!music.dataset.fading && music.volume !== volume / 100) music.volume = volume / 100
     $('Volume').value = volume
     $('Volume').nextElementSibling.value = volume + '%'
     $('Music').textContent = '音樂　' + (toggle.classList.contains('off') ? '關' : '開')
