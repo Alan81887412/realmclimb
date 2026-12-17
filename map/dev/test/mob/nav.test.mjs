@@ -140,6 +140,27 @@ test('水邊坡度格交界不因野獸起點的小數偏移而斷路',()=>{
  }
 })
 
+test('長距離回巢超出 48 m 搜尋窗口，分段接回而不越界',()=>{
+ for(const [x,y] of [[50,-121],[-124,80],[0,90],[110,0]]){
+  const {m,world,api,drain}=fixture()
+  m.rad=3
+  Object.assign(m.cb,{st:'roam',returning:true})
+  world.blocked=()=>false
+  let d=Math.hypot(x,y)
+  for(let i=0;d>=6.4&&i<6;i++){
+   api.navFollow(m,x,y,.03,true)
+   const path=drain()
+   assert.ok(path.length>=2)
+   m.X=path.at(-2);m.Y=path.at(-1)
+   m.cb.route=null
+   const next=Math.hypot(x-m.X,y-m.Y)
+   assert.ok(next<d)
+   d=next
+  }
+  assert.ok(d<6.4)
+ }
+})
+
 test('換手前遠離出生點超過 48 m，回巢搜尋保留起點並分段前進',()=>{
  for(const [tx,ty] of [[50,-121],[-50,121]]){
   const {m,world,api,drain}=fixture()
@@ -153,4 +174,19 @@ test('換手前遠離出生點超過 48 m，回巢搜尋保留起點並分段前
   assert.ok(path.length>=2&&path.every(Number.isFinite))
   assert.ok(Math.hypot(path.at(-2)-tx,path.at(-1)-ty)<Math.hypot(tx,ty))
  }
+})
+
+test('夜鉤猞 #289 回巢時沿斜縫倒退，不轉身、不穿過後方阻擋',()=>{
+ const {m,world,api,drain}=fixture()
+ const h=Math.PI+.35,u=Math.sin(h),v=Math.cos(h)
+ Object.assign(world,{
+  ang:a=>Math.atan2(Math.sin(a),Math.cos(a)),capDistance:()=>10,
+  mobFree:(x,y,m,a)=>a===h&&Math.abs(x*v-y*u)<.04&&Math.hypot(x,y)<1.25
+ })
+ Object.assign(m,{head:h,rad:6})
+ Object.assign(m.cb,{st:'roam',returning:true,capW:.6,moves:{tiger_swipe:{max:2.6}}})
+ api.navFollow(m,-11*u,-11*v,.03,true,true)
+ const [x,y]=drain()
+ assert.ok(m.cb.route.flank)
+ assert.ok(x*u+y*v < -1.1 && world.mobFree(x,y,m,h))
 })
