@@ -588,6 +588,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     sp.gain.gain.setValueAtTime(sp.gain.gain.value, a.currentTime)
     sp.gain.gain.linearRampToValueAtTime(0, a.currentTime + d)
     for (const s of sp.sources) s.stop(a.currentTime + d + .02)
+    // 淡出結束後把增益節點拆掉，反覆進出範圍不會留下一串接在輸出上的節點
+    const g = sp.gain
+    setTimeout(() => { try { g.disconnect() } catch (e) {} }, (d + .2) * 1000)
     sp.sources = new Set()
     sp.gain = null
   }
