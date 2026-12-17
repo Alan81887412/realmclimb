@@ -2,7 +2,7 @@
 // 比如打到怪身上就沒有打擊音效；萬獸原野那邊都有做過」）。
 // 直接沿用萬獸原野的音效庫 assets/audio（audio-index.json：Kenney CC0、0 A.D. CC BY-SA 3.0 等，出處見該檔 credits）。
 // - 音效：sfx(kind) 先問這裡，對得到的事件播真的錄音（揮劍、打擊、受傷、翻滾、格擋、擊殺、升級、任務），沒有才退回原本的合成音。
-// - 音樂：依所在區域換曲（城內 town、野外 meadow、森林 forest、高地 canyon），交戰時換戰鬥曲（城內不換），曲與曲之間淡入淡出。
+// - 音樂：依所在區域換曲（城內 town、野外 meadow、坡地與林谷 salo），交戰時換戰鬥曲（城內不換），曲與曲之間淡入淡出。
 //   標題與載入畫面播 bgm/title_theme_full.mp3（index.html 的 #bgmA），進入遊戲後才換成區域音樂。
 // - 開關：沿用右下 ♪（rcMus）與設定裡的音效開關（sfxOn）。
 
@@ -13,7 +13,7 @@ const BASE = new URL('../../../assets/audio/', import.meta.url).href
 const MAP = new URL('../../', import.meta.url).href
 const url = (file) => (file.startsWith('~/') ? MAP + file.slice(2) : BASE + file)
 
-export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => false, pursued = () => false, spot = () => null }) {
+export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => false, pursued = () => false, spot = () => null, calm = () => false, pos = () => null, riverDist = () => Infinity }) {
   let idx = null
   const bufs = {}
   const last = {}
@@ -22,7 +22,31 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   let musicGain = null
   let pending = null
   let voices = 0
-  let bus = null
+  let bus = null, synth = null
+  let hidden = !!globalThis.document?.hidden
+  const effectsOn = () => !hidden && sfxOn?.()
+  // 正在解碼、延遲起音和已出聲的事件共用同一套取消規則。
+  function track(key, src, gn, start) {
+    const list = live[key] ??= new Set()
+    const h = { src, gn, start }
+    list.add(h)
+    voices++
+    src.onended = () => {
+      list.delete(h)
+      voices--
+      src.disconnect?.()
+      gn.disconnect?.()
+    }
+  }
+  // 同一物種的受傷、倒下、驚逃共用一個聲道。保留腳步節奏，換地面也不疊尾音。
+  function channel(key) {
+    if (key.startsWith('voice/')) return 'voice/' + key.slice(key.lastIndexOf('/') + 1)
+    if (key.startsWith('step/')) return 'step'
+    if (key === 'bagOpen' || key === 'bagClose') return 'bag'
+    if (key.startsWith('quest/')) return 'quest'
+    if (key === 'loot' || key === 'levelup') return key
+    return null
+  }
   // 合併後才限幅，保留輕擊的動態，群戰多層同時出聲也留一點餘裕。
   function output(a) {
     if (bus) return bus
@@ -33,10 +57,10 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       curve[i] = v <= .65 ? x : Math.sign(x) * (.65 + .3 * Math.tanh((v - .65) / .3))
     }
     bus.curve = curve
-    bus.connect(a.destination)
+    if (!hidden) bus.connect(a.destination)
     return bus
   }
-  let cur = null // { name, src, gain }
+  let cur = null // { name, file, src, gain }
   let want = null
   let lastSwitch = 0
 
@@ -107,10 +131,12 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     const files = parts.map(part => part.file || idx.sprites[idx.sounds[part.g]?.sp]?.file)
     if (files.some(file => !file)) return false
     // 解碼可能晚於取消，且同一時刻可以重試，不能用播放時間辨識請求。
-    const request = requests[key] = {}
-    Promise.all(files.map(buf))
+    const group = channel(key)
+    const request = requests[group || key] = {}
+    Promise.all(files.map(file => buf(file)))
       .then(buffers => {
-        if (!sfxOn() || voices + parts.length > 12 || requests[key] !== request) return
+        if (!effectsOn() || voices + parts.length > 12 || requests[group || key] !== request) return
+        if (group) silence(group, .015)
         const start = a.currentTime
         parts.forEach((part, i) => {
           const g = part.file ? null : idx.sounds[part.g]
@@ -133,11 +159,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
             gn.gain.linearRampToValueAtTime(0, end)
           }
           src.connect(gn).connect(output(a))
-          const L = live[key] || (live[key] = new Set()), h = { src, gn, start: t }
-          L.add(h)
-          src.onended = () => { voices--; L.delete(h) }
           src.start(t, off, dur)
-          voices++
+          track(group || key, src, gn, t)
         })
         // 冷快取取消或聲道滿時，沒有實際播放就不跳過版本。
         if (nextTurn != null) turn[key] = nextTurn
@@ -158,9 +181,10 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     if (!sp) return false
     const a = ctx()
     if (!a) return false
+    const request = requests[name] = {}
     buf(sp.file)
       .then((b) => {
-        if (voices >= 12 || !sfxOn()) return
+        if (voices >= 12 || !effectsOn() || requests[name] !== request) return
         const [off, dur, gseg] = pickSeg(g)
         const s = a.createBufferSource()
         s.buffer = b
@@ -170,12 +194,12 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
         gn.gain.value =
           (V.master ?? 0.8) * (V.sfx ?? 0.9) * (g.vol || 1) * (gseg || 1) * vol * (1 + (Math.random() * 2 - 1) * (g.vj || 0))
         s.connect(gn).connect(output(a))
-        s.onended = () => { voices-- }
         // 12-16 製作人：橋上、城內走路沒有腳步聲。Chrome 解碼後的時間軸和音效表一致（石板第一步實測 19.504 s／表上 19.504 s），
         // 原本再加 cal 0.05 s 會跳過短音效的起音：石板 0.064 s、木板 0.08 s、按鈕 0.043 s 整段只剩尾巴的靜音。
         // 照表播放，不加 cal：加長尾端會播到下一段（Astra T114：608 段中 352 段會超過下一段起點）。
+        if (name === 'r9-ouch-m') silence(name, .015)
         s.start(0, off, dur)
-        voices++
+        track(name, s, gn, a.currentTime)
       })
       .catch(() => {})
     return true
@@ -194,26 +218,32 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
 
   // 停掉某個事件正在播（或排好要播）的聲音，fade 秒內淡出
   function stop(ev, fade = 0.08) {
-    delete requests[ev]
+    const key = channel(ev) || ev
+    delete requests[key]
     delete last[ev]
+    silence(key, fade)
+  }
+  function silence(ev, fade) {
     const L = live[ev]
     if (!L?.size) return
     const a = ctx()
     if (!a) return
-    for (const { src, gn, start } of L) {
+    for (const h of L) {
+      const { src, gn, start } = h
       try {
         const t = a.currentTime
+        if (h.until <= t + fade) continue
+        h.until = t + fade
         if (start > t) { src.stop(t); continue }
-        gn.gain.cancelScheduledValues(t)
-        gn.gain.setValueAtTime(gn.gain.value, t)
-        gn.gain.linearRampToValueAtTime(0, t + fade)
-        src.stop(t + fade + 0.01)
+        fadeGain(gn, 0, t, fade)
+        src.stop(t + fade)
       } catch (e) {}
     }
   }
 
   function play(ev, vol = 1, rate = 1) {
-    if (!ready || !sfxOn()) return false
+    if (!ready || !effectsOn()) return false
+    enabled = true
     if (Object.hasOwn(cues, ev)) return playCue(ev, cues[ev], vol, rate)
     const e = resolve(ev)
     if (!e) return false
@@ -225,7 +255,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
 
   // ---------- 音樂 ----------
   // 12-17 製作人用 Suno 生成的配樂（map/bgm/）。與 Astra 討論後採「依區域分」：梅朵原＝Grassland Air（製作人最喜歡），
-  // 薩洛坡（含萊特岬一帶）＝Open Grassland。同區不輪播：換曲只發生在跨區，沿用既有 zoneHold 與脫戰 7 秒，不會來回切。
+  // 薩洛坡（含萊特岬一帶）＝Open Grassland。同區不輪播：換曲只發生在跨區，沿用既有 zoneHold 與脫戰 2 秒，不會來回切。
   // 12-17 17:15 製作人：整首播放，不再只取中段循環。檔案是原曲全長，只統一響度（約 −19 LUFS）、開頭 30 ms 淡入、
   // 結尾 0.6 s 收尾，曲末留 1.5 秒靜音再從頭播；換區或進出戰鬥時新曲從頭開始。
   const MAP_TRACKS = {
@@ -246,13 +276,90 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     // 任務事件 act1Complete 時 story('ending') 播一次（不循環），播完或進戰鬥就回到原本的曲子（不重播）。
     ending: { file: '~/bgm/ending_chapter_one_full.mp3', gain: 1, once: true },
   }
+  // 12-17 23:10 製作人：「蠻多 BGM 的播放時機抓錯」。原本用關鍵字比對區名：
+  //   「艾柏河」「艾柏環道」含「艾柏」→ 在河上、橋上、城外環道都播成城內曲；
+  //   迷斯林、法倫谷、界門谷、葛雷高地、邊界山 → 還在播音效庫的舊曲（製作人規則：有新曲就不再用舊的）。
+  // 改成逐區對照：只有艾柏城播城內曲；山坡、高地、林谷先用薩洛坡曲（同為坡地原野），其他用梅朵原曲。
+  // 艾柏河（河面、橋）回傳 null＝沿用目前的區域曲，過橋不會切歌。
+  const ZONE_MUSIC = {
+    艾柏城: 'town',
+    薩洛坡: 'salo', '葛雷高地・惠斯崖': 'salo', 邊界山: 'salo', 法倫谷: 'salo', 界門谷: 'salo', 迷斯林: 'salo',
+    梅朵原: 'meadow', 波默園: 'meadow', 克雷渡: 'meadow', '瑞德灣・霍姆洲': 'meadow',
+    諾德水道: 'meadow', 貝洛池: 'meadow', 河口: 'meadow', 艾柏環道: 'meadow',
+    艾柏河: null,
+  }
   function zoneTrack(name) {
     if (!name) return 'meadow'
-    if (/艾柏|城/.test(name)) return 'town'
-    if (/薩洛坡/.test(name)) return 'salo'
-    if (/迷斯林|林|谷/.test(name)) return 'forest'
-    if (/高地|坡|崖|石/.test(name)) return 'canyon'
-    return 'meadow'
+    return Object.hasOwn(ZONE_MUSIC, name) ? ZONE_MUSIC[name] : 'meadow'
+  }
+  let lastRegion = 'meadow'
+
+  // ---------- 配樂載入 ----------
+  // 12-17 製作人：「沒有即時響應播放對應的 BGM」。原本每首整曲要等切換當下才下載＋解碼（2～4 MB），
+  // 而且解碼後的波形全部留在記憶體（一首約 40～60 MB，全部播過一輪會超過 300 MB）。
+  // 改成：進遊戲就在背景依序把所有曲子的「壓縮檔」先抓下來（共約 20 MB），切歌時只剩解碼（約 0.2～0.5 秒）；
+  // 解碼後的波形只留最近用到的 4 首（保留播放中曲目），其餘丟掉，要用再從壓縮檔解碼。
+  const bytes = {}
+  const mbufs = new Map()
+  const MBUF_KEEP = 4
+  function fetchBytes(file) {
+    if (!bytes[file]) {
+      bytes[file] = fetch(url(file)).then(r => {
+        if (!r.ok) throw new Error(file + ' ' + r.status)
+        return r.arrayBuffer()
+      }).catch(err => { delete bytes[file]; throw err })
+    }
+    return bytes[file]
+  }
+  // 解碼中的工作另外去重。慢請求不佔用已解碼名額，失敗也不會刪掉後來的快取。
+  const decoding = new Map()
+  function remember(file, buffer) {
+    mbufs.delete(file)
+    mbufs.set(file, buffer)
+    if (mbufs.size > MBUF_KEEP) {
+      for (const key of mbufs.keys()) {
+        if (key === cur?.file) continue
+        mbufs.delete(key)
+        break
+      }
+    }
+    return buffer
+  }
+  function mbuf(file, loopAt) {
+    if (mbufs.has(file)) return Promise.resolve(remember(file, mbufs.get(file)))
+    if (decoding.has(file)) return decoding.get(file)
+    // 解碼會移交 ArrayBuffer 的所有權，保留壓縮原檔供下次使用。
+    const p = fetchBytes(file).then(ab => ctx().decodeAudioData(ab.slice(0))).then(b => {
+      if (loopAt) smoothLoop(b, loopAt)
+      return remember(file, b)
+    }).finally(() => decoding.delete(file))
+    decoding.set(file, p)
+    return p
+  }
+  function smoothLoop(b, loopAt) {
+    const end = Math.min(b.length, Math.round(loopAt * b.sampleRate))
+    const n = Math.min(end >> 1, Math.round(.002 * b.sampleRate))
+    for (let ch = 0; ch < b.numberOfChannels; ch++) {
+      const pcm = b.getChannelData(ch)
+      for (let i = 0; i < n; i++) {
+        const gain = .5 - .5 * Math.cos(Math.PI * i / n)
+        pcm[i] *= gain
+        pcm[end - 1 - i] *= gain
+      }
+    }
+  }
+  // 背景依序預抓（一次一首，不跟地圖模型搶頻寬）：先抓目前區域曲與兩首戰鬥曲，其餘照順序
+  let prefetching = false
+  async function prefetchMusic(first) {
+    if (prefetching) return
+    prefetching = true
+    const order = [first, 'battle', 'battle2', 'elite', 'town', 'meadow', 'salo', 'laite', 'ending']
+    for (const k of [...new Set(order)]) {
+      const f = MAP_TRACKS[k]?.file
+      if (f) { try { await fetchBytes(f) } catch {} }
+    }
+    // 兩首戰鬥曲先解碼備用：開打時立刻有聲音
+    for (const k of ['battle', 'battle2']) mbuf(MAP_TRACKS[k].file).catch(() => {})
   }
 
   async function switchTo(track) {
@@ -263,7 +370,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     const T = MAP_TRACKS[track] || M.tracks[track]
     if (!T) return
     if (cur && cur.name === track) return
-    const fade = M.switchFade || 2.2
+    // 12-18 製作人：配樂反應要快。開戰（一般戰鬥曲、菁英曲）0.6 秒淡入、舊曲同時淡出，一打起來就聽得到；
+    // 脫戰回區域曲 1.5 秒；一般換區維持原本的 2.2 秒（慢慢換比較自然）
+    const fade = isBattle(track) || track === 'elite' ? .6 : (isBattle(cur?.name) || cur?.name === 'elite') ? 1.5 : M.switchFade || 2.2
     const V = idx.volumes || {}
     const target = (V.master ?? 0.8) * (V.music ?? 0.5) * (T.gain || 1) * 0.8
     if (!musicGain) {
@@ -271,25 +380,29 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       musicGain.connect(output(a))
     }
     // 解碼成功才交接曲目，避免中途關音樂或換區後遺留舊曲。
-    if (pending === track) return
-    pending = track
+    if (pending?.track === track) return
+    const request = pending = { track }
     let b
     try {
-      b = await buf(T.file, MAP_TRACKS[track]?.loopAt)
+      b = await mbuf(T.file, MAP_TRACKS[track]?.loopAt)
     } catch {
-      if (pending === track) pending = null
+      if (pending === request) pending = null
       return
     }
-    if (pending !== track) return
+    if (pending !== request) return
     pending = null
     if (!musicOn() || want !== track) return
     const old = cur
-    const mine = cur = { name: track, src: null, gain: null }
+    const mine = cur = { name: track, file: T.file, src: null, gain: null }
     const s = a.createBufferSource()
-    s.buffer = b
+    s.buffer = remember(T.file, b)
     // once：劇情曲（第一幕結尾）只播一次，播完交還區域曲
     s.loop = !T.once
-    if (T.once) s.onended = () => { if (cur === mine && story === track) { story = null; mine.finished = true; tick() } }
+    s.onended = () => {
+      s.disconnect()
+      g.disconnect()
+      if (T.once && cur === mine && story === track) { story = null; mine.finished = true; tick() }
+    }
     s.loopStart = 0
     s.loopEnd = T.loopAt || b.duration
     const g = a.createGain()
@@ -297,6 +410,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     g.gain.linearRampToValueAtTime(target, a.currentTime + fade)
     s.connect(g).connect(musicGain)
     s.start()
+    lastPlay = { name: track, t: performance.now() }
     // 短暫交戰可能在進曲等待或解碼時結束，實際開播才算一首。
     if (isBattle(track)) nextBattle = track === 'battle' ? 'battle2' : 'battle'
     mine.src = s
@@ -308,15 +422,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       done(fade)
     }
     if (old && old.gain) {
-      old.gain.gain.cancelScheduledValues(a.currentTime)
-      old.gain.gain.setValueAtTime(old.gain.gain.value, a.currentTime)
-      old.gain.gain.linearRampToValueAtTime(0, a.currentTime + fade)
-      const os = old.src
-      setTimeout(() => {
-        try {
-          os && os.stop()
-        } catch (e) {}
-      }, fade * 1000 + 200)
+      fadeGain(old.gain, 0, a.currentTime, fade)
+      old.src.stop(a.currentTime + fade)
     }
   }
 
@@ -328,19 +435,14 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     const c = cur
     cur = null
     if (c.gain && a) {
-      c.gain.gain.setValueAtTime(c.gain.gain.value, a.currentTime)
-      c.gain.gain.linearRampToValueAtTime(0, a.currentTime + 0.6)
+      fadeGain(c.gain, 0, a.currentTime, .6)
+      c.src.stop(a.currentTime + .6)
     }
-    setTimeout(() => {
-      try {
-        c.src && c.src.stop()
-      } catch (e) {}
-    }, 800)
   }
 
-  // 每半秒看一次：區域、交戰、開關
-  let started = false, handoff = null, story = null
-  // 12-17 一般戰鬥曲兩首（Fangs in the Grass／Steel and Wildblood）：每場新戰鬥換另一首；脫戰 7 秒內又開打（舊曲還在播）就沿用，不中途換歌
+  // 每 100 毫秒檢查區域、交戰、開關，避免 0.3 秒的進曲緩衝被半秒輪詢拖長
+  let started = false, handoff = null, story = null, lastPlay = null
+  // 12-17 一般戰鬥曲兩首（Fangs in the Grass／Steel and Wildblood）：每場新戰鬥換另一首；脫戰 2 秒內又開打（舊曲還在播）就沿用，不中途換歌
   let nextBattle = 'battle'
   const isBattle = (n) => n === 'battle' || n === 'battle2'
   // ---------- 環境音 ----------
@@ -363,9 +465,13 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     const V = idx.volumes || {}
     return (V.master ?? .8) * (V.ambient ?? .6) * AMB_LEVEL
   }
-  function ambFade(a, g, to, t, d) {
-    g.gain.cancelScheduledValues(t)
-    g.gain.setValueAtTime(g.gain.value, t)
+  function fadeGain(g, to, t, d) {
+    if (g.gain.cancelAndHoldAtTime) g.gain.cancelAndHoldAtTime(t)
+    else {
+      const v = g.gain.value
+      g.gain.cancelScheduledValues(t)
+      g.gain.setValueAtTime(v, t)
+    }
     g.gain.linearRampToValueAtTime(to, t + d)
   }
   function ambStop(fade) {
@@ -373,7 +479,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     if (a && amb) {
       // 換區淡化的 2.5 秒內關音效，也要收掉上一區及其預排段落。
       function stopGroup(group, duration) {
-        ambFade(a, group.gain, 0, a.currentTime, duration)
+        fadeGain(group.gain, 0, a.currentTime, duration)
         for (const s of group.sources) s.stop(a.currentTime + duration)
       }
       if (fading) stopGroup(fading, .08)
@@ -393,7 +499,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
         const file = choices[Math.floor(Math.random() * choices.length)]
         const b = await buf(file)
         if (amb !== me && joining !== me) return
-        if (joining === me && ambTarget() !== me.name) { joining = null; return }
+        if (joining === me && ambTarget() !== me.name) { me.gain.disconnect(); joining = null; return }
         if (b.duration <= 2 * AMB_XF) throw new Error(file)
         const t = Math.max(me.next, a.currentTime + .02)
         const s = a.createBufferSource(), g = a.createGain()
@@ -404,7 +510,10 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
         g.gain.linearRampToValueAtTime(0, t + b.duration)
         s.connect(g).connect(me.gain)
         s.onended = () => {
+          s.disconnect()
+          g.disconnect()
           me.sources.delete(s)
+          if (!me.sources.size && me !== amb) me.gain.disconnect()
           if (!me.sources.size && fading === me) fading = null
         }
         s.start(t)
@@ -424,13 +533,14 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     } finally { me.loading = false }
   }
   function ambTarget() {
-    return started && sfxOn?.() ? (zoneTrack(zone()) === 'town' ? 'market' : 'wind') : null
+    return started && effectsOn() ? (zoneTrack(zone()) === 'town' ? 'market' : 'wind') : null
   }
   function ambTick() {
     const want = ambTarget(), now = performance.now() / 1000
     if (want !== ambWant) {
       ambWant = want
       ambSince = now
+      joining?.gain.disconnect()
       joining = null
     }
     if (!want) {
@@ -445,7 +555,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       ambNext(amb, a)
       if (amb.level !== level) {
         amb.level = level
-        ambFade(a, amb.gain, level, a.currentTime, 1.5)
+        fadeGain(amb.gain, level, a.currentTime, 1.5)
       }
       if (amb.name === want || now - ambSince < 2) return
     }
@@ -458,45 +568,193 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     ambNext(joining, a)
   }
 
+  // ---------- 定點環境音（12-18）----------
+  // 有位置的循環聲：走進半徑內才淡入，越近越大聲（距離比例的 1.6 次方，邊緣很淡、靠近才明顯）；離開半徑淡出後停掉、不佔解碼。
+  // 鐵匠鋪打鐵（製作人 ElevenLabs #1，艾柏城布洛克的鋪子）、界門光縫的嗡鳴（#3，製作人偏好；界門谷北端光縫正下方）。
+  // 音量跟環境音同一組設定（總音量 × ambient × AMB_LEVEL），交戰一樣壓低。座標是地圖座標（P.X、P.Y）。
+  const SPOTS = [
+    { name: 'smith', file: '~/sfx/amb_smith.mp3', x: 605.4, y: 285.7, r: 34, vol: 1.1 },
+    { name: 'rift', file: '~/sfx/amb_rift.mp3', x: 925, y: 1092, r: 250, vol: 1.4 },
+    // 12-18 艾柏河流水（製作人第二版提示詞四段；Claude 頻譜分析挑 #3、#4：低頻最多、汩汩起伏最明顯、高頻嘶聲最少，不像雨聲）。
+    // 沒有固定位置：距離改用「離最近的水面多遠」（combat.js riverDist，每 0.4 秒在主角周圍取樣），站在河邊最清楚，離開 32 m 淡出。兩段隨機接、不連續同一段
+    { name: 'river', files: [1, 2].map(i => `~/sfx/amb_river_${i}.mp3`), dist: () => riverDist(), r: 32, vol: 1.25 },
+  ]
+  const SPOT_XF = 1.5
+  async function spotNext(sp, a) {
+    const { gain, sources } = sp
+    if (sp.loading || sp.next > a.currentTime + 20 || sp.retry > a.currentTime) return
+    sp.loading = true
+    try {
+      while (sp.gain === gain && !sp.leave && sp.next <= a.currentTime + 20) {
+        const list = sp.files ? sp.files.filter(f => f !== sp.last) : [sp.file]
+        const file = list[Math.floor(Math.random() * list.length)]
+        const b = await buf(file)
+        if (sp.gain !== gain || sp.leave) return
+        if (b.duration <= 2 * SPOT_XF) throw new Error(file)
+        sp.last = file
+        const t = Math.max(sp.next, a.currentTime + .02)
+        const s = a.createBufferSource(), g = a.createGain()
+        s.buffer = b
+        g.gain.setValueAtTime(0, t)
+        g.gain.linearRampToValueAtTime(1, t + SPOT_XF)
+        g.gain.setValueAtTime(1, t + b.duration - SPOT_XF)
+        g.gain.linearRampToValueAtTime(0, t + b.duration)
+        s.connect(g).connect(gain)
+        s.onended = () => {
+          s.disconnect()
+          g.disconnect()
+          sources.delete(s)
+          if (!sources.size && sp.gain !== gain) gain.disconnect()
+        }
+        s.start(t)
+        sp.sources.add(s)
+        sp.next = t + b.duration - SPOT_XF
+      }
+    } catch (err) {
+      if (sp.gain === gain) sp.retry = a.currentTime + 3
+      console.warn('定點環境音載入失敗，稍後重試', sp.name, err)
+    } finally { if (sp.gain === gain) sp.loading = false }
+  }
+  function spotStop(sp, a, d) {
+    if (!sp.gain) return
+    const { gain, sources } = sp
+    fadeGain(gain, 0, a.currentTime, d)
+    for (const s of sources) s.stop(a.currentTime + d)
+    if (!sources.size) gain.disconnect()
+    sp.sources = null
+    sp.leave = sp.loading = false
+    sp.gain = null
+  }
+  function spotTick() {
+    const a = ctx()
+    if (!a) return
+    const p = started && effectsOn() ? pos() : null
+    const base = ambLevel() * (combat?.() ? AMB_DUCK : 1)
+    for (const sp of SPOTS) {
+      const d = !p ? Infinity : sp.dist ? sp.dist() : Math.hypot((p.X ?? p[0]) - sp.x, (p.Y ?? p[1]) - sp.y)
+      const k = d < sp.r ? Math.pow(1 - d / sp.r, 1.6) : 0
+      if (!k) {
+        // 邊界折返沿用淡出中的同一組，避免雙播。靜音不等下一輪計時器。
+        if (!sp.gain) continue
+        if (!p) spotStop(sp, a, .08)
+        else if (!sp.leave) {
+          sp.leave = a.currentTime + 1.2
+          fadeGain(sp.gain, 0, a.currentTime, 1.2)
+        } else if (a.currentTime >= sp.leave) spotStop(sp, a, 0)
+        continue
+      }
+      if (!sp.gain) {
+        sp.gain = a.createGain()
+        sp.gain.gain.value = 0
+        sp.gain.connect(output(a))
+        sp.sources = new Set()
+        sp.level = sp.next = sp.retry = 0
+      }
+      const level = base * sp.vol * k
+      if (sp.leave || sp.level !== level) {
+        if (sp.leave) fadeGain(sp.gain, sp.gain.gain.value, a.currentTime, 0)
+        sp.gain.gain.setTargetAtTime(level, a.currentTime, .25)
+        sp.level = level
+        sp.leave = false
+      }
+      spotNext(sp, a)
+    }
+  }
+
+  let enabled = false
+  function syncEffects() {
+    const on = !!effectsOn()
+    if (!on && !enabled && !synth) return
+    if (!on && enabled) {
+      for (const key in requests) delete requests[key]
+      for (const key in last) delete last[key]
+      for (const key in live) silence(key, .08)
+    }
+    if (!on && synth) {
+      synth.disconnect()
+      synth = null
+    }
+    enabled = on
+    if (started && idx) {
+      ambTick()
+      spotTick()
+    }
+  }
+  globalThis.document?.addEventListener?.('visibilitychange', () => {
+    hidden = document.hidden
+    // 保留配樂的播放位置與劇情狀態，背景分頁切斷總輸出。
+    if (bus) {
+      bus.disconnect()
+      if (!hidden) bus.connect(ctx().destination)
+    }
+    syncEffects()
+  })
   function tick() {
-    if (!started || !idx) return
-    ambTick()
+    syncEffects()
+    if (!started || !idx || hidden) return
     if (!musicOn()) {
       stopMusic()
       return
     }
     const M = idx.music
     // 小範圍地點曲（萊特岬）優先於大區域曲；換曲仍走同一套 zoneHold，不會在邊界來回切
-    const region = zoneTrack(zone())
+    const zr = zoneTrack(zone())
+    if (zr) lastRegion = zr
+    const region = zr ?? lastRegion
     // 城內交任時可能還有交戰計時，禁戰曲依實際區域判斷。
     const z = story || spot() || region
     // 登場對峙結束後，夜鉤猞追來就算交戰，不必等玩家出招或受傷。
     const allowed = !(M.noCombatIn || []).includes(region)
     const boss = allowed && elite()
-    const keepElite = cur?.name === 'elite' || want === 'elite'
+    const keepElite = cur?.name === 'elite'
     // 只用追擊延續菁英戰，避免改變一般戰鬥曲的進場條件。
     const fight = allowed && (boss || combat() || (keepElite && pursued()))
     // 同場關開音樂時 cur 已清掉，仍沿用原本的戰曲。
     const current = cur?.name ?? want
     const battle = isBattle(current) ? current : nextBattle
-    if (fight && story) story = null
+    if (fight && story) {
+      // 即使未滿進曲等待就脫戰，也不可讓已取消的結尾曲繼續占住播放器。
+      if (cur?.name === story) cur.finished = true
+      story = null
+    }
     const t = fight ? (boss || keepElite ? 'elite' : battle) : z
     const now = performance.now() / 1000
+    const fromFight = isBattle(cur?.name) || cur?.name === 'elite'
     if (t !== want) {
+      // 取消舊的交接資格，折返同一區也要重新等跨區時間。解碼工作仍可共用。
+      pending = null
+      // 脫戰緩衝從停止交戰算，期間過橋、跨區只改目的曲。
+      if (!fromFight || fight || isBattle(want) || want === 'elite') lastSwitch = now
       want = t
-      lastSwitch = now
     }
     // 區域切換先等一下（zoneHold），避免在邊界來回切；進入戰鬥較快（combatIn）
-    const hold = !fight && (story || cur?.finished) ? 0 : fight ? M.combatIn || 1 : (isBattle(cur?.name) || cur?.name === 'elite') ? M.combatOut || 7 : Math.max(M.zoneHold || 2.5, 6)   /* 12-17 Astra 建議：跨區至少等 6 秒再換曲，邊界來回走不會一直切 */
-    if ((!cur || cur.name !== want) && now - lastSwitch >= hold) switchTo(want)
+    // 12-17 23:10 製作人：反應要快。
+    //   第一首（剛進遊戲、什麼都沒在播）不等；
+    //   開戰 0.3 秒（交戰判定已改成「真的打起來」，不會被揮空劍誤觸，所以可以很快）；
+    //   脫戰 2 秒（原 7 秒→3 秒→12-18 實測後再縮成 2 秒，加上交戰計時 2.5 秒，拔劍狀態離開戰鬥約 4.5 秒回區域曲）；已收劍（calm）就不等，直接淡回區域曲；
+    //   跨區 3 秒（原 6 秒；河面、橋已不算換區，邊界來回切的情況少很多）。
+    const hold = !cur || !fight && (story || cur?.finished) ? 0
+      : fight ? .3
+      : fromFight ? (calm() ? 0 : 2)
+      : 3
+    if ((!cur || cur.name !== want) && now - lastSwitch + 1e-9 >= hold) switchTo(want)
   }
-  setInterval(tick, 500)
+  setInterval(tick, 100)
 
   return {
-    init,
+    init, syncEffects,
+    effectsOutput(a) {
+      if (!synth) {
+        synth = a.createGain()
+        synth.connect(output(a))
+      }
+      return synth
+    },
+    // 測試用：定點環境音目前狀態
+    spots: () => SPOTS.map(sp => ({ name: sp.name, on: !!sp.gain, gain: sp.gain ? +sp.gain.gain.value.toFixed(4) : 0, sources: sp.sources?.size || 0 })),
     // 過場前預解碼單檔音效，不佔聲道、不觸發冷卻。失敗時由播放端重試。
     prepare(...events) {
-      if (!ready || !sfxOn() || !ctx()) return
+      if (!ready || !effectsOn() || !ctx()) return
       for (const ev of events) {
         const file = cues[ev]?.file
         if (file) buf(file).catch(() => {})
@@ -514,9 +772,16 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       started = true
       want = null
       tick()
+      prefetchMusic(zoneTrack(zone()) || 'meadow')
     },
+    // 載入畫面期間先抓第一首要播的區域曲（進遊戲就有音樂，不必等下載）
+    preloadMusic(zoneName) { const t = zoneTrack(zoneName) || 'meadow'; fetchBytes(MAP_TRACKS[t].file).catch(() => {}) },
+    // 測試用：解碼後留在記憶體的曲數
+    get musicCached() { return mbufs.size },
     stopMusic,
     // 測試用：目前的環境音（'wind'／'market'／null）
     get ambience() { return amb?.name ?? null },
+    // 測試用：目前與想要的曲目，以及最近一次真正開始播放的曲目和時間（performance.now 毫秒）
+    get music() { return { cur: cur?.name ?? null, want, last: lastPlay } },
   }
 }

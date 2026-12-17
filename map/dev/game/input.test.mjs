@@ -89,7 +89,7 @@ test('試玩版快捷鍵與角色組合鍵', () => {
   const p = input()
   for (const [id, k] of Object.entries({
     back: 'S',
-    char: 'Alt+S',
+    char: 'C',
     skills: 'K',
     journal: 'Q',
     map: 'M',
@@ -102,8 +102,17 @@ test('試玩版快捷鍵與角色組合鍵', () => {
     view: 'V',
   }))
     assert.equal(p.label(id), k)
-  assert.equal(p.action('Alt+KeyS'), 'char')
+  assert.equal(p.action('KeyC'), 'char')
   assert.equal(p.action('KeyS'), 'back')
+})
+test('已存鍵位的玩家：能力值仍是舊預設 Alt+S 就換成 C；C 已被自訂別的動作時保留', () => {
+  const mem = v => ({ getItem: () => JSON.stringify(v), setItem() {} })
+  const base = Object.fromEntries(actions.map(([id, , a, b]) => [id, [a, b || null]]))
+  const a = createInput(mem({ ...base, char: ['Alt+KeyS', null] }))
+  assert.equal(a.action('KeyC'), 'char')
+  const b = createInput(mem({ ...base, char: ['Alt+KeyS', null], heavy: ['KeyC', null] }))
+  assert.equal(b.action('Alt+KeyS'), 'char')
+  assert.equal(b.action('KeyC'), 'heavy')
 })
 test('舊自訂鍵優先；被占用的新預設另找空鍵，清空的不復原', () => {
   const data = {
@@ -159,4 +168,32 @@ test('中鍵組合放開順序不誤觸鎖定、攻擊或格擋，設定仍可�
   assert.deepEqual(mouse('+1', '-1', '+2', '-2', '+0', '-0'), ['lock', 'guard', 'attack'])
   menu.open = true
   assert.deepEqual(mouse('+1', '-1'), ['Mouse1'])
+})
+
+test('已攔截的 Ctrl+S 不觸發後退，自訂 Ctrl 及單按 S 仍有效', async t => {
+  const { attachInput, input } = await import('./input.mjs')
+  const canvas = new EventTarget()
+  globalThis.window = canvas
+  globalThis.document = new EventTarget()
+  const off = attachInput(canvas, { menu: { open: false }, ready: () => true, devKey: () => false, clearDrag() {} })
+  const prev = input.code('guard', 1)
+  t.after(() => {
+    off()
+    input.bind('guard', 1, prev)
+    delete globalThis.window
+    delete globalThis.document
+  })
+  input.bind('guard', 1, 'ControlLeft')
+  function press(code, ctrlKey) {
+    const e = Object.assign(new Event('keydown', { cancelable: true }), { code, ctrlKey })
+    if (code === 'KeyS' && ctrlKey) e.preventDefault()
+    canvas.dispatchEvent(e)
+  }
+  press('ControlLeft', true)
+  assert.ok(input.isDown('guard'))
+  press('KeyS', true)
+  assert.ok(!input.isDown('back'))
+  canvas.dispatchEvent(Object.assign(new Event('keyup'), { code: 'ControlLeft' }))
+  press('KeyS', false)
+  assert.ok(input.isDown('back'))
 })

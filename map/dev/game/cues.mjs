@@ -54,6 +54,39 @@ export const cues = {
   partyJoin: { file: '~/sfx/party_join.mp3', vol: .9, gap: 1 },
   lowTide: { file: '~/sfx/low_tide.mp3', vol: .9, gap: 2 },
   risingTide: { file: 'amb-lap-wave.mp3', offset: 8.25, duration: 3.6, fade: .38, vol: .68, gap: 4 },
+  // 12-18 01:03 製作人 ElevenLabs 第三批（製作人指定版本；Claude 後製：去開頭靜音、高通 80 Hz、2:1 壓縮、峰值 −2 dB）：
+  // 涉水腳步＝四段全用隨機（覆蓋音效庫原本壓低的沙地腳步代替音）
+  'step/water': { gap: .08, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/step_water_${i}.mp3`, vol: .4, rj: .05, vj: .12 })) },
+  // 野豬發現玩家、出招預備＝四段（覆蓋音效庫原本的家豬錄音）
+  'growl/boar': { gap: 1.2, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/boar_alert_${i}.mp3`, vol: .7, rj: .04 })) },
+  // 受傷叫聲：灰狼 #1～#3（製作人說尾端有低沉悶吼 → 各剪在主叫聲結束處 0.42／0.47／0.52 秒、尾端 60 ms 淡出）；野豬、野鹿、夜鉤猞四段全用
+  'voice/hurt/wolf': { gap: .3, pick: [1, 2, 3].map(i => ({ file: `~/sfx/wolf_hurt_${i}.mp3`, vol: .62, rj: .05 })) },
+  'voice/hurt/boar': { gap: .3, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/boar_hurt_${i}.mp3`, vol: .6, rj: .04 })) },
+  'voice/hurt/deer': { gap: .3, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/deer_hurt_${i}.mp3`, vol: .58, rj: .04 })) },
+  'voice/hurt/tiger': { gap: .4, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/lynx_hurt_${i}.mp3`, vol: .68, rj: .03 })) },
+  // 倒下：野豬 #2、#4
+  'voice/die/boar': { gap: .3, pick: [1, 2].map(i => ({ file: `~/sfx/boar_die_${i}.mp3`, vol: .7 })) },
+  // 01:08 製作人補：灰狼倒下＝重做版 #2（犬科嗚咽倒地）；夜鉤猞倒下＝第一版 #1 ＋重做版裡確實有「叫聲→嘶聲→倒地悶響」的 #2、#3（#1 只有嘶聲沒有倒地聲、#4 悶響在最前面，順序不對，不用）
+  'voice/die/wolf': { file: '~/sfx/wolf_die.mp3', vol: .75, gap: .3 },
+  'voice/die/tiger': { gap: 1, pick: [1, 2, 3].map(i => ({ file: `~/sfx/lynx_die_${i}.mp3`, vol: .85 })) },
+  // 女角受傷＝第二版四段隨機（「克制、偏動畫遊戲風」的短促吃痛聲）
+  'voice/hurt/f': { gap: .5, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/hurt_f_${i}.mp3`, vol: .6, rj: .03 })) },
+  // 野鹿受驚逃跑的警戒叫聲＝四段全用
+  'voice/flee/deer': { gap: .6, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/deer_alarm_${i}.mp3`, vol: .62, rj: .04 })) },
+  // 12-18 01:16 製作人 ElevenLabs 第四批「取代萬獸原野舊音效」（製作人指定版本）：
+  // 草地、泥土路腳步：各四段 3 秒連續腳步全用，Claude 偵測每一步起點切成單步（0.36 秒內、尾端淡出、去 80 Hz 以下），
+  // 響度不一致的步子（偏離中位數一倍以上）不收，草地留 12 步、泥土路 13 步，響度對齊石板腳步（約 −23 dB RMS），隨機播＋音高音量微抖。
+  // 泥土路覆蓋 step/gravel（艾柏環道等土石路），草地覆蓋 step/grass（城外大部分地面）
+  'step/grass': { gap: .08, pick: Array.from({ length: 12 }, (_, i) => ({ file: `~/sfx/step_grass_${i + 1}.mp3`, vol: .42, rj: .05, vj: .12 })) },
+  'step/gravel': { gap: .08, pick: Array.from({ length: 13 }, (_, i) => ({ file: `~/sfx/step_dirt_${i + 1}.mp3`, vol: .42, rj: .05, vj: .12 })) },
+  // 升級＝#1（製作人：最簡潔又好聽）；接任務＝#4；完成任務＝#4；撿到金幣／拾取＝製作人改名指定的一段
+  levelup: { file: '~/sfx/levelup.mp3', vol: .75, gap: 1 },
+  'quest/accept': { file: '~/sfx/quest_accept.mp3', vol: .7, gap: .6 },
+  'quest/done': { file: '~/sfx/quest_done.mp3', vol: .75, gap: .6 },
+  loot: { file: '~/sfx/coin_pickup.mp3', vol: .6, gap: .12 },
+  // 開背包＝#2、#4；關背包＝#1、#3、#4（皮革背包扣環與翻蓋）。背包、裝備、商店面板用，其他面板照舊
+  bagOpen: { gap: .12, pick: [1, 2].map(i => ({ file: `~/sfx/bag_open_${i}.mp3`, vol: .6, rj: .03 })) },
+  bagClose: { gap: .12, pick: [1, 2, 3].map(i => ({ file: `~/sfx/bag_close_${i}.mp3`, vol: .6, rj: .03 })) },
   qpot: { g: 'drink-a', n: 0, rate: 1.38, vol: .74, gap: .4 },
   potion: { g: 'drink-a', n: 1, rate: .86, vol: .75, gap: .6 },
   forge: { g: 'forge-z', n: 0, vol: .72, gap: .55 },

@@ -62,7 +62,13 @@ export function createDetail(T, scene, items) {
   // 同一份幾何的所有重複物件只建立一組緩衝。區分投影與不投影，避免陰影重畫整片城鎮。
   function batch(src) {
     let b = batches.get(src.material)
-    if (b) return b
+    if (b) {
+      // 背景細分完成時材質不變，已建立的分批仍須指向新網格。
+      b.src=src
+      if(b.view)b.view.geometry=src.geometry
+      if(b.shadow)b.shadow.geometry=src.geometry
+      return b
+    }
     const m = src.material.clone()
     m.onBeforeCompile = src.material.onBeforeCompile
     dissolve(m, false)
@@ -146,6 +152,7 @@ export function createDetail(T, scene, items) {
     }
   }
   function update(camera, quality) {
+    const range=quality==='extreme'?120:quality==='ultra'?75:54
     const enabled = quality !== 'low'
     if (enabled !== active) {
       active = enabled
@@ -172,7 +179,7 @@ export function createDetail(T, scene, items) {
       const d = root.position.distanceTo(camera.position),
         levels = item.lod.levels,
         parts = item.parts
-      if (d < 54) submit(parts[1].length ? parts[1] : parts[0], 1, true)
+      if (d < range) submit(parts[1].length ? parts[1] : parts[0], 1, true)
       let i = 0
       for (; i + 1 < levels.length; i++) {
         const edge = levels[i + 1].distance,
