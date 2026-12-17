@@ -210,6 +210,22 @@ export function mountTutorial({
     if (!done.has('move') && !paused()) finish('move')
   })
   listen(document.getElementById('joy'), 'touchmove', () => finish('move'), { passive: true })
+  // 12-17 Astra T154 P2：手機按住搖桿、手指不動時不會再有 touchmove（已經走到伊蓮旁邊還在教移動）→ 改看主角實際走了多遠
+  let moveTimer
+  function watchMove() {
+    clearInterval(moveTimer)
+    if (done.has('move')) return
+    let from = null
+    moveTimer = setInterval(() => {
+      if (done.has('move')) return clearInterval(moveTimer)
+      const P = window.__mpHost?.P
+      if (!P || paused()) return
+      if (!from) from = [P.X, P.Y]
+      else if (Math.hypot(P.X - from[0], P.Y - from[1]) > 3) finish('move')
+    }, 500)
+  }
+  watchMove()
+  off.push(() => clearInterval(moveTimer))
   listen(document, 'mousemove', (e) => {
     if (active === 'camera' && document.pointerLockElement === canvas && (e.movementX || e.movementY)) finish('camera')
   })
@@ -283,6 +299,7 @@ export function mountTutorial({
     tideHint,
     reset() {
       done.clear()
+      watchMove()
       ready.clear()
       drag = null
       active = null

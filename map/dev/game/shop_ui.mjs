@@ -7,7 +7,7 @@ import { TIERS, TIER_MAX, CHARMS, CHARM_IDS, CHARM_FEE, CHARM_TIER, CLOAKS } fro
 import { SHOPS, sellable, npcText } from './inventory.mjs'
 import { ORIGINAL, SWORDS, ALL_SWORDS, swordStyle } from './sword_styles.mjs'
 import { itemIcon, weaponIcon } from './item_icons.mjs'
-import { panelKey } from './input.mjs'
+import { panelKey, touchControls as touch } from './input.mjs'
 
 // NPC 職能（照 rebuild/design：布洛克＝鐵匠鋪、瑟琳＝藥草屋、卡斯帕＝費瑞商會）
 export const ROLES = {
@@ -147,6 +147,8 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     setTimeout(() => d.remove(), 4800)
   }
   const keyHint = (key) => key && key !== '—' ? '（' + esc(key) + '）' : ''
+  // 12-17 Astra T154 P2：觸控版沒有鍵盤，換裝提示改成告訴他從右下選單打開
+  const equipHint = () => touch() ? '（右下選單 ☰ 裡）' : keyHint(equipKey())
   function hud() {
     goldB.textContent = inv.P.gold
     goldK.textContent = bagKey() === '—' ? '背包' : '背包 ' + bagKey()
@@ -177,7 +179,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     let det = '<p class="empty">點一格看說明。</p>'
     if (P.swords.includes(sel)) {
       const sw = inv.weapon(sel)
-      det = `<b>${esc(sw.name)}</b>　${tierName(sw.t)}<p>${dmgText(sw)}${sw.c ? '；獸飾：' + esc(ITEMS[sw.c].name) : ''}。${swordNote}</p>${P.style === sel ? '已裝備' : `在「當前裝備」${keyHint(equipKey())}換上`}`
+      det = `<b>${esc(sw.name)}</b>　${tierName(sw.t)}<p>${dmgText(sw)}${sw.c ? '；獸飾：' + esc(ITEMS[sw.c].name) : ''}。${swordNote}</p>${P.style === sel ? '已裝備' : `在「當前裝備」${equipHint()}換上`}`
     } else if (sel) {
       const it = ITEMS[sel],
         acts = []
@@ -229,8 +231,8 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       `<div class="slot${w.c || charmOn ? '' : ' off'}">${charm}</div>` +
       `<div class="slot">${ck}</div></div>` +
       `<div class="eqs"><span>造成的傷害<b>×${G.dmg.toFixed(2)}</b></span><span>重擊<b>×${G.heavy.toFixed(2)}</b></span><span>暴擊率<b>+${Math.round(G.crit * 100)}%</b></span><span>體力消耗<b>×${G.act.toFixed(2)}</b></span><span>減傷<b>${Math.round(G.dr * 100)}%</b></span></div>` +
-      `<div class="eqb"><button data-a="toBag">開啟背包${keyHint(bagKey())}</button></div>` +
-      `<p class="note">找鐵匠鋪的布洛克整備武器。試玩版開放到二階「鑲牙」。按 ${equipKey() === '—' ? '' : esc(equipKey()) + ' 或 '}Esc 關閉。</p></div>`
+      `<div class="eqb"><button data-a="toBag">開啟背包${touch() ? '' : keyHint(bagKey())}</button></div>` +
+      `<p class="note">找鐵匠鋪的布洛克整備武器。試玩版開放到二階「鑲牙」。${touch() ? '' : `按 ${equipKey() === '—' ? '' : esc(equipKey()) + ' 或 '}Esc 關閉。`}</p></div>`
   }
 
   function renderShop() {
@@ -287,7 +289,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     }).join('')
     const id = 'cloak_wolf', K = CLOAKS[id], why = inv.cloakCheck(id)
     const mats = matsHtml(inv.matRows(K.mats))
-    const wolf = `<div class="row">${glyph(id)}<div><b>${ITEMS[id].name}</b>　建議 Lv.${K.lv}<small>減傷 ${Math.round(K.dr * 100)}%</small>${mats}<small>${why || '訂做後自動穿上'}</small></div>
+    const wolf = `<div class="row">${glyph(id)}<div><b>${ITEMS[id].name}</b>　建議 Lv.${K.lv}<small>減傷 ${Math.round(K.dr * 100)}%（披肩外觀製作中，目前穿上只有減傷效果）</small>${mats}<small>${why || '訂做後自動穿上'}</small></div>
       <div class="bt"><button class="go" data-a="makeCloak" data-id="${id}" ${why ? 'disabled' : ''}>訂做　${K.fee} 金</button></div></div>`
     const later = ['cloak_bear', 'cloak_tiger'].map(k =>
       `<div class="row">${glyph(k)}<div><b>${ITEMS[k].name}</b><small>${k === 'cloak_bear' ? '需要熊皮與狼皮' : '需要虎皮與熊皮'}（第二幕開放）</small></div><button disabled>未開放</button></div>`).join('')
@@ -296,7 +298,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       const it = ITEMS[oid], own = inv.count(oid), full = inv.room(oid) < 1, poor = inv.P.gold < it.buy
       return `<div class="row">${glyph(oid)}<div><b>${esc(it.name)}</b>${own ? `　×${own}` : ''}<small>${desc(oid)}</small></div><div class="bt"><button class="go" data-a="buy" data-id="${oid}" ${full || poor ? 'disabled' : ''} title="${poor ? '金幣不夠' : ''}">${full ? (it.once ? '已擁有' : '背包已滿') : `購買　${it.buy} 金`}</button></div></div>`
     }).join('')
-    return `<p class="note">${swordNote}購買後在「當前裝備」${keyHint(equipKey())}換上。</p>${swords}${ore}${wolf}${later}`
+    return `<p class="note">${swordNote}購買後在「當前裝備」${equipHint()}換上。</p>${swords}${ore}${wolf}${later}`
   }
   // 熔掉不用的劍：列出拿在手上以外的劍，預覽返還的素材
   function meltRows() {
