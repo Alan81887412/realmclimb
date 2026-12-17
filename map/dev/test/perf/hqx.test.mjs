@@ -195,12 +195,14 @@ test('單款失敗時保留高模，重新選檔只重試失敗工作，成功�
   await assert.rejects(work[0], /測試斷線/)
   assert.equal(mesh.geometry, high)
   assert.equal(materials.map, '原底色')
+  assert.equal(api.failed, 1)
   // 植被陸續接入時不重試，使用者重選同檔時才重試。
   api.select('ultra')
   assert.equal(work.length, 1)
   api.select('ultra', true)
   api.select('ultra', true)
   assert.equal(work.length, 2)
+  assert.equal(api.failed, 0)
   await work[1]
   assert.equal(mesh.geometry, fine)
   api.select(null)
@@ -208,6 +210,38 @@ test('單款失敗時保留高模，重新選檔只重試失敗工作，成功�
   api.select('ultra')
   assert.equal(mesh.geometry, fine)
   assert.deepEqual(retries, [false, true])
+})
+
+test('同批優先處理可見近景小檔，空位依新視野補上，最多兩款且無重複', async () => {
+  const jobs = [], names = [], finish = []
+  const api = createNear({}, ({ name }) => new Promise(resolve => {
+    names.push(name)
+    finish.push(() => resolve({ geometry: {}, maps: [] }))
+  }), task => { jobs.push(task); return task }, () => {}, { select() {} })
+  api.start()
+  api.select('ultra')
+  function add(name, count) {
+    const mesh = { isInstancedMesh: true, visible: true, count, geometry: { attributes: {}, dispose() {} },
+      updateMatrix() {}, material: {} }
+    api.attach(name, mesh, null, {})
+    return mesh
+  }
+  add('TAc', 0)
+  const fir = add('FRc', 0)
+  add('HTc', 1)
+  add('SBc', 1)
+  await new Promise(setImmediate)
+  assert.deepEqual(names, ['SBc', 'HTc'])
+  fir.count = 2
+  finish[0]()
+  await jobs[0]
+  assert.deepEqual(names, ['SBc', 'HTc', 'FRc'])
+  finish[1]()
+  await jobs[1]
+  finish[2]()
+  finish[3]()
+  await Promise.all(jobs)
+  assert.deepEqual(names, ['SBc', 'HTc', 'FRc', 'TAc'])
 })
 
 test('近景回應長度正確但版本內容錯誤時重新取檔，連錯兩次回退，不能混用舊索引', async (t) => {

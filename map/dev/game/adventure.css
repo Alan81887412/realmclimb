@@ -662,6 +662,7 @@ body[data-ui=c] #rcParty { background:linear-gradient(120deg,#102034d6,#121a26c7
 /* 隊伍成員框：畫面左側 */
 #rcPartyFrame { position:fixed; left:14px; top:var(--rc-feed-top,176px); z-index:11; display:grid; gap:4px; min-width:150px; padding:8px 10px; color:var(--ui-text,#eef2f8);
   border-radius:var(--round,10px); background:linear-gradient(120deg,#102034c4,#121a26b8); border:1px solid var(--rim,#ffffff2e); font-size:13px; pointer-events:none }
+#rcPartyFrame small { margin-left: auto; color: #ffd38b; white-space: nowrap }
 #rcPartyFrame[hidden] { display:none }
 #rcPartyFrame em { font:700 12px var(--pm-serif,serif); color:var(--ui-accent,#f2c25a); letter-spacing:.1em }
 #rcPartyFrame div { display:flex; align-items:center; gap:6px }

@@ -1,7 +1,7 @@
 import { mouse, saveMouse } from './mouse_view.mjs'
 import { actions, input, keyName, touchControls, valid } from './input.mjs'
 
-export function settingsUI({ account, quality, setQuality, refresh, clearDrag, onPanel = () => {}, qualityInfo = null }) {
+export function settingsUI({ account, quality, setQuality, refresh, clearDrag, onPanel = () => {}, qualityInfo = null, modelStatus, retryModels }) {
   const sheet = document.createElement('link')
   sheet.rel = 'stylesheet'
   sheet.href = new URL('./settings.css?v=a5dc62162b', import.meta.url).href
@@ -21,6 +21,7 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, o
  <button id="rcKeys">按鍵設定 <span>›</span></button>
  <div class="rcRow"><span>畫質</span><div class="rcQual" role="group" aria-label="畫質" aria-describedby="rcGpu"><button data-quality="auto">自動</button><button data-quality="low">低</button><button data-quality="mid">中</button><button data-quality="high">高</button><button data-quality="ultra" aria-describedby="rcGpu">超高</button><button data-quality="extreme" aria-describedby="rcGpu">極限</button></div></div>
  <small id="rcGpu">超高建議 RTX 3060 12 GB，極限建議 RTX 4080 16 GB 或同級顯卡。首次載入較久。</small>
+ <button data-model-retry hidden>部分模型暫用一般版・重試</button>
  <p class="rcQInfo" data-qinfo></p>
  <label class="rcRow">滑鼠靈敏度<input type="range" id="rcSensitivity" min="20" max="300" step="5"><output id="rcPercent"></output></label>
  <label class="rcRow">反轉 Y 軸<input id="rcInvert" type="checkbox"></label>
@@ -89,10 +90,38 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, o
     sound.click()
     audio()
   }
+  const retry = dialog.querySelector('[data-model-retry]')
+  let retrying = false
+  function paintRetry() {
+    if (!modelStatus) return
+    const { failed, busy } = modelStatus()
+    if (!busy) retrying = false
+    retry.hidden = !failed && !retrying
+    retry.disabled = busy
+    retry.textContent = retrying ? '正在重試模型…' : '部分模型暫用一般版・重試'
+  }
+  retry.onclick = () => {
+    if (!retryModels || retry.disabled) return
+    retrying = true
+    retryModels()
+    paintRetry()
+  }
+  // 等同一批 Promise 的失敗標記寫完再更新選單。
+  let pending = false
+  window.addEventListener('rc:hq-progress', () => {
+    if (!dialog.open || page !== 'Home' || pending) return
+    pending = true
+    setTimeout(() => {
+      pending = false
+      paintRetry()
+    }, 0)
+  })
   function paintQuality() {
+    paintRetry()
     for (const b of dialog.querySelectorAll('[data-quality]')) {
       b.setAttribute('aria-pressed', b.dataset.quality === quality())
       b.onclick = () => {
+        retrying = false
         setQuality(b.dataset.quality)
         paintQuality()
       }
@@ -217,11 +246,11 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, o
     $('Back').textContent = page === 'Home' || skills ? '關閉' : '返回'
     $('Notice').textContent = ''
     $('Equip').hidden = !touchControls()
+    if (page === 'Home') paintQuality()
     if (!dialog.open) {
       input.reset()
       clearDrag()
       audio()
-      paintQuality()
       dialog.showModal()
     }
   }

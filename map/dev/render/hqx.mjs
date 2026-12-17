@@ -61,6 +61,15 @@ export async function decodeNear(T, doc, bytes, basis) {
 }
 
 export function nearAssets(T, asset, gate, bounded, anisotropy) {
+  // 同款的其他檔案可能還在 model_cache 退避重試。整批結束才開放手動補件。
+  async function batch(jobs) {
+    try {
+      return await Promise.all(jobs)
+    } catch (e) {
+      await Promise.allSettled(jobs)
+      throw e
+    }
+  }
   async function read(path, type) {
     const url = 'm/hqx/' + path
     return gate(async () => {
@@ -106,11 +115,11 @@ export function nearAssets(T, asset, gate, bounded, anisotropy) {
         delete source.images[path]
         throw e
       }))
-    source.textures ??= Promise.all([cached(color.uri), cached(normal.uri)]).catch((e) => {
+    source.textures ??= batch([cached(color.uri), cached(normal.uri)]).catch((e) => {
       source.textures = null
       throw e
     })
-    const [bytes, maps] = await Promise.all([read(key + '.bin', 'arrayBuffer'), source.textures])
+    const [bytes, maps] = await batch([read(key + '.bin', 'arrayBuffer'), source.textures])
     const geometry = await decodeNear(T, doc, bytes, source.basis)
     return { geometry, maps, double: doc.materials[0].doubleSided }
   }
@@ -123,6 +132,7 @@ export function createNear(T, load, track, changed, fallback) {
     attached = new WeakSet()
   let selected = null,
     started = false,
+    scheduled = false,
     running = 0
   function swap(source) {
     const model = source.levels[selected]
@@ -162,12 +172,22 @@ export function createNear(T, load, track, changed, fallback) {
       changed(lod)
     }
   }
+  // 沿用近景剔除結果。SB、HT 的兩級幾何都比樹小，同時在畫面附近時先送小檔。
+  // 最多九款、同檔每款只排一次。同順位保持註冊順序，移動鏡頭不取消在途工作。
+  function rank(source) {
+    for (const { mesh } of source.slots) {
+      if (!mesh.isInstancedMesh || !mesh.visible || !mesh.count) continue
+      return source.name === 'SBc' ? 0 : source.name === 'HTc' ? 1 : 2
+    }
+    return 3
+  }
   function pump() {
-    if (!started || !selected) return
+    if (!started || !selected || running >= 2) return
     const level = selected
-    for (const s of sources.values()) {
+    const candidates = Array.from(sources.values()).filter((s) => !(level in s.levels))
+    candidates.sort((a, b) => rank(a) - rank(b))
+    for (const s of candidates) {
       if (running >= 2) break
-      if (level in s.levels) continue
       const retry = s.failed.delete(level)
       running++
       s.levels[level] = null
@@ -189,6 +209,11 @@ export function createNear(T, load, track, changed, fallback) {
     }
   }
   return {
+    get failed() {
+      let count = fallback.failed || 0
+      if (selected) for (const s of sources.values()) if (s.failed.has(selected)) count++
+      return count
+    },
     start() {
       started = true
       pump()
@@ -197,6 +222,7 @@ export function createNear(T, load, track, changed, fallback) {
       if (level === selected) {
         // 同檔重選只排回失敗項。背景 attach 不主動重試，也不重裝已有的幾何。
         if (level && retryFailed) {
+          if (fallback.failed) fallback.select(level, true)
           for (const s of sources.values()) if (s.failed.has(level)) delete s.levels[level]
           pump()
         }
@@ -232,7 +258,14 @@ export function createNear(T, load, track, changed, fallback) {
       if (!s.materials.has(m)) s.materials.set(m, { map: m.map, normalMap: m.normalMap, side: m.side })
       s.slots.push({ mesh, original: mesh.geometry, material: s.materials.get(m), lod, wrap: {} })
       if (s.current) swap(s)
-      pump()
+      // 先收齊同一輪的 attach，避免樹木在草叢登記前就占滿兩個名額。
+      if (!scheduled && started && selected && running < 2) {
+        scheduled = true
+        queueMicrotask(() => {
+          scheduled = false
+          pump()
+        })
+      }
     },
   }
 }
