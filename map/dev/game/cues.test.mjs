@@ -652,7 +652,7 @@ test('實際艾柏河水面與橋中央沿用原曲，兩岸依陸地分區，�
   const zone = runInNewContext([
     part('const L=(a,b,t)', 'function inPoly('),
     part('const RIV=[', 'const REED='),
-    part('const riverCells=', 'function waterAt('),
+    part('const dryRivers=', 'function waterAt('),
     part('function musicZone()', 'let RCA=null'),
     'musicZone',
   ].join('\n'), { P, window })

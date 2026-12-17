@@ -23,6 +23,21 @@ if '--check' in sys.argv:
         sys.exit('模型清單需要重新蓋章')
 elif not table.exists() or table.read_text()!=manifest:
     table.write_text(manifest)
+# 首批擺設共用一份小描述包。保留原文與逐檔雜湊，版本不符的項目仍讀單檔。
+names=set()
+for group in ('ACT_MODELS','TOWN_MODELS'):
+    block=re.search(r'const '+group+r'=\[(.*?)\]',s,re.S).group(1)
+    names.update(re.findall(r"'(\w+)'",block))
+bundle=MAP/'dev/render/entry_models.json'
+entries={}
+for name in sorted(names):
+    path='m/'+name+'.json'
+    entries[assets[path]]=(MAP/path).read_bytes().decode('utf-8')
+payload=json.dumps(entries,indent=1)+'\n'
+if not bundle.exists() or bundle.read_text()!=payload:
+    if '--check' in sys.argv:
+        sys.exit('進場模型描述需要重新蓋章')
+    bundle.write_text(payload)
 mods, seen = [], set()
 def walk(p):
     p = p.resolve()
