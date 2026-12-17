@@ -406,20 +406,20 @@ export function skyClouds(u, s, land) {
     //   厚的雲核偏灰藍、薄邊透光帶金白邊；雲底平、雲頂翻捲。
     vec2 q95=vP.xz/(h+.105)*.62;
     const mat2 wr95=mat2(.894,.447,-.447,.894);   // 風向
-    vec2 a95=wr95*q95*vec2(.55,1.25);             // 順風方向拉長
+    vec2 a95=wr95*q95*vec2(.82,1.08);             // 12-18：原本順風拉長成條狀、看起來糊 → 只略拉長，成團的積雲
     vec2 wind95=vec2(seconds91*.0105,0.);
     float coarse95=fbm95(a95*.9+wind95);
     vec2 d95v=a95*2.7+vec2(-seconds91*.017,coarse95*.85);
     float mid95=fbm95(d95v);
     float grain95=n95(d95v*3.6+vec2(seconds91*.01,mid95*1.7));
-    float d95=(coarse95-.5)*.74+(mid95-.5)*.34+(grain95-.5)*.12+.5;
+    float d95=(coarse95-.5)*.74+(mid95-.5)*.34+(grain95-.5)*.2+.5;   // 12-18：細碎邊多一點，雲緣有翻捲
     float base95=coarse95;
     vec2 sdir95=wr95*normalize(sd.xz+vec2(1e-4))*vec2(.55,1.25);
     float s95=(fbm95(a95*.9+wind95+sdir95*.05)-.5)*.74+(mid95-.5)*.34+.5;
     float vapor83=d95;
-    float cover83=smoothstep(.47,.58,vapor83)*smoothstep(.008,.145,h);
+    float cover83=smoothstep(.50,.545,vapor83)*smoothstep(.008,.145,h);   // 12-18：邊緣收緊，雲形清楚不糊
     float thick95=smoothstep(.56,.80,vapor83);
-    float lit95=clamp((vapor83-s95)*7.+.55,0.,1.);
+    float lit95=clamp((vapor83-s95)*11.+.55,0.,1.);   // 12-18：受光／背光對比加大（塔雲的立體感）
     float shade95=clamp((1.-lit95)*.75+thick95*.55,0.,1.);
     float sun83=pow(max(0.,dot(vP,sd)),6.);
     vec3 blue83=mix(vec3(.75,.85,.94),vec3(.105,.385,.714),smoothstep(.0,.69,pow(h,.69)));

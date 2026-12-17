@@ -15,7 +15,8 @@ export const actions = [
   ['interact', '互動／攀繩', 'KeyF'],
   ['map', '大地圖', 'KeyM'],
   ['journal', '任務日誌', 'KeyQ'],
-  ['char', '能力值／分配點數', 'Alt+KeyS'],
+  // 12-17 製作人：Alt+S、Ctrl+S 都會被瀏覽器拿去（存檔／下載網頁），測試玩家按了打不開能力值 → 預設改回 C（MMO 常見的角色鍵）
+  ['char', '能力值／分配點數', 'KeyC'],
   ['bag', '背包', 'KeyI'],
   ['heal', '使用回復道具', 'KeyR'],
   ['skills', '技能窗', 'KeyK'],
@@ -135,6 +136,12 @@ function migrate(data) {
   }
   return result
 }
+// 已存過鍵位的玩家：能力值還是舊預設 Alt+S 就換成 C（C 已被自訂給別的動作時保留原設定）
+function charKey(data) {
+  if (!data || !Array.isArray(data.char) || data.char[0] !== 'Alt+KeyS') return data
+  for (const id in data) if (Array.isArray(data[id]) && data[id].includes('KeyC')) return data
+  return { ...data, char: ['KeyC', data.char[1]] }
+}
 export function createInput(storage) {
   const bindings = Object.create(null),
     labels = Object.create(null),
@@ -171,7 +178,7 @@ export function createInput(storage) {
     }
   }
   try {
-    install(migrate(JSON.parse(storage?.getItem(storageKey) || 'null')))
+    install(charKey(migrate(JSON.parse(storage?.getItem(storageKey) || 'null'))))
   } catch {
     install(null)
   }
@@ -309,6 +316,8 @@ export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack
   function keyboard(e) {
     const down = e.type === 'keydown',
       code = e.code
+    // 即使 Ctrl 已自訂成遊戲鍵，被能力值提示攔下的 Ctrl+S 也不能同時後退。
+    if (down && e.defaultPrevented && code === 'KeyS' && (e.ctrlKey || e.metaKey)) return
     if (!down) {
       if (chords.has(code)) {
         input.release(chords.get(code))

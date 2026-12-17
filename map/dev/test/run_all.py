@@ -16,7 +16,7 @@ def cases(out, quick, slow=False):
     py = sys.executable
     yield 'inject', [py, 'dev/combat/inject.py', '--check']
     yield 'stamp', [py, 'dev/build/stamp.py', '--check']
-    for name, folder in [('game', 'dev/game'), ('mp', 'mp'), ('mob', 'dev/test/mob')]:
+    for name, folder in [('game', 'dev/game'), ('mp', 'mp'), ('mob', 'dev/test/mob'), ('perf', 'dev/test/perf')]:
         files = sorted(str(p.relative_to(MAP)) for p in (MAP / folder).glob('*.test.mjs'))
         # 目錄搬移或誤刪時明確失敗，不讓空的 node --test 改跑其他目錄。
         yield 'node-' + name, ['node', '--test', *files] if files else None

@@ -4,7 +4,7 @@ import { actions, input, keyName, touchControls, valid } from './input.mjs'
 export function settingsUI({ account, quality, setQuality, refresh, clearDrag, onPanel = () => {}, qualityInfo = null }) {
   const sheet = document.createElement('link')
   sheet.rel = 'stylesheet'
-  sheet.href = new URL('./settings.css?v=1217a', import.meta.url).href
+  sheet.href = new URL('./settings.css?v=t172', import.meta.url).href
   document.head.append(sheet)
   const dialog = document.createElement('dialog')
   dialog.id = 'rcSettings'
@@ -19,7 +19,8 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, o
  <button id="unlinkGoogle" hidden>登出 Google 帳號</button>
  <small id="accountMenu" role="status"></small>
  <button id="rcKeys">按鍵設定 <span>›</span></button>
- <div class="rcRow">畫質<div><button data-quality="auto">自動</button><button data-quality="low">低</button><button data-quality="mid">中</button><button data-quality="high">高</button></div></div>
+ <div class="rcRow"><span>畫質</span><div class="rcQual" role="group" aria-label="畫質" aria-describedby="rcGpu"><button data-quality="auto">自動</button><button data-quality="low">低</button><button data-quality="mid">中</button><button data-quality="high">高</button><button data-quality="ultra" aria-describedby="rcGpu">超高</button><button data-quality="extreme" aria-describedby="rcGpu">極限</button></div></div>
+ <small id="rcGpu">超高建議 RTX 3060 12 GB，極限建議 RTX 4080 16 GB 或同級顯卡。首次載入較久。</small>
  <p class="rcQInfo" data-qinfo></p>
  <label class="rcRow">滑鼠靈敏度<input type="range" id="rcSensitivity" min="20" max="300" step="5"><output id="rcPercent"></output></label>
  <label class="rcRow">反轉 Y 軸<input id="rcInvert" type="checkbox"></label>

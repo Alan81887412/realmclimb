@@ -142,10 +142,18 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     d.textContent = text
     if (kind === 'warn') d.className = 'warn'
     feed.appendChild(d)
-    while (feed.children.length > 5) feed.firstChild.remove()
-    setTimeout(() => d.classList.add('off'), 4200)
-    setTimeout(() => d.remove(), 4800)
+    while (feed.children.length > 4) feed.firstChild.remove()
+    // 12-17：3.5 秒淡出；分頁在背景時計時器會被延後，回到前景要立刻清掉過期的（不會卡在畫面上）
+    d.dataset.until = Date.now() + 3500
+    setTimeout(() => d.classList.add('off'), 3500)
+    setTimeout(() => d.remove(), 4100)
+    // 同時記進聊天視窗的系統訊息（有歷史可查）
+    try { window.RC_CHATLOG?.(text, kind === 'warn' ? 'warn' : 'sys') } catch (e) {}
   }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return
+    for (const d of [...feed.children]) if (+d.dataset.until < Date.now()) d.remove()
+  })
   const keyHint = (key) => key && key !== '—' ? '（' + esc(key) + '）' : ''
   // 12-17 Astra T154 P2：觸控版沒有鍵盤，換裝提示改成告訴他從右下選單打開
   const equipHint = () => touch() ? '（右下選單 ☰ 裡）' : keyHint(equipKey())

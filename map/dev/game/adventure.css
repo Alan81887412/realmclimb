@@ -583,8 +583,9 @@ body[data-ui] #rcPanel .say { padding: 12px 20px 2px !important; color: var(--ui
 
 /* ----- 對話框：縮小，不遮住說話的 NPC（製作人：舊郵筒對話框太大） ----- */
 body[data-ui] #rcQuest .rcq-modal:not(.rcq-book) {
-  width: min(540px, 92vw) !important; margin: auto auto 22px !important;
+  width: min(540px, 92vw) !important; margin: auto auto 112px !important;   /* 12-17 製作人：縮小後又蓋到技能列 → 底邊抬到技能列（約 92 px＋經驗條）上方 */
 }
+body.rc-touch[data-ui] #rcQuest .rcq-modal:not(.rcq-book) { margin: auto auto 22px !important }
 body[data-ui] #rcQuest .rcq-modal:not(.rcq-book) article { padding: 0 !important }
 body[data-ui] #rcQuest .rcq-modal:not(.rcq-book) header { padding: 9px 16px !important }
 body[data-ui] #rcQuest .rcq-modal:not(.rcq-book) header strong { font-size: 17px !important }
@@ -622,6 +623,8 @@ body[data-ui=c] #rcParty { background:linear-gradient(120deg,#102034d6,#121a26c7
 #rcParty .mem.wait { border-style:dashed }
 #rcParty .mem b { font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 #rcParty .mem small { color:var(--ui-dim) }
+/* 12-17 製作人：隊伍介面秀隊友等級 */
+#rcParty .mem em.lv { font-style:normal; font-size:12.5px; font-weight:700; color:#ffd58a; padding:1px 7px; border-radius:999px; background:rgba(255,213,138,.12); border:1px solid rgba(255,213,138,.35); flex:none }
 #rcParty .mem button { margin-left:auto; padding:2px 9px; font-size:12.5px }
 #rcParty .crown, #rcPartyFrame .crown { width:16px; height:16px; flex:none; opacity:.25; background:var(--ui-accent,#f2c25a);
   -webkit-mask:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5Z'/></svg>") center/contain no-repeat;
@@ -843,3 +846,107 @@ body[data-ui] #rcQuest .rcq-toast.rcq-supply {
 body[data-ui] #rcQuest .rcq-track:has(> .rcq-supply:not([hidden])) > :is(span:not(.rcq-supply),small) { display:none }
 .rcq-track > .rcq-supply { color:var(--ui-accent); font-weight:700; margin:0 }
 .rcq-track .rcq-supply span { font-size:13px; line-height:1.45 }
+
+/* ----- 12-17 23:10 製作人：「獲取物有時會跑到左上角卡著顯示一段時間」——左上角現在是血量魔力儀表，撿東西的訊息蓋在上面。
+   改到畫面下方正中、技能列上方，一行一行往上疊，3.5 秒淡出（同時會記進聊天視窗的系統訊息，之後還查得到）。 ----- */
+body #rcFeed { top: auto !important; bottom: 124px; left: 50% !important; right: auto; transform: translateX(-50%);
+  align-items: center; max-width: min(520px, 70vw) !important; z-index: 7 }
+body #rcFeed div { font-size: 14.5px; padding: 4px 14px; border-left: 0; border-radius: 999px; text-align: center;
+  background: rgba(14, 22, 34, .72); box-shadow: 0 2px 10px rgba(0,0,0,.25) }
+body #rcFeed div.off { transform: translateY(-8px) }
+body.rc-touch #rcFeed { bottom: auto; top: 64px !important }
+
+/* ----- 12-17 23:10 製作人：聊天要有「聊天視窗」的感覺、保留 100～200 行歷史、不遮到等級與經驗 -----
+   左下、經驗數字上方；外框閒置 10 秒變淡（訊息仍看得到），滑鼠移上去或打字時清楚；可收合；可捲動。 */
+body #rcChat, body[data-ui] #rcChat {
+  left: 12px; bottom: 34px; width: min(400px, 34vw); max-width: none;
+  pointer-events: auto; display: flex; flex-direction: column;
+  background: rgba(12, 16, 24, .58); border: 1px solid rgba(255, 230, 190, .22); border-radius: 12px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .28); backdrop-filter: blur(4px);
+  transition: background .6s, border-color .6s, box-shadow .6s;
+}
+body #rcChat:not(.awake):not(:hover) { background: rgba(12, 16, 24, .22); border-color: rgba(255, 230, 190, .08); box-shadow: none }
+body #rcChat header { display: flex; align-items: center; justify-content: space-between; padding: 4px 10px 2px;
+  font: 700 12.5px var(--pm-sans, system-ui); letter-spacing: .12em; color: rgba(255, 230, 190, .75) }
+body #rcChat header .fold { all: unset; cursor: pointer; width: 22px; height: 18px; text-align: center; border-radius: 6px;
+  color: rgba(255, 230, 190, .85); font-size: 13px }
+body #rcChat header .fold:hover { background: rgba(255, 255, 255, .12) }
+body #rcChat .log, body[data-ui] #rcChat .log {
+  opacity: 1 !important; height: max(60px, min(150px, calc(100vh - 470px))); overflow-y: auto;   /* 12-18 視窗較矮時聊天框跟著變矮，不壓到左上的教學卡（實測 960×420 時兩者重疊，教學卡文字被聊天框的毛玻璃模糊） */ overflow-anchor: none; overscroll-behavior: contain; gap: 1px; padding: 2px 6px 4px;
+  scrollbar-width: thin; scrollbar-color: rgba(255, 230, 190, .35) transparent;
+}
+body #rcChat .log p, body[data-ui] #rcChat .log p {
+  flex: none; background: none !important; padding: 1px 4px; width: auto; border-radius: 4px; font-size: 13.5px; line-height: 19px;
+  overflow-wrap: anywhere; text-shadow: 0 1px 2px #000;
+}
+body #rcChat .log p:hover { background: rgba(255, 255, 255, .06) !important }
+body #rcChat .log p time { color: rgba(255, 255, 255, .38); font-size: 11px; margin-right: 6px; font-variant-numeric: tabular-nums }
+body #rcChat .log p.sys { color: #c9c2b2; font-size: 12.5px }
+body #rcChat .log p.sys.warn { color: #ffb39a }
+body #rcChat .new { all: unset; cursor: pointer; align-self: center; bottom: 24px; padding: 2px 12px; border-radius: 999px;
+  font-size: 12px; color: #1d1408; background: #ffd58a; position: absolute; z-index: 1 }
+body #rcChat .new[hidden] { display: none }
+body #rcChat .in { margin: 0 6px 6px; width: auto }
+body #rcChat .hint { padding: 0 10px 5px; font-size: 11px; color: rgba(255, 255, 255, .35) }
+body #rcChat.typing .hint { display: none }
+body #rcChat.folded .log, body #rcChat.folded .hint, body #rcChat.folded .new { display: none }
+body #rcChat.folded { width: auto; min-width: 120px }
+@media (max-height: 720px) { body[data-ui] #rcChat .log, body #rcChat .log { height: 104px } }
+body.rc-touch #rcChat { width: min(300px, 46vw); bottom: auto; top: 120px }
+body.rc-touch #rcChat .log { height: 90px }
+
+/* ----- 12-17 23:10 製作人：血魔球改成液體（vital_orb.mjs 畫布），數字寫在球上，右邊數值板拿掉 ----- */
+#cbHud.v2.liquid .orb { width: 112px; height: 112px }
+#cbHud.v2.liquid .fill, #cbHud.v2.liquid .gloss, #cbHud.v2.liquid .split, #cbHud.v2.liquid .plate { display: none !important }
+#cbHud.v2.liquid .orb canvas.liquid { position: absolute; inset: 11px; width: calc(100% - 22px); height: calc(100% - 22px);
+  border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.6), 0 0 10px rgba(0,0,0,.45) }
+#cbHud.v2.liquid .orb::before {
+  /* 外框：較厚的鍛造金環＋細內圈 */
+  background: radial-gradient(circle at 50% 50%, transparent 60%, #1d140a 60.5%, #8a6a32 62%, #e8cd8a 64.5%, #a57d3a 67%, #3a2a14 69.5%, transparent 70.5%);
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,.55));
+}
+#cbHud.v2.liquid .lvb { z-index: 2 }
+/* 倒下保護期倒數（製作人：血條儀表下方秀幾分鐘內再次死亡不會再掉落／扣除） */
+#cbHud.v2 .vit { position: relative }
+#cbHud.v2 .grace { position: absolute; left: 0; top: calc(100% + 14px); width: max-content; max-width: 220px;
+  padding: 4px 10px; border-radius: 10px; font: 600 13px/1.35 var(--pm-sans, system-ui); color: #eaf6e4;
+  background: rgba(16, 40, 28, .78); border: 1px solid rgba(140, 220, 160, .45); box-shadow: 0 2px 8px rgba(0,0,0,.35);
+  font-variant-numeric: tabular-nums }
+#cbHud.v2 .grace b { color: #9fe8b0; margin-right: 6px }
+#cbHud.v2 .grace small { display: block; font-size: 11.5px; color: rgba(234, 246, 228, .75) }
+#cbHud.v2 .grace[hidden] { display: none }
+
+/* 保護期倒數出現時，金幣框與教學卡往下讓位（不重疊） */
+body.rc-grace:has(#cbHud.v2) #rcGold { top: 186px !important }
+body.rc-grace:has(#cbHud.v2) .rc-tut { top: 230px !important }
+/* 聊天視窗不要蓋到下方正中的技能列：寬度最多到技能列左邊 */
+body:not(.rc-touch) #rcChat:not(.folded) { width: clamp(150px, 50vw - 4.5 * var(--hud-cell, 58px) - 44px, 400px) }
+
+/* 體力外圈：原本亮黃粗線很搶眼、廉價 → 細一點、偏金褐、底軌更暗，配液體球 */
+#cbHud.v2.liquid .ring circle { stroke-width: 3.2 }
+#cbHud.v2.liquid .ring .rb { stroke: rgba(10,8,4,.7) }
+#cbHud.v2.liquid .ring .rf { stroke: #e2bf6a; filter: drop-shadow(0 0 2px rgba(240,200,110,.55)) }
+
+/* ----- 12-18 製作人：GPT 金環外框（ui/orb_frame.png，1254→512，中間洞中心 49.4%／50.7%、半徑 35.5%）。液體畫布對齊洞、外框疊在上面；
+   等級寫在下方銘牌；體力改成外框外圍一圈細光環，體力滿時淡出，用到（衝刺、翻滾、格擋）才出現。 ----- */
+#cbHud.v2.liquid .orb { width: 136px; height: 136px }
+#cbHud.v2.liquid .orb::before { display: none }
+#cbHud.v2.liquid .orb canvas.liquid { inset: auto; left: 13.6%; top: 14.9%; width: 71.6%; height: 71.6%; box-shadow: none }
+#cbHud.v2.liquid .orb img.frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,.55)) }
+#cbHud.v2.liquid .lvb { z-index: 2; left: 50%; bottom: auto; top: 85.6%; transform: translate(-50%, 0); min-width: 0; height: auto; padding: 0;
+  background: none; border: 0; box-shadow: none; font: 700 14px/1 var(--pm-serif, serif); color: #3a2408;
+  text-shadow: 0 1px 0 rgba(255, 236, 190, .65), 0 -1px 0 rgba(60, 36, 8, .35) }
+#cbHud.v2.liquid .ring { inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px); z-index: 0; transition: opacity .5s }
+#cbHud.v2.liquid .ring circle { stroke-width: 2.6 }
+#cbHud.v2.liquid .ring .rb { stroke: rgba(10,8,4,.45) }
+#cbHud.v2.liquid .ring .rf { stroke: #f2d27a; filter: drop-shadow(0 0 3px rgba(255,214,120,.8)) }
+#cbHud.v2.liquid .orb.stfull .ring { opacity: 0 }
+body.rc-grace:has(#cbHud.v2.liquid) #rcGold { top: 210px !important }
+body:has(#cbHud.v2.liquid) #rcGold { top: 158px !important }
+body:has(#cbHud.v2.liquid) .rc-tut { top: 202px !important }
+body.rc-grace:has(#cbHud.v2.liquid) .rc-tut { top: 254px !important }
+
+/* 12-18 體力光環改由 vital_orb.mjs 畫（液態琥珀金、低體力熔岩橘紅呼吸），原本的 SVG 圈在液體模式下不顯示 */
+#cbHud.v2.liquid .ring { display: none }
+#cbHud.v2.liquid .orb canvas.stamina { position: absolute; left: -10px; top: -10px; width: calc(100% + 20px); height: calc(100% + 20px); pointer-events: none; z-index: 0 }

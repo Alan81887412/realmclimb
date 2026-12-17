@@ -186,12 +186,12 @@ test('入隊音從角色進場計時，靜音期也更新名單，離隊與重�
 async function musicFixture(t, options, onFirstTrack, beforeDecode) {
   let now = 0, tick
   const starts = []
-  const node = () => ({ connect(next) { return next } })
+  const node = () => ({ connect(next) { return next }, disconnect() { this.disconnected = true } })
   const ctx = {
     currentTime: 0,
     createWaveShaper: node,
-    createGain: () => ({ ...node(), gain: { cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} } }),
-    createBufferSource: () => ({ ...node(), playbackRate: {}, start(t) { this.at = t; starts.push(this) }, stop(t) { this.stopAt = t } }),
+    createGain: () => ({ ...node(), gain: { value: 1, cancelScheduledValues() {}, setValueAtTime() {}, setTargetAtTime(v) { this.value = v }, linearRampToValueAtTime(v, t) { this.end = t } } }),
+    createBufferSource: () => ({ ...node(), connect(g) { this.g = g; return g }, playbackRate: {}, start(t) { this.at = t; starts.push(this) }, stop(t) { this.stopAt = t } }),
     async decodeAudioData(file) {
       await beforeDecode?.(file)
       const pcm = new Float32Array(file.includes('amb_') ? 20000 : 90000).fill(.5)
@@ -214,39 +214,43 @@ async function musicFixture(t, options, onFirstTrack, beforeDecode) {
   return { starts, at, audio }
 }
 
-test('原野跨區滿六秒才切，整首循環播放（不截中段）', async t => {
+test('第一首立刻播；跨區滿 3 秒才切；艾柏河（河面、橋）沿用原曲；林谷高地不再播舊曲庫；整首循環', async t => {
   let zone = '梅朵原'
   const fades = []
   const { starts, at: poll } = await musicFixture(t, { zone: () => zone }, seconds => fades.push(seconds))
-  await poll(5500)
-  assert.deepEqual(fades, [])
+  await poll(500)
+  // 剛進遊戲什麼都沒在播：不等跨區緩衝，第一首直接開播並交接標題曲
+  assert.deepEqual(fades, [index.music.switchFade || 2.2])
   async function at(ms, name) {
     zone = name
     await poll(ms)
   }
-  await at(6000, '梅朵原')
-  assert.deepEqual(fades, [index.music.switchFade || 2.2])
-  await at(7000, '薩洛坡')
-  await at(11000, '梅朵原')
-  await at(12000, '薩洛坡')
-  await at(17999, '薩洛坡')
+  await at(1000, '薩洛坡')
+  await at(2500, '梅朵原')
+  await at(3000, '薩洛坡')
+  await at(5999, '薩洛坡')
   assert.equal(starts.length, 1)
-  await at(18000, '薩洛坡')
+  await at(6000, '薩洛坡')
+  // 過橋、走在河面上：不算換區
+  for (let ms = 6500; ms <= 12000; ms += 500) await at(ms, '艾柏河')
+  // 迷斯林、葛雷高地等先用薩洛坡曲（同一首不重播）
+  for (let ms = 12500; ms <= 17000; ms += 500) await at(ms, ms < 15000 ? '迷斯林' : '葛雷高地・惠斯崖')
   assert.equal(fades.length, 1)
   assert.deepEqual(starts.map(s => s.buffer.file.split('/').pop()), ['meadow_grassland_air_full.mp3', 'salo_open_grassland_full.mp3'])
   for (const s of starts) {
     assert.ok(s.loop && s.buffer.file.includes('/map/bgm/'))
     assert.equal(s.loopStart, 0)
     assert.equal(s.loopEnd, s.buffer.duration)
-    // 整首檔已在製作時淡入淡出＋曲末靜音，不再於解碼後改動 PCM
     assert.equal(s.buffer.getChannelData(0)[0], .5)
   }
+  const src = readFileSync(new URL('./audio.mjs', import.meta.url), 'utf8')
+  assert.doesNotMatch(src, /return 'forest'|return 'canyon'/)
 })
 
-test('夜鉤猞追擊可直接進菁英曲，混戰與短暫停手不切歌，完全脫戰七秒才回原野', async t => {
-  let now = 0, fighting = false, boss = false, chasing = false, zone = '梅朵原'
+test('開戰 0.3 秒、脫戰 2 秒、收劍立刻回區域曲；夜鉤猞追擊延續菁英曲；城內不播戰鬥曲', async t => {
+  let now = 0, fighting = false, boss = false, chasing = false, sheathed = false, zone = '梅朵原'
   const { starts, at } = await musicFixture(t, {
-    zone: () => zone, combat: () => fighting, elite: () => boss, pursued: () => chasing,
+    zone: () => zone, combat: () => fighting, elite: () => boss, pursued: () => chasing, calm: () => sheathed,
   })
   const tracks = () => starts.map(s => s.buffer.file.split('/').pop().split('_')[0])
   async function advance(ms) {
@@ -255,31 +259,39 @@ test('夜鉤猞追擊可直接進菁英曲，混戰與短暫停手不切歌，�
       await at(now)
     }
   }
-  await advance(7000)
+  await advance(1000)
   boss = true
-  await advance(2000)
+  await advance(1000)
   assert.deepEqual(tracks(), ['meadow', 'elite'])
   boss = false
-  await advance(7500)
+  await advance(1500)
+  assert.equal(tracks().length, 2)
+  await advance(1000)
+  assert.deepEqual(tracks(), ['meadow', 'elite', 'meadow'])
   fighting = true
-  await advance(2000)
+  await advance(1000)
   boss = true
-  await advance(2000)
+  await advance(1000)
   boss = fighting = false
   chasing = true
-  await advance(8500)
-  chasing = false
   await advance(5000)
-  fighting = true
-  await advance(2000)
-  fighting = false
-  await advance(7000)
+  chasing = false
+  await advance(1500)
   assert.deepEqual(tracks(), ['meadow', 'elite', 'meadow', 'battle', 'elite'])
+  await advance(1000)
+  assert.equal(tracks().at(-1), 'meadow')
+  // 收劍：不等 2 秒
+  fighting = true
+  await advance(1000)
+  assert.match(starts.at(-1).buffer.file, /steel_and_wildblood/)
+  fighting = false
+  sheathed = true
   await advance(500)
   assert.equal(tracks().at(-1), 'meadow')
+  sheathed = false
   zone = '艾柏城'
   boss = fighting = true
-  await advance(8000)
+  await advance(4000)
   assert.equal(tracks().at(-1), 'town')
 })
 
@@ -361,7 +373,7 @@ test('野獸受擊按實播順序輪流，解碼前取消不跳版', async t => 
     audio.play('beastHit')
     await new Promise(setImmediate)
   }
-  assert.deepEqual(starts.map(s => s.buffer.file.split('/').pop()).filter(f => !f.startsWith('amb_')),
+  assert.deepEqual(starts.map(s => s.buffer.file.split('/').pop()).filter(f => !f.startsWith('amb_') && !f.endsWith('_full.mp3')),
     ['beast_hit_a.mp3', 'beast_hit_b.mp3', 'beast_hit_a.mp3'])
 })
 
@@ -387,7 +399,7 @@ test('環境音：城內市集人聲、城外原野風，跨區維持 2 秒才�
   assert.ok(starts.filter(s => s.buffer.file.includes('amb_market')).every(s => s.stopAt === 7))
   on = false
   await at(5000)
-  assert.ok(starts.every(s => Math.abs(s.stopAt - 5.08) < .001))
+  assert.ok(starts.filter(s => s.buffer.file.includes('amb_')).every(s => Math.abs(s.stopAt - 5.08) < .001))
   assert.equal(audio.ambience, null)
   on = true
   await at(5500)
@@ -408,11 +420,11 @@ test('一般戰鬥曲兩首輪流：每場新戰鬥換另一首，脫戰換回�
   fighting = true
   await at(16500); await at(18000)
   assert.equal(last(), 'battle_steel_and_wildblood_full.mp3')
-  // 脫戰 3 秒（還沒換回原野曲）又開打：沿用同一首
+  // 脫戰 2 秒內（還沒換回原野曲）又開打：沿用同一首
   fighting = false
-  await at(18500); await at(21000)
+  await at(18500); await at(19500)
   fighting = true
-  await at(21500); await at(23000)
+  await at(20000); await at(21500)
   assert.equal(last(), 'battle_steel_and_wildblood_full.mp3')
   fighting = false
   await at(23500); await at(31000)
@@ -548,4 +560,275 @@ test('提前解碼回光與撞台不出聲，也不吞首次播放', async t => 
   await new Promise(setImmediate)
   assert.deepEqual(played(), events)
   assert.deepEqual(decoded.filter(f => events.includes(f)), events)
+})
+
+test('背景預抓與換曲共用解碼，慢請求不擠掉播放中曲目，取消後不搶播', async t => {
+  let zone = '梅朵原', fight = false, release
+  const gate = new Promise(resolve => { release = resolve })
+  const decoded = []
+  const { starts, at, audio } = await musicFixture(t, {
+    zone: () => zone, combat: () => fight, calm: () => true,
+  }, null, file => {
+    if (!file.includes('/bgm/')) return
+    decoded.push(file)
+    return file.includes('meadow') ? null : gate
+  })
+  await at(0)
+  for (const [i, name] of ['艾柏城', '薩洛坡', '艾柏城'].entries()) {
+    zone = name
+    await at(4000 * i + 100)
+    await at(4000 * i + 3100)
+  }
+  fight = true
+  zone = '梅朵原'
+  await at(12000)
+  await at(12300)
+  fight = false
+  await at(12400)
+  assert.equal(audio.musicCached, 1)
+  assert.equal(new Set(decoded).size, decoded.length)
+  release()
+  await at(13000)
+  assert.equal(audio.musicCached, 4)
+  assert.equal(starts.length, 1)
+  zone = '薩洛坡'
+  await at(14000)
+  await at(17000)
+  zone = '梅朵原'
+  await at(18000)
+  await at(21000)
+  assert.equal(starts.length, 3)
+  assert.equal(starts.at(-1).buffer, starts[0].buffer)
+  starts[0].onended()
+  assert.ok(starts[0].disconnected)
+})
+
+test('各區配樂逐區核對，反覆換區時解碼快取最多四首', async t => {
+  let zone = '艾柏城'
+  const { starts, at, audio } = await musicFixture(t, { zone: () => zone })
+  await at(0)
+  let now = 0
+  for (const [track, areas] of [
+    ['salo', ['薩洛坡', '葛雷高地・惠斯崖', '邊界山', '法倫谷', '界門谷', '迷斯林']],
+    ['meadow', ['梅朵原', '波默園', '克雷渡', '瑞德灣・霍姆洲', '諾德水道', '貝洛池', '河口', '艾柏環道']],
+  ]) {
+    for (const name of areas) {
+      for (const next of [name, '艾柏河', '艾柏城']) {
+        zone = next
+        await at(now += 100)
+        await at(now += 3000)
+        assert.ok(starts.at(-1).buffer.file.includes('/' + (next === '艾柏城' ? 'town' : track) + '_'), next)
+        assert.ok(audio.musicCached <= 4)
+      }
+    }
+  }
+})
+
+test('等待解碼時走回原區又折返，舊請求不可略過第二次的跨區等待', async t => {
+  let zone = '梅朵原', release, decodes = 0
+  const gate = new Promise(resolve => { release = resolve })
+  const { starts, at } = await musicFixture(t, { zone: () => zone }, null, file => {
+    if (file.includes('/salo_')) { decodes++; return gate }
+  })
+  await at(0)
+  zone = '薩洛坡'
+  await at(100); await at(3100)
+  zone = '梅朵原'
+  await at(3200)
+  zone = '薩洛坡'
+  await at(3300)
+  release()
+  await at(6299)
+  assert.equal(starts.length, 1)
+  await at(6300)
+  assert.equal(starts.length, 2)
+  assert.equal(decodes, 1)
+})
+
+test('實際艾柏河水面與橋中央沿用原曲，兩岸依陸地分區，不改房間區名', () => {
+  const src = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
+  const part = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)))
+  const P = { X: 620, Y: 240 }, window = { __rcZone: '艾柏城' }
+  const zone = runInNewContext([
+    part('const L=(a,b,t)', 'function inPoly('),
+    part('const RIV=[', 'const REED='),
+    part('const riverCells=', 'function waterAt('),
+    part('function musicZone()', 'let RCA=null'),
+    'musicZone',
+  ].join('\n'), { P, window })
+  assert.equal(zone(), '艾柏城')
+  P.X = 650
+  assert.equal(zone(), '艾柏河')
+  assert.equal(window.__rcZone, '艾柏城')
+  window.__rcZone = '波默園'
+  assert.equal(zone(), '艾柏河')
+  P.X = 680
+  assert.equal(zone(), '波默園')
+  Object.assign(P, { X: 445, Y: 262 })
+  window.__rcZone = '梅朵原'
+  assert.equal(zone(), '梅朵原')
+})
+
+test('揮空、受驚的鹿和回巢都不觸發配樂，追擊與命中會觸發，收劍後只看還有沒有怪在追', () => {
+  const src = readFileSync(new URL('../combat/combat.js', import.meta.url), 'utf8')
+  const CB = { engagedT: 6, fightT: 0, blade: { p: 0, dir: 0 } }
+  const cb = { hp: 100, st: 'chase', agg: false }
+  const m = { X: 10, Y: 0, cb, g: { visible: true } }
+  const [fight, calm] = runInNewContext(src.slice(src.indexOf('function fightNow()'), src.indexOf('function eliteFight()')) +
+    '\n;[fightNow,fightCalm]', { CB, MOBS: [m], P: { X: 0, Y: 0 } })
+  assert.equal(fight(), false)
+  cb.agg = true
+  assert.equal(fight(), true)
+  for (const key of ['timid', 'returning', 'introT']) {
+    cb[key] = 1
+    assert.equal(fight(), false)
+    cb[key] = 0
+  }
+  cb.hp = 0
+  assert.equal(fight(), false)
+  // 拔劍中：2.5 秒內打過仍算交戰；已收劍：只看有沒有怪在追（12-18 收劍立刻回區域曲）
+  CB.fightT = 2.5
+  CB.blade.p = 1
+  assert.equal(fight(), true)
+  assert.equal(calm(), false)
+  CB.blade.p = 0
+  assert.equal(fight(), false)
+  assert.equal(calm(), true)
+  CB.fightT = 0
+  assert.equal(calm(), true)
+  CB.blade.dir = 1
+  assert.equal(calm(), false)
+})
+
+test('T173 定點聲折返不重排，靜音收掉預排、解碼中與播放中的聲音', async t => {
+  let x = 605.4, on = true, release
+  const pending = new Promise(resolve => { release = resolve })
+  const { starts, at, audio } = await musicFixture(t, {
+    zone: () => '艾柏城', pos: () => [x, 285.7], sfxOn: () => on, musicOn: () => false,
+  }, null, file => file.includes('wolf_die') ? pending : null)
+  await at(100)
+  const smith = () => starts.filter(s => s.buffer.file.includes('amb_smith'))
+  const n = smith().length
+  assert.ok(n > 1)
+  x += 35
+  await at(200)
+  x -= 35
+  await at(400)
+  assert.equal(smith().length, n)
+  audio.play('voice/die/wolf')
+  audio.play('ui-confirm')
+  audio.play('step/grass')
+  await at(500)
+  assert.equal(starts.length, 5 + n + 2)
+  on = false
+  audio.syncEffects()
+  assert.ok(starts.every(s => Math.abs(s.stopAt - .58) < 1e-6))
+  for (const s of starts) s.onended()
+  assert.ok(starts.every(s => s.disconnected && s.g.disconnected))
+  assert.ok(audio.spots().every(s => !s.on && !s.sources))
+  on = true
+  release()
+  await at(900)
+  assert.ok(!starts.some(s => s.buffer.file.includes('wolf_die')))
+  assert.equal(smith().length, 2 * n)
+})
+
+test('T173 同種叫聲、背包、左右腳各自收尾，隱藏時不補播', async t => {
+  let change
+  globalThis.document = { hidden: false, addEventListener(type, cb) { if (type === 'visibilitychange') change = cb } }
+  t.after(() => { delete globalThis.document })
+  const { starts, at, audio } = await musicFixture(t, {
+    zone: () => '梅朵原', sfxOn: () => true, musicOn: () => false, pos: () => [925, 1092], riverDist: () => 0,
+  })
+  await at(100)
+  assert.deepEqual(audio.spots().map(s => s.on), [false, true, true])
+  for (const key of ['voice/hurt/boar', 'bagOpen', 'step/stone']) audio.play(key)
+  await at(217)
+  const earlier = starts.slice(-3)
+  for (const key of ['voice/die/boar', 'bagClose', 'step/grass']) audio.play(key)
+  await at(220)
+  assert.ok(earlier.every(s => s.stopAt < .24))
+  assert.ok(starts.slice(-3).every(s => s.stopAt === undefined))
+  document.hidden = true
+  change()
+  assert.equal(audio.play('loot'), false)
+  assert.ok(starts.every(s => s.stopAt <= .31))
+  assert.equal(audio.ambience, null)
+  assert.ok(audio.spots().every(s => !s.on))
+  document.hidden = false
+  change()
+  await at(750)
+  assert.equal(audio.ambience, 'wind')
+})
+
+test('T173 進戰等待與淡入分開，脫戰跨區不重算兩秒，未開播的菁英曲不延續', async t => {
+  let zone = '梅朵原', fight = false, elite = false, pursued = false
+  const { starts, at, audio } = await musicFixture(t, {
+    zone: () => zone, combat: () => fight, elite: () => elite, pursued: () => pursued,
+  })
+  await at(0)
+  elite = true
+  await at(100)
+  elite = false
+  pursued = true
+  await at(200)
+  assert.equal(audio.music.want, 'meadow')
+  fight = true
+  await at(300)
+  await at(599)
+  assert.equal(audio.music.cur, 'meadow')
+  await at(600)
+  assert.equal(audio.music.cur, 'battle')
+  assert.equal(starts.at(-1).g.gain.end, 1.2)
+  fight = false
+  await at(700)
+  zone = '薩洛坡'
+  await at(2600)
+  assert.equal(audio.music.cur, 'battle')
+  await at(2700)
+  assert.equal(audio.music.cur, 'salo')
+  audio.story('ending')
+  await at(3200)
+  fight = true
+  await at(3500)
+  fight = false
+  await at(3600)
+  assert.equal(audio.music.cur, 'salo')
+})
+
+test('T173 第一聲不被吞，受傷與驚逃分別限頻，流水 400 毫秒才重算', () => {
+  const src = readFileSync(new URL('../combat/combat.js', import.meta.url), 'utf8')
+  let now = 0, samples = 0
+  const calls = [], S = { sex: 'f' }, P = { X: 0, Y: 0 }
+  const [voice, ouch, river] = runInNewContext(src.slice(src.indexOf('const VOICE_T='), src.indexOf('const CAST_SFX=')) +
+    ';[mobVoice,heroOuch,riverDist]', {
+    P, CCH: { api: { S } }, GMON: { lynx: ['tiger'] }, performance: { now: () => now },
+    rca: (...args) => calls.push(args), gridH: () => 0, waterAt: () => { samples++; return 1 },
+  })
+  const lynx = { sp: 'lynx', X: 22.5, Y: 0 }, deer = { sp: 'deer', X: 0, Y: 0 }
+  voice(lynx, 'hurt')
+  voice({ ...lynx, X: 45 }, 'die')
+  voice(deer, 'flee')
+  voice({ ...deer }, 'flee')
+  ouch()
+  assert.deepEqual(calls, [['voice/hurt/tiger', .5], ['voice/flee/deer', 1], ['voice/hurt/f', .8]])
+  assert.equal(river(), 0)
+  now = 399
+  river()
+  assert.equal(samples, 1)
+  now = 400
+  river()
+  assert.equal(samples, 2)
+  now = 649
+  voice(lynx, 'hurt')
+  now = 650
+  voice(lynx, 'hurt')
+  S.sex = 'm'
+  now = 799
+  ouch()
+  now = 800
+  ouch()
+  now = 1200
+  voice(deer, 'flee')
+  assert.deepEqual(calls.slice(3), [['voice/hurt/tiger', .5], ['ouch/m', .8], ['voice/flee/deer', 1]])
 })
