@@ -103,3 +103,35 @@ test('野豬貼近完整遮蔽的玩家不盲衝，接觸面露出後可立即�
   target.Y=9.1
   assert.equal(detour(m,target,3.1,1/30),true)
 })
+
+test('水邊岩石只擦到玩家外圈，限露出側短咬，不能從石後或石內命中',()=>{
+  const c={moves:MOBCB.wolf.moves,cd:0,mcd:{}}
+  const m={sp:'wolf',rig:{},cb:c,X:8,Y:8,head:0}
+  const target={X:8,Y:10.5}
+  const rock={x:8,y:13.05,radius:2.47}
+  shrub.x=0;shrub.y=0
+  rocks.set(0,[rock])
+  try{
+    assert.equal(chaseClear(m,8,8,8,10.5),false)
+    assert.equal(detour(m,target,2.5,1/30),false)
+    assert.equal(chooseMove(m,2.5,target),'wolf_snap')
+    m.Y=7.5
+    assert.equal(detour(m,target,3,1/30),true)
+    m.Y=8;rock.y=12.9;c.route=null
+    assert.equal(detour(m,target,2.5,1/30),true)
+    rock.y=9.72;rock.radius=.7;c.route=null
+    assert.equal(detour(m,target,2.5,1/30),true)
+  }finally{rocks.clear()}
+})
+
+test('守候只保留到玩家移出掩蔽，移動後清掉失敗計數與路線',()=>{
+  const c={moves:MOBCB.boar.moves,cd:0,mcd:{},route:{},failures:3,searchT:2,goalX:8,goalY:8.5,bestD:2.5}
+  const m={sp:'boar',rig:{},cb:c,X:8,Y:6,head:0}
+  shrub.x=8;shrub.y=8.5
+  assert.equal(detour(m,{X:8,Y:8.5},2.5,1/30),true)
+  assert.ok(c.guard)
+  assert.equal(c.route,null)
+  assert.equal(detour(m,{X:8,Y:7.9},1.9,1/30),false)
+  assert.equal(c.guard,false)
+  assert.equal(c.failures,0)
+})
