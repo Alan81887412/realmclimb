@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=6f0ba31344","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./mp/progress.mjs":"./mp/progress.mjs?v=383118f53b","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=fb1e25d8ea","./dev/render/packed.mjs":"./dev/render/packed.mjs?v=61d6c96019","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=af917f37ef","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=4721795304","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=cb8e18fc39","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/mob_surface.mjs":"./dev/animation/mob_surface.mjs?v=a6f841994d","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=c994f98942","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/game/chat_ui.mjs":"./dev/game/chat_ui.mjs?v=a615ef9406","./dev/game/audio.mjs":"./dev/game/audio.mjs?v=ad2b280b6c","./dev/game/cues.mjs":"./dev/game/cues.mjs?v=d8923926dc","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=d173045d9f","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/game/item_icons.mjs":"./dev/game/item_icons.mjs?v=43966b1ca5","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=588b01eba6","./dev/animation/hero_arms.mjs":"./dev/animation/hero_arms.mjs?v=339c78f0bd","./dev/animation/hero_stride.mjs":"./dev/animation/hero_stride.mjs?v=303021e422","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/mouse_view.mjs":"./dev/game/mouse_view.mjs?v=41c76d6b79","./dev/game/first_person.mjs":"./dev/game/first_person.mjs?v=dddf8958dc","./dev/game/input.mjs":"./dev/game/input.mjs?v=9b9bf75a28","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=e11909d10a","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=9a264922c8","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/sword_styles.mjs":"./dev/game/sword_styles.mjs?v=4bc6a1033a","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=11009769d8","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=a7ba17033d","./dev/game/waypoints.mjs":"./dev/game/waypoints.mjs?v=d82cf4fcd8","./dev/game/party_ui.mjs":"./dev/game/party_ui.mjs?v=8b1a6a5852","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=01d2f3980a","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=9ad82575cd","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=6006738f28","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=4d6ae191de","./dev/render/model_cache.mjs":"./dev/render/model_cache.mjs?v=24df5f6aa5","./dev/render/mesh_workers.mjs":"./dev/render/mesh_workers.mjs?v=ab41db4424","./mp/mp.js":"./mp/mp.js?v=3625ab1605","./mp/chat.mjs":"./mp/chat.mjs?v=f2f477b28b","./mp/save.js":"./mp/save.js?v=02f7af4c6f","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=f0d3d15fde","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/mobsync.mjs":"./mp/mobsync.mjs?v=e28f2a118b","./mp/mobview.mjs":"./mp/mobview.mjs?v=e8469d04d4","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=dc8ab5700f","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=73ceba42aa","./dev/render/detail.mjs":"./dev/render/detail.mjs?v=36935e629e","./dev/render/dusk_tower.mjs":"./dev/render/dusk_tower.mjs?v=3bd836c804","./dev/render/look.mjs":"./dev/render/look.mjs?v=a894185462","./dev/render/surfaces.mjs":"./dev/render/surfaces.mjs?v=e1ee13b60e","./dev/render/landscape.mjs":"./dev/render/landscape.mjs?v=5fb3ffb03d"}}</script>
+<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=6f0ba31344","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./mp/progress.mjs":"./mp/progress.mjs?v=383118f53b","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=fb1e25d8ea","./dev/render/packed.mjs":"./dev/render/packed.mjs?v=61d6c96019","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=af917f37ef","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=4721795304","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=cb8e18fc39","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/mob_surface.mjs":"./dev/animation/mob_surface.mjs?v=a6f841994d","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=c994f98942","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/game/chat_ui.mjs":"./dev/game/chat_ui.mjs?v=a615ef9406","./dev/game/audio.mjs":"./dev/game/audio.mjs?v=ad2b280b6c","./dev/game/cues.mjs":"./dev/game/cues.mjs?v=d8923926dc","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=d173045d9f","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/game/item_icons.mjs":"./dev/game/item_icons.mjs?v=43966b1ca5","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=588b01eba6","./dev/animation/hero_arms.mjs":"./dev/animation/hero_arms.mjs?v=339c78f0bd","./dev/animation/hero_stride.mjs":"./dev/animation/hero_stride.mjs?v=303021e422","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/mouse_view.mjs":"./dev/game/mouse_view.mjs?v=41c76d6b79","./dev/game/first_person.mjs":"./dev/game/first_person.mjs?v=dddf8958dc","./dev/game/input.mjs":"./dev/game/input.mjs?v=9b9bf75a28","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=e11909d10a","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=9c4b0fadfb","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/sword_styles.mjs":"./dev/game/sword_styles.mjs?v=4bc6a1033a","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=11009769d8","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=08d506801e","./dev/game/waypoints.mjs":"./dev/game/waypoints.mjs?v=d82cf4fcd8","./dev/game/party_ui.mjs":"./dev/game/party_ui.mjs?v=8b1a6a5852","./dev/game/mining.mjs":"./dev/game/mining.mjs?v=d51f6146f8","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=01d2f3980a","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=9ad82575cd","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=6006738f28","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=4d6ae191de","./dev/render/model_cache.mjs":"./dev/render/model_cache.mjs?v=24df5f6aa5","./dev/render/mesh_workers.mjs":"./dev/render/mesh_workers.mjs?v=ab41db4424","./mp/mp.js":"./mp/mp.js?v=3625ab1605","./mp/chat.mjs":"./mp/chat.mjs?v=f2f477b28b","./mp/save.js":"./mp/save.js?v=02f7af4c6f","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=f0d3d15fde","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/mobsync.mjs":"./mp/mobsync.mjs?v=e28f2a118b","./mp/mobview.mjs":"./mp/mobview.mjs?v=e8469d04d4","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=dc8ab5700f","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=73ceba42aa","./dev/render/detail.mjs":"./dev/render/detail.mjs?v=36935e629e","./dev/render/dusk_tower.mjs":"./dev/render/dusk_tower.mjs?v=3bd836c804","./dev/render/look.mjs":"./dev/render/look.mjs?v=a894185462","./dev/render/surfaces.mjs":"./dev/render/surfaces.mjs?v=e1ee13b60e","./dev/render/landscape.mjs":"./dev/render/landscape.mjs?v=5fb3ffb03d"}}</script>
 
 
 <meta charset="utf-8">
@@ -5717,7 +5717,7 @@ function step(dt){
   const onWalk=g>gridH(P.X,P.Y)+.05;if(P.onG&&!onWalk&&slopeAt(P.X,P.Y)>1.15&&!onBridgeEntry(P.X,P.Y)){const e=1.5;const gx=gridH(P.X+e,P.Y)-gridH(P.X-e,P.Y),gy=gridH(P.X,P.Y+e)-gridH(P.X,P.Y-e);const gl=Math.hypot(gx,gy)||1;const nx=P.X-gx/gl*dt*5,ny=P.Y-gy/gl*dt*5;if(!blocked(nx,ny,P.y)){P.X=nx;P.Y=ny}stTxt='太陡，滑下來'}}
  if(first&&!TALKC.k&&!CB.lock&&!CB.atk&&!CB.cast&&!CB.dodge&&!P.climb&&!CB.dead)P.head=cam.yaw
  if(heroMix){if((cbs&&cbs.anim)||P.swim||P.climb)JMP=null;else if(JMP&&JMP.st==='land'&&(JMP.t>=.35||(v>.1&&JMP.t>.1)))JMP=null;   /* 落地 0.35 秒或 0.1 秒後開始移動就交回走跑待機 */
- if(cbs&&cbs.locked)lockMove(v);else if(cbs&&cbs.anim){}else if(P.swim&&heroActs.Swim_Idle){if(v>.1)heroPlay('Swim_Forward',CL(v/1.4,.8,1.5));else heroPlay('Swim_Idle')}else if(JMP&&!P.climb&&!(P.onG&&v>.1&&JMP.st==='land'&&JMP.t>.1)&&jumpPose(dt)){}else if(!P.onG&&P.vy!==0&&heroCur==='Jump_Full_Short'){}else if(v>.1){
+ if(cbs&&cbs.locked)lockMove(v);else if(cbs&&cbs.anim){}else if(minePose()){}else if(P.swim&&heroActs.Swim_Idle){if(v>.1)heroPlay('Swim_Forward',CL(v/1.4,.8,1.5));else heroPlay('Swim_Idle')}else if(JMP&&!P.climb&&!(P.onG&&v>.1&&JMP.st==='land'&&JMP.t>.1)&&jumpPose(dt)){}else if(!P.onG&&P.vy!==0&&heroCur==='Jump_Full_Short'){}else if(v>.1){
   if(f<0&&heroActs.Walking_Backwards)heroPlay('Walking_Backwards',v/stepRate('Walking_Backwards',BACK_RATE))
   else if(!f&&r&&heroActs.Running_Strafe_Left)heroPlay(r<0?'Running_Strafe_Left':'Running_Strafe_Right',v/SIDE_RATE)
   else if(heroActs.MH_WALK&&heroActs.MH_RUN)heroPlay(sprint?'MH_RUN':'MH_WALK',v/(sprint?RUN_RATE:stepRate('MH_WALK',WALK_RATE)));
@@ -5978,10 +5978,10 @@ function mmSize(big){mmBig=big;if(big&&!mmBig2)try{buildBigMap()}catch(e){consol
 function drawMinimap(){
  if(mmBig&&mmBig2){mx.setTransform(1,0,0,1,0,0);mx.drawImage(mmBig2,0,0);
   mx.fillStyle='#8e2a1a';for(const m of MOBS){if(m.hide||m.dead)continue;const qx=m.X,qy=1100-m.Y;if(qx>MAPTB[0]&&qx<MAPTB[0]+MAPTB[2]&&qy>MAPTB[1]&&qy<MAPTB[1]+MAPTB[3])continue;mx.beginPath();mx.arc(qx,qy,3,0,7);mx.fill()}   /* 標題框內不畫野獸紅點 */
-  if(TPMAP)tpFog(1);else{mmNpcs((X,Y)=>[X,1100-Y],6,0);mmTownInset()}{const b=mmBagGet();if(b)mmBag(b.x,1100-b.y,2.4,b)}if(qMX===qMX)mmQuest(qMX,1100-qMY,2.4);mmArrow(P.X,1100-P.Y,2.4);return}
+  if(TPMAP)tpFog(1);else{mmNpcs((X,Y)=>[X,1100-Y],6,0);mmTownInset();mmOres((X,Y)=>[X,1100-Y],2.8)}{const b=mmBagGet();if(b)mmBag(b.x,1100-b.y,2.4,b)}if(qMX===qMX)mmQuest(qMX,1100-qMY,2.4);mmArrow(P.X,1100-P.Y,2.4);return}
  if(mmBig){mx.setTransform(1,0,0,1,0,0);mx.drawImage(mmBase,0,0,480,440);
   mx.fillStyle='#8e2a1a';for(const m of MOBS){if(m.hide||m.dead)continue;mx.fillRect(m.X*MS-1,(1100-m.Y)*MS-1,2,2)}
-  if(TPMAP)tpFog(MS);else mmNpcs((X,Y)=>[X*MS,(1100-Y)*MS],6,0);{const b=mmBagGet();if(b)mmBag(b.x*MS,(1100-b.y)*MS,1,b)}if(qMX===qMX)mmQuest(qMX*MS,(1100-qMY)*MS,1);mmArrow(P.X*MS,(1100-P.Y)*MS,1);return}
+  if(TPMAP)tpFog(MS);else{mmNpcs((X,Y)=>[X*MS,(1100-Y)*MS],6,0);mmOres((X,Y)=>[X*MS,(1100-Y)*MS],1.5)}{const b=mmBagGet();if(b)mmBag(b.x*MS,(1100-b.y)*MS,1,b)}if(qMX===qMX)mmQuest(qMX*MS,(1100-qMY)*MS,1);mmArrow(P.X*MS,(1100-P.Y)*MS,1);return}
  const px=P.X*MS,py=(1100-P.Y)*MS,k=212/(MMR*MS);   /* 480 座標 → 畫布（424 寬、顯示 212 px） */
  mx.setTransform(1,0,0,1,0,0);mx.fillStyle='#d9c393';mx.fillRect(0,0,424,424);
  mx.setTransform(k,0,0,k,212-px*k,212-py*k);mx.drawImage(mmBaseNL||mmBase,0,0,480,440);
@@ -5991,6 +5991,7 @@ function drawMinimap(){
  mx.textAlign='center';mx.lineWidth=7;mx.strokeStyle='rgba(240,226,190,.92)';mx.fillStyle='#3b2614';
  for(const r of REG){const sx=212+(r.cx*MS-px)*k,sy=212+((1100-r.cy)*MS-py)*k,dx=sx-212,dy=sy-212;if(dx*dx+dy*dy>180*180)continue;const t=r.mmN||(r.mmN=r.n.split('・')[0]);let tx=sx,ty=sy;const hw=mx.measureText(t).width/2+6,ox=tx-212,oy=ty-212,far=Math.max(Math.hypot(ox-hw,oy),Math.hypot(ox+hw,oy)),RR=192;if(far>RR){const sc=Math.max(0,(RR-hw)/Math.max(1,Math.hypot(ox,oy)));if(Math.hypot(ox,oy)+hw>RR){tx=212+ox*sc;ty=212+oy*sc}}mx.strokeText(t,tx,ty);mx.fillText(t,tx,ty)   /* Astra 審 #128：圓框邊的地名往內挪，整個字留在圓內 */}
  mmNpcs((X,Y)=>{const sx=212+(X*MS-px)*k,sy=212+((1100-Y)*MS-py)*k;return (sx-212)**2+(sy-212)**2<176*176?[sx,sy]:null},17,0);
+ mmOres((X,Y)=>{const sx=212+(X*MS-px)*k,sy=212+((1100-Y)*MS-py)*k;return (sx-212)**2+(sy-212)**2<176*176?[sx,sy]:null},1.7);
  {const ms=window.RC_PARTY?window.RC_PARTY.mates(MATES):MATES;if(ms.length){mx.lineWidth=3;mx.strokeStyle='#123';for(const r of ms){let sx=(r.x*MS-px)*k,sy=((1100-r.y)*MS-py)*k;const d=Math.hypot(sx,sy);if(d>186){sx*=186/d;sy*=186/d}mx.beginPath();mx.arc(212+sx,212+sy,9,0,7);mx.fillStyle='#5ec8ff';mx.fill();mx.stroke()}}}   /* 12-17 組隊：隊友藍點（圓外貼邊指方向） */
  {const b=mmBagGet();if(b){let sx=(b.x*MS-px)*k,sy=((1100-b.y)*MS-py)*k;const d=Math.hypot(sx,sy);if(d>186){sx*=186/d;sy*=186/d}if(qMX===qMX){let qx=(qMX*MS-px)*k,qy=((1100-qMY)*MS-py)*k;const qd=Math.hypot(qx,qy);if(qd>186){qx*=186/qd;qy*=186/qd}
    // 兩圖示含外框的半徑和約 43，觸控版錢袋放大後約 55。用叉積選側，避免正西方跨過 ±π 時反向。
@@ -6211,7 +6212,7 @@ async function invInit(){let cid=localStorage.getItem('rc_cid');if(!cid){cid=Mat
  LOOT=mountLoot({store:progressStore,key:'rc_loot_'+cid,THREE,scene,ground:(X,Y)=>walkTop(X,Y,999),world:W0,inv:INV,luck:()=>{const g=window.__grow&&window.__grow.get();return(g&&g.derived&&g.derived.luck)||1},onPick:(t,g,it,k,at)=>{if(SHOP)SHOP.feed(t,k);if(k!=='bagReturn'&&(g||(it&&it.length)))(window.RC_AUDIO&&window.RC_AUDIO.ready&&window.RC_AUDIO.play('loot',.9))||sfx('perfect',.35);if(at)lootFloat(at,W0)}});
  import('./dev/game/party_ui.mjs').then(({mountParty})=>{PARTY=mountParty({toast,keyLabel:()=>gameInput?gameInput.label('party'):'P',isKey:c=>gameInput?gameInput.action(c)==='party':c==='KeyP',onModal(open){panelSound(open);window.RC_MODAL=open;window.RC_SAFE=open;pointer?.sync();if(open){if(gameInput)gameInput.reset();jv.x=jv.y=0;knob.style.transform='';drag=null}}})}).catch(e=>console.log('party ui fail',e.message));   /* 12-17 製作人：組隊（P 鍵） */
  SHOP=mountShopUI({inv:INV,onModal(open){panelSound(open);window.RC_MODAL=open;window.RC_SAFE=open;pointer?.sync();if(open){if(gameInput)gameInput.reset();jv.x=jv.y=0;knob.style.transform='';drag=null}},bagKey:()=>gameInput?gameInput.label('bag'):'I',healKey:()=>gameInput?gameInput.label('heal'):'R',hp01:()=>CB.hp/(D.maxHp||1),talkLine:id=>SMALL&&QST?SMALL.pick(id,QST.view()):'',isBagKey:c=>gameInput?gameInput.action(c)==='bag':c==='KeyI',isEquipKey:c=>gameInput?gameInput.action(c)==='equip':c==='KeyE',equipKey:()=>gameInput?gameInput.label('equip'):'E',tp:{list:()=>WPT.list(),why:()=>tpWhy(true),start:tpStart,openMap:()=>tpMapOpen()}});
- window.__inv={INV,LOOT,SHOP,WPT};console.log('inv ok')}catch(e){console.log('inv init fail',e&&e.message)}}
+ window.__inv={INV,LOOT,SHOP,WPT};console.log('inv ok');mineInit(cid)}catch(e){console.log('inv init fail',e&&e.message)}}
 // 12-15 傳送卷軸（製作人 12-15 決定）：走到地圖上有名字的地點就記下（dev/game/waypoints.mjs，存 rc_wp），在背包裡用卷軸選地點傳送。
 // 施放 1.5 秒（TPM.CAST）：移動、跳、翻滾、出招、被打中就中斷，不扣卷軸；倒下、交戰中、創角中、對話中、游泳攀繩時不能用。
 let WPT=null,TPM=null,tpT=0;const TPC={on:false,t:0,id:'',x:0,y:0,hp:0};
@@ -6263,6 +6264,102 @@ function tpTick(dt){if(!WPT)return;tpT+=dt;if(tpT>=.5){tpT=0;if(!CCMODE&&!CB.dea
  if(CB.atk||CB.charge||CB.cast)return tpStop('出招時傳送中斷（不消耗卷軸）');if(CB.engagedT>0||tpHunted())return tpStop('野獸逼近，傳送中斷（不消耗卷軸）');   /* Codex #123：施放中才進入交戰也要中斷 */if(Math.hypot(P.X-TPC.x,P.Y-TPC.y)>.25||!P.onG)return tpStop('移動時傳送中斷（不消耗卷軸）');if(window.RC_MODAL)return tpStop('');
  TPC.t+=dt;const w=TPC.w||TPM.byId(TPC.id);if(SHOP)SHOP.castBar('傳送：'+w.name+'　'+Math.max(0,TPM.CAST-TPC.t).toFixed(1)+' 秒',TPC.t/TPM.CAST);if(TPC.t<TPM.CAST)return;
  tpStop('');const LP=tpLand(w);if(!LP)return toast(w.fromMap?'亮區附近沒有安全落點，傳送取消（不消耗卷軸）':'「'+w.name+'」附近有野獸徘徊，傳送取消（不消耗卷軸）');if(!INV.useScroll())return;teleport(LP[0],LP[1]);cam.yaw=w.yaw*Math.PI/180;P.head=cam.yaw;CB.target=null;CB.lock=null;flash(E(P.X,P.Y,P.y+1),4,0xbfe0ff,.6);toast('傳送到：'+w.name);if(window.__save&&window.__save.now)window.__save.now('tp')}
+// ===================== 12-17 野外鐵礦脈（製作人 C2-B：鐵礦第二個來源＝礦脈＋礦鎬） =====================
+// 規則、礦點位置在 dev/game/mining.mjs（照本體 data06.js：敲 2 秒、要礦鎬、300 秒長回、6% 大塊得 3 塊）。這裡做畫面、互動與動作：
+//   礦脈：低面數岩塊（頂點色灰褐岩石＋鏽紅礦脈紋、平面著色）＋鏽色、鐵黑色礦粒，露在伯恩溪谷崖口；敲空後礦粒消失，長回時揚一點灰、礦粒長出來。
+//   互動：走到礦脈 2.8 m 內按互動鍵（mining.mjs REACH）。沒有礦鎬會告訴你去布洛克的鋪子買；交戰中、游泳、攀繩、對話時不能敲。
+//   動作：從背上拿出礦鎬（借拔劍的背架動作，劍模型暫時換成礦鎬），用直劈片段敲兩下（每下 1 秒，劈中時碎石、火星、礦石聲），
+//     移動、跳、閃避、出招、被打中、野獸逼近都會中斷（不扣礦脈）。敲完 4 秒沒事就收回背上，收好後換回劍；一進戰鬥立刻換回劍。
+//   小地圖、大地圖：兩處礦區各畫一個「礦」字圖示（有可敲的才亮）。
+let MINEM=null,MINE=null,mineT=0;const VEINV=[];const MN={on:false,draw:false,t:0,v:null,x:0,y:0,hp:0,hit:0,idle:0};
+const ORE_RUST=new THREE.MeshStandardMaterial({color:0xc46a3c,roughness:.45,metalness:.3,emissive:0x5a1e08,emissiveIntensity:.45,flatShading:true});
+const ORE_IRON=new THREE.MeshStandardMaterial({color:0x4b3a33,roughness:.42,metalness:.55,emissive:0x140a06,emissiveIntensity:.4,flatShading:true});
+let VROCK=null,PICKM=null;
+function veinRock(){if(!VROCK)VROCK=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93,metalness:0,flatShading:true});return VROCK}
+function veinRnd(seed){let s=seed>>>0||1;return()=>((s=Math.imul(s^s>>>15,2246822507)^Math.imul(s^s>>>13,3266489909),(s^=s>>>16)>>>0)/4294967296)}
+// 岩塊：二十面體細分一次，依位置雜訊推擠頂點（同位置的重複頂點推一樣多，不會裂開）。
+// 頂點色：灰褐岩石，深淺斑駁；朝崖頂（玩家站的那側）帶幾道斜向的鏽紅礦脈紋（本體「鏽色礦脈」）
+const VC_ROCK=new THREE.Color(0x918679).convertSRGBToLinear(),VC_DARK=new THREE.Color(0x544c45).convertSRGBToLinear(),VC_RUST=new THREE.Color(0x9a4a28).convertSRGBToLinear(),VC_T=new THREE.Color();   // 頂點色不經過材質的色彩轉換，先換成線性
+function veinLump(r,sx,sy,sz,amp){const g=new THREE.IcosahedronGeometry(1,1),p=g.attributes.position,v=new THREE.Vector3(),col=new Float32Array(p.count*3);
+ for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const n=Math.sin(v.x*5.1+r*7)*Math.cos(v.y*4.3-r*3)+Math.sin(v.z*6.7+r*11)*.6;
+  const sh=.5+.5*Math.sin(v.x*9.3+v.y*7.1+v.z*5.7+r*5),vein=SS(.5,.8,Math.sin(v.y*7+v.x*3.2+r*2))*SS(.35,-.25,v.z);
+  VC_T.copy(VC_DARK).lerp(VC_ROCK,.55+.45*sh).lerp(VC_RUST,vein*.75);col[i*3]=VC_T.r;col[i*3+1]=VC_T.g;col[i*3+2]=VC_T.b;
+  v.multiplyScalar(1+n*amp);p.setXYZ(i,v.x*sx,v.y*sy,v.z*sz)}
+ g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();const m=new THREE.Mesh(g,veinRock());m.castShadow=m.receiveShadow=true;return m}
+function veinBuild(v,i){const R=veinRnd(9173+i*7919),g=gridH(v.X,v.Y),f=v.face,e=1.2;
+ const drop=(gridH(v.X-Math.sin(f)*e,v.Y-Math.cos(f)*e)-gridH(v.X+Math.sin(f)*e,v.Y+Math.cos(f)*e))/(2*e);   // 朝溪心方向每公尺降多少
+ const root=new THREE.Group();root.position.copy(E(v.X,v.Y,g-.22));root.rotation.y=Math.PI-f;
+ const body=new THREE.Group();body.rotation.x=Math.atan(drop)*.6;root.add(body);   // 順著岩壁往溪心傾
+ const main=veinLump(R()*9,1.4,.88,1.1,.13);main.rotation.y=R()*6.28;body.add(main);
+ const side=veinLump(R()*9,.78,.6,.7,.16);side.position.set((R()<.5?-1:1)*1.1,-.12,-.2);side.rotation.y=R()*6.28;body.add(side);
+ const ore=new THREE.Group();body.add(ore);
+ for(let k=0;k<12;k++){const d=new THREE.Vector3(R()*1.6-.8,.25+R()*.8,-.85+R()*1.15).normalize(),s=.14+R()*.12;   /* 礦粒長在頂面和崖頂那側，站在崖頂看得到 */
+  const m=new THREE.Mesh(new THREE.OctahedronGeometry(1,0),k%3===2?ORE_IRON:ORE_RUST);m.scale.set(s,s*(1.2+R()*.6),s*.8);
+  m.position.set(d.x*(1.4+s*.4),d.y*(.88+s*.4),d.z*(1.1+s*.4));/* 露出岩面一半 */m.rotation.set(R()*3,R()*3,R()*3);m.castShadow=true;ore.add(m)}
+ colBox(v.X,v.Y,0,.9,.9,g+.5);
+ const o={v,root,ore,ready:true,grow:1,txt:'',near:false};VEINV.push(o);scene.add(root);return o}
+// 礦鎬（拿在手上時換掉劍模型；握點、方向和劍同一套：握把中心在原點、柄沿 +Y、鎬頭沿 ±Z＝揮砍方向）
+function pickMesh(){   // 第一個子物件要是有 emissive 的網格（cbHeroFx 會拿劍的 children[0].material 做蓄力發光）
+ if(!PICKM)PICKM={wood:new THREE.MeshStandardMaterial({color:0x7b5534,roughness:.8,metalness:0}),iron:new THREE.MeshStandardMaterial({color:0x76716b,roughness:.42,metalness:.45}),band:new THREE.MeshStandardMaterial({color:0x3e342e,roughness:.6,metalness:.3})};
+ const h=new THREE.Mesh(new THREE.CylinderGeometry(.021,.026,.8,8),PICKM.wood);h.position.y=.27;
+ const c=new THREE.Mesh(new THREE.BoxGeometry(.062,.085,.075),PICKM.band);c.position.y=.35;h.add(c);
+ for(const s of[1,-1]){const t=new THREE.Mesh(new THREE.ConeGeometry(.034,.3,6),PICKM.iron);t.rotation.x=s*(Math.PI/2+.2);t.position.set(0,.33,s*.17);h.add(t)}
+ h.traverse(o=>{if(o.isMesh)o.castShadow=true});h.userData.tipY=.66;h.userData.baseY=.5;return h}
+function mineHold(on){const g=CB.sword;if(!g)return;
+ if(on){if(g.userData.pick)return;g.userData.swGen=(g.userData.swGen||0)+1;while(g.children.length)g.remove(g.children[0]);const p=pickMesh();g.add(p);g.userData.pick=1;CB.bem0=null;g.userData.tipY=p.userData.tipY;g.userData.baseY=p.userData.baseY;return}
+ if(!g.userData.pick)return;g.userData.pick=0;if(g.parent)sw1Apply(g)}
+function veinOf(id){for(const o of VEINV)if(o.v.id===id)return o;return null}
+function mineWhy(){if(CCMODE)return'創角中不能敲礦';if(CB.dead)return'倒下時不能敲礦';if(window.RC_MODAL||QUI&&QUI.busy)return'對話中不能敲礦';if(P.swim)return'游泳時不能敲礦';if(P.climb)return'攀繩時不能敲礦';
+ if(CB.engagedT>0||tpHunted())return'野獸逼近，先解決牠們再敲礦';return''}
+function mineStart(o){if(MN.on||!MINE||!INV)return;const v=o.v;
+ if(!MINE.ready(v.id))return toast(MINEM.promptText({hasTool:true,left:MINE.left(v.id)}).replace(/^鐵礦脈（|）$/g,''));
+ if(!(INV.count(MINEM.TOOL)>0)){sfx('hitL',.25);return toast('要有礦鎬才敲得動。鐵匠布洛克的鋪子有賣（80 金，買一次就夠）')}
+ if(INV.room(MINEM.ORE)<1)return toast('鐵礦石帶不下了（最多 99 個）');
+ const why=mineWhy();if(why)return toast(why);
+ Object.assign(MN,{on:true,draw:false,t:0,v:o,x:P.X,y:P.Y,hp:CB.hp,hit:0,idle:0});P.head=Math.atan2(v.X-P.X,v.Y-P.Y);mineHold(true);if(SHOP)SHOP.castBar('敲礦',0)}
+function mineStop(msg){if(!MN.on)return;MN.on=false;MN.draw=false;MN.idle=0;if(SHOP)SHOP.castBar('',null);if(msg)toast(msg)}
+// 礦粒：可敲時 1，敲空 0；長回時 0.5 秒長出來
+function veinShow(o,dt){const k=o.ready?Math.min(1,o.grow+dt*2):0;if(k===o.grow&&o.ore.visible===k>0)return;o.grow=k;o.ore.visible=k>0;if(k>0)o.ore.scale.setScalar(.2+.8*SS(0,1,k))}
+function mineTick(dt){if(!MINE)return;
+ mineT+=dt;if(mineT>=.25){const t0=mineT;mineT=0;const tool=INV&&INV.count(MINEM.TOOL)>0;
+  for(const o of VEINV){const v=o.v,rd=MINE.ready(v.id),d=Math.hypot(v.X-P.X,v.Y-P.Y);
+   if(rd&&!o.ready&&d<70){dust(E(v.X,v.Y,gridH(v.X,v.Y)+.3),6,.4,1.6,.8,0x9a8c7c,1.4,.45);o.grow=0}
+   o.ready=rd;const near=d<14;
+   if(near){const t=MINEM.promptText({hasTool:tool,left:MINE.left(v.id)});if(t!==o.txt||!o.near){o.txt=t;window.__demo.addInteract('mine:'+v.id,v.X,v.Y,t,MINEM.REACH)}}
+   else if(o.near)window.__demo.removeInteract('mine:'+v.id);o.near=near}
+  ORE_RUST.emissiveIntensity=ORE_IRON.emissiveIntensity=.38+.18*Math.sin(performance.now()/420)}   // 礦粒微微發亮，遠遠看得出來
+ for(const o of VEINV)veinShow(o,dt);
+ // 礦鎬收回背上（或要戰鬥了）就換回劍
+ const g=CB.sword,b=CB.blade;
+ if(g&&g.userData.pick&&!MN.on){MN.idle+=dt;if(CB.atk||CB.charge||CB.cast||CB.guard||CB.guardHeld||CB.engagedT>0||CB.dead||!b||!b.rig||b.p===0||MN.idle>6)mineHold(false)}
+ if(!MN.on)return;const o=MN.v,v=o.v;
+ if(CB.dead)return mineStop('');if(CB.hp<MN.hp||CB.hurt||CB.stun>0)return mineStop('被打中，敲礦中斷');if(CB.dodge)return mineStop('');
+ if(CB.atk||CB.charge||CB.cast||CB.guard)return mineStop('');if(window.RC_MODAL||QUI&&QUI.busy||P.swim||P.climb)return mineStop('');
+ if(Math.hypot(P.X-MN.x,P.Y-MN.y)>.3||!P.onG)return mineStop('移動了，敲礦中斷');if(CB.engagedT>0||tpHunted())return mineStop('野獸逼近，敲礦中斷');
+ if(!MINE.ready(v.id))return mineStop('');
+ P.head=Math.atan2(v.X-P.X,v.Y-P.Y);
+ if(b&&b.rig&&heroActs.MH_DRAW&&b.p<1){MN.draw=true;b.idle=0;b.dir=1;if(SHOP)SHOP.castBar('拿出礦鎬',0);return}   // 先從背上拿出礦鎬（拔劍的背架動作）
+ MN.draw=false;if(b)b.idle=0;MN.t+=dt;
+ const C=MINEM.CHOP,hits=Math.floor((MN.t+C*.55)/C);   // 每下在 0.45 秒劈中
+ if(hits>MN.hit&&MN.t<MINEM.MINE_T){MN.hit=hits;const g0=gridH(v.X,v.Y),bx=v.X-Math.sin(v.face)*.2,by=v.Y-Math.cos(v.face)*.2;
+  rocks(bx,by,6,2.6,3.2,.5);burst(E(bx,by,g0+.55),10,0xffc070,5,.22,1.6);dust(E(bx,by,g0+.4),3,.3,1.1,.6,0x8c7f72,1.2,.5);
+  if(!rca('mine/hit',.95,.94+Math.random()*.12))sfx('armor',.45,1.3)}
+ if(SHOP)SHOP.castBar('敲礦　'+Math.max(0,MINEM.MINE_T-MN.t).toFixed(1)+' 秒',Math.min(1,MN.t/MINEM.MINE_T));
+ if(MN.t<MINEM.MINE_T)return;
+ mineStop('');const n=MINE.take(v.id);if(!n)return;const got=INV.gain(0,[[MINEM.ORE,n]]),k=got.length?got[0][1]:0;o.ready=false;o.grow=0;o.ore.visible=false;
+ const nm='鐵礦石';dmgNum(E(v.X,v.Y,gridH(v.X,v.Y)+1.5),'＋'+nm+(k>1?'×'+k:'')+(n>1?'（大塊）':''),'loot');if(SHOP)SHOP.feed(nm+' ×'+k+(n>1?'（敲到大塊）':''));
+ if(!rca('mine',1))sfx('perfect',.3)}
+// 敲礦動作：直劈片段，每下 1 秒（0～0.45 舉起、劈下，0.45 劈中，0.45～0.7 收勢，0.7～1 倒回去舉起）
+function minePose(){if(!MN.on||MN.draw||!MINEM)return false;const n='1H_Melee_Attack_Chop',a=heroActs[n];if(!a)return false;const D=a.getClip().duration,hc=HCLIP[n]||.235,C=MINEM.CHOP,u=(MN.t%C)/C,e=Math.min(D-.02,hc+.2);
+ const t=u<.45?L(.04,hc,(u/.45)**1.6):u<.7?L(hc,e,(u-.45)/.25):L(e,.04,SS(0,1,(u-.7)/.3));hHold(n,t,.12);return true}
+async function mineInit(cid){try{MINEM=await import('./dev/game/mining.mjs');MINE=MINEM.createMining({store:progressStore,key:MINEM.KEY+'_'+cid});MINEM.VEINS.forEach(veinBuild);
+ for(const o of VEINV){o.ready=MINE.ready(o.v.id);o.grow=o.ready?1:0;o.ore.visible=o.ready}
+ window.__mine={M:MINE,MN,VEINV,start:id=>{const o=veinOf(id);if(o)mineStart(o)}};console.log('mine ok')}catch(e){console.log('mine init fail',e&&e.message)}}
+addEventListener('rc:interact',e=>{const id=String(e.detail&&e.detail.id||'');if(!id.startsWith('mine:'))return;const o=veinOf(id.slice(5));if(o)mineStart(o)});
+// 小地圖、大地圖的礦區圖示（礦區裡還有可敲的礦脈才上色，敲空了變灰）
+function mmOre(x0,y0,s,on){mx.save();mx.translate(x0,y0);mx.scale(s,s);mx.fillStyle=on?'#a0624a':'#8a8078';mx.strokeStyle='#3a2414';mx.lineWidth=1.3;mx.beginPath();mx.moveTo(0,-7);mx.lineTo(6.5,0);mx.lineTo(0,7);mx.lineTo(-6.5,0);mx.closePath();mx.fill();mx.stroke();
+ mx.fillStyle='#fff4e0';mx.font='bold 8px sans-serif';mx.textAlign='center';mx.textBaseline='middle';mx.fillText('礦',0,.5);mx.restore()}
+function mmOres(map,s){if(!MINEM||!MINE)return;for(const c of MINEM.CLUSTERS){const p=map(c.X,c.Y);if(p)mmOre(p[0],p[1],s,MINE.readyIn(c.id)>0)}}
 let QST=null,QUI=null,qMk=null,qT=0,qTT=0,QLYNX=false,qMX=NaN,qMY=NaN,qWasCb=false,TUT=null,SMALL=null;
 const qPin=new THREE.Mesh(new THREE.OctahedronGeometry(.42),new THREE.MeshBasicMaterial({color:0xffd24a}));qPin.visible=false;scene.add(qPin);
 const qLab={X:0,Y:0,y:-999,d:Object.assign(document.createElement('div'),{className:'lb qmk'}),cat:'quest',maxD:600};
@@ -6493,7 +6590,7 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
  let last=performance.now();const clock=()=>{};
  let MANUAL=false;
  function frame(dt,t){ccmTick(dt);const gdt=cbTime(dt);step(gdt);stepMobs(gdt);cbUpdate(dt,gdt);updLazy(dt);warmNear();updLilies();if(QN!=='low'){camera.updateMatrixWorld();plantFrustum.setFromProjectionMatrix(plantVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))}updTrees();updCover();updGrass();updPlants();UVT.value=t/1000;if(grassMat.userData.sh)grassMat.userData.sh.uniforms.uT.value=t/1000;
-  if(window.RC_DEV)for(const p of PINS)p.position.y=p.userData.bob+Math.sin(t/500)*.2,p.rotation.y=t/800;questTick(dt,t);tpTick(dt);if(LOOT)LOOT.tick(dt,P.X,P.Y,CB.dead);
+  if(window.RC_DEV)for(const p of PINS)p.position.y=p.userData.bob+Math.sin(t/500)*.2,p.rotation.y=t/800;questTick(dt,t);tpTick(dt);mineTick(dt);if(LOOT)LOOT.tick(dt,P.X,P.Y,CB.dead);
   WU.uT.value=t/1000;
   {const k=scene.fog?Math.min(.9,.42+.48*SS(60,600,cam.dist)):0;for(const m of ringMats)m.uniforms.fogK.value=k}   // 霧開著時鏡頭拉越遠，遠山越淡（不能比前景清楚）
   if(first)fp.warn(MOBS,P,cam.yaw)

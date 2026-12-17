@@ -241,7 +241,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
           own = inv.count(id),
           full = inv.room(id) < 1,
           poor = inv.P.gold < it.buy
-        return `<div class="row">${glyph(id)}<div><b>${esc(it.name)}</b>${own ? `　×${own}` : ''}<small>${desc(id)}</small></div><div class="bt"><button class="go" data-a="buy" data-id="${id}" ${full || poor ? 'disabled' : ''} title="${poor ? '金幣不夠' : ''}">${full ? '背包已滿' : `購買　${it.buy} 金`}</button></div></div>`
+        return `<div class="row">${glyph(id)}<div><b>${esc(it.name)}</b>${own ? `　×${own}` : ''}<small>${desc(id)}</small></div><div class="bt"><button class="go" data-a="buy" data-id="${id}" ${full || poor ? 'disabled' : ''} title="${poor ? '金幣不夠' : ''}">${full ? (it.once ? '已擁有' : '背包已滿') : `購買　${it.buy} 金`}</button></div></div>`
       })
       .join('')
     panel.innerHTML = head(ROLES[npc].title) + (line ? `<p class="say">${esc(line)}</p>` : '') + `<div class="body">${rows}</div>`
@@ -294,10 +294,10 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       <div class="bt"><button disabled>訂做　${K.fee} 金</button></div></div>`
     const later = ['cloak_bear', 'cloak_tiger'].map(k =>
       `<div class="row">${glyph(k)}<div><b>${ITEMS[k].name}</b><small>${k === 'cloak_bear' ? '需要熊皮與狼皮' : '需要虎皮與熊皮'}（第二幕開放）</small></div><button disabled>未開放</button></div>`).join('')
-    // 12-17 試玩版開放二階：鐵礦石在這裡買（也能用礦鎬在礦脈敲）
+    // 12-17 試玩版開放二階：鐵礦石在這裡買；也賣礦鎬（買一次就夠），帶著到伯恩溪谷崖邊的鐵礦脈自己敲（mining.mjs）
     const ore = (SHOPS.brock || []).map(oid => {
       const it = ITEMS[oid], own = inv.count(oid), full = inv.room(oid) < 1, poor = inv.P.gold < it.buy
-      return `<div class="row">${glyph(oid)}<div><b>${esc(it.name)}</b>${own ? `　×${own}` : ''}<small>${desc(oid)}</small></div><div class="bt"><button class="go" data-a="buy" data-id="${oid}" ${full || poor ? 'disabled' : ''} title="${poor ? '金幣不夠' : ''}">${full ? '背包已滿' : `購買　${it.buy} 金`}</button></div></div>`
+      return `<div class="row">${glyph(oid)}<div><b>${esc(it.name)}</b>${own ? `　×${own}` : ''}<small>${desc(oid)}</small></div><div class="bt"><button class="go" data-a="buy" data-id="${oid}" ${full || poor ? 'disabled' : ''} title="${poor ? '金幣不夠' : ''}">${full ? (it.once ? '已擁有' : '背包已滿') : `購買　${it.buy} 金`}</button></div></div>`
     }).join('')
     return `<p class="note">${swordNote}購買後在「當前裝備」${keyHint(equipKey())}換上。</p>${swords}${ore}${wolf}${later}`
   }
