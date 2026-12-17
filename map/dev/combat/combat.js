@@ -101,7 +101,7 @@ window.__grow={get:()=>({lv:GROW.lv,exp:GROW.exp,need:growNeed(),st:{...GROW.st}
 const HCLIP={'1H_Melee_Attack_Slice_Diagonal':.175,'1H_Melee_Attack_Slice_Horizontal':.172,'1H_Melee_Attack_Chop':.235,'1H_Melee_Attack_Stab':.215,'Unarmed_Melee_Attack_Kick':.42};
 let heroHandSword=null;const val=(v,k)=>Array.isArray(v)?v[0]+(v[1]-v[0])*k:v;
 const CB={mode:false,hp:D.maxHp,st:D.maxSt,mp:D.maxMp,atk:null,dodge:null,charge:null,guard:false,guardHeld:false,guardT:0,combo:0,comboT:0,lightN:0,queued:null,
- dashWin:0,dashKind:'',cwin:0,counter:0,iframe:0,dodgeI:0,stun:0,stDelay:0,kx:0,ky:0,sprintT:0,hs:0,shake:0,kick:new THREE.Vector3(),engagedT:0,target:null,
+ dashWin:0,dashKind:'',cwin:0,counter:0,iframe:0,dodgeI:0,stun:0,stDelay:0,kx:0,ky:0,sprintT:0,hs:0,shake:0,kick:new THREE.Vector3(),engagedT:0,fightT:0,target:null,
  hurt:null,dead:false,deadT:0,sword:null,swTip:new THREE.Vector3(),swBase:new THREE.Vector3(),visYaw:0,hop:0,log:[],hurtCount:0,stats:{perfect:0,parry:0,blocked:0,broken:0,hits:0}};
 // ---------- 聲音（WebAudio 合成，不用音檔） ----------
 let ACX=null;const sfxOn=()=>!document.getElementById('bSfx')||document.getElementById('bSfx').classList.contains('on');
@@ -118,6 +118,23 @@ import('./dev/game/chat_ui.mjs').then(m=>m.mountChat({
  sync:()=>pointer?.sync()
 })).catch(()=>{});   /* 12-16 聊天（Enter 開輸入框） */
 // 12-17 菁英戰曲：夜鉤猞已交戰（agg）、還活著、45 m 內（同 tpHunted 的距離）→ 換成 elite（audio.mjs 會一直播到脫戰，不會因夜鉤猞倒下就切回）
+// 12-17 23:10 製作人：「不小心揮劍到就會被判定成戰鬥，進而播放戰鬥音樂」。
+// 配樂的交戰判定改成「真的打起來」，不再用 engagedT（揮空劍、翻滾、鎖定都會設 engagedT）：
+//   一、4 秒內打中怪，或被怪攻擊（含格擋、閃避掉的）；
+//   二、附近 30 m 有怪正在追或攻擊（受驚逃跑的野鹿不算、回巢中的不算）。
+// fightCalm＝已收劍且沒有交戰 → 戰鬥曲不等 3 秒直接淡回區域曲（製作人：「收劍了就應該停止戰鬥音樂」）。
+function fightNow(){
+ if(CB.dead)return false
+ if(CB.fightT>0)return true
+ for(const m of MOBS){
+  const c=m.cb
+  if(!c||m.hide||!m.g.visible||c.st==='dead'||c.hp<=0||!c.agg||c.returning||c.timid||c.introT>0)continue
+  if(c.st==='roam'||c.st==='idle')continue
+  if(Math.hypot(m.X-P.X,m.Y-P.Y)<30)return true
+ }
+ return false
+}
+function fightCalm(){return !fightNow()&&CB.blade.p===0&&CB.blade.dir<=0}
 function eliteFight(){
  if(CB.dead)return false
  for(const m of MOBS){
@@ -130,7 +147,7 @@ function eliteFight(){
 // 12-17 萊特岬地點曲：信號柱 (585,352) 28 m 內進入、40 m 外才離開（留緩衝，邊界走動不會來回切；北門 33.5 m、主線 03 石碑 40 m 都不會觸發進入）。只看主角座標，不建物件。
 let laiteIn=false;
 function laiteSpot(){const d=Math.hypot(P.X-585,P.Y-352);laiteIn=laiteIn?d<40:d<28;return laiteIn?'laite':null}
-let RCA=null;import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:()=>CB.engagedT>0,zone:()=>window.__rcZone,elite:eliteFight,pursued:()=>!CB.dead&&tpHunted(true),spot:laiteSpot});window.RC_AUDIO=RCA;return RCA.init()}).catch(()=>{});
+let RCA=null;import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:fightNow,calm:fightCalm,zone:()=>window.__rcZone,elite:eliteFight,pursued:()=>!CB.dead&&tpHunted(true),spot:laiteSpot});window.RC_AUDIO=RCA;return RCA.init()}).then(()=>{/* 12-17 載入畫面期間先抓城內、梅朵原兩首（新玩家與多數存檔的出生區），進遊戲就有音樂 */RCA?.preloadMusic?.('艾柏城');RCA?.preloadMusic?.('梅朵原')}).catch(()=>{});
 // 標題曲跟第一首區域／戰鬥曲同步淡出，音樂開關仍可隨時中止。
 function fadeTitleMusic(seconds){
  const b=document.getElementById('bgmA');
@@ -836,7 +853,7 @@ function runStamina(dt,running){
 }
 function cbMove(dt){if(!heroMix)return null;
  for(const k of['iframe','dodgeI','comboT','dashWin','counter','stun','stDelay','cwin','blkT','gcd'])CB[k]=Math.max(0,(CB[k]||0)-dt);for(const k in CB.skCd)CB.skCd[k]=Math.max(0,CB.skCd[k]-dt);
- CB.engagedT=Math.max(0,CB.engagedT-dt);CB.flash=Math.max(0,(CB.flash||0)-dt*4);
+ CB.engagedT=Math.max(0,CB.engagedT-dt);CB.fightT=Math.max(0,(CB.fightT||0)-dt);CB.flash=Math.max(0,(CB.flash||0)-dt*4);
  CB.mp=Math.min(D.maxMp,CB.mp+D.maxMp/75*dt);if(DRINK.u>0){if(CB.dead)drinkStop('');else{DRINK.t+=dt;if(DRINK.t>=DRINK.u){const f=DRINK.done;DRINK.u=0;DRINK.done=null;if(!f||f()!==false){HOT.r=D.maxHp*DRINK.frac/DRINK.dur;HOT.t=DRINK.dur;HOT.brk=DRINK.brk}}}}if(HOT.t>0){const u=Math.min(dt,HOT.t);HOT.t-=u;if(!CB.dead)CB.hp=Math.min(D.maxHp,CB.hp+HOT.r*u)}if(CB.engagedT<=0&&!CB.dead&&CB.hp<D.maxHp)CB.hp=Math.min(D.maxHp,CB.hp+6*dt);
  if(Math.abs(CB.kx)+Math.abs(CB.ky)>.02){tryMoveSwept(P.X+CB.kx*dt,P.Y+CB.ky*dt);const f=Math.exp(-9*dt);CB.kx*=f;CB.ky*=f}else CB.kx=CB.ky=0;
  if(sprinting()&&!CB.atk&&!CB.guard)CB.sprintT+=dt;else if(!sprinting())CB.sprintT=0;
@@ -902,7 +919,7 @@ const _hp=new THREE.Vector3();
 function hitPoint(m,dx,dy){const l=Math.hypot(dx,dy)||1,c=m.cb;return _hp.set(m.g.position.x-dx/l*bodyR(m)*.6,m.g.position.y+(c.h||.6),m.g.position.z+dy/l*bodyR(m)*.6).clone()}
 function hitMob(m,a,dx,dy){const A=a.A,c=m.cb;if(Math.random()<(D.miss||0)){dmgNum(hitPoint(m,dx,dy),'失手','warn');return}const counter=CB.counter>0,crit=counter||Math.random()<(D.crit+GEAR.crit)*(A.crit||1);
  const acting=c.st==='wind'||c.st==='strike';const dmg=Math.max(1,Math.round(a.dmg*(D.dmgMul||1)*GEAR.dmg*(a.code===8||a.code===10||a.code===11?GEAR.heavy:1)*growLvDeal(c)*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));const big=!!A.heavy||a.code===8||dmg>=c.max*AI.big;
- if(!m.net?.follow){c.hp-=dmg;c.agg=true}CB.engagedT=6;CB.target=m;CB.stats.hits++;let G=FEEL.light,res='hit';
+ if(!m.net?.follow){c.hp-=dmg;c.agg=true}CB.engagedT=6;if(!c.timid)CB.fightT=4;CB.target=m;CB.stats.hits++;let G=FEEL.light,res='hit';
  if(c.hp<=0){G=big||crit?FEEL.crush:FEEL.heavy;res='kill'}
  else if(acting){if(c.st==='wind'&&big){G=FEEL.brk;res='brk'}else{G=FEEL.armor;res='armor'}}
  else G=crit||(a.code===8&&a.k>=1)?FEEL.crush:big?FEEL.heavy:FEEL.light;
@@ -967,7 +984,7 @@ function ringFx(p,grade,col,flat){const R=RINGS.find(q=>q.t>=q.L)||RINGS[0];R.t=
 function stepRings(dt){for(const R of RINGS){if(R.t>=R.L){R.m.visible=false;continue}R.t+=dt;const u=Math.min(1,R.t/R.L),s=R.r*(.2+.8*(1-(1-u)*(1-u)));R.m.scale.set(s,s,s);R.m.material.opacity=(1-u)*.8;
  if(R.flat)R.m.rotation.set(-Math.PI/2,0,0);else R.m.quaternion.copy(camera.quaternion)}}
 // ---------- 玩家被打（照遊戲 hurtMe） ----------
-function hurtHero(raw,m,heavy){if(CB.dead||window.RC_MODAL)return'none';   /* 12-15 任務對話開著時不受傷（Codex #87） */
+function hurtHero(raw,m,heavy){if(CB.dead||window.RC_MODAL)return'none';CB.fightT=4;   /* 12-15 任務對話開著時不受傷（Codex #87） */
  if(CB.dodgeI>0){perfectDodge(m);return'dodged'}
  if(CB.iframe>0)return'immune';
  let dmg=raw,kb=9,res='hit';const wall=CB.buff&&CB.buff.wall>0;const fa=Math.atan2(m.X-P.X,m.Y-P.Y);const bp=hero.position.clone().add(new THREE.Vector3(Math.sin(fa)*.55,1.1,-Math.cos(fa)*.55));

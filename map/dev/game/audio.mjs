@@ -13,7 +13,7 @@ const BASE = new URL('../../../assets/audio/', import.meta.url).href
 const MAP = new URL('../../', import.meta.url).href
 const url = (file) => (file.startsWith('~/') ? MAP + file.slice(2) : BASE + file)
 
-export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => false, pursued = () => false, spot = () => null }) {
+export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => false, pursued = () => false, spot = () => null, calm = () => false }) {
   let idx = null
   const bufs = {}
   const last = {}
@@ -246,13 +246,90 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     // 任務事件 act1Complete 時 story('ending') 播一次（不循環），播完或進戰鬥就回到原本的曲子（不重播）。
     ending: { file: '~/bgm/ending_chapter_one_full.mp3', gain: 1, once: true },
   }
+  // 12-17 23:10 製作人：「蠻多 BGM 的播放時機抓錯」。原本用關鍵字比對區名：
+  //   「艾柏河」「艾柏環道」含「艾柏」→ 在河上、橋上、城外環道都播成城內曲；
+  //   迷斯林、法倫谷、界門谷、葛雷高地、邊界山 → 還在播音效庫的舊曲（製作人規則：有新曲就不再用舊的）。
+  // 改成逐區對照：只有艾柏城播城內曲；山坡、高地、林谷先用薩洛坡曲（同為坡地原野），其他用梅朵原曲。
+  // 艾柏河（河面、橋）回傳 null＝沿用目前的區域曲，過橋不會切歌。
+  const ZONE_MUSIC = {
+    艾柏城: 'town',
+    薩洛坡: 'salo', '葛雷高地・惠斯崖': 'salo', 邊界山: 'salo', 法倫谷: 'salo', 界門谷: 'salo', 迷斯林: 'salo',
+    艾柏河: null,
+  }
   function zoneTrack(name) {
     if (!name) return 'meadow'
-    if (/艾柏|城/.test(name)) return 'town'
-    if (/薩洛坡/.test(name)) return 'salo'
-    if (/迷斯林|林|谷/.test(name)) return 'forest'
-    if (/高地|坡|崖|石/.test(name)) return 'canyon'
-    return 'meadow'
+    return name in ZONE_MUSIC ? ZONE_MUSIC[name] : 'meadow'
+  }
+  let lastRegion = 'meadow'
+
+  // ---------- 配樂載入 ----------
+  // 12-17 製作人：「沒有即時響應播放對應的 BGM」。原本每首整曲要等切換當下才下載＋解碼（2～4 MB），
+  // 而且解碼後的波形全部留在記憶體（一首約 40～60 MB，全部播過一輪會超過 300 MB）。
+  // 改成：進遊戲就在背景依序把所有曲子的「壓縮檔」先抓下來（共約 20 MB），切歌時只剩解碼（約 0.2～0.5 秒）；
+  // 解碼後的波形只留最近用到的 4 首（目前曲＋兩首戰鬥曲＋上一首），其餘丟掉，要用再從壓縮檔解碼。
+  const bytes = {}
+  const mbufs = new Map()
+  const MBUF_KEEP = 4
+  function fetchBytes(file) {
+    if (!bytes[file]) {
+      bytes[file] = fetch(url(file)).then(r => {
+        if (!r.ok) throw new Error(file + ' ' + r.status)
+        return r.arrayBuffer()
+      }).catch(err => { delete bytes[file]; throw err })
+    }
+    return bytes[file]
+  }
+  function mbuf(file, loopAt) {
+    if (mbufs.has(file)) {
+      const p = mbufs.get(file)
+      mbufs.delete(file)
+      mbufs.set(file, p)
+      return p
+    }
+    // decodeAudioData 會把傳入的 ArrayBuffer 清空，所以每次解碼都用複本，壓縮檔留著下次用
+    const p = fetchBytes(file).then(ab => ctx().decodeAudioData(ab.slice(0))).then(b => {
+      if (loopAt) smoothLoop(b, loopAt)
+      return b
+    }).catch(err => { mbufs.delete(file); throw err })
+    mbufs.set(file, p)
+    while (mbufs.size > MBUF_KEEP) {
+      const oldest = mbufs.keys().next().value
+      if (oldest === file || cur && MAP_TRACKS[cur.name]?.file === oldest) {
+        // 正在播的不能丟：移到最後面，改丟下一首
+        const keep = mbufs.get(oldest)
+        mbufs.delete(oldest)
+        mbufs.set(oldest, keep)
+        if (mbufs.keys().next().value === oldest) break
+        continue
+      }
+      mbufs.delete(oldest)
+    }
+    return p
+  }
+  function smoothLoop(b, loopAt) {
+    const end = Math.min(b.length, Math.round(loopAt * b.sampleRate))
+    const n = Math.min(end >> 1, Math.round(.002 * b.sampleRate))
+    for (let ch = 0; ch < b.numberOfChannels; ch++) {
+      const pcm = b.getChannelData(ch)
+      for (let i = 0; i < n; i++) {
+        const gain = .5 - .5 * Math.cos(Math.PI * i / n)
+        pcm[i] *= gain
+        pcm[end - 1 - i] *= gain
+      }
+    }
+  }
+  // 背景依序預抓（一次一首，不跟地圖模型搶頻寬）：先抓目前區域曲與兩首戰鬥曲，其餘照順序
+  let prefetching = false
+  async function prefetchMusic(first) {
+    if (prefetching) return
+    prefetching = true
+    const order = [first, 'battle', 'battle2', 'elite', 'town', 'meadow', 'salo', 'laite', 'ending']
+    for (const k of [...new Set(order)]) {
+      const f = MAP_TRACKS[k]?.file
+      if (f) { try { await fetchBytes(f) } catch {} }
+    }
+    // 兩首戰鬥曲先解碼備用：開打時立刻有聲音
+    for (const k of ['battle', 'battle2']) mbuf(MAP_TRACKS[k].file).catch(() => {})
   }
 
   async function switchTo(track) {
@@ -275,7 +352,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     pending = track
     let b
     try {
-      b = await buf(T.file, MAP_TRACKS[track]?.loopAt)
+      b = await mbuf(T.file, MAP_TRACKS[track]?.loopAt)
     } catch {
       if (pending === track) pending = null
       return
@@ -467,7 +544,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     }
     const M = idx.music
     // 小範圍地點曲（萊特岬）優先於大區域曲；換曲仍走同一套 zoneHold，不會在邊界來回切
-    const region = zoneTrack(zone())
+    const zr = zoneTrack(zone())
+    if (zr) lastRegion = zr
+    const region = zr ?? lastRegion
     // 城內交任時可能還有交戰計時，禁戰曲依實際區域判斷。
     const z = story || spot() || region
     // 登場對峙結束後，夜鉤猞追來就算交戰，不必等玩家出招或受傷。
@@ -487,7 +566,16 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       lastSwitch = now
     }
     // 區域切換先等一下（zoneHold），避免在邊界來回切；進入戰鬥較快（combatIn）
-    const hold = !fight && (story || cur?.finished) ? 0 : fight ? M.combatIn || 1 : (isBattle(cur?.name) || cur?.name === 'elite') ? M.combatOut || 7 : Math.max(M.zoneHold || 2.5, 6)   /* 12-17 Astra 建議：跨區至少等 6 秒再換曲，邊界來回走不會一直切 */
+    // 12-17 23:10 製作人：反應要快。
+    //   第一首（剛進遊戲、什麼都沒在播）不等；
+    //   開戰 0.3 秒（交戰判定已改成「真的打起來」，不會被揮空劍誤觸，所以可以很快）；
+    //   脫戰 3 秒（原 7 秒）；已收劍（calm）就不等，直接淡回區域曲；
+    //   跨區 3 秒（原 6 秒；河面、橋已不算換區，邊界來回切的情況少很多）。
+    const fromFight = isBattle(cur?.name) || cur?.name === 'elite'
+    const hold = !cur || !fight && (story || cur?.finished) ? 0
+      : fight ? .3
+      : fromFight ? (calm() ? 0 : 3)
+      : 3
     if ((!cur || cur.name !== want) && now - lastSwitch >= hold) switchTo(want)
   }
   setInterval(tick, 500)
@@ -514,7 +602,12 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       started = true
       want = null
       tick()
+      prefetchMusic(zoneTrack(zone()) || 'meadow')
     },
+    // 載入畫面期間先抓第一首要播的區域曲（進遊戲就有音樂，不必等下載）
+    preloadMusic(zoneName) { const t = zoneTrack(zoneName) || 'meadow'; fetchBytes(MAP_TRACKS[t].file).catch(() => {}) },
+    // 測試用：解碼後留在記憶體的曲數
+    get musicCached() { return mbufs.size },
     stopMusic,
     // 測試用：目前的環境音（'wind'／'market'／null）
     get ambience() { return amb?.name ?? null },
