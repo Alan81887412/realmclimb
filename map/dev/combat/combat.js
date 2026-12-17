@@ -1099,7 +1099,7 @@ function clearMobArea(x,y,r){
  for(const w of WALKERS)if(Math.abs(w.X-x)<=r+.45+PR&&Math.abs(w.Y-y)<=r+.45+PR)return false
  return true
 }
-// 植被只擋戰鬥獸。沿用地圖植被格網，頭尾中線與兩側一起檢查。
+// T168：地被可步行，仍擋直撲、衝撞。岩石在移動、轉向、尋路和出招都算實體。
 function wildCover(x,y,fx,fy,half,w){
  const test=WOLFMOD.R.brushBlocked
  return test(CVG,CVS,x,y,fx,fy,half,w)||test(rockGrid,CVS,x,y,fx,fy,half,w)
@@ -1108,7 +1108,7 @@ function mobWidth(m){return m?.sp==='lynx'?.78:m?.sp==='boar'?.52:.42}
 function wildBlock(m,x,y,fx,fy,half,g,clear=false){
  if(!m?.rig&&!m?.cover)return false
  const w=mobWidth(m)
- if(wildCover(x,y,fx,fy,half,w))return true
+ if(WOLFMOD.R.brushBlocked(rockGrid,CVS,x,y,fx,fy,half,w))return true
  if(clear)return false
  const u=fy*(w-PR),v=-fx*(w-PR)
  for(let i=0;i<MOBPTS.length;i++){
@@ -1206,40 +1206,25 @@ function mobPose(m,dt){const h=m.head,fx=Math.sin(h),fy=Math.cos(h),L=m.cb?Math.
  const tp=CL(pit,-.35,.35)+(m.cb&&m.cb.lp||0),tl=m.cb?CL(-yr*(m.va||0)*.035,-.22,.22):0,k=1-Math.exp(-dt*10);
  m.pp=(m.pp||0)+(tp-(m.pp||0))*k;m.pl=(m.pl||0)+(tl-(m.pl||0))*k;m.g.rotation.order='YXZ';m.g.rotation.x=-m.pp;m.g.rotation.z=-m.pl;   /* 12-14 Codex PR#10：局部 +Z 朝前時 rotation.x 正值＝低頭、rotation.z 正值＝向右傾；pp（坡度、起跳 lp）正值要抬頭，pl 依右轉為負要改成向內傾，兩者取負 */m.g.position.y-=mobSnap(m)}
 // 直線追擊與出招共用通道檢查。
-function chaseClear(m,x,y,tx,ty,swipe=false,bite=false){
+function chaseClear(m,x,y,tx,ty,swipe=false,contact=false){
  const d=Math.hypot(tx-x,ty-y),n=Math.ceil(d/.3)
- // T121：短招用整段膠囊驗植被，岩石不豁免。衝刺、撲擊和移動仍走原判定。
- if(bite){
-  const test=WOLFMOD.R.brushBlocked,mx=(x+tx)/2,my=(y+ty)/2,u=(tx-x)/d,v=(ty-y)/d
-  if(test(CVG,CVS,mx,my,u,v,d/2,PR,tx,ty)||test(rockGrid,CVS,mx,my,u,v,d/2,PR))return false
- }
  for(let i=1;i<=n;i++){
   const X=L(x,tx,i/n),Y=L(y,ty,i/n),g=gridH(X,Y)
-  if((!bite&&(m.rig||m.cover)&&wildCover(X,Y,0,0,0,swipe?PR:m.sp==='lynx'?.78:.52))||blocked(X,Y,g,true)||slopeAt(X,Y)>.75||waterAt(X,Y)-g>.5)return false
+  if((!contact&&(m.rig||m.cover)&&wildCover(X,Y,0,0,0,swipe?PR:m.sp==='lynx'?.78:.52))||blocked(X,Y,g,true)||slopeAt(X,Y)>.75||waterAt(X,Y)-g>.5)return false
  }
  return true
 }
-// T122：站在灌木邊緣時，玩家中心可能在植被的 PR 膨脹圈內。
-// 只有短招能碰玩家朝外的一面。仍以原寬驗到接觸點，最後一段不能穿過實體。
 function shortMove(M){return M&&(M.wolf_snap||M.boar_spin||M.tiger_swipe||M.deer_kick)}
 function contactClear(m,x,y,tx,ty,d){
  if(chaseClear(m,x,y,tx,ty,true))return true
  if(!(m.rig||m.cover)||d<=PR||!wildCover(tx,ty,0,0,0,PR))return false
- // 岩石只擦到玩家外圈時，仍須驗到外露面。中心在石內或與灌木重疊不放行。
- const rock=WOLFMOD.R.brushBlocked(rockGrid,CVS,tx,ty,0,0,0,PR)
- if(rock&&(wildCover(tx,ty,0,0,0,0)||WOLFMOD.R.brushBlocked(CVG,CVS,tx,ty,0,0,0,PR)))return false
- if(m.sp==='wolf'&&d<=m.cb.moves.wolf_snap.max&&wildCover(tx,ty,0,0,0,0))
-  return chaseClear(m,x,y,tx,ty,true,true)
- const u=(x-tx)/d,v=(y-ty)/d,g=gridH(tx,ty)
- // 灌木擦到玩家外圈或玩家略入灌木時，短招只碰朝外的一面。
- // 除了整段短招的寬度檢查，從怪物到接觸點的中線也必須完全暢通。
- if(!rock&&d<=shortMove(m.cb.moves)?.max){
-  const half=(d-PR)/2
-  if(!wildCover(x-u*half,y-v*half,u,v,half,0)&&chaseClear(m,x,y,tx,ty,true,true))return true
- }
- if(blocked(tx,ty,g,true)||slopeAt(tx,ty)>.75||waterAt(tx,ty)-g>.5||
-    wildCover(tx+u*PR/2,ty+v*PR/2,u,v,PR/2,0))return false
- return chaseClear(m,x,y,tx+u*PR,ty+v*PR,true)
+ // 玩家站進單叢或多叢地被時短招仍可命中。石頭只允許碰玩家朝外的一面。
+ const test=WOLFMOD.R.brushBlocked,u=(tx-x)/d,v=(ty-y)/d
+ const rock=test(rockGrid,CVS,tx,ty,0,0,0,PR)
+ if(rock&&test(rockGrid,CVS,tx,ty,0,0,0,0))return false
+ const half=(rock?d-PR:d)/2
+ if(test(rockGrid,CVS,x+u*half,y+v*half,u,v,half,PR))return false
+ return chaseClear(m,x,y,tx,ty,true,true)
 }
 // T143：中線可通但長身體無法原地轉到第一段朝向。固定原朝向側移，直到有空間轉身。
 function navTurnClear(m,x,y,h,face,z,tx,ty,orbit){
@@ -1259,10 +1244,9 @@ function detour(m,A,d,dt){
  }else c.searchT+=dt
  const short=shortMove(c.moves)
  if(!c.force?.length&&(m.rig||m.cover)&&short){
-  // 灰狼仍可短咬同叢植被。整個接觸面埋在石頭或灌木內時，貼近後直接守候。
-  const covered=d<=short.max&&wildCover(A.X,A.Y,0,0,0,0)&&(
-   WOLFMOD.R.brushBlocked(rockGrid,CVS,A.X,A.Y,0,0,0,-PR)||
-   m.sp!=='wolf'&&WOLFMOD.R.brushBlocked(CVG,CVS,A.X,A.Y,0,0,0,-PR))
+  // 只有實體岩石完全遮住接觸面才守候。灌木內要繼續靠近。
+  const covered=d<=short.max&&wildCover(A.X,A.Y,0,0,0,0)&&
+   WOLFMOD.R.brushBlocked(rockGrid,CVS,A.X,A.Y,0,0,0,-PR)
   const sealed=c.failures>=2&&c.searchT>1.2&&(c.wall||c.sealed&&d<short.max+1)&&
    !chaseClear(m,x,y,A.X,A.Y)&&!(d<=short.max&&contactClear(m,x,y,A.X,A.Y,d))
   if(covered||sealed){
@@ -1288,7 +1272,7 @@ function detour(m,A,d,dt){
   c.lockT=0
   return navFollow(m,A.X,A.Y,dt,false,true)
  }
- // 近招只探玩家寬的植被通道，轉身與位移仍走全身掃掠。牆、樹、坡、水不放寬。
+ // 玩家在植被內可用近招，轉身與位移仍走全身掃掠。牆、樹、坡、水不放寬。
  // 短招與突進距離重疊時，全寬被擋就鎖短咬或爪擊。
  if(c.cd<=0&&!c.force?.length){
   const M=c.moves,back=M.boar_kick&&Math.abs(ang(Math.atan2(A.X-x,A.Y-y)-m.head))>Math.PI/2
@@ -1480,7 +1464,7 @@ function* navSearch(m,r){
   if(yield* navFlank(m,r))return
   r.flank=false
  }
- // 主控距離超過 100 m 時 stepMobs 不跑解卡。先處理出生點本身埋在植被內的情況。
+ // 主控距離超過 100 m 時 stepMobs 不跑解卡。先處理出生點本身埋在障礙物內的情況。
  if(m.net?.focus?.remote&&Math.hypot(m.X-P.X,m.Y-P.Y)>=100&&mobClipN(m.X,m.Y,m,m.head)>0){
   mobUnstick(m)
   yield
@@ -1536,7 +1520,7 @@ function* navSearch(m,r){
  if(!r.orbit&&!r.contact&&M&&near>.36&&!navSize&&Math.hypot(m.cb.goalX-tx,m.cb.goalY-ty)<=.25){
   const c=m.cb
   c.failures++
-  // 多叢交疊不等於封死。反向試探一圈短招中線，只要有一條可通就繼續繞位。
+  // 多個障礙交疊不等於封死。反向試探一圈短招中線，只要有一條可通就繼續繞位。
   if(c.failures===2&&!M.wolf_snap&&wildCover(tx,ty,0,0,0,0)){
    let sealed=true
    for(let i=0;i<72;i++){
@@ -1744,7 +1728,8 @@ const FLEE_ANGLES=[0,.5,-.5,1,-1,1.6,-1.6,2.3,-2.3]
 function deerFlee(m,A,d,face,dt){
  const c=m.cb
  const kick=c.cd<=0&&d<2.9&&Math.abs(ang(face-m.head))>2&&contactClear(m,m.X,m.Y,A.X,A.Y,d)
- const charge=!kick&&c.cd<=0&&!c.rammed&&d<8&&c.hp<c.max*.55
+ // 玩家在草叢裡時角頂沒有合法通道，照常轉身撤離、近距離後蹬，不能一直追著找角頂起點。
+ const charge=!kick&&c.cd<=0&&!c.rammed&&d<8&&c.hp<c.max*.55&&!WOLFMOD.R.brushBlocked(CVG,CVS,A.X,A.Y,0,0,0,PR)
  if(kick||charge){
   if(c.route?.orbit)c.route=null
   if(charge){
