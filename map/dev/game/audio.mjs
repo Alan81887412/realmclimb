@@ -9,6 +9,9 @@
 import { cues } from './cues.mjs'
 
 const BASE = new URL('../../../assets/audio/', import.meta.url).href
+// 12-17 製作人用 ElevenLabs 做、Claude 挑選後製的新音效放在 map/sfx/（推送範圍只限 map/）。cues 裡 file 用 '~/sfx/xx.mp3' 表示相對 map/
+const MAP = new URL('../../', import.meta.url).href
+const url = (file) => (file.startsWith('~/') ? MAP + file.slice(2) : BASE + file)
 
 export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
   let idx = null
@@ -39,7 +42,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
   async function buf(file) {
     if (bufs[file]) return bufs[file]
     bufs[file] = (async () => {
-      const r = await fetch(BASE + file)
+      const r = await fetch(url(file))
       if (!r.ok) throw new Error(file + ' ' + r.status)
       return await ctx().decodeAudioData(await r.arrayBuffer())
     })()
@@ -65,12 +68,20 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
   }
 
   // 同一次觸發的所有片段共用音訊時鐘，冷快取也等全組就緒才排程。
+  // 播放中的片段（依事件）：stop(ev) 用，例如傳送讀條被打斷時把「出發」那聲收掉
+  const live = {}
   function playCue(key, cue, vol, rate) {
     const now = performance.now() / 1000
     if (now - last[key] < cue.gap) return true
     const a = ctx()
     if (!a) return false
     last[key] = now
+    // pick：同一事件幾個版本依權重隨機挑一個（連續觸發聽起來不會每下都一樣）
+    if (cue.pick) {
+      let r = Math.random() * cue.pick.reduce((n, o) => n + (o.w ?? 1), 0)
+      const o = cue.pick.find(o => (r -= o.w ?? 1) < 0) || cue.pick[0]
+      cue = { ...cue, ...o, pick: null }
+    }
     const parts = [cue, ...(cue.layers || [])]
     const files = parts.map(part => part.file || idx.sprites[idx.sounds[part.g]?.sp]?.file)
     if (files.some(file => !file)) return false
@@ -97,7 +108,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
             gn.gain.linearRampToValueAtTime(0, end)
           }
           src.connect(gn).connect(output(a))
-          src.onended = () => { voices-- }
+          const L = live[key] || (live[key] = new Set()), h = { src, gn }
+          L.add(h)
+          src.onended = () => { voices--; L.delete(h) }
           src.start(t, off, dur)
           voices++
         })
@@ -150,6 +163,22 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
       k = i > 0 ? k.slice(0, i) : ''
     }
     return idx.sounds[ev] ? ev : null
+  }
+
+  // 停掉某個事件正在播（或排好要播）的聲音，fade 秒內淡出
+  function stop(ev, fade = 0.08) {
+    const a = ctx && ctx(), L = live[ev]
+    if (!a || !L) return
+    last[ev] = -1e9
+    for (const { src, gn } of L) {
+      try {
+        const t = a.currentTime
+        gn.gain.cancelScheduledValues(t)
+        gn.gain.setValueAtTime(gn.gain.value, t)
+        gn.gain.linearRampToValueAtTime(0, t + fade)
+        src.stop(t + fade + 0.01)
+      } catch (e) {}
+    }
   }
 
   function play(ev, vol = 1, rate = 1) {
@@ -270,6 +299,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
   return {
     init,
     play,
+    stop,
     get ready() {
       return ready
     },

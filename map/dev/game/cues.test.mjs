@@ -11,11 +11,14 @@ const index = JSON.parse(readFileSync(new URL('audio-index.json', root)))
 test('T147 每個事件有間隔，主音和疊音都有實檔與片段', () => {
   for (const [key, cue] of Object.entries(cues)) {
     assert.ok(cue.gap > 0, key)
-    for (const part of [cue, ...(cue.layers || [])]) {
+    for (const part of [cue, ...(cue.layers || []), ...(cue.pick || [])]) {
+      if (cue.pick && part === cue) continue
       const g = index.sounds[part.g]
       if (!part.file) assert.ok(g?.segs[part.n ?? 0]?.[1] > 0, key)
       const file = part.file || index.sprites[g.sp].file
-      assert.ok(existsSync(new URL(file, root)), file)
+      // '~/' 開頭是 map/ 底下的新音效（製作人 ElevenLabs 生成），其餘是 assets/audio 音效庫（要有出處）
+      const at = file.startsWith('~/') ? new URL('../../' + file.slice(2), import.meta.url) : new URL(file, root)
+      assert.ok(existsSync(at), file)
       if (!part.file) assert.ok(index.credits.some(c => c.files.includes(file)), file)
     }
   }
@@ -85,4 +88,31 @@ test('T147 完成消耗、整備和拾回才響，中斷及失敗不報成功', 
   inv.bagCheck(10, 20)
   // 試玩版開到二階後，第二次整備缺鐵礦而失敗，只響拒絕音、不響打鐵
   assert.deepEqual(events, ['potion', 'qpot', 'scroll', 'forge', 'deny', 'bagReturn'])
+})
+
+test('12-17 pick 依權重挑版本、stop 收掉播放中的聲音', async t => {
+  const starts = [], stops = []
+  const node = () => ({ connect(next) { return next } })
+  const ctx = {
+    currentTime: 3,
+    createWaveShaper: node,
+    createGain: () => ({ ...node(), gain: { value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} } }),
+    createBufferSource: () => ({ ...node(), playbackRate: {}, start(...a) { starts.push(a) }, stop(t) { stops.push(t) } }),
+    decodeAudioData: (b) => ({ duration: 0.5, b }),
+  }
+  const got = []
+  t.mock.method(performance, 'now', () => 0)
+  t.mock.method(globalThis, 'setInterval', () => 0)
+  t.mock.method(globalThis, 'fetch', async (u) => { got.push(String(u)); return { ok: true, json: () => index, arrayBuffer: () => String(u) } })
+  const audio = createAudio({ ctx: () => ctx, sfxOn: () => true })
+  await audio.init()
+  t.mock.method(Math, 'random', () => 0.95)
+  audio.play('dashHit')
+  await new Promise(setImmediate)
+  assert.ok(got.some(u => u.endsWith('/map/sfx/dash_hit_b.mp3')), '權重 7:3，抽到 0.95 應選第二版')
+  assert.equal(starts.length, 1)
+  audio.play('tpGo')
+  await new Promise(setImmediate)
+  audio.stop('tpGo')
+  assert.equal(stops.length, 1)
 })
