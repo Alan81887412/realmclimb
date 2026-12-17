@@ -123,8 +123,8 @@ def plane(browser, port):
       return out
     }""")
     page.close()
-    print('斜面',values,flush=True)
-    assert all(175 <= lo <= hi <= 177 and not err for lo,hi,err in values)
+    print('斜面', values, flush=True)
+    assert all(175 <= lo <= hi <= 177 and not err for lo, hi, err in values)
 
 
 def run(browser, port, start):
@@ -212,8 +212,8 @@ def run(browser, port, start):
         files = [url.split('?')[0] for url in requests if '/m/hqx/' in url]
         assert len(files) == len(set(files)), '重複下載近景模型'
         if not i:
-            assert len(files) == (36 if q in ('ultra','extreme') else 0), files
-        if q in ('ultra','extreme'):
+            assert len(files) == (36 if q in ('ultra', 'extreme') else 0), files
+        if q in ('ultra', 'extreme'):
             suffix = '_u.bin' if q == 'ultra' else '_x.bin'
             assert sum(f.endswith(suffix) for f in files) == 9
             assert sum(f.endswith('.jpg') for f in files) == 18

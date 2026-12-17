@@ -166,3 +166,42 @@ test('多片水面同幀只解析一次，換檔後解除掛鉤及貼圖，無�
   const src = read('index.html').toString().split('const waterMat=')[1].split('const waterBase=')[0]
   assert.ok(mirrorShader(src).includes('col=riverMirror('))
 })
+
+test('單款失敗時保留高模，重新選檔只重試失敗工作，成功後不再排隊', async () => {
+  const work = [],
+    retries = []
+  const materials = { side: 0, map: '原底色' }
+  const high = { attributes: {}, dispose() {} }
+  const mesh = { material: materials, geometry: high, updateMatrix() {} }
+  const fine = { attributes: {}, dispose() {} }
+  let attempts = 0
+  const api = createNear(
+    {},
+    async () => {
+      if (++attempts === 1) throw Error('測試斷線')
+      return { geometry: fine, maps: [{ dispose() {} }, { dispose() {} }] }
+    },
+    (job, retry) => {
+      work.push(job)
+      retries.push(retry)
+      return job
+    },
+    () => {},
+    { select() {} },
+  )
+  api.attach('A09n', mesh, null, {})
+  api.start()
+  api.select('ultra')
+  await assert.rejects(work[0], /測試斷線/)
+  assert.equal(mesh.geometry, high)
+  assert.equal(materials.map, '原底色')
+  api.select(null)
+  api.select('ultra')
+  await work[1]
+  assert.equal(mesh.geometry, fine)
+  api.select(null)
+  assert.equal(materials.map, '原底色')
+  api.select('ultra')
+  assert.equal(mesh.geometry, fine)
+  assert.deepEqual(retries, [false, true])
+})

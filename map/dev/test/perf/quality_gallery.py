@@ -64,7 +64,7 @@ def run(browser, s, q, out, compare=False):
     }""")
     print(q, 'ready', ready)
     assert not ready[1]['failed']
-    if q in ('ultra','extreme'):
+    if q in ('ultra', 'extreme'):
         assert ready[3] == 36 and ready[4] >= ready[2], ready
     else:
         assert ready[3] == 0, ready
@@ -76,7 +76,7 @@ def run(browser, s, q, out, compare=False):
  }"""
     )
     sess = p.context.new_cdp_session(p)
-    for site in sites + ([['bank', 649, 231, 42, .18]] if compare else []):
+    for site in sites + ([['bank', 649, 231, 42, 0.18]] if compare else []):
         e(
             """([k,x,y,yaw,pitch])=>{d.teleport(x,y);d.cam.yaw=d.P.head=yaw*Math.PI/180;d.cam.pitch=pitch;const draw=r.render;r.render=()=>{};try{d.frame(24)}finally{r.render=draw}}""",
             site,
@@ -100,9 +100,10 @@ def run(browser, s, q, out, compare=False):
                 | {'heap': h['usedSize'] // 1048576, 'external': h.get('backingStorageSize', 0) // 1048576}
             ),
         )
-        if compare and site[0] in ('bank','tower') and q in ('extreme','ultra'):
+        if compare and site[0] in ('bank', 'tower') and q in ('extreme', 'ultra'):
             # 只切換該項效果，保持幾何、光照、潮位及動畫時計不動。
-            e("""kind=>{
+            e(
+                """kind=>{
               const rays=d.scene.getObjectByName('月環雲隙光')
               const water=d.scene.children.filter(o=>o.material?.uniforms?.tW)
               const resolve=water[0].onBeforeRender
@@ -110,17 +111,23 @@ def run(browser, s, q, out, compare=False):
                 if(kind==='tower')rays.material.visible=on
                 else for(const o of water)o.onBeforeRender=on?resolve:()=>{}
               }
-            }""", site[0])
-            for on in [False,True,True,False,False,True]:
-                e('toggle172('+json.dumps(on)+')')
-                res = e("""()=>{const ms=step172(),u=d.scene.children.find(o=>o.material?.uniforms?.tW).material.uniforms
+            }""",
+                site[0],
+            )
+            for on in [False, True, True, False, False, True]:
+                e('toggle172(' + json.dumps(on) + ')')
+                res = e(
+                    """()=>{const ms=step172(),u=d.scene.children.find(o=>o.material?.uniforms?.tW).material.uniforms
                   return {ms,calls:r.info.render.calls,mirror:u.mirrorTier.value,err:gl.getError(),
-                    photo:r.domElement.toDataURL('image/jpeg',.96)}}""")
+                    photo:r.domElement.toDataURL('image/jpeg',.96)}}"""
+                )
                 assert not res['err'] and not errors, errors
-                if site[0]=='bank':
-                    assert res['mirror']==(2 if q=='extreme' else 1)*on
+                if site[0] == 'bank':
+                    assert res['mirror'] == (2 if q == 'extreme' else 1) * on
                 suffix = 'on' if on else 'off'
-                (out / f'{q}-{site[0]}-{suffix}.jpg').write_bytes(base64.b64decode(res.pop('photo').split(',')[1]))
+                (out / f'{q}-{site[0]}-{suffix}.jpg').write_bytes(
+                    base64.b64decode(res.pop('photo').split(',')[1])
+                )
                 print(q, site[0], suffix, res)
     p.close()
 
