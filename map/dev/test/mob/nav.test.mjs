@@ -190,3 +190,12 @@ test('夜鉤猞 #289 回巢時沿斜縫倒退，不轉身、不穿過後方阻�
  assert.ok(m.cb.route.flank)
  assert.ok(x*u+y*v < -1.1 && world.mobFree(x,y,m,h))
 })
+
+test('野豬 #280 在衝撞射程外半格遇到陡岸，第一條路就先找側面',()=>{
+ const {world,m,api}=fixture()
+ Object.assign(m.cb,{capW:.6,moves:{boar_charge:{max:10.5}}})
+ world.slopeAt=x=>x>6&&x<7?1:0
+ api.navFollow(m,10.54,0,1/30)
+ assert.equal(m.cb.route.bank,true)
+ assert.equal(m.cb.route.flank,true)
+})
