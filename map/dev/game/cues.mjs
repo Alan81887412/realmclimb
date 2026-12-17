@@ -38,6 +38,15 @@ export const cues = {
   beastDown: { file: '~/sfx/beast_down.mp3', vol: .8, gap: .15 },
   // 野豬衝撞＝四版隨機（四版長度、音色接近，製作人選不出來；輪流隨機反而不會每次一樣）
   boarCharge: { gap: .5, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/boar_charge_${i}.mp3`, vol: .8 })) },
+  // 12-17 21:00 最後一批（製作人 ElevenLabs，製作人指定版本）：
+  // 石板腳步＝#2、木橋腳步＝#4：3 秒素材實際各 5 步，切成 5 個單步（每步 0.36 秒、尾端淡出），響度對齊草地腳步，隨機播＋音高音量微抖。
+  // 覆蓋音效庫的 step/stone（艾柏城石板）、step/plank（木橋、棧道）
+  'step/stone': { gap: .08, pick: [1, 2, 3, 4, 5].map(i => ({ file: `~/sfx/step_stone_${i}.mp3`, vol: .42, rj: .05, vj: .12 })) },
+  'step/plank': { gap: .08, pick: [1, 2, 3, 4, 5].map(i => ({ file: `~/sfx/step_plank_${i}.mp3`, vol: .45, rj: .05, vj: .12 })) },
+  // 敲舊郵筒＝#2（空心鐵皮的悶響；原檔很小聲，已拉到和其他音效一致），主線敲三下、每下間隔 0.45 秒
+  mailKnock: { file: '~/sfx/mail_knock.mp3', vol: .55, gap: .3, rj: .03 },
+  // 觀測台被夜鉤猞撞斷＝#4（木頭斷裂＋倒塌，1.4 秒）
+  obsBreak: { file: '~/sfx/obs_break.mp3', vol: .95, gap: 2 },
   // 12-17 製作人選的介面音（ElevenLabs 做不準音高的，改用 Claude 程式合成）：
   // 組隊邀請＝ElevenLabs 豎琴撥弦第 2 版（D4、G4 兩音，製作人生成）；有人入隊＝合成木琴兩個上行音（C5→G5）；低潮到了＝合成退水聲＋豎琴三個下行音（G5→E5→C5）
   partyInvite: { file: '~/sfx/party_invite.mp3', vol: .9, gap: 1 },

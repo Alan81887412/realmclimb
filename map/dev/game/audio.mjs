@@ -119,9 +119,11 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
           const t = start + (part.delay || 0)
           const src = a.createBufferSource(), gn = a.createGain()
           src.buffer = buffers[i]
-          src.playbackRate.value = rate * (part.rate ?? 1)
+          // rj／vj：音高、音量隨機抖動（腳步每步略有不同）
+          const jit = (n) => 1 + (Math.random() * 2 - 1) * (n || 0)
+          src.playbackRate.value = rate * (part.rate ?? 1) * jit(part.rj)
           const level = (idx.volumes?.master ?? .8) * (idx.volumes?.sfx ?? .9) *
-            (g?.vol ?? 1) * gain * vol * (part.vol ?? 1)
+            (g?.vol ?? 1) * gain * vol * (part.vol ?? 1) * jit(part.vj)
           gn.gain.value = level
           if (part.fade) {
             const end = t + dur / src.playbackRate.value
@@ -341,8 +343,89 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   // 12-17 一般戰鬥曲兩首（Fangs in the Grass／Steel and Wildblood）：每場新戰鬥換另一首；脫戰 7 秒內又開打（舊曲還在播）就沿用，不中途換歌
   let nextBattle = 'battle'
   const isBattle = (n) => n === 'battle' || n === 'battle2'
+  // ---------- 環境音 ----------
+  // 12-17 21:00 製作人最後一批（ElevenLabs，各 20 秒）：城內播市集人聲（四段全用），城外播原野風（#3、#4）。
+  // 每段播完前 2.5 秒交叉淡化接下一段，隨機挑且不連續同一段：#4 的起風、市集裡較突出的人聲就不會每 20 秒同一點重複。
+  // 後製：響度對齊音效庫原本的環境床（−26.4 LUFS）、高通 50～70 Hz（#4 低頻占 67%，免得蓋過配樂低音）。
+  // 跟著音效開關（sfxOn），音量＝總音量 × ambient（0.6）× AMB_LEVEL（交戰再 × AMB_DUCK）。
+  const AMB = {
+    wind: [3, 4].map(i => `~/sfx/amb_wind_${i}.mp3`),
+    market: [1, 2, 3, 4].map(i => `~/sfx/amb_market_${i}.mp3`),
+  }
+  // 12-17 製作人問：遇到 BGM 怎麼處理？→ 同時播放，環境音墊在配樂底下。
+  // 配樂實際響度約 −29 LUFS（檔案 −18.9 × 總音量 0.8 × 音樂 0.5 × 0.8），環境音 AMB_LEVEL 0.6 ≈ −37 LUFS，低約 8 dB：
+  // 聽得到風和人聲當空間感，但不搶旋律；配樂曲間 1.5 秒空白、劇情停頓時由環境音補上，不會整個安靜。
+  // 交戰時環境音再壓一半（約 −6 dB，1.5 秒滑過去），讓戰鬥曲和打擊聲在前面；脫戰後慢慢回來。
+  const AMB_LEVEL = .6, AMB_XF = 2.5, AMB_DUCK = .5
+  let amb = null, ambWant, ambSince = 0 // amb：{ name, gain, timer, lastFile }
+  function ambLevel() {
+    const V = idx.volumes || {}
+    return (V.master ?? .8) * (V.ambient ?? .6) * AMB_LEVEL
+  }
+  function ambFade(a, g, to, t, d) {
+    g.gain.cancelScheduledValues(t)
+    g.gain.setValueAtTime(g.gain.value, t)
+    g.gain.linearRampToValueAtTime(to, t + d)
+  }
+  function ambStop(fade = AMB_XF) {
+    const o = amb
+    amb = null
+    if (!o) return
+    clearTimeout(o.timer)
+    const a = ctx()
+    if (a) ambFade(a, o.gain, 0, a.currentTime, fade)
+    setTimeout(() => { try { o.gain.disconnect() } catch (e) {} }, fade * 1000 + 300)
+  }
+  // 在音訊時鐘 at 秒播下一段；at 省略＝現在，淡入 AMB_XF
+  async function ambNext(me, at) {
+    const list = AMB[me.name]
+    const choices = list.length > 1 ? list.filter(f => f !== me.lastFile) : list
+    const file = choices[(Math.random() * choices.length) | 0]
+    let b
+    try { b = await buf(file) } catch { return }
+    const a = ctx()
+    if (!a || amb !== me) return
+    const t = Math.max(at ?? a.currentTime, a.currentTime + .02)
+    const s = a.createBufferSource(), g = a.createGain()
+    s.buffer = b
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(1, t + AMB_XF)
+    g.gain.setValueAtTime(1, t + b.duration - AMB_XF)
+    g.gain.linearRampToValueAtTime(0, t + b.duration)
+    s.connect(g).connect(me.gain)
+    s.start(t)
+    me.lastFile = file
+    // 提早 3 秒排下一段（先解碼），接點仍照音訊時鐘
+    const next = t + b.duration - AMB_XF
+    me.timer = setTimeout(() => ambNext(me, next), Math.max(0, (next - a.currentTime - 3) * 1000))
+  }
+  function ambTick() {
+    const want = started && sfxOn?.() ? (zoneTrack(zone()) === 'town' ? 'market' : 'wind') : null
+    if ((amb?.name ?? null) === want) {
+      ambWant = want
+      // 交戰壓低環境音
+      const a = ctx(), lv = ambLevel() * (combat?.() ? AMB_DUCK : 1)
+      if (amb && a && amb.level !== lv) { amb.level = lv; ambFade(a, amb.gain, lv, a.currentTime, 1.5) }
+      return
+    }
+    // 城門邊來回走不要一直換：同一個目標維持 2 秒才換（開關音效立即生效）
+    const now = performance.now() / 1000
+    if (want !== ambWant) { ambWant = want; ambSince = now }
+    if (want && amb && now - ambSince < 2) return
+    ambStop()
+    const a = ctx()
+    if (!want || !a) return
+    const gain = a.createGain()
+    const level = ambLevel() * (combat?.() ? AMB_DUCK : 1)
+    gain.gain.value = level
+    gain.connect(output(a))
+    amb = { name: want, gain, level, timer: null, lastFile: null }
+    ambNext(amb)
+  }
+
   function tick() {
     if (!started || !idx) return
+    ambTick()
     if (!musicOn()) {
       stopMusic()
       return
@@ -390,5 +473,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       tick()
     },
     stopMusic,
+    // 測試用：目前的環境音（'wind'／'market'／null）
+    get ambience() { return amb?.name ?? null },
   }
 }

@@ -359,8 +359,37 @@ test('野獸受擊按實播順序輪流，解碼前取消不跳版', async t => 
     audio.play('beastHit')
     await new Promise(setImmediate)
   }
-  assert.deepEqual(starts.map(s => s.buffer.file.split('/').pop()),
+  assert.deepEqual(starts.map(s => s.buffer.file.split('/').pop()).filter(f => !f.startsWith('amb_')),
     ['beast_hit_a.mp3', 'beast_hit_b.mp3', 'beast_hit_a.mp3'])
+})
+
+test('環境音：城內市集人聲、城外原野風，跨區維持 2 秒才換，關音效就停，不連續同一段', async t => {
+  let zone = '艾柏城', on = true
+  const { starts, at, audio } = await musicFixture(t, { zone: () => zone, sfxOn: () => on })
+  const amb = () => starts.map(s => s.buffer.file.split('/').pop()).filter(f => f.startsWith('amb_'))
+  await at(500)
+  assert.equal(audio.ambience, 'market')
+  assert.match(amb()[0], /^amb_market_[1-4]\.mp3$/)
+  zone = '梅朵原'
+  await at(1000)
+  assert.equal(audio.ambience, 'market')
+  zone = '艾柏城'
+  await at(1500)
+  zone = '梅朵原'
+  await at(2000)
+  await at(3500)
+  assert.equal(audio.ambience, 'market')
+  await at(4500)
+  assert.equal(audio.ambience, 'wind')
+  assert.match(amb().at(-1), /^amb_wind_[34]\.mp3$/)
+  on = false
+  await at(5000)
+  assert.equal(audio.ambience, null)
+  on = true
+  await at(5500)
+  assert.equal(audio.ambience, 'wind')
+  const src = readFileSync(new URL('./audio.mjs', import.meta.url), 'utf8')
+  assert.match(src, /filter\(f => f !== me\.lastFile\)/)
 })
 
 test('一般戰鬥曲兩首輪流：每場新戰鬥換另一首，脫戰換回區域曲前又開打就沿用原曲', async t => {
