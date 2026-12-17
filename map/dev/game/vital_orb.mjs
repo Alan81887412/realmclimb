@@ -260,9 +260,10 @@ export function createVitalOrb(host) {
     // 前端一顆小亮點
     if (sshow > .01 && sshow < .995) {
       const x = C + Math.cos(a1) * rr, y = C + Math.sin(a1) * rr
-      const gr = sg.createRadialGradient(x, y, 0, x, y, lw * 1.6)
-      gr.addColorStop(0, low ? 'rgba(255,190,140,.95)' : 'rgba(255,246,214,.95)'); gr.addColorStop(1, 'rgba(255,200,120,0)')
-      sg.globalAlpha = sAlpha; sg.fillStyle = gr; sg.fillRect(x - lw * 2, y - lw * 2, lw * 4, lw * 4)
+      // 不每幀新建漸層：用一顆帶外光的小圓點
+      sg.globalAlpha = sAlpha; sg.shadowBlur = lw * 1.4; sg.shadowColor = low ? 'rgb(255,150,90)' : 'rgb(255,226,160)'
+      sg.fillStyle = low ? 'rgb(255,200,160)' : 'rgb(255,248,222)'
+      sg.beginPath(); sg.arc(x, y, lw * .55, 0, Math.PI * 2); sg.fill(); sg.shadowBlur = 0
     }
     sg.restore()
   }
