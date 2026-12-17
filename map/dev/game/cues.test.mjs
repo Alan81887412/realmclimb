@@ -183,8 +183,8 @@ test('入隊音從角色進場計時，靜音期也更新名單，離隊與重�
   assert.deepEqual(played, ['partyInvite', 'partyJoin', 'partyJoin'])
 })
 
-test('原野跨區滿六秒才切，保留循環長度並消除解碼接點落差', async t => {
-  let now = 0, tick, zone = '梅朵原'
+async function musicFixture(t, options) {
+  let now = 0, tick
   const starts = []
   const node = () => ({ connect(next) { return next } })
   const ctx = {
@@ -201,14 +201,23 @@ test('原野跨區滿六秒才切，保留循環長度並消除解碼接點落�
   t.mock.method(globalThis, 'setInterval', fn => { tick = fn })
   t.mock.method(globalThis, 'setTimeout', () => 0)
   t.mock.method(globalThis, 'fetch', async u => ({ ok: true, json: () => index, arrayBuffer: () => String(u) }))
-  const audio = createAudio({ ctx: () => ctx, zone: () => zone, musicOn: () => true, combat: () => false })
-  await audio.init()
+  const audio = createAudio({ ctx: () => ctx, musicOn: () => true, combat: () => false, ...options })
+  assert.ok(await audio.init())
   audio.startMusic()
-  async function at(ms, name) {
+  async function at(ms) {
     now = ms
-    zone = name
     tick()
     await new Promise(setImmediate)
+  }
+  return { starts, at }
+}
+
+test('原野跨區滿六秒才切，保留循環長度並消除解碼接點落差', async t => {
+  let zone = '梅朵原'
+  const { starts, at: poll } = await musicFixture(t, { zone: () => zone })
+  async function at(ms, name) {
+    zone = name
+    await poll(ms)
   }
   await at(6000, '梅朵原')
   await at(7000, '薩洛坡')
@@ -225,4 +234,44 @@ test('原野跨區滿六秒才切，保留循環長度並消除解碼接點落�
     assert.equal(pcm[Math.round(s.loopEnd * 1000) - 1], 0)
     assert.equal(pcm[1000], .5)
   }
+})
+
+test('夜鉤猞追擊可直接進菁英曲，混戰與短暫停手不切歌，完全脫戰七秒才回原野', async t => {
+  let now = 0, fighting = false, boss = false, chasing = false, zone = '梅朵原'
+  const { starts, at } = await musicFixture(t, {
+    zone: () => zone, combat: () => fighting, elite: () => boss, pursued: () => chasing,
+  })
+  const tracks = () => starts.map(s => s.buffer.file.split('/').pop().split('_')[0])
+  async function advance(ms) {
+    for (let i = 0; i < ms; i += 500) {
+      now += 500
+      await at(now)
+    }
+  }
+  await advance(7000)
+  boss = true
+  await advance(2000)
+  assert.deepEqual(tracks(), ['meadow', 'elite'])
+  boss = false
+  await advance(7500)
+  fighting = true
+  await advance(2000)
+  boss = true
+  await advance(2000)
+  boss = fighting = false
+  chasing = true
+  await advance(8500)
+  chasing = false
+  await advance(5000)
+  fighting = true
+  await advance(2000)
+  fighting = false
+  await advance(7000)
+  assert.deepEqual(tracks(), ['meadow', 'elite', 'meadow', 'battle', 'elite'])
+  await advance(500)
+  assert.equal(tracks().at(-1), 'meadow')
+  zone = '艾柏城'
+  boss = fighting = true
+  await advance(8000)
+  assert.equal(tracks().at(-1), 'town')
 })

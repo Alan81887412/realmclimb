@@ -13,7 +13,7 @@ const BASE = new URL('../../../assets/audio/', import.meta.url).href
 const MAP = new URL('../../', import.meta.url).href
 const url = (file) => (file.startsWith('~/') ? MAP + file.slice(2) : BASE + file)
 
-export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => false }) {
+export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => false, pursued = () => false }) {
   let idx = null
   const bufs = {}
   const last = {}
@@ -317,17 +317,21 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     }
     const M = idx.music
     const z = zoneTrack(zone())
-    const fight = combat() && !(M.noCombatIn || []).includes(z)
-    // 夜鉤猞交戰就換菁英曲；換上之後到脫戰前都留著（夜鉤猞先倒、旁邊還有野獸在打，不會切回一般戰鬥曲再切回來）
+    // 登場對峙結束後，夜鉤猞追來就算交戰，不必等玩家出招或受傷。
+    const allowed = !(M.noCombatIn || []).includes(z)
+    const boss = allowed && elite()
+    const keepElite = cur?.name === 'elite' || want === 'elite'
+    // 只用追擊延續菁英戰，避免改變一般戰鬥曲的進場條件。
+    const fight = allowed && (boss || combat() || (keepElite && pursued()))
     const battle = M.combat || 'battle'
-    const t = fight ? (elite() || (cur && cur.name === 'elite') || want === 'elite' ? 'elite' : battle) : z
+    const t = fight ? (boss || keepElite ? 'elite' : battle) : z
     const now = performance.now() / 1000
     if (t !== want) {
       want = t
       lastSwitch = now
     }
     // 區域切換先等一下（zoneHold），避免在邊界來回切；進入戰鬥較快（combatIn）
-    const hold = fight ? M.combatIn || 1 : cur && (cur.name === (M.combat || 'battle') || cur.name === 'elite') ? M.combatOut || 7 : Math.max(M.zoneHold || 2.5, 6)   /* 12-17 Astra 建議：跨區至少等 6 秒再換曲，邊界來回走不會一直切 */
+    const hold = fight ? M.combatIn || 1 : (cur?.name === battle || cur?.name === 'elite') ? M.combatOut || 7 : Math.max(M.zoneHold || 2.5, 6)   /* 12-17 Astra 建議：跨區至少等 6 秒再換曲，邊界來回走不會一直切 */
     if ((!cur || cur.name !== want) && now - lastSwitch >= hold) switchTo(want)
   }
   setInterval(tick, 500)
