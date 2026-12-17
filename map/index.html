@@ -125,8 +125,8 @@ body:not(.dev) #cbHud .cbtip{display:none}#cbHud .cbtip{margin-top:6px;text-alig
 #ttl .alt{margin-left:10px;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.5);box-shadow:none}
 #ttl .alt:hover{background:rgba(255,255,255,.3)}
 #ttl [hidden],#ttl small:empty{display:none!important}
-/* 12-17 製作人：每次更新記版本號，標題畫面右下角顯示（玩家回報問題時可對照） */
-#ttl #rcVerBox{position:fixed;right:14px;bottom:10px;display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.08em;color:#fff}
+/* 12-17 製作人：每次更新記版本號，顯示在標題副標下方（右下角會被 ♪ 鈕、音樂出處擋到），玩家回報問題時可對照 */
+#ttl #rcVerBox{display:flex;margin-top:10px;align-items:center;gap:8px;font-size:12px;letter-spacing:.08em;color:#fff}
 #ttl #rcVerBox #rcVer{background:rgba(30,16,40,.45);padding:3px 10px;border-radius:999px;text-shadow:none}
 #ttl #rcVerBox button{margin:0;min-height:0;padding:4px 12px;font-size:12px;font-weight:700;letter-spacing:.08em;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.55);box-shadow:none}
 #ttl #rcVerBox button:hover{background:rgba(255,255,255,.32)}
@@ -320,7 +320,7 @@ document.getElementById('bMus').onclick=()=>bgm('toggle');
 // 標題畫面：主視覺；按「進入」後換成隨機一張載入圖再開始建地圖（網址加 ?go 直接開始）
 /* 12-15 QA：觸控提示原本叫玩家用 ?dev 才有的傳送、潮汐按鈕 */
 const TIPS='ontouchstart' in window?['拖動左下角的搖桿移動，滑動畫面轉動視角','靠近人物或發光處，點「互動」對話或調查','任務卡會顯示下一個目標','每 2 分鐘轉潮一次，有些路只在低潮時露出水面']:['開啟遊戲選單可調整按鍵和滑鼠靈敏度','按住攻擊蓄力，放開劈斬','點一下場景後移動滑鼠轉鏡頭，滾輪拉近拉遠','陡坡和崖壁要找坡道或攀繩點'];
-// 12-17 製作人：標題右下顯示版本號，「更新資訊」按鈕點開才顯示更新紀錄（讀 CHANGELOG.md，只轉標題與條列，文字一律當純文字）
+// 12-17 製作人：標題顯示版本號，「更新資訊」按鈕點開才顯示更新紀錄（讀 CHANGELOG.md，只轉標題與條列，文字一律當純文字）
 (()=>{const btn=document.getElementById('rcNotesBtn'),dlg=document.getElementById('rcNotes'),body=document.getElementById('rcNotesBody'),x=document.getElementById('rcNotesX');if(!btn||!dlg)return;let loaded=false;
  function render(md){body.textContent='';let ul=null;for(const raw of md.split('\n')){const ln=raw.trim();if(!ln||ln.startsWith('# ')){ul=null;continue}let el;
   if(ln.startsWith('- ')){if(!ul){ul=document.createElement('ul');body.appendChild(ul)}el=document.createElement('li');el.textContent=ln.slice(2);ul.appendChild(el);continue}
