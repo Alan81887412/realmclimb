@@ -3,11 +3,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMobSync, SHARE_R } from './mobsync.mjs'
 
-function setup({ party = null, px = 0, py = 0, hooks = {} } = {}) {
+function setup({ party = null, px = 0, py = 0, sp = 'wolf', hooks = {} } = {}) {
   globalThis.window = { RC_PARTY: { state: () => party } }
-  const wolf = { sp: 'wolf', X: 0, Y: 0, head: 0, cb: { max: 100, hp: 100, st: 'roam', moves: {}, mcd: {} } }
+  const wolf = { sp, X: 0, Y: 0, head: 0, cb: { max: 100, hp: 100, st: 'roam', moves: {}, mcd: {} } }
   const world = { MOBS: [wolf], P: { X: px, Y: py }, CB: {}, ...hooks }
-  const room = { peerId: 'me', connected: () => true, peers: () => [], presence() {} }
+  const room = { peerId: 'me', connected: () => true, peers: () => [], presence(p) { this.mv = p.mv } }
   const sync = createMobSync(room, world)
   sync.tick(1)
   return { wolf, sync, world, room }
@@ -61,15 +61,15 @@ test('死亡當下剛好 40 m 可領，超過後走近或事後入隊不能補�
   assert.equal(n.credit(), 0)
 })
 
-test('跟隨端首次入房不補領屍體，下一代按死亡位置領一次，重播快照不重複領', () => {
+for (const sp of ['wolf', 'deer']) test(sp + ' 跟隨端首次入房不補領屍體，下一代按死亡位置領一次，重播快照不重複領', () => {
   const party = { id: 'p1', members: [{ peer: 'me' }, { peer: 'mate' }] }
   const awards = []
-  const { wolf, sync, room } = setup({ party, hooks: {
+  const { wolf, sync, room } = setup({ party, sp, hooks: {
     hideTel() {}, freePack() {}, mobAnim() {},
     mobDie(m) { awards.push(m.net.credit()) },
     reward() { awards.push(1) }, share() { awards.push(2) },
   } })
-  const presence = { g: 'm1', mv: 3, b72: [1, 1], s: [0, 0] }
+  const presence = { g: 'm1', mv: room.mv, b72: [1, 1], s: [0, 0] }
   room.peers = () => [{ peer: 'mate', presence }]
   function frame(gen, dead) {
     // 屍體滑到 42 m，死亡格仍是 40 m。

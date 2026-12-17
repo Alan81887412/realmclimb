@@ -175,3 +175,18 @@ test('換手前遠離出生點超過 48 m，回巢搜尋保留起點並分段前
   assert.ok(Math.hypot(path.at(-2)-tx,path.at(-1)-ty)<Math.hypot(tx,ty))
  }
 })
+
+test('夜鉤猞 #289 回巢時沿斜縫倒退，不轉身、不穿過後方阻擋',()=>{
+ const {m,world,api,drain}=fixture()
+ const h=Math.PI+.35,u=Math.sin(h),v=Math.cos(h)
+ Object.assign(world,{
+  ang:a=>Math.atan2(Math.sin(a),Math.cos(a)),capDistance:()=>10,
+  mobFree:(x,y,m,a)=>a===h&&Math.abs(x*v-y*u)<.04&&Math.hypot(x,y)<1.25
+ })
+ Object.assign(m,{head:h,rad:6})
+ Object.assign(m.cb,{st:'roam',returning:true,capW:.6,moves:{tiger_swipe:{max:2.6}}})
+ api.navFollow(m,-11*u,-11*v,.03,true,true)
+ const [x,y]=drain()
+ assert.ok(m.cb.route.flank)
+ assert.ok(x*u+y*v < -1.1 && world.mobFree(x,y,m,h))
+})

@@ -1400,6 +1400,20 @@ function* navFlank(m,r){
  }
  // 狹道裡整段都無法轉身時，先保持原朝向沿路點挪出狹道。
  if(escape<0)escape=slide
+ // 回巢時斜向窄縫可能容不下轉身或半格側移。沿身體原軸往巢區試探最多 3 m，實際移動仍逐步掃掠。
+ if(escape<0&&r.orbit&&m.cb.returning){
+  const u=Math.sin(head),v=Math.cos(head),sign=Math.sign((tx-sx)*u+(ty-sy)*v)
+  let z=navFloor[start],best=dist
+  for(let i=1;i<=60;i++){
+   if(i%8===0)yield
+   const x=sx+sign*u*i*.05,y=sy+sign*v*i*.05,d=Math.hypot(tx-x,ty-y)
+   if(d>=best||slopeAt(x,y)>=.75||waterAt(x,y)-gridH(x,y)>=.5||!mobFree(x,y,m,head,z+.05))break
+   const floor=mobSupport(x,y,m,z+.05)
+   if(floor-z>STEP)break
+   z=floor;best=d;r.points[0]=x;r.points[1]=y
+  }
+  return r.points.length>0
+ }
  if(escape<0)return false
  // 由終點回溯，先存 (y,x)，整列反轉後就是從起點往前走的 (x,y) 路點。
  for(let j=escape;j!==start;j=navPrev[j]){
@@ -1427,8 +1441,8 @@ function* navSearch(m,r){
  // 格心對齊起點，兩端各留 9 m 繞行空間。
  const w=Math.min(97,37+Math.ceil(Math.abs(tx-sx)*2)),h=Math.min(97,37+Math.ceil(Math.abs(ty-sy)*2))
  // 遠距回巢可能超過整個窗口。起點兩側至少留 9 m，先走到本段最近格，再續搜。
- const ix=Math.round((w-1)*.5+Math.max(-30,Math.min(30,sx-tx)))
- const iy=Math.round((h-1)*.5+Math.max(-30,Math.min(30,sy-ty))),start=iy*w+ix
+ const ix=Math.round((w-1)*.5+CL(sx-tx,-30,30))
+ const iy=Math.round((h-1)*.5+CL(sy-ty,-30,30)),start=iy*w+ix
  const X=i=>sx+(i%w-ix)*.5,Y=i=>sy+((i/w|0)-iy)*.5
  walkNear((X(0)+X(w-1))/2,(Y(0)+Y(w*h-1))/2,Math.hypot(w,h)*.25,navNear)
  function open(i){
