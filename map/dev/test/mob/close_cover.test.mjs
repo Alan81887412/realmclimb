@@ -29,7 +29,7 @@ for (const [sp,dist,move,behind] of [
     const target={X:8+u*dist,Y:8+v*dist}
     const x=8+u*dist/2,y=8+v*dist/2
     shrub.x=x;shrub.y=y
-    assert.equal(detour(m,target,dist,1/30),true,'正面仍擋')
+    assert.equal(detour(m,target,dist,1/30),dist/2>=.82+.35,'玩家未碰到灌木時正面仍擋')
     shrub.x=x+v*1.25;shrub.y=y-u*1.25
     c.cd=.2
     assert.equal(detour(m,target,dist,1/30),true,'冷卻時不跳過繞行')
@@ -50,58 +50,36 @@ test('所有戰鬥物種的遠距突進仍要求全寬',()=>{
     assert.equal(detour(m,{X:8,Y:13},5,1/30),true)
   }
 })
-test('灌木只碰到玩家遠側時能用爪擊，不能低撲。換到另一側、站進灌木或碰到岩石仍須繞路',()=>{
-  const c={moves:MOBCB.lynx.moves,cd:0,mcd:{}}
-  const m={sp:'lynx',rig:{},cb:c,X:8,Y:4,head:0}
-  const target={X:8,Y:8.3}
-  shrub.x=8;shrub.y=9.3
-  assert.equal(chaseClear(m,8,4,8,8.3,true),false)
-  assert.equal(detour(m,target,4.3,1/30),false)
-  assert.equal(chooseMove(m,4.3,target),'tiger_swipe')
-  rocks.set(0,[shrub])
-  assert.equal(detour(m,target,4.3,1/30),true)
-  rocks.clear()
-  c.route=null;shrub.y=7.3
-  assert.equal(detour(m,target,4.3,1/30),true)
-  // T129：玩家中心略入灌木、朝外那面空著時可以爪擊（不再停手 8 秒）；灌木蓋住朝外接觸點時仍要繞路
-  c.route=null;shrub.y=8.8
-  assert.equal(detour(m,target,4.3,1/30),false)
-  assert.equal(chooseMove(m,4.3,target),'tiger_swipe')
-  c.route=null;shrub.y=8.0
-  assert.equal(detour(m,target,4.3,1/30),true)
+for(const [sp,d,key] of [['wolf',2.5,'wolf_snap'],['lynx',4.3,'tiger_swipe'],['boar',2.5,'boar_spin']]){
+ test(sp+' 玩家在灌木前緣、中心、背面或重疊草叢，24 方位只用近招',()=>{
+  for(let i=0;i<24;i++)for(const offset of [-.95,-.3,0,.5,1]){
+   const a=i*Math.PI/12,u=Math.sin(a),v=Math.cos(a)
+   const target={X:8,Y:8}
+   const c={moves:MOBCB[sp].moves,cd:0,mcd:{}}
+   const m={sp,rig:{},cb:c,X:8-u*d,Y:8-v*d,head:a}
+   shrub.x=8+u*offset;shrub.y=8+v*offset
+   if(!offset)grid.get(0).push({x:8-u*1.2,y:8-v*1.2,s:1.2,t:'grass'})
+   assert.equal(chaseClear(m,m.X,m.Y,8,8),false)
+   assert.equal(detour(m,target,d,1/30),false)
+   assert.equal(c.guard,false)
+   assert.equal(chooseMove(m,d,target),key)
+   if(!offset)grid.get(0).pop()
+  }
+ })
+}
+test('野豬 #249 走進灌木後可以向外旋身，但不能從裡面衝撞',()=>{
+ const m={sp:'boar',rig:{},cb:{moves:MOBCB.boar.moves,cd:0,mcd:{}},X:8,Y:8,head:0}
+ shrub.x=8;shrub.y=8.5
+ assert.equal(chaseClear(m,8,8,8,10.8),false)
+ assert.equal(detour(m,{X:8,Y:10.8},2.8,1/30),false)
+ assert.equal(chooseMove(m,2.8,{X:8,Y:10.8}),'boar_spin')
+ assert.equal(detour(m,{X:8,Y:13},5,1/30),true)
 })
-test('灰狼只能短咬玩家所在的灌木，鄰叢實體及岩石仍擋',()=>{
-  const c={moves:MOBCB.wolf.moves,cd:0,mcd:{}}
-  const m={sp:'wolf',rig:{},cb:c,X:8,Y:8,head:0}
-  const target={X:8,Y:10.5}
-  shrub.x=8;shrub.y=10.5
-  assert.equal(chaseClear(m,8,8,8,10.5),false)
-  assert.equal(detour(m,target,2.5,1/30),false)
-  assert.equal(chooseMove(m,2.5,target),'wolf_snap')
-  grid.get(0).push({x:8,y:9.4,s:1,t:'sb'})
-  assert.equal(detour(m,target,2.5,1/30),true)
-  grid.get(0).pop()
-  c.route=null;rocks.set(0,[shrub])
-  assert.equal(detour(m,target,2.5,1/30),true)
-  rocks.clear()
-  c.route=null;m.Y=7.5
-  assert.equal(detour(m,target,3,1/30),true)
-})
-
-test('野豬貼近完整遮蔽的玩家不盲衝，接觸面露出後可立即用旋身',()=>{
-  const c={moves:MOBCB.boar.moves,cd:0,mcd:{}}
-  const m={sp:'boar',rig:{},cb:c,X:8,Y:6,head:0}
-  const target={X:8,Y:8.5}
-  shrub.x=8;shrub.y=8.5
-  assert.equal(detour(m,target,2.5,1/30),true)
-  assert.equal(c.route,null)
-  assert.deepEqual([c.vx1,c.vy1],[8,6])
-  target.Y=7.9
-  assert.equal(chaseClear(m,8,6,8,7.9),false)
-  assert.equal(detour(m,target,1.9,1/30),false)
-  assert.equal(chooseMove(m,1.9,target),'boar_spin')
-  target.Y=9.1
-  assert.equal(detour(m,target,3.1,1/30),true)
+test('灌木和岩石重疊時，石頭仍擋住短招',()=>{
+ const m={sp:'lynx',rig:{},cb:{moves:MOBCB.lynx.moves}}
+ shrub.x=8;shrub.y=8
+ rocks.set(0,[{x:8,y:6,radius:.5}])
+ try{assert.equal(contactClear(m,8,4,8,8,4),false)}finally{rocks.clear()}
 })
 
 test('水邊岩石只擦到玩家外圈，限露出側短咬，不能從石後或石內命中',()=>{
@@ -128,7 +106,8 @@ test('守候只保留到玩家移出掩蔽，移動後清掉失敗計數與路�
   const c={moves:MOBCB.boar.moves,cd:0,mcd:{},route:{},failures:3,searchT:2,goalX:8,goalY:8.5,bestD:2.5}
   const m={sp:'boar',rig:{},cb:c,X:8,Y:6,head:0}
   shrub.x=8;shrub.y=8.5
-  assert.equal(detour(m,{X:8,Y:8.5},2.5,1/30),true)
+  rocks.set(0,[{x:8,y:8.5,radius:.5}])
+  try{assert.equal(detour(m,{X:8,Y:8.5},2.5,1/30),true)}finally{rocks.clear()}
   assert.ok(c.guard)
   assert.equal(c.route,null)
   assert.equal(detour(m,{X:8,Y:7.9},1.9,1/30),false)
@@ -136,10 +115,10 @@ test('守候只保留到玩家移出掩蔽，移動後清掉失敗計數與路�
   assert.equal(c.failures,0)
 })
 
-test('野鹿後蹬判定使用自己的短招，灌木蓋住接觸面時仍擋住',()=>{
+test('野鹿後蹬判定使用自己的短招，灌木蓋住接觸面時也能命中',()=>{
   const m={sp:'deer',rig:{},cb:{moves:MOBCB.deer.moves}}
   shrub.x=8;shrub.y=8.8
   assert.equal(contactClear(m,8,6,8,8.3,2.3),true)
   shrub.y=8
-  assert.equal(contactClear(m,8,6,8,8.3,2.3),false)
+  assert.equal(contactClear(m,8,6,8,8.3,2.3),true)
 })
