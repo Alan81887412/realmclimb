@@ -226,3 +226,40 @@ test('近景回應長度正確但版本內容錯誤時重新取檔，連錯兩�
   await assert.rejects(cache.request(path), /版本不符/)
   assert.deepEqual(requests, ['default', 'reload', 'default', 'reload'])
 })
+
+test('近景暫時性錯誤（503）稍等重抓，確定錯誤（404）不重抓', async (t) => {
+  const { modelCache } = await import('../../render/model_cache.mjs')
+  const path = 'm/hqx/SBc_u.json'
+  const data = read(path)
+  const versions = json('dev/render/model_versions.json')
+  const seen = []
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    seen.push(url)
+    if (seen.length === 1) return new Response('busy', { status: 503 })
+    if (String(url).includes('TAc_u.json')) return new Response('none', { status: 404 })
+    return new Response(data)
+  })
+  const cache = await modelCache(versions)
+  assert.equal(await (await cache.request(path)).text(), data.toString())
+  assert.equal(seen.length, 2)
+  await assert.rejects(cache.request('m/hqx/TAc_u.json'), /404/)
+  assert.equal(seen.length, 3)
+})
+
+test('收到 200 後下載途中斷線也會重抓，同路徑並行請求共用結果', async (t) => {
+  const { modelCache } = await import('../../render/model_cache.mjs')
+  const path = 'm/hqx/SBc_u.json'
+  const data = read(path)
+  const versions = json('dev/render/model_versions.json')
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    if (calls === 1) return new Response(new ReadableStream({ start(c) { c.error(new TypeError('socket reset')) } }))
+    return new Response(data)
+  })
+  const cache = await modelCache(versions)
+  const [a, b] = await Promise.all([cache.request(path), cache.request(path)])
+  assert.equal(await a.text(), data.toString())
+  assert.equal(await b.text(), data.toString())
+  assert.equal(calls, 2)
+})

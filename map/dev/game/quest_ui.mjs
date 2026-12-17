@@ -1,5 +1,7 @@
 import { input, panelKey } from './input.mjs'
 
+const explore = '梅朵原狩獵・鐵匠鋪整備・組隊同行'
+
 // 回顧只摘錄該任務的原句。缺少選擇的舊檔不能用 otherwise 猜出另一條結局。
 export function questRecap(id, quest, flags) {
   const rows = []
@@ -84,7 +86,8 @@ export function mountQuestUI(
     clearTimeout(timer)
     timer = setTimeout(() => (toast.hidden = true), duration)
   }
-  function update(X, Y, TX, TY) {
+  let finishedAct = false
+  function update(X, Y, TX, TY, targetName) {
     x = X
     y = Y
     // 12-15：巡走的 NPC 會離開任務資料的座標，遊戲可傳入目前實際位置 TX、TY
@@ -96,11 +99,11 @@ export function mountQuestUI(
     const mx = marker && Number.isFinite(TX) ? TX : marker?.x,
       my = marker && Number.isFinite(TY) ? TY : marker?.y
     // 12-17 T119 A3／A4：進到可互動範圍就寫「可交談／可調查」，差一點才寫「再靠近一點」，不再顯示「4 m」讓人以為還沒到
-    let label = ''
+    let label = finishedAct ? explore : ''
     if (marker && Number.isFinite(X) && Number.isFinite(Y)) {
       const d = Math.hypot(X - mx, Y - my), r = reach ? reach(marker) : null
       label =
-        marker.name +
+        (targetName || marker.name) +
         '・' +
         (r == null || d > r + 2.5 ? Math.round(d) + ' m'
           : d >= r ? '再靠近一點'
@@ -241,7 +244,7 @@ export function mountQuestUI(
             for (const [label, text] of questRecap(id, quest, v.flags)) {
               detail.append(make('div', 'rcq-caption', label), make('div', 'rcq-extract', text))
             }
-            if (!v.quest) detail.append(make('div', 'rcq-explore', '還可探索　梅朵原狩獵・鐵匠鋪整備・組隊同行'))
+            if (!v.quest) detail.append(make('div', 'rcq-explore', '還可探索　' + explore))
           } else if (here) {
             const location = marker ? marker.name + (globalThis.RC_DEV ? '　(' + marker.x + ', ' + marker.y + ')' : '') : ''
             detail.append(make('small', '', '主線 ' + id + '　·　' + status),
@@ -309,7 +312,11 @@ export function mountQuestUI(
     return '距' + TIDE_NAME[v.waitTide] + ' ' + String(Math.floor(eta / 60)).padStart(2, '0') + ':' + String(Math.floor(eta % 60)).padStart(2, '0')
   }
   function taskText(v) {
-    if (!v.quest) return '已完成・查看任務日誌'
+    if (!v.quest) {
+      const step = q.data.quests['04'].steps.find(s => s.flag === 'reply')
+      return step?.choices?.some(c => c.value === v.flags.reply)
+        ? '已完成・回看你的選擇與回信' : '已完成・回顧第一幕'
+    }
     const line = v.waitTide && tideLine(v)
     if (line) return v.objective + '　（' + line + '）'
     return (v.hint || v.objective) + (v.total > 1 ? '　' + v.count + '/' + v.total : '')
@@ -334,6 +341,8 @@ export function mountQuestUI(
       journal = false
       talk = null
     }
+    finishedAct = !v.quest
+    distance.classList.toggle('rcq-next', finishedAct)
     chapter.textContent = v.quest ? '主線 ' + v.quest : '第一幕'
     heading.textContent = v.quest ? v.title : '信落艾柏'
     task.textContent = taskText(v)

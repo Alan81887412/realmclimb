@@ -974,3 +974,21 @@ body.rc-grace:has(#cbHud.v2.liquid) .rc-tut { top: 254px !important }
 @media (min-width: 1280px) and (min-aspect-ratio: 8/5) and (max-height: 1272px) {
   body.mmbig:not(.rc-touch) #skBar { visibility: hidden }
 }
+
+/* 第一顆可用天賦球。保留按鍵名稱，標記不攔截點擊。 */
+#skBar .sk.pg.learnable strong { color: transparent }
+#skBar .sk.pg.learnable::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 14px;
+  height: 14px;
+  border: 1px solid #ffe9a4;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fffbd8, #ffc34b 45%, #ad510e);
+  box-shadow: 0 0 5px #ffc242, 0 0 0 1px #572c12;
+  pointer-events: none;
+}
+.rcq-track small.rcq-next::before { display:none }

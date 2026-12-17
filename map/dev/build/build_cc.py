@@ -8,6 +8,16 @@ OUT=pathlib.Path(__file__).resolve().parents[2]/'cc'/'cc.js'
 s=open(SRC,encoding='utf-8').read()
 a=s.index('<script>\n{')+9;b=s.rindex('</script>');sc=s[a:b]
 P=[
+ ('const med=a=>{a.sort((x,y)=>x-y);return a[a.length>>1]};','const med=a=>{const bins=new Uint32Array(256);for(let i=0;i<a.length;i++)bins[a[i]]++;let k=a.length>>1;for(let i=0;i<256;i++)if((k-=bins[i])<0)return i};'),
+ ('for(const[k,a]of g)hg.set(k,Float32Array.from(a.flatMap(j=>[pts[j],pts[j+1],pts[j+2]])));','for(const[k,a]of g){const buf=new Float32Array(3*a.length);let i=0;for(const j of a){buf[i++]=pts[j];buf[i++]=pts[j+1];buf[i++]=pts[j+2]}hg.set(k,buf)}'),
+ ('if(isMax?v>m:v<m)m=v','if(isMax?v>m:v<m)m=v;if(m===(isMax?1:0))break'),
+ # 地圖進場的底模處理。保留原膚色距離與頭皮判定，省去無效的全圖運算。
+ ('{const R=24,Sm=','// 底圖各通道為整數，距離平方 234.09 和 6658.56 都不在整數上。只在漸層內才需要原距離。\n const dev2=i=>{const a=px[i*4]-ref[0],b=px[i*4+1]-ref[1],c=px[i*4+2]-ref[2];return a*a+b*b+c*c};\n {const R=24,Sm='),
+ ('!gut[i]&&dev(i)<.06','!gut[i]&&dev2(i)<(.06*255)**2'),
+ ('if(gut[i])continue;const d=dev(i);if(d<.32){skinIdx.push(i);skinW.push(SS(.32,.2,d))}','if(gut[i])continue;const d2=dev2(i);if(d2<(.32*255)**2){skinIdx.push(i);skinW.push(d2<=51*51?1:SS(.32,.2,dev(i)))}'),
+ ('{const D=md.data;for(let it=0;it<4;it++){const cp=D.slice();for(let y=1;y<TH-1;y++)for(let x=1;x<TW-1;x++){const i=(y*TW+x)*4+2;const m=Math.max(cp[i],cp[i-4],cp[i+4],cp[i-TW*4],cp[i+TW*4]);if(m>cp[i])D[i]=m}}}','// 新底模只寫入透明度，藍色通道全為零，省去四輪全圖膨脹。'),
+ (';let best=9;\n  for(let dx=-R;',';\n  // 頭皮只需判斷有無合格髮點，找到第一個就結束。\n  search:for(let dx=-R;'),
+ ('if(lat<best)best=lat}}\n  v0[i]=best<.009?1:0}','if(lat<.009){v0[i]=1;break search}}}}'),
  # 用地圖的繪圖器；角色放進一個不在場景裡的群組，再由地圖搬去當主角
  ("const R3=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});R3.setPixelRatio(Math.min(devicePixelRatio,2));R3.outputEncoding=THREE.sRGBEncoding;R3.shadowMap.enabled=true;","const R3=CCX.R3;"),
  ("const scene=new THREE.Scene();scene.background=new THREE.Color('#1d2c39');","const scene=new THREE.Group();"),

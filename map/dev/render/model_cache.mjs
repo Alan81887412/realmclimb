@@ -22,6 +22,34 @@ export async function modelCache(versions) {
         }
       })
       .catch(() => {})
+  // 12-18 正式站實測：54 個近景檔並發時有 1 個回 503，下一秒重抓就正常。
+  // 暫時性錯誤（逾時、限流、5xx、連線中斷）稍等再抓，最多 3 次；404 等確定錯誤直接交給呼叫端回退。
+  const WAIT = [600, 1500, 3500]
+  const transient = (status) => status === 408 || status === 429 || status >= 500
+  // 收到 200 後下載途中斷線，錯誤發生在讀取內容時，所以讀完內容才算成功（#247 Astra 審查）。
+  async function fetchRetry(url, init) {
+    for (let i = 0; ; i++) {
+      let response, error
+      try {
+        response = await fetch(url, init)
+        if (response.ok) return { response, blob: await response.blob() }
+        if (!transient(response.status)) return { response }
+        response.body?.cancel().catch(() => {})   // 暫時性錯誤頁不必下載完，退避期間不佔連線
+      } catch (e) {
+        error = e
+        response = undefined
+      }
+      if (init.signal?.aborted || i >= WAIT.length) {
+        if (response) return { response }
+        throw error ?? init.signal.reason
+      }
+      await new Promise((resolve) => setTimeout(resolve, WAIT[i]))
+      if (init.signal?.aborted) {
+        if (response) return { response }
+        throw error ?? init.signal.reason
+      }
+    }
+  }
   async function read(path, opts) {
     const url = key(path)
     // 分離的近景描述、量化緩衝與貼圖必須同版。長度相同也可能是舊索引。
@@ -33,9 +61,8 @@ export async function modelCache(versions) {
       } catch {}
     const signal = opts?.signal ?? AbortSignal.timeout?.(45000)
     for (const mode of ['default', 'reload']) {
-      const response = await fetch(url, { signal, cache: mode, priority:opts?.priority })
+      const { response, blob } = await fetchRetry(url, { signal, cache: mode, priority:opts?.priority })
       if (!response.ok) throw Error(path + ' ' + response.status)
-      const blob = await response.blob()
       if (!cache && !strict) return blob
       let digest
       try {
@@ -92,5 +119,10 @@ export async function modelCache(versions) {
       for (const url of urls) URL.revokeObjectURL(url)
     }
   }
-  return { request, parse }
+  // 只把當版描述交給擺設流程。用檔案內容的版本章當索引，不依賴檔案順序。
+  function entryText(entries, path) {
+    const text = entries?.[versions[path]]
+    return typeof text === 'string' ? text : null
+  }
+  return { request, parse, entryText }
 }

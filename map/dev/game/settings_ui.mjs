@@ -4,7 +4,7 @@ import { actions, input, keyName, touchControls, valid } from './input.mjs'
 export function settingsUI({ account, quality, setQuality, refresh, clearDrag, onPanel = () => {}, qualityInfo = null }) {
   const sheet = document.createElement('link')
   sheet.rel = 'stylesheet'
-  sheet.href = new URL('./settings.css?v=t172', import.meta.url).href
+  sheet.href = new URL('./settings.css?v=a5dc62162b', import.meta.url).href
   document.head.append(sheet)
   const dialog = document.createElement('dialog')
   dialog.id = 'rcSettings'

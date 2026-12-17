@@ -163,7 +163,11 @@ function musicZone(){
  }
  return window.__rcZone
 }
-let RCA=null;import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:fightNow,calm:fightCalm,zone:musicZone,elite:eliteFight,pursued:()=>!CB.dead&&pursuedNear(45),spot:laiteSpot,pos:()=>P,riverDist});window.RC_AUDIO=RCA;return RCA.init()}).then(()=>{/* 12-17 載入畫面期間先抓城內、梅朵原兩首（新玩家與多數存檔的出生區），進遊戲就有音樂 */RCA?.preloadMusic?.('艾柏城');RCA?.preloadMusic?.('梅朵原')}).catch(()=>{});
+let RCA=null;const audioReady=import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:fightNow,calm:fightCalm,zone:musicZone,elite:eliteFight,pursued:()=>!CB.dead&&pursuedNear(45),spot:laiteSpot,pos:()=>P,riverDist});window.RC_AUDIO=RCA;return RCA.init()}).catch(()=>{});
+// 標題曲持續播到進入遊戲。揭幕時依當前位置只預抓第一首區域曲，沿用音樂模組的請求去重。
+function primeZoneMusic(){
+ audioReady.then(()=>{if(localStorage.getItem('rcMus')!=='0')RCA?.preloadMusic?.(musicZone()||regionAt(P.X,P.Y).n)}).catch(()=>{})
+}
 // 標題曲跟第一首區域／戰鬥曲同步淡出，音樂開關仍可隨時中止。
 function fadeTitleMusic(seconds){
  const b=document.getElementById('bgmA');
@@ -291,8 +295,6 @@ const SWDEF={SW1:{f:'m/SW1.json',K:.497,G:-.58,tip:.951,base:-.308},SW2:{f:'m/SW
 function swLoad(n){const D=SWDEF[n]||SWDEF.SW1;return SWP[n]||(SWP[n]=loadGLB(D.f).then(gl=>{let m=null;gl.scene.traverse(o=>{if(o.isMesh&&!m)m=o});if(!m)throw new Error(n+' no mesh');
  m.name=n;m.material.roughness=.5;m.material.metalness=0;m.material.metalnessMap=null;return m}).catch(e=>{console.log(n+' fail',e.message);return null}))}
 function sw1Load(){return swLoad('SW1')}
-// 款式模型都很小（約 0.5 MB），開場幾秒後先載好，買劍、換劍時才不用排在其他模型後面
-setTimeout(()=>{for(const n in SWDEF)swLoad(n)},4000);
 const swStyle=()=>window.__inv?.INV?.weaponStyle?.()||{tint:window.__inv?.INV?.weaponTint?.()??0xffffff};
 // 依款式做一把掛在握點群組裡的劍（模型的位置是整數壓縮過的，解壓用的縮放、位移在節點上：要乘上去，不能蓋掉）
 function swMake(m,st){const D=SWDEF[m.name]||SWDEF.SW1,c=m.clone();c.scale.copy(m.scale).multiplyScalar(D.K);c.position.copy(m.position).multiplyScalar(D.K);c.position.y-=D.G*D.K;c.castShadow=true;c.frustumCulled=false;
@@ -2431,6 +2433,12 @@ function combatKeyTip(){
 }
 function refreshSkillKeys(){
  if(gameInput)hud.querySelector('.cbtip').textContent=combatKeyTip()
+ const skillButton=skBar.querySelector('.pg')
+ if(skillButton){
+  const ready=firstSkillReady()
+  skillButton.classList.toggle('learnable',ready)
+  skillButton.title=ready?'可學第一招・'+skillOpenHint():'技能窗：學技能、把技能和道具拖到按鍵列'
+ }
  for(const el of skBar.querySelectorAll('.pg small'))el.textContent=gameInput?.label('skills')||'K'   /* T137 P2：中央改放技能圖示，鍵名只在下方顯示一次 */
  let i=0
  for(const el of skBar.querySelectorAll('.sk b')){
@@ -2536,7 +2544,10 @@ function hbLoad(){hbCid=hbKey();HB.length=0;try{const j=JSON.parse(localStorage.
 function hbSave(){if(window.RCMP?.writable===false||hbCid!==hbKey())return;try{localStorage.setItem(hbCid,JSON.stringify(HB));window.__save?.now('hotbar')}catch(e){}}
 function hbFlash(i){const el=skBar.querySelector('.sk[data-i="'+i+'"]');if(!el)return;el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2600)}
 /* 12-17 T119 A1／A12：目前真的能用的回復手段（按鍵列上已學會的治癒之光、背包裡的回復藥），提示只列這些 */
-function firstSkillHint(){if(GROW.orb>0&&!GROW.sk.length&&!CCMODE)toast('你有 '+GROW.orb+' 顆天賦球。'+skillOpenHint()+'，新技能會自動放入按鍵列的空格')}
+function firstSkillReady(){
+ return !!GROW.core&&GROW.orb>0&&!GROW.sk.length&&Object.keys(SK_UNLOCK).some(id=>SK[id]&&skLvOk(id))
+}
+function firstSkillHint(){if(firstSkillReady()&&!CCMODE)toast('你有 '+GROW.orb+' 顆天賦球。'+skillOpenHint()+'，新技能會自動放入按鍵列的空格')}
 function skillOpenHint(){const key=gameInput?.label('skills')||'K';return key==='—'||'ontouchstart' in window?'點按鍵列的「技能」':'按 '+key+' 開啟技能窗'}
 function healAdvice(){const out=[];const hi=HB.findIndex(q=>q&&q.t==='sk'&&q.id==='heal'&&!skLocked('heal'));
  const key=hi>=0?(gameInput?.label('skill'+(hi+1))||String(hi+1)):null;
@@ -2649,7 +2660,7 @@ hud.innerHTML='<div class="vit"><div class="orb"><div class="fill hp"><i></i></d
  '<div class="plate"><div class="row hp"><em>生命</em><b></b></div><div class="row mp"><em>魔力</em><b></b></div><div class="row st"><em>體力</em><span class="sbar"><i></i></span><b></b></div></div></div>'+
  '<div class="hpb xp" title="經驗（點一下開啟能力值面板）"><i id="xpI"></i><b id="xpT"></b></div><div class="cbtip"></div>';document.body.appendChild(hud);
 // 12-17 23:10 製作人：血魔球改成真的液體（dev/game/vital_orb.mjs），數字寫在球上，右邊的數值板拿掉；球下方顯示倒下保護期倒數
-let VORB=null;import('./dev/game/vital_orb.mjs').then(m=>{const o=hud.querySelector('.orb');VORB=m.createVitalOrb(o);const fr=new Image();fr.className='frame';fr.alt='';fr.decoding='async';fr.src='ui/orb_frame.png?v=9e6f241f51';o.appendChild(fr);hud.classList.add('liquid');HUDV.fill(-1)})   /* 12-18 製作人：外框改用 GPT 畫的金環（中間鏤空、上方紅寶石、下方空白銘牌放等級） */.catch(e=>console.log('血魔球載入失敗，沿用舊樣式',e&&e.message));
+let VORB=null;import('./dev/game/vital_orb.mjs').then(m=>{const o=hud.querySelector('.orb');VORB=m.createVitalOrb(o);const fr=new Image();fr.className='frame';fr.alt='';fr.decoding='async';fr.src='ui/orb_frame.png?v=28a3f06cba';o.appendChild(fr);hud.classList.add('liquid');HUDV.fill(-1)})   /* 12-18 製作人：外框改用 GPT 畫的金環（中間鏤空、上方紅寶石、下方空白銘牌放等級） */.catch(e=>console.log('血魔球載入失敗，沿用舊樣式',e&&e.message));
 {const gE=document.createElement('div');gE.className='grace';gE.hidden=true;gE.title='保護期內再倒下，不會扣經驗、也不會掉金幣';hud.querySelector('.vit').appendChild(gE)}
 // 12-15 能力值面板（C、rc:open-char 事件或點經驗條）：版面照本體萬獸原野的角色視窗（可分配點數、六項能力列、重設／確認配點、戰鬥數值兩欄），外框用羊皮紙主題。
 // 製作人 22:04：先分配、再確認。＋／－只改暫存 chPend（－只能退回這次暫存的點數），能力與戰鬥數值即時預覽「原值 → 新值」；按「確認配點」才寫進 GROW 並存檔（growSave('alloc') → rc:grow）。
