@@ -143,6 +143,8 @@ if args.survey:
                     issues.append(i)
                 elif i == 319 and (not 322 <= r['guardY'] <= 325 or r['circle'] or r['jitter']):
                     issues.append(i)
+            elif i == 249 and r['jitter']:
+                issues.append(i)
             elif not r['hit'] or r['guard'] or i in (65, 69, 70, 318) and r['activeStall'] > 45:
                 issues.append(i)
     assert not issues, issues

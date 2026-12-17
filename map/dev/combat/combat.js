@@ -1217,8 +1217,10 @@ function chaseClear(m,x,y,tx,ty,swipe=false,contact=false){
 function shortMove(M){return M&&(M.wolf_snap||M.boar_spin||M.tiger_swipe||M.deer_kick)}
 function contactClear(m,x,y,tx,ty,d){
  if(chaseClear(m,x,y,tx,ty,true))return true
- if(!(m.rig||m.cover)||d<=PR||!wildCover(tx,ty,0,0,0,PR))return false
- // 玩家站進單叢或多叢地被時短招仍可命中。石頭只允許碰玩家朝外的一面。
+ if(!(m.rig||m.cover)||d<=PR)return false
+ // 任一方進入地被，短招都可接觸。只查目標會讓已走入灌木的野豬在邊緣來回轉身。
+ if(!wildCover(tx,ty,0,0,0,PR)&&!wildCover(x,y,0,0,0,PR))return false
+ // 石頭只允許碰玩家朝外的一面。
  const test=WOLFMOD.R.brushBlocked,u=(tx-x)/d,v=(ty-y)/d
  const rock=test(rockGrid,CVS,tx,ty,0,0,0,PR)
  if(rock&&test(rockGrid,CVS,tx,ty,0,0,0,0))return false

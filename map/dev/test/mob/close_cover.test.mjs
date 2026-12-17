@@ -67,6 +67,14 @@ for(const [sp,d,key] of [['wolf',2.5,'wolf_snap'],['lynx',4.3,'tiger_swipe'],['b
   }
  })
 }
+test('野豬 #249 走進灌木後可以向外旋身，但不能從裡面衝撞',()=>{
+ const m={sp:'boar',rig:{},cb:{moves:MOBCB.boar.moves,cd:0,mcd:{}},X:8,Y:8,head:0}
+ shrub.x=8;shrub.y=8.5
+ assert.equal(chaseClear(m,8,8,8,10.8),false)
+ assert.equal(detour(m,{X:8,Y:10.8},2.8,1/30),false)
+ assert.equal(chooseMove(m,2.8,{X:8,Y:10.8}),'boar_spin')
+ assert.equal(detour(m,{X:8,Y:13},5,1/30),true)
+})
 test('灌木和岩石重疊時，石頭仍擋住短招',()=>{
  const m={sp:'lynx',rig:{},cb:{moves:MOBCB.lynx.moves}}
  shrub.x=8;shrub.y=8
