@@ -1985,9 +1985,16 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
     }
    }else if(d<want-.4&&d>1e-3)mobMoveTo(m,dt,m.X-dx/d*2,m.Y-dy/d*2,c.speed*.5);else{mobAccel(m,dt,0);if(m.v1<1)mobTurn(m,CL(ang(face-m.head),-dt*5,dt*5))}locoAnim(m)}
   // 等待者依物種的半徑同向繞行。相向時兩隻會互擋，第三隻反覆搶到名額。
-  else{const R=c.orbit,a=Math.atan2(m.X-A.X,m.Y-A.Y)+dt*.5,tx=A.X+Math.sin(a)*R,ty=A.Y+Math.cos(a)*R;const far=Math.hypot(tx-m.X,ty-m.Y)>2;
+  else{
+   // 環繞點只有一幀遠，貼樹時它可能就在原地。久候又被遮住就把路點往前移，
+   // 讓既有尋路跨過障礙，不能每次換人出手都丟掉未走完的路段。
+   const R=c.orbit,blocked=!focus?.remote&&c.waitT>=1.5&&d<=R+2&&
+    (m.v1<.6||!chaseClear(m,m.X,m.Y,A.X,A.Y))
+   // 高幀率只瞄一幀內，目標距離會比 mobMoveTo 的 5 公分停止門檻更小。
+   const a=Math.atan2(m.X-A.X,m.Y-A.Y)+(blocked?.5:Math.max(dt,.1)*.5)
+   const tx=A.X+Math.sin(a)*R,ty=A.Y+Math.cos(a)*R,far=Math.hypot(tx-m.X,ty-m.Y)>2
    // 等待輪攻也要繞過障礙。以自己的環繞點分流，保留膠囊分離與攻擊名額。
-   if(far&&!chaseClear(m,m.X,m.Y,tx,ty)){
+   if(blocked||far&&!chaseClear(m,m.X,m.Y,tx,ty)){
     navFollow(m,tx,ty,dt,true)
     navMove(m,dt,c.speed*.8)
    }else{c.route=null;mobMoveTo(m,dt,tx,ty,far?c.speed*.8:2.4,far?7:4)}
