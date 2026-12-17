@@ -27,8 +27,10 @@ if (ITEMS.meat) ITEMS.meat = { ...ITEMS.meat, desc: `進食需 ${POTION.use} 秒
 // 商店：本體 data06.js SHOP.merchant 賣的東西裡，第一幕用得到的只有治療藥水（礦鎬、食譜沒有對應的採集與料理系統）；另加試玩版的傳送卷軸
 // 12-17 製作人：試玩版開放二階整備，鐵匠布洛克直接賣鐵礦石（本體鐵礦只能用礦鎬敲）。有 buy 的道具商會不收，不會一買一賣套利
 export const ORE_PRICE = 15
-if (ITEMS.ore_iron) ITEMS.ore_iron = { ...ITEMS.ore_iron, buy: ORE_PRICE, desc: '整備二階「鑲牙」要用。布洛克的鐵匠鋪有賣。' }
-export const SHOPS = { selene: ['qpot', 'potion', 'tpscroll'], brock: ['ore_iron'] }
+if (ITEMS.ore_iron) ITEMS.ore_iron = { ...ITEMS.ore_iron, buy: ORE_PRICE, desc: '整備二階「鑲牙」要用。布洛克的鐵匠鋪有賣；帶礦鎬到伯恩溪谷崖邊的鐵礦脈也敲得到。' }
+// 12-17 製作人 C2-B：鐵礦第二個來源＝野外礦脈＋礦鎬（dev/game/mining.mjs）。礦鎬照本體 80 金、買一次就夠（once、max 1），布洛克賣
+if (ITEMS.pickaxe) ITEMS.pickaxe = { ...ITEMS.pickaxe, desc: '敲伯恩溪谷崖邊的鐵礦脈用（梅朵原西緣、薩洛坡各一處）。不會壞，買一次就夠。' }
+export const SHOPS = { selene: ['qpot', 'potion', 'tpscroll'], brock: ['ore_iron', 'pickaxe'] }
 // 本體 game.js room：有 max 的道具有攜帶上限
 export const room = (P, id) => Math.max(0, ((ITEMS[id] && ITEMS[id].max) || 9999) - (P.inv[id] || 0))
 // 本體 ui.js renderShop：可賣＝有 sell、背包裡有、不是商店賣的東西
@@ -320,7 +322,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
     upgradeInfo: () => Ars.upgradeInfo(cur()),
     // 本體 arsenal.js 有些動作（例如做獸飾）只改記憶體不呼叫存檔，成功後一律存一次
     // 試玩版：12-15 只開到一階（第一幕沒有鐵礦）；12-17 10:58 製作人改開到二階「鑲牙」（含獸飾格），
-    // 鐵礦來源 A：鐵匠布洛克賣鐵礦石（ORE_PRICE）；B：野外礦點＋礦鎬（另一個任務做）。三階以上要熊、虎，正式版開放
+    // 鐵礦來源 A：鐵匠布洛克賣鐵礦石（ORE_PRICE）；B：野外礦脈＋礦鎬（mining.mjs）。三階以上要熊、虎，正式版開放
     DEMO_TIER: 2,
     upgrade: () => {
       if (Ars.tierOf(cur()) >= api.DEMO_TIER) {
