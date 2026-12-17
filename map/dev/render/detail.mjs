@@ -59,6 +59,29 @@ export function createDetail(T, scene, items) {
     vp = new T.Matrix4()
   let dirty = true,
     active = false
+  // 只把相鄰的靜態來源收進同一層，維持 r128 主畫面和陰影的走訪次序。
+  // 不用 Group，避免重設物件的 groupOrder。低畫質直接顯示來源。
+  const sources = []
+  function addSource(root, lod) {
+    let block = sources[sources.length - 1]
+    if (!block || scene.children[scene.children.length - 1] !== block) {
+      block = new T.Object3D()
+      block.visible = !active
+      sources.push(block)
+      scene.add(block)
+    }
+    block.add(root)
+    // 來源階層只會在換模時改變。父矩陣仍逐格計算，郵船升降時當格就能更新子樹。
+    const update = lod.updateMatrixWorld, last = new T.Matrix4()
+    let valid = false
+    lod.updateMatrixWorld = function (force) {
+      if (valid && !this.userData.refresh && last.equals(root.matrixWorld)) return
+      update.call(this, true)
+      last.copy(root.matrixWorld)
+      valid = true
+      this.userData.refresh = false
+    }
+  }
   // 同一份幾何的所有重複物件只建立一組緩衝。區分投影與不投影，避免陰影重畫整片城鎮。
   function batch(src) {
     let b = batches.get(src.material)
@@ -162,6 +185,7 @@ export function createDetail(T, scene, items) {
     const enabled = quality !== 'low'
     if (enabled !== active) {
       active = enabled
+      for (const block of sources) block.visible = !active
       for (const item of items) item.lod.visible = !active
       for (let i = 0; i < list.length; i++) {
         const b = list[i]
@@ -218,8 +242,10 @@ export function createDetail(T, scene, items) {
   }
   return {
     update,
+    addSource,
     changed(lod) {
       if (!lod?.isLOD) return
+      lod.userData.refresh = true
       lod.userData.changed = true
       dirty = true
     },

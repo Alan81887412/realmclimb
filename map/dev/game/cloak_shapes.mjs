@@ -83,9 +83,14 @@ export function shapes(table, names, relax) {
     d.fill(Infinity)
     for (let i = 0; i < count; i++) {
       let dist = 0
-      for (let k = 0; k < width; k++) {
-        const z = feat[k] - centers[i * width + k]
-        dist += z * z
+      // 距離只會增加。每兩根骨頭檢查一次下界，不改累加順序及同距離的取捨。
+      const start = i * width
+      for (let k = 0; k < width && dist < d[4];) {
+        const end = Math.min(k + 24, width)
+        for (; k < end; k++) {
+          const z = feat[k] - centers[start + k]
+          dist += z * z
+        }
       }
       if (dist >= d[4]) continue
       let j = 4
@@ -109,17 +114,13 @@ export function shapes(table, names, relax) {
     }
     const scale = 0.0005 / sum
     const a = chest
+    // 全披肩共用四個中心。先取出索引和權重，按原次序累加。
+    const a0 = pick[0], a1 = pick[1], a2 = pick[2], a3 = pick[3]
+    const w0 = weights[0], w1 = weights[1], w2 = weights[2], w3 = weights[3]
     for (let i = 0; i < stride; i += 3) {
-      let x = 0,
-        y = 0,
-        z = 0
-      for (let j = 0; j < 4; j++) {
-        const b = pick[j] + i,
-          w = weights[j]
-        x += offsets[b] * w
-        y += offsets[b + 1] * w
-        z += offsets[b + 2] * w
-      }
+      const x = 0 + offsets[a0+i]*w0 + offsets[a1+i]*w1 + offsets[a2+i]*w2 + offsets[a3+i]*w3
+      const y = 0 + offsets[a0+i+1]*w0 + offsets[a1+i+1]*w1 + offsets[a2+i+1]*w2 + offsets[a3+i+1]*w3
+      const z = 0 + offsets[a0+i+2]*w0 + offsets[a1+i+2]*w1 + offsets[a2+i+2]*w2 + offsets[a3+i+2]*w3
       out[i] = scale * (x * m[a] + y * m[a + 4] + z * m[a + 8])
       out[i + 1] = scale * (x * m[a + 1] + y * m[a + 5] + z * m[a + 9])
       out[i + 2] = scale * (x * m[a + 2] + y * m[a + 6] + z * m[a + 10])
