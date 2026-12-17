@@ -309,6 +309,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       return true
     },
     weaponTint: () => swordStyle(P.style).tint,
+    weaponStyle: () => swordStyle(P.style),
     // 某一把劍的狀態（不給 id＝手上那把）。dmg＝整備階級加成；base＝劍本身；total＝兩者相乘後的總加成
     weapon: (id = P.style) => {
       const s = swordStyle(id), t = Ars.tierOf(s.wp), dmg = Ars.tierDmg(t)

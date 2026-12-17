@@ -563,11 +563,8 @@ function onPeers(list) {
     if ((pr.k || '') !== r.look) { r.look = pr.k || ''; r.err = ''; r.gen++; r.retry = 0; }
     // 款式獨立於創角碼，換劍時不重建角色。未知款式也不擴充材質快取。
     const style = swordStyle(pr.style);
-    if (style !== r.style) {
-      r.style = style;
-      const m = r.sword?.children[0];
-      if (m?.name === 'SW1') m.material = swordMaterial(m, style, true);
-    }
+    if (style !== r.style) { r.style = style; styleSword(r); }
+    else if (r.swWant) styleSword(r);
     if (pr.s !== r.lastS) { r.lastS = pr.s; ingest(r, pr.s); }
     r.pty = pr.pty; r.pinv = pr.pinv;
     receiveChat(r, p.sayBase, pr.say, showChat)
@@ -774,7 +771,7 @@ const swordMaterials = new WeakMap();
 function swordMaterial(o, style, first) {
   let variants = swordMaterials.get(o.geometry);
   if (!variants) swordMaterials.set(o.geometry, variants = new Map());
-  const variant = o.name === 'SW1' ? style : null;
+  const variant = o.name === 'SW1' ? style : null;   // 只有 SW1 依款式染色；有自己模型的款式用原本貼圖
   let m = variants.get(variant);
   if (!m) {
     m = o.material.clone();
@@ -784,9 +781,23 @@ function swordMaterial(o, style, first) {
   }
   return m;
 }
+// 12-17 各款式可能是不同模型（SW1 染色、青鋼 SW2、赤銅 SW3）。只在還沒有劍、或手上還是示意劍而本機模型已載好時重掛。
+const realSword = (o) => o && /^SW\d$/.test(o.name);
 function needsSword(r) {
   const src = H.CB && H.CB.sword;
-  return r.hand && src && src.children[0] && (!r.sword || r.sword.children[0].geometry !== src.children[0].geometry);
+  return r.hand && src && src.children[0] && (!r.sword || (!realSword(r.sword.children[0]) && realSword(src.children[0])));
+}
+// 依遠端玩家的款式換成對應模型；模型還沒載好就記著，下次同步再換
+function styleSword(r) {
+  const sw = r.sword, cur = sw?.children[0]; if (!sw || !cur) return;
+  const want = (r.style && r.style.model) || 'SW1';
+  if (cur.name === want) { r.swWant = false; if (want === 'SW1') cur.material = swordMaterial(cur, r.style, true); return; }
+  if (!realSword(cur) || !H.swordMeshFor) return;
+  const mesh = H.swordMeshFor(r.style); if (!mesh) { r.swWant = true; return; }
+  r.swWant = false;
+  mesh.material = swordMaterial(mesh, r.style, true); mesh.castShadow = cur.castShadow;
+  sw.remove(cur); sw.add(mesh);
+  sw.userData.tipY = mesh.userData.tipY; sw.userData.baseY = mesh.userData.baseY;
 }
 function attachSword(r) {
   const THREE = H.THREE, src = H.CB && H.CB.sword, h = r.hand; if (!src || !h) return;
@@ -800,6 +811,7 @@ function attachSword(r) {
   sw.scale.set(hs.x / ws.x, hs.y / ws.y, hs.z / ws.z); sw.position.set(0, .08 * hs.y / ws.y, .02 * hs.z / ws.z);
   const qi = r.handc.clone().invert(); sw.quaternion.premultiply(qi); sw.position.applyQuaternion(qi);
   h.add(sw); r.sword = sw;
+  styleSword(r);
   r.bladeRig = H.swordRig(r.root, sw, r.clips.MH_DRAW, r.clips.MH_SHEATHE, r.cc.look);
 }
 // 和位置共用 150 ms 緩衝。只在相鄰的連續取樣間內插，避免長時間站立後提早拔劍。
