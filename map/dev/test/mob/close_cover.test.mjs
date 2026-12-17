@@ -10,7 +10,7 @@ const config=src.slice(src.indexOf('const MOBCB='),src.indexOf('const ang=a=>',s
 const code=src.slice(src.indexOf('function chaseClear('),src.indexOf('function placeTel('))
 const shrub={x:0,y:0,t:'sb',s:1}
 const grid=new Map([[0,[shrub]]]),rocks=new Map()
-const {MOBCB,detour,aimMove,chooseMove,chaseClear}=runInNewContext(config+code+';({MOBCB,detour,aimMove,chooseMove,chaseClear})',{
+const {MOBCB,detour,aimMove,chooseMove,chaseClear,contactClear}=runInNewContext(config+code+';({MOBCB,detour,aimMove,chooseMove,chaseClear,contactClear})',{
   PR:.35, L:(a,b,t)=>a+(b-a)*t, CL:(x,a,b)=>Math.min(b,Math.max(a,x)),ang:a=>Math.atan2(Math.sin(a),Math.cos(a)),
   gridH:()=>0,blocked:()=>false,slopeAt:()=>0,waterAt:()=>0,
   WOLFMOD:{R:{brushBlocked}},rockGrid:rocks,CVG:grid,CVS:16,
@@ -134,4 +134,12 @@ test('守候只保留到玩家移出掩蔽，移動後清掉失敗計數與路�
   assert.equal(detour(m,{X:8,Y:7.9},1.9,1/30),false)
   assert.equal(c.guard,false)
   assert.equal(c.failures,0)
+})
+
+test('野鹿後蹬判定使用自己的短招，灌木蓋住接觸面時仍擋住',()=>{
+  const m={sp:'deer',rig:{},cb:{moves:MOBCB.deer.moves}}
+  shrub.x=8;shrub.y=8.8
+  assert.equal(contactClear(m,8,6,8,8.3,2.3),true)
+  shrub.y=8
+  assert.equal(contactClear(m,8,6,8,8.3,2.3),false)
 })
