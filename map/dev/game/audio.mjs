@@ -358,7 +358,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   // 聽得到風和人聲當空間感，但不搶旋律；配樂曲間 1.5 秒空白、劇情停頓時由環境音補上，不會整個安靜。
   // 交戰時環境音再壓一半（約 −6 dB，1.5 秒滑過去），讓戰鬥曲和打擊聲在前面；脫戰後慢慢回來。
   const AMB_LEVEL = .6, AMB_XF = 2.5, AMB_DUCK = .5
-  let amb = null, fading = null, ambWant, ambSince = 0
+  let amb = null, joining = null, fading = null, ambWant, ambSince = 0
   function ambLevel() {
     const V = idx.volumes || {}
     return (V.master ?? .8) * (V.ambient ?? .6) * AMB_LEVEL
@@ -388,11 +388,12 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     if (me.loading || me.next > a.currentTime + 75 || me.retry > a.currentTime) return
     me.loading = true
     try {
-      while (amb === me && me.next <= a.currentTime + 75) {
+      while ((amb === me || joining === me) && me.next <= a.currentTime + 75) {
         const choices = AMB[me.name].filter(f => f !== me.lastFile)
         const file = choices[Math.floor(Math.random() * choices.length)]
         const b = await buf(file)
-        if (amb !== me) return
+        if (amb !== me && joining !== me) return
+        if (joining === me && ambTarget() !== me.name) { joining = null; return }
         if (b.duration <= 2 * AMB_XF) throw new Error(file)
         const t = Math.max(me.next, a.currentTime + .02)
         const s = a.createBufferSource(), g = a.createGain()
@@ -407,6 +408,12 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
           if (!me.sources.size && fading === me) fading = null
         }
         s.start(t)
+        // 先排好新區第一段，才淡出舊區。冷快取或重試期間仍有舊區墊底。
+        if (joining === me) {
+          ambStop(AMB_XF)
+          amb = me
+          joining = null
+        }
         me.sources.add(s)
         me.lastFile = file
         me.next = t + b.duration - AMB_XF
@@ -416,30 +423,39 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       console.warn('環境音載入失敗，稍後重試', err)
     } finally { me.loading = false }
   }
+  function ambTarget() {
+    return started && sfxOn?.() ? (zoneTrack(zone()) === 'town' ? 'market' : 'wind') : null
+  }
   function ambTick() {
-    const want = started && sfxOn?.() ? (zoneTrack(zone()) === 'town' ? 'market' : 'wind') : null
-    if ((amb?.name ?? null) === want) {
+    const want = ambTarget(), now = performance.now() / 1000
+    if (want !== ambWant) {
       ambWant = want
-      if (!amb) return
-      // 交戰壓低環境音
-      const a = ctx(), lv = ambLevel() * (combat?.() ? AMB_DUCK : 1)
-      if (a) ambNext(amb, a)
-      if (a && amb.level !== lv) { amb.level = lv; ambFade(a, amb.gain, lv, a.currentTime, 1.5) }
+      ambSince = now
+      joining = null
+    }
+    if (!want) {
+      if (amb) ambStop(.08)
       return
     }
-    // 城門邊來回走不要一直換：同一個目標維持 2 秒才換（開關音效立即生效）
-    const now = performance.now() / 1000
-    if (want !== ambWant) { ambWant = want; ambSince = now }
-    if (want && amb && now - ambSince < 2) return
-    ambStop(want ? AMB_XF : .08)
     const a = ctx()
-    if (!want || !a) return
-    const gain = a.createGain()
+    if (!a) return
     const level = ambLevel() * (combat?.() ? AMB_DUCK : 1)
-    gain.gain.value = level
-    gain.connect(output(a))
-    amb = { name: want, gain, level, next: 0, retry: 0, sources: new Set(), lastFile: null }
-    ambNext(amb, a)
+    if (amb) {
+      // 新區還在解碼時，照常接續舊區並處理交戰音量。
+      ambNext(amb, a)
+      if (amb.level !== level) {
+        amb.level = level
+        ambFade(a, amb.gain, level, a.currentTime, 1.5)
+      }
+      if (amb.name === want || now - ambSince < 2) return
+    }
+    if (!joining) {
+      const gain = a.createGain()
+      gain.connect(output(a))
+      joining = { name: want, gain, next: 0, retry: 0, sources: new Set(), lastFile: null }
+    }
+    joining.gain.gain.value = joining.level = level
+    ambNext(joining, a)
   }
 
   function tick() {
@@ -478,6 +494,14 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
 
   return {
     init,
+    // 過場前預解碼單檔音效，不佔聲道、不觸發冷卻。失敗時由播放端重試。
+    prepare(...events) {
+      if (!ready || !sfxOn() || !ctx()) return
+      for (const ev of events) {
+        const file = cues[ev]?.file
+        if (file) buf(file).catch(() => {})
+      }
+    },
     play,
     stop,
     // 劇情曲：story('ending') 播一次；途中進入戰鬥就改播戰鬥曲、劇情曲取消（脫戰回區域曲，不重播）

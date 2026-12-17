@@ -183,7 +183,7 @@ test('入隊音從角色進場計時，靜音期也更新名單，離隊與重�
   assert.deepEqual(played, ['partyInvite', 'partyJoin', 'partyJoin'])
 })
 
-async function musicFixture(t, options, onFirstTrack) {
+async function musicFixture(t, options, onFirstTrack, beforeDecode) {
   let now = 0, tick
   const starts = []
   const node = () => ({ connect(next) { return next } })
@@ -192,7 +192,8 @@ async function musicFixture(t, options, onFirstTrack) {
     createWaveShaper: node,
     createGain: () => ({ ...node(), gain: { cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} } }),
     createBufferSource: () => ({ ...node(), playbackRate: {}, start(t) { this.at = t; starts.push(this) }, stop(t) { this.stopAt = t } }),
-    decodeAudioData(file) {
+    async decodeAudioData(file) {
+      await beforeDecode?.(file)
       const pcm = new Float32Array(file.includes('amb_') ? 20000 : 90000).fill(.5)
       return { file, sampleRate: 1000, numberOfChannels: 1, length: pcm.length, duration: pcm.length / 1000, getChannelData: () => pcm }
     },
@@ -505,4 +506,46 @@ test('郵筒敲三下共用音訊時鐘，間隔 450 ms', async t => {
   audio.play('mailKnock')
   await new Promise(setImmediate)
   assert.deepEqual(starts.filter(s => s.buffer.file.includes('mail_knock')).map(s => s.at), [0, .45, .9])
+})
+
+for (const back of [false, true]) test('跨區解碼延遲時保留舊環境音，' + (back ? '折返取消切換' : '新段就緒才淡出'), async t => {
+  let zone = '梅朵原', release
+  const pending = new Promise(resolve => { release = resolve })
+  const { starts, at, audio } = await musicFixture(t, {
+    zone: () => zone, sfxOn: () => true, musicOn: () => false,
+  }, null, file => file.includes('amb_market') ? pending : null)
+  await at(500)
+  zone = '艾柏城'
+  await at(1000)
+  await at(3500)
+  await at(10000)
+  assert.equal(audio.ambience, 'wind')
+  assert.ok(starts.length && starts.every(s => s.stopAt == null))
+  if (back) zone = '梅朵原'
+  release()
+  await new Promise(setImmediate)
+  assert.equal(audio.ambience, back ? 'wind' : 'market')
+  assert.equal(starts.some(s => s.buffer.file.includes('amb_market')), !back)
+  assert.equal(starts[0].stopAt, back ? undefined : 12.5)
+})
+
+test('提前解碼回光與撞台不出聲，也不吞首次播放', async t => {
+  const decoded = []
+  const { starts, audio, at } = await musicFixture(t, {
+    zone: () => '薩洛坡', sfxOn: () => true, musicOn: () => false,
+  }, null, file => decoded.push(file.split('/').pop()))
+  await at(500)
+  audio.prepare('lampReply', 'obsBreak')
+  audio.prepare('lampReply', 'obsBreak')
+  await new Promise(setImmediate)
+  const events = ['lamp_reply.mp3', 'obs_break.mp3']
+  const played = () => starts.map(s => s.buffer.file.split('/').pop()).filter(f => events.includes(f))
+  assert.deepEqual(played(), [])
+  assert.deepEqual(decoded.filter(f => events.includes(f)), events)
+  audio.play('lampReply')
+  await at(1000)
+  audio.play('obsBreak')
+  await new Promise(setImmediate)
+  assert.deepEqual(played(), events)
+  assert.deepEqual(decoded.filter(f => events.includes(f)), events)
 })

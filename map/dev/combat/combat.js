@@ -1671,7 +1671,9 @@ function navFollow(m,tx,ty,dt,orbit=false,escape=false){
   escape=escape||!!(stuck&&c.capW)
   // 岸邊陡坡可能一路延伸到近招範圍外。優先尋找同一側能合法起手的空地。
   let bank=false
-  if(!orbit&&c.capW&&Math.hypot(tx-x,ty-y)<10){
+  // 野豬在衝撞射程外一格就要選岸邊路線，否則第一條直路會把身體帶進陡岸死角。
+  const bankRange=c.moves?.boar_charge?c.moves.boar_charge.max+.5:10
+  if(!orbit&&c.capW&&Math.hypot(tx-x,ty-y)<bankRange){
    for(let i=1;i<16;i++)if(slopeAt(L(x,tx,i/16),L(y,ty,i/16))>=.75){bank=escape=true;break}
   }
   const flank=escape||near&&m.rig&&wildCover(tx,ty,0,0,0,PR)
