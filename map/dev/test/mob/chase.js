@@ -206,6 +206,16 @@ window.runChase=async label=>{
    window.RC_SAFE=window.RC_MODAL=false
   }
   const step=()=>{stepMobs(1/60);navTick()}
+  // 同一群的三隻鹿，近處跟著跑，出生圈另一端超過 45 m 的仍能遊走。
+  reset(6,Math.PI,80)
+  const herd=all.filter(o=>o.sp==='deer'&&o!==deer).slice(0,2)
+  herd.forEach((o,i)=>{
+   Object.assign(o,{X:base+(i?46:14),Y:base,hx:base,hy:base,net:null,hide:false,st:'idle',t:2})
+   Object.assign(o.cb,{st:'roam',agg:false,returning:false})
+  })
+  MOBS.push(...herd);step()
+  if(!herd[0].cb.agg||herd[1].cb.agg||herd[1].t>=2)throw Error('同群受驚範圍或遊走異常')
+  MOBS.length=1
   reset(11,Math.PI,80);step()
   if(c.agg)throw Error('野鹿感知過遠')
   P.Y=base+6
