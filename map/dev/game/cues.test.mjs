@@ -382,7 +382,7 @@ test('環境音：城內市集人聲、城外原野風，跨區維持 2 秒才�
   assert.equal(audio.ambience, 'market')
   await at(4500)
   assert.equal(audio.ambience, 'wind')
-  assert.match(amb().at(-1), /^amb_wind_[34]\.mp3$/)
+  assert.match(amb().at(-1), /^amb_wind_[134]\.mp3$/)
   assert.ok(starts.filter(s => s.buffer.file.includes('amb_market')).every(s => s.stopAt === 7))
   on = false
   await at(5000)

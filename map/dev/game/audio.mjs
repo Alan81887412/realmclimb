@@ -344,12 +344,13 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   let nextBattle = 'battle'
   const isBattle = (n) => n === 'battle' || n === 'battle2'
   // ---------- 環境音 ----------
-  // 12-17 21:00 製作人最後一批（ElevenLabs，各 20 秒）：城內播市集人聲（四段全用），城外播原野風（#3、#4）。
+  // 12-17 21:00 製作人最後一批（ElevenLabs，各 20 秒）：城內播市集人聲（四段全用），城外播原野風（#1、#3、#4）。
   // 每段播完前 2.5 秒交叉淡化接下一段，隨機挑且不連續同一段：#4 的起風、市集裡較突出的人聲就不會每 20 秒同一點重複。
   // 後製：響度對齊音效庫原本的環境床（−26.4 LUFS）、高通 50～70 Hz（#4 低頻占 67%，免得蓋過配樂低音）。
   // 跟著音效開關（sfxOn），音量＝總音量 × ambient（0.6）× AMB_LEVEL（交戰再 × AMB_DUCK）。
   const AMB = {
-    wind: [3, 4].map(i => `~/sfx/amb_wind_${i}.mp3`),
+    // 原野風加入 #1（Astra T166 建議）：只有兩段時「不連續同一段」等於 #3、#4 嚴格輪流，#4 的起風固定每 35 秒出現一次；三段隨機就沒有固定週期
+    wind: [1, 3, 4].map(i => `~/sfx/amb_wind_${i}.mp3`),
     market: [1, 2, 3, 4].map(i => `~/sfx/amb_market_${i}.mp3`),
   }
   // 12-17 製作人問：遇到 BGM 怎麼處理？→ 同時播放，環境音墊在配樂底下。
