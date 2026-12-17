@@ -1,5 +1,8 @@
 """T116。依賴同 smoke.py。加 --compare <基準提交> 比對並把軌跡截圖寫入指定目錄。"""
 import argparse
+import base64
+import json
+import statistics
 import subprocess
 import sys
 import threading
@@ -17,9 +20,13 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--quality', choices=['low', 'mid', 'high'], default='low')
 parser.add_argument('--compare')
 parser.add_argument('--out', type=Path)
+parser.add_argument('--survey', action='store_true', help='T143 出生區追擊普查')
+parser.add_argument('--seed', type=int, default=143)
 args = parser.parse_args()
+if args.survey and not args.out:
+    parser.error('--survey 需指定 --out')
 html = (smoke.ROOT / 'map/index.html').read_text()
-hook = (HERE / 'chase.js').read_text()
+hook = (HERE / ('survey.js' if args.survey else 'chase.js')).read_text()
 handler = partial(smoke.Local, directory=str(smoke.ROOT))
 with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -48,6 +55,33 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         }""", polling=100, timeout=120000)
         assert page.evaluate('__dbg.quality') == args.quality
         label = 'before' if rev else 'after'
+        if args.survey:
+            dest = args.out / label
+            dest.mkdir(parents=True, exist_ok=True)
+            page.on('console', lambda msg: print(msg.text, flush=True) if msg.text.startswith('T143') else None)
+            data = page.evaluate('survey', args.seed)
+            report = []
+            for sp in sorted({r['sp'] for r in data}):
+                group = [r for r in data if r['sp'] == sp and not r['extra']]
+                worst = max(group, key=lambda r: (r['stall'], r['hit'] or 361))
+                jpg = page.evaluate('surveyShot', worst['id'])
+                (dest / f'{sp}.jpg').write_bytes(base64.b64decode(jpg))
+                hits = [r['hit'] / 30 for r in group if r['hit']]
+                stalls = sum(r['stall'] > 45 for r in group)
+                report.append(f"{sp}  停滯 {stalls}/{len(group)} ({stalls / len(group):.1%})  "
+                              f"命中 {len(hits)}  命中中位秒數 {statistics.median(hits) if hits else '-'}  "
+                              f"最差 #{worst['id']}  {worst['stall']/30:.2f} 秒")
+            for key in ('clip', 'kiteClip', 'overlap', 'circle', 'jitter', 'pinned'):
+                report.append(f"{key}  {[r['id'] for r in data if r[key]]}")
+            report.append(f"未回巢  {[r['id'] for r in data if r['home'] == 900]}")
+            summary = '\n'.join(report)
+            print(label, args.quality, args.seed, summary, sep='\n', flush=True)
+            (dest / 'summary.txt').write_text(summary + '\n')
+            for row in data:
+                del row['trace']
+            (dest / 'rows.json').write_text(json.dumps(data, ensure_ascii=False))
+            page.close()
+            continue
         data = page.evaluate('runChase', label)
         print(label, data, flush=True)
         if args.out:
@@ -55,5 +89,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         page.close()
     browser.close()
     server.shutdown()
+if args.survey:
+    # 有掩蔽的樣本可能根本沒有合法攻擊角度，保留在分母並列出明細。
+    issues = [r['id'] for r in data if r['clip'] or r['kiteClip'] or r['overlap']
+              or not r['kite'] or not r['resetOK'] or r['home'] == 900
+              or ('有阻擋' not in r['tags'] and (not r['hit'] or r['stall'] > 45))]
+    assert not issues, issues
+    sys.exit(0)
 assert all(0 < r['attack'] <= 8 and r['stall'] <= .8 for r in data['rows'] + data['cape'] + data['meadow'])
 assert len(data['cape']) == 8 and len(data['meadow']) == 7

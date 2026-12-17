@@ -87,3 +87,19 @@ test('灰狼只能短咬玩家所在的灌木，鄰叢實體及岩石仍擋',()=
   c.route=null;m.Y=7.5
   assert.equal(detour(m,target,3,1/30),true)
 })
+
+test('野豬貼近完整遮蔽的玩家不盲衝，接觸面露出後可立即用旋身',()=>{
+  const c={moves:MOBCB.boar.moves,cd:0,mcd:{}}
+  const m={sp:'boar',rig:{},cb:c,X:8,Y:6,head:0}
+  const target={X:8,Y:8.5}
+  shrub.x=8;shrub.y=8.5
+  assert.equal(detour(m,target,2.5,1/30),true)
+  assert.equal(c.route,null)
+  assert.deepEqual([c.vx1,c.vy1],[8,6])
+  target.Y=7.9
+  assert.equal(chaseClear(m,8,6,8,7.9),false)
+  assert.equal(detour(m,target,1.9,1/30),false)
+  assert.equal(chooseMove(m,1.9,target),'boar_spin')
+  target.Y=9.1
+  assert.equal(detour(m,target,3.1,1/30),true)
+})

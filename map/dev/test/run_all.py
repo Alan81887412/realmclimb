@@ -31,12 +31,16 @@ def cases(out, quick, slow=False):
     yield 'browser_test', [py, 'dev/game/browser_test.py']
     for quality in (['low'] if quick else ['low', 'mid', 'high']):
         yield 'chase-' + quality, [py, 'dev/test/mob/chase.py', '--quality', quality]
+    if slow:
+        for quality in ('low', 'mid', 'high'):
+            yield 'survey-' + quality, [py, 'dev/test/mob/chase.py', '--survey', '--quality', quality,
+                                       '--out', str(out / 'survey' / quality)]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--quick', action='store_true', help='存檔僅跑輕量頁，追擊僅跑 low，其餘照跑')
-    parser.add_argument('--slow', action='store_true', help='加跑三人組隊與聊天弱網測試')
+    parser.add_argument('--slow', action='store_true', help='加跑三人組隊與聊天弱網測試、三畫質全圖追擊普查')
     parser.add_argument('--out', type=Path, help='測試紀錄與截圖目錄，預設建立獨立暫存目錄')
     args = parser.parse_args()
     out = args.out.resolve() if args.out else Path(tempfile.mkdtemp(prefix='rc-tests-'))
