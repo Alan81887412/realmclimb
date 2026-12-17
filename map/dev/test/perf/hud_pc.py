@@ -27,7 +27,7 @@ window.vis=[]
 window.cost={liquid:[],stamina:[],pulse:[]}
 document.addEventListener('visibilitychange',()=>vis.push([document.hidden,performance.now(),cost.liquid.length,cost.stamina.length]))
 window.sendChat=i=>dispatchEvent(new CustomEvent('rc:chat',{detail:{name:'旅人',text:'第 '+i+' 則　'+(i%4?'大家在西門集合，一起去過橋吧。':'我在艾柏城西門，等會一起過橋去梅朵原找灰狼。')}}))
-window.boxes=()=>Object.fromEntries('.grace,#cbHud .orb,.lvb,.stamina,canvas.liquid,#rcGold,.rc-tut,.rcq-track,#rcChat,#rcChat .log,#rcChat .in,#rcChat .new,#skBar,.xp,.xp b,#mm,#mm canvas,#rcFeed,.rcq-modal,#rcGpu,.rcQual,#rcHome'.split(',').map(k=>{
+window.boxes=()=>Object.fromEntries('.grace,#cbHud .orb,.lvb,.stamina,canvas.liquid,#rcGold,.rc-tut,.rcq-track,#rcChat,#rcChat .log,#rcChat .in,#rcChat .new,#skBar,.xp,.xp b,#mm,#mm canvas,#tideNow,#rcFeed,.rcq-modal,#rcGpu,.rcQual,#rcHome'.split(',').map(k=>{
  const n=document.querySelector(k),r=n?.getBoundingClientRect()
  return [k,r?[r.x,r.y,r.right,r.bottom].map(a=>+a.toFixed(2)):null]
 }))
@@ -129,10 +129,12 @@ def capture(p, w, h, z):
     e("rcResume.click();bMm.click();d.frame(1,0)")
     p.wait_for_timeout(350)
     pickups(p)
+    data["bigKeys"] = e("getComputedStyle(skBar).visibility")
     snap("big")
     e("bMm.click()")
     e("d.teleport(583,224);d.frame(1,0)")
     p.wait_for_timeout(350)
+    data["postKeys"] = e("getComputedStyle(skBar).visibility")
     snap("post")
     (OUT / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
 
@@ -233,6 +235,12 @@ def verify(data):
     assert len({r[3] for r in data["quality"][:-1]}) == 1
     for key in ["#mm", "#rcChat", "#rcGold"]:
         apart(data["big"]["#rcFeed"], data["big"][key])
+    assert data["postKeys"] == "visible"
+    if data["bigKeys"] == "visible":
+        apart(data["big"]["#mm"], data["big"]["#skBar"])
+    if data["big"]["#tideNow"] != [0] * 4:
+        for key in ["#mm", "#rcFeed", "#rcGold"]:
+            apart(data["big"]["#tideNow"], data["big"][key])
     apart(data["big"]["#mm"], data["big"]["#rcChat"], 10)
     assert not outside(data["big"]["#mm canvas"])
 

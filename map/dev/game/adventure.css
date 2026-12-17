@@ -960,9 +960,17 @@ body.rc-grace:has(#cbHud.v2.liquid) .rc-tut { top: 254px !important }
   body.mmbig:not(.rc-touch):has(#rcChat:not(.folded)) #mm.big {
     left: max(50%, 436px + min(550px, 45vh * 1200 / 1100));
   }
+  /* 潮汐平時跟著小地圖。放大時留在金幣下方，避免只露出後半句。 */
+  body.mmbig[data-ui]:not(.rc-touch) #tideNow {
+    left: 18px; right: auto !important; top: 264px; bottom: auto !important; transform: none;
+  }
   /* 撿到物品隨即開圖時，最上面幾筆會躲在地圖下緣。改靠左排在聊天上方，收合時也避開置中的地圖。 */
   body.mmbig:not(.rc-touch) #rcFeed {
     left: 18px !important; bottom: 270px; transform: none; align-items: flex-start;
     max-width: min(360px, 50vw - min(550px, 45vh * 1200 / 1100) - 42px) !important;
   }
+}
+/* 大地圖最高約 1056px，下方留不滿 108px 時避免露出半截快捷鍵。關圖即復原。 */
+@media (min-width: 1280px) and (min-aspect-ratio: 8/5) and (max-height: 1272px) {
+  body.mmbig:not(.rc-touch) #skBar { visibility: hidden }
 }
