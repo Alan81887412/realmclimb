@@ -188,22 +188,32 @@ function makeSword(){const g=new THREE.Group();
 // 12-17 青鋼劍改用自己的模型（m/SW2.json，製作人 Meshy 12-17）：款式有 model 就換整把模型、不染色；沒有就用 SW1 依款式染色
 //   SW2 量測：劍首 -0.958、握把 -0.82～-0.42、護手 -0.42～-0.30、劍尖 0.951，寬沿 x、厚沿 z，和 SW1 同方向、同長
 //   SW3（赤銅）量測：劍首 -0.951、握把 -0.78～-0.43、護手 -0.43～-0.28、劍尖 0.951
-const SWM={};const SWDEF={SW1:{f:'m/SW1.json',K:.497,G:-.58,tip:.951,base:-.308},SW2:{f:'m/SW2.json',K:.497,G:-.62,tip:.951,base:-.30},SW3:{f:'m/SW3.json',K:.497,G:-.60,tip:.951,base:-.28}};const SWP={};
+const SWDEF={SW1:{f:'m/SW1.json',K:.497,G:-.58,tip:.951,base:-.308},SW2:{f:'m/SW2.json',K:.497,G:-.62,tip:.951,base:-.30},SW3:{f:'m/SW3.json',K:.497,G:-.60,tip:.951,base:-.28}};const SWP={};
 function swLoad(n){const D=SWDEF[n]||SWDEF.SW1;return SWP[n]||(SWP[n]=loadGLB(D.f).then(gl=>{let m=null;gl.scene.traverse(o=>{if(o.isMesh&&!m)m=o});if(!m)throw new Error(n+' no mesh');
  m.name=n;m.material.roughness=.5;m.material.metalness=0;m.material.metalnessMap=null;return m}).catch(e=>{console.log(n+' fail',e.message);return null}))}
 function sw1Load(){return swLoad('SW1')}
 // 款式模型都很小（約 0.5 MB），開場幾秒後先載好，買劍、換劍時才不用排在其他模型後面
-setTimeout(()=>{for(const n in SWDEF)swLoad(n).then(m=>{if(m)SWM[n]=m})},4000);
+setTimeout(()=>{for(const n in SWDEF)swLoad(n)},4000);
 const swStyle=()=>window.__inv?.INV?.weaponStyle?.()||{tint:window.__inv?.INV?.weaponTint?.()??0xffffff};
 // 依款式做一把掛在握點群組裡的劍（模型的位置是整數壓縮過的，解壓用的縮放、位移在節點上：要乘上去，不能蓋掉）
 function swMake(m,st){const D=SWDEF[m.name]||SWDEF.SW1,c=m.clone();c.scale.copy(m.scale).multiplyScalar(D.K);c.position.copy(m.position).multiplyScalar(D.K);c.position.y-=D.G*D.K;c.castShadow=true;c.frustumCulled=false;
  c.material=m.material.clone();c.material.color.setHex(m.name==='SW1'?(st.tint??0xffffff):0xffffff);c.rotateY(Math.PI/2);   /* 12-15 製作人：劍鋒要朝前。實測揮砍最快的幾格，刃的寬向和劍尖速度夾角約 80°（劍面在前），繞劍身轉 90° */
  c.userData.tipY=(D.tip-D.G)*D.K;c.userData.baseY=(D.base-D.G)*D.K+.02;return c}
-// 遠端玩家用：這個款式的劍已載好就回傳一把新的，還沒載好回傳 null 並開始載（載好記在 SWM）
-function swordMeshFor(st){const n=st&&st.model||'SW1';if(SWM[n])return swMake(SWM[n],st||{});swLoad(n).then(m=>{if(m)SWM[n]=m});return null}
-function sw1Apply(g){const st=swStyle(),n=st.model||'SW1',gen=g.userData.swGen=(g.userData.swGen||0)+1;
- swLoad(n).then(m=>m||swLoad('SW1')).then(m=>{if(!m||!g.parent||gen!==g.userData.swGen)return;SWM[m.name]=m;const c=swMake(m,st);
- while(g.children.length)g.remove(g.children[0]);g.add(c);g.userData.tipY=c.userData.tipY;g.userData.baseY=c.userData.baseY;CB.bem0=null})}
+// 遠端與自己共用載入中的 Promise。沒有新封包時也要在載好後換劍。
+async function swordMeshFor(st){
+ const m=await swLoad(st?.model||'SW1')||await sw1Load()
+ return m?swMake(m,st||{}):null
+}
+function sw1Apply(g,style=swStyle()){
+ const gen=g.userData.swGen=(g.userData.swGen||0)+1
+ swordMeshFor(style).then(c=>{
+  if(!c||!g.parent||gen!==g.userData.swGen)return
+  // 真劍由 swMake 複製獨立材質，換下時釋放，不動共用的貼圖與幾何。
+  for(const old of g.children)if(old.userData.tipY)old.material.dispose()
+  while(g.children.length)g.remove(g.children[0])
+  g.add(c);g.userData.tipY=c.userData.tipY;g.userData.baseY=c.userData.baseY;CB.bem0=null
+ })
+}
 // T82：獨立取樣上半身，保留原本走跑、轉向和混合器時間。遠端也用同一套掛點。
 const DRAW_GRIP=24/54,DRAW_TIME=.46,SHEATHE_TIME=.69,STOW_DELAY=4;
 function swordRig(root,sw,draw,sheathe,look){

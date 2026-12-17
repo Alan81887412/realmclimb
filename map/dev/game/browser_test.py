@@ -27,6 +27,8 @@ def check(p, url, dev=False):
     key("t")
     assert not get("document.querySelector('#bSw').classList.contains('on')")
     if dev:
+        # 重載時角色可能先於背包初始化。款式與背上的實體也要相符。
+        p.wait_for_function("window.__inv?.INV.P.style==='steel' && d.CB.sword?.children[0]?.name==='SW2'")
         assert get("pad.label('skill1')==='J'")
         key("3")
         assert get("document.querySelector('#tide .on').dataset.t==='high'&&!d.CB.cast")
@@ -242,10 +244,27 @@ def check(p, url, dev=False):
     click('#rcPanel [data-a=buySword][data-id=steel]')
     assert '青鋼已放入背包' in p.inner_text('#rcPanel .say')
     assert '青鋼' not in p.inner_text('#rcFeed')
+    melt = '#rcPanel [data-a=melt][data-id=steel]'
+    click('#rcPanel [data-tab=tier]')
+    click(melt)
+    assert p.inner_text(melt) == '確定熔掉'
+    click('#rcPanel [data-tab=charm]')
+    click('#rcPanel [data-tab=tier]')
+    assert p.inner_text(melt) == '熔掉'
+    click(melt)
+    key('Escape')
+    p.wait_for_function('rcPanel.hidden && !!document.pointerLockElement')
+    get('d.frame(2)')
+    key('f')
+    p.wait_for_selector(melt)
+    assert p.inner_text(melt) == '熔掉' and get("__inv.INV.owns('steel')")
     key('Escape')
     p.wait_for_function('rcPanel.hidden && !!document.pointerLockElement')
     get('d.frame(2)')
     assert p.is_visible('#prompt')
+    get("d.CB.mode=false;d.CB.engagedT=0")  # 結束前段手動技能測試的交戰狀態
+    assert get("__inv.INV.equipSword('steel')")
+    p.wait_for_function("d.CB.sword.children[0].name==='SW2'")
     get("d.teleport(584,226);d.frame(3)")
     key("f")
     p.wait_for_function("window.RC_MODAL && !document.pointerLockElement",timeout=5000)
