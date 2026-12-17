@@ -173,4 +173,21 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('通過', m)
   ok(decide({ ...L, sv: 6, base: 5 }, { sv: 9, dev: 'b', t: 900, cid: 'c2', ls: {} }) === 'diverge', '不同角色而且這台也有未上傳進度 → 讓玩家選');
   ok(decide({ ...L, sv: 0, base: 0, legacyT: 10 }, { v: 1, t: 20, ls: {} }) === 'restore', '舊版存檔（沒有版本號）照時間比');
 }
+/* T149：已排定重試、正在重試兩個時點都不能把上次失敗當作這次結果。 */
+{
+  T = 0; timers.length = 0; const C = cloud(), A = mk(C, 'dA');
+  A.sv.start(); await adv(10);
+  C.down = true; A.store.set('rc_x', '1'); A.sv.request('force'); await adv(10);
+  ok(A.sv.S.fail === 1 && A.sv.pending(), '第一次存檔失敗，保留待送進度');
+  C.down = false; C.delay = 500; A.store.set('rc_x', '2');
+  const waiting = A.sv.flush(); await adv(1200);
+  assert.ok(A.sv.S.inflight);
+  const sending = A.sv.flush(); await adv(600);
+  ok(await waiting && await sending && A.sv.ver() === A.sv.base() && C.data[KEY].ls.rc_x === '2', '退避及重送期間要求存檔，收到最新版本確認才成功');
+  C.down = true; A.store.set('rc_x', '3');
+  const offline = A.sv.flush(); await adv(9100);
+  ok(!await offline && A.sv.pending(), '持續離線回報失敗，仍保留待送進度');
+  A.sv.pause(); const paused = A.sv.flush(); await adv(1);
+  ok(!await paused, '暫停寫入時不等待重試');
+}
 console.log(`全部通過（${n} 項）`);
