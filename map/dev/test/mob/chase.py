@@ -1,6 +1,7 @@
 """T116。依賴同 smoke.py。加 --compare <基準提交> 比對並把軌跡截圖寫入指定目錄。"""
 import argparse
 import base64
+import csv
 import json
 import statistics
 import subprocess
@@ -21,12 +22,19 @@ parser.add_argument('--quality', choices=['low', 'mid', 'high'], default='low')
 parser.add_argument('--compare')
 parser.add_argument('--out', type=Path)
 parser.add_argument('--survey', action='store_true', help='T143 出生區追擊普查')
+parser.add_argument('--wolf-seeds', action='store_true', help='低畫質灰狼 #69 固定站位重播 128 種組合')
 parser.add_argument('--seed', type=int, default=143)
 args = parser.parse_args()
+if args.wolf_seeds:
+    if args.quality != 'low' or args.survey or not args.out:
+        parser.error('--wolf-seeds 只用 low，請指定 --out 並與 --survey 分開跑')
+    with (HERE.parents[1] / 'docs/t143/cases.csv').open() as stream:
+        case = next(r for r in csv.DictReader(stream) if r['q'] == 'low' and r['id'] == '69')
+        wolf = {key: float(case[key]) for key in ('x', 'y', 'h', 'hx', 'hy', 'rad', 'tx', 'ty')}
 if args.survey and not args.out:
     parser.error('--survey 需指定 --out')
 html = (smoke.ROOT / 'map/index.html').read_text()
-hook = (HERE / ('survey.js' if args.survey else 'chase.js')).read_text()
+hook = (HERE / ('survey.js' if args.survey or args.wolf_seeds else 'chase.js')).read_text()
 handler = partial(smoke.Local, directory=str(smoke.ROOT))
 with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -55,6 +63,14 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         }""", polling=100, timeout=120000)
         assert page.evaluate('__dbg.quality') == args.quality
         label = 'before' if rev else 'after'
+        if args.wolf_seeds:
+            data = page.evaluate('([seed,p])=>survey(seed,p)', [args.seed, wolf])
+            args.out.mkdir(parents=True, exist_ok=True)
+            (args.out / (label + '.json')).write_text(json.dumps(data))
+            issues = [r['roll'] for r in data if not r['hit'] or r['stall'] > 45]
+            print(label, '灰狼 #69 未命中或停滯', issues, flush=True)
+            page.close()
+            continue
         if args.survey:
             dest = args.out / label
             dest.mkdir(parents=True, exist_ok=True)
@@ -89,11 +105,27 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         page.close()
     browser.close()
     server.shutdown()
+if args.wolf_seeds:
+    assert len(data) == 128 and not issues, issues
+    sys.exit(0)
 if args.survey:
     # 有掩蔽的樣本可能根本沒有合法攻擊角度，保留在分母並列出明細。
     issues = [r['id'] for r in data if r['clip'] or r['kiteClip'] or r['overlap']
               or not r['kite'] or not r['resetOK'] or r['home'] == 900
               or ('有阻擋' not in r['tags'] and (not r['hit'] or r['stall'] > 45))]
+    if args.seed == 143:
+        # #210 的 56 次原生區與 6 次岸邊未命中。另防止把坡道或灌木外露面誤判成封死。
+        guard = {127, 135, 164, 186, 190, 194, 198, 216, 226, 246, 254, 281, 287, 290, 319, 327}
+        assert len(data) == 348
+        for r in data:
+            i = r['id']
+            if i in guard:
+                if r['wind'] or not r['wait'] or (r['resume'] or 0) <= 0:
+                    issues.append(i)
+                elif i == 319 and (not 322 <= r['guardY'] <= 325 or r['circle'] or r['jitter']):
+                    issues.append(i)
+            elif not r['hit'] or r['guard'] or i in (65, 69, 70, 318) and r['activeStall'] > 45:
+                issues.append(i)
     assert not issues, issues
     sys.exit(0)
 assert all(0 < r['attack'] <= 8 and r['stall'] <= .8 for r in data['rows'] + data['cape'] + data['meadow'])
