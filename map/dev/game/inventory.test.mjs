@@ -273,3 +273,22 @@ test('四張狼皮能抽到預覽上限，背包放不下時不熔劍、不吞�
   assert.equal(inv.count('pelt_wolf'), 2)
   assert.equal(inv.count('charm_tusk'), 9999)
 })
+
+test('交戰時訂做不扣款或扣料，脫戰後訂做、穿戴和存檔一起完成', () => {
+  const store = mem()
+  let combat = true
+  const inv = createInventory({ store, inCombat: () => combat })
+  inv.gain(40, [['pelt_wolf', 4], ['pelt_deer', 2]])
+  const before = structuredClone(inv.P)
+  assert.equal(inv.makeCloak('cloak_wolf'), false)
+  assert.deepEqual(inv.P, before)
+  assert.match(inv.cloakCheck('cloak_wolf'), /脫離戰鬥/)
+  combat = false
+  assert.equal(inv.cloakCheck('cloak_wolf'), '')
+  assert.equal(inv.makeCloak('cloak_wolf'), true)
+  const next = createInventory({ store })
+  assert.equal(next.P.gold, 0)
+  assert.deepEqual(next.P.inv, { cloak_wolf: 1 })
+  assert.equal(next.P.cloak, 'cloak_wolf')
+  assert.equal(next.gear.dr, .04)
+})

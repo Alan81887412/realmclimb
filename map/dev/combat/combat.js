@@ -1185,6 +1185,7 @@ function chaseClear(m,x,y,tx,ty,swipe=false,bite=false){
 }
 // T122：站在灌木邊緣時，玩家中心可能在植被的 PR 膨脹圈內。
 // 只有短招能碰玩家朝外的一面。仍以原寬驗到接觸點，最後一段不能穿過實體。
+function shortMove(M){return M&&(M.wolf_snap||M.boar_spin||M.tiger_swipe||M.deer_kick)}
 function contactClear(m,x,y,tx,ty,d){
  if(chaseClear(m,x,y,tx,ty,true))return true
  if(!(m.rig||m.cover)||d<=PR||!wildCover(tx,ty,0,0,0,PR))return false
@@ -1196,7 +1197,7 @@ function contactClear(m,x,y,tx,ty,d){
  const u=(x-tx)/d,v=(y-ty)/d,g=gridH(tx,ty)
  // 灌木擦到玩家外圈或玩家略入灌木時，短招只碰朝外的一面。
  // 除了整段短招的寬度檢查，從怪物到接觸點的中線也必須完全暢通。
- if(!rock&&d<=(m.cb.moves.wolf_snap||m.cb.moves.tiger_swipe||m.cb.moves.boar_spin).max){
+ if(!rock&&d<=shortMove(m.cb.moves)?.max){
   const half=(d-PR)/2
   if(!wildCover(x-u*half,y-v*half,u,v,half,0)&&chaseClear(m,x,y,tx,ty,true,true))return true
  }
@@ -1220,7 +1221,7 @@ function detour(m,A,d,dt){
  if(!c.searchT||Math.hypot(A.X-c.goalX,A.Y-c.goalY)>.25||d<c.bestD-.5||c.force?.length){
   c.goalX=A.X;c.goalY=A.Y;c.bestD=d;c.searchT=dt;c.failures=0;c.wall=c.sealed=c.guard=false
  }else c.searchT+=dt
- const short=c.moves&&(c.moves.wolf_snap||c.moves.boar_spin||c.moves.tiger_swipe||c.moves.deer_kick)
+ const short=shortMove(c.moves)
  if(!c.force?.length&&(m.rig||m.cover)&&short){
   // 灰狼仍可短咬同叢植被。整個接觸面埋在石頭或灌木內時，貼近後直接守候。
   const covered=d<=short.max&&wildCover(A.X,A.Y,0,0,0,0)&&(
@@ -1317,7 +1318,7 @@ const navNear={pl:[],wk:[]}
 // 與一般 A* 共用 navTick 的時間預算和工作區，一般搜尋周圍 3 m，受困時近距離擴到 6 m，陡坡擴到 10 m。
 function* navFlank(m,r){
  const {tx,ty}=r,sx=m.X,sy=m.Y,head=m.head,M=m.cb.moves
- const reach=(M.wolf_snap||M.boar_spin||M.tiger_swipe||M.deer_kick).max
+ const reach=shortMove(M).max
  const dist=Math.hypot(tx-sx,ty-sy)
  // 即使已近身，繞障路線也可能要先往反方向走，不能只朝玩家試轉。
  const turnAway=(r.wx-sx)*(tx-sx)+(r.wy-sy)*(ty-sy)<0
@@ -1467,7 +1468,7 @@ function* navSearch(m,r){
  navCost[start]=0;navRank[start]=0;navPrev[start]=-1;navPut(start)
  navFloor[start]=mobSupport(sx,sy,m);navOpen[start]=1
  // 側移仍然沒有出口時，允許 A* 繞到背面能合法起手的格子。
- const M=m.cb.moves,reach=r.escape&&!r.orbit?(M.wolf_snap||M.boar_spin||M.tiger_swipe||M.deer_kick).max:0
+ const M=m.cb.moves,reach=r.escape&&!r.orbit?shortMove(M).max:0
  let best=start,near=Infinity
  while(navSize){
   const i=navPop(),x=X(i),y=Y(i),d=Math.hypot(tx-x,ty-y)
@@ -1510,7 +1511,7 @@ function* navSearch(m,r){
    c.sealed=sealed
   }
   // 已走到最靠近玩家的格子，再向前就是實牆。岸邊陡坡仍需繼續找路。
-  if(near>(M.wolf_snap||M.tiger_swipe||M.boar_spin||M.deer_kick).max&&Math.hypot(m.X-tx,m.Y-ty)<near+.8){
+  if(near>shortMove(M).max&&Math.hypot(m.X-tx,m.Y-ty)<near+.8){
    for(let k=.5;k<=3;k+=.5){
     const u=L(X(best),tx,k/near),v=L(Y(best),ty,k/near)
     if(!blocked(u,v,gridH(u,v),true))continue

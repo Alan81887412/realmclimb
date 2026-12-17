@@ -509,6 +509,11 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     if (panel.hidden) return
     if (!window.RC_MODAL) onModal(true)
     if (++cdN % 4) return
+    // 玩家可能剛揮完劍就開店，脫戰時原地更新訂做按鈕。
+    if (mode === 'forge' && tab === 'purchase') {
+      const button = panel.querySelector('[data-a="makeCloak"]')
+      if (button && button.disabled !== !!inv.cloakCheck('cloak_wolf')) render()
+    }
     // 冷卻倒數：每秒重畫；倒數到零那一次也要重畫（按鈕恢復可用）
     const cd = cooldown() > 0
     if (mode === 'bag' && sel && (cd || cdWas)) render()

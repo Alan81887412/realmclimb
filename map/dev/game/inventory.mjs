@@ -386,8 +386,17 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
     },
     matRows: (m) => Ars.matRows(m),
     // 只開放第一幕的配方。由本體統一扣款、扣素材、發放並穿上。
-    cloakCheck: (id) => id === 'cloak_wolf' ? Ars.cloakCheck(id) : '第二幕開放',
-    makeCloak: (id) => id === 'cloak_wolf' && Ars.makeCloak(id),
+    // 訂做包含自動穿戴，必須在扣款、扣料前確認可以換裝。
+    cloakCheck: (id) => id === 'cloak_wolf' ? Ars.cloakCheck(id) || (inCombat() ? '脫離戰鬥才能換披肩' : '') : '第二幕開放',
+    makeCloak(id) {
+      const why = api.cloakCheck(id)
+      if (why) {
+        say('toast', why)
+        sfx('deny')
+        return false
+      }
+      return Ars.makeCloak(id)
+    },
     wearCloak: (id) => done(Ars.wearCloak(id)),
     // 倒下（本體 game.js die）：5 分鐘內再倒不重複扣；扣 3% 金幣，留在倒下的地方 15 分鐘（只留最新的一袋）
     // 是否在倒下保護期（復活後 5 分鐘內）：戰鬥那邊在扣經驗前先問，經驗與金幣用同一個判定
