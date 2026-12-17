@@ -69,7 +69,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
 
   // 同一次觸發的所有片段共用音訊時鐘，冷快取也等全組就緒才排程。
   // 播放中的片段（依事件）：stop(ev) 用，例如傳送讀條被打斷時把「出發」那聲收掉
-  const live = {}
+  const live = {}, requests = {}
   function playCue(key, cue, vol, rate) {
     const now = performance.now() / 1000
     if (now - last[key] < cue.gap) return true
@@ -85,9 +85,11 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
     const parts = [cue, ...(cue.layers || [])]
     const files = parts.map(part => part.file || idx.sprites[idx.sounds[part.g]?.sp]?.file)
     if (files.some(file => !file)) return false
+    // 解碼可能晚於取消，且同一時刻可以重試，不能用播放時間辨識請求。
+    const request = requests[key] = {}
     Promise.all(files.map(buf))
       .then(buffers => {
-        if (!sfxOn() || voices + parts.length > 12 || last[key] !== now) return
+        if (!sfxOn() || voices + parts.length > 12 || requests[key] !== request) return
         const start = a.currentTime
         parts.forEach((part, i) => {
           const g = part.file ? null : idx.sounds[part.g]
@@ -108,7 +110,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
             gn.gain.linearRampToValueAtTime(0, end)
           }
           src.connect(gn).connect(output(a))
-          const L = live[key] || (live[key] = new Set()), h = { src, gn }
+          const L = live[key] || (live[key] = new Set()), h = { src, gn, start: t }
           L.add(h)
           src.onended = () => { voices--; L.delete(h) }
           src.start(t, off, dur)
@@ -167,12 +169,16 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
 
   // 停掉某個事件正在播（或排好要播）的聲音，fade 秒內淡出
   function stop(ev, fade = 0.08) {
-    const a = ctx && ctx(), L = live[ev]
-    if (!a || !L) return
-    last[ev] = -1e9
-    for (const { src, gn } of L) {
+    delete requests[ev]
+    delete last[ev]
+    const L = live[ev]
+    if (!L?.size) return
+    const a = ctx()
+    if (!a) return
+    for (const { src, gn, start } of L) {
       try {
         const t = a.currentTime
+        if (start > t) { src.stop(t); continue }
         gn.gain.cancelScheduledValues(t)
         gn.gain.setValueAtTime(gn.gain.value, t)
         gn.gain.linearRampToValueAtTime(0, t + fade)

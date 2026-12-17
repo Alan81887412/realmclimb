@@ -101,18 +101,53 @@ test('12-17 pick 依權重挑版本、stop 收掉播放中的聲音', async t =>
     decodeAudioData: (b) => ({ duration: 0.5, b }),
   }
   const got = []
-  t.mock.method(performance, 'now', () => 0)
+  let r = .699999, ms = 0
+  t.mock.method(performance, 'now', () => ms)
   t.mock.method(globalThis, 'setInterval', () => 0)
   t.mock.method(globalThis, 'fetch', async (u) => { got.push(String(u)); return { ok: true, json: () => index, arrayBuffer: () => String(u) } })
   const audio = createAudio({ ctx: () => ctx, sfxOn: () => true })
   await audio.init()
-  t.mock.method(Math, 'random', () => 0.95)
+  t.mock.method(Math, 'random', () => r)
   audio.play('dashHit')
   await new Promise(setImmediate)
-  assert.ok(got.some(u => u.endsWith('/map/sfx/dash_hit_b.mp3')), '權重 7:3，抽到 0.95 應選第二版')
-  assert.equal(starts.length, 1)
+  assert.ok(got.some(u => u.endsWith('/map/sfx/dash_hit_a.mp3')))
+  r = .7
+  ms = 200
+  audio.play('dashHit')
+  await new Promise(setImmediate)
+  assert.ok(got.some(u => u.endsWith('/map/sfx/dash_hit_b.mp3')), '權重 7:3，抽到 0.7 應選第二版')
+  assert.equal(starts.length, 2)
   audio.play('tpGo')
   await new Promise(setImmediate)
   audio.stop('tpGo')
   assert.equal(stops.length, 1)
+})
+
+test('首次傳送尚未解碼時取消，施放與出發都不補播，同一時刻重試只播新的一次', async t => {
+  const starts = [], pending = []
+  const node = () => ({ connect(next) { return next } })
+  const ctx = {
+    currentTime: 2,
+    createWaveShaper: node,
+    createGain: () => ({ ...node(), gain: {} }),
+    createBufferSource: () => ({ ...node(), playbackRate: {}, start() { starts.push(this.buffer.file) } }),
+    decodeAudioData: file => file.includes('/map/sfx/')
+      ? new Promise(resolve => pending.push(() => resolve({ duration: 1, file })))
+      : { duration: 1, file },
+  }
+  t.mock.method(performance, 'now', () => 0)
+  t.mock.method(globalThis, 'setInterval', () => 0)
+  t.mock.method(globalThis, 'fetch', async u => ({ ok: true, json: () => index, arrayBuffer: () => String(u) }))
+  const audio = createAudio({ ctx: () => ctx, sfxOn: () => true })
+  await audio.init()
+  audio.play('tpCast')
+  audio.play('tpGo')
+  await new Promise(setImmediate)
+  assert.equal(pending.length, 2)
+  audio.stop('tpCast')
+  audio.stop('tpGo')
+  audio.play('tpCast')
+  pending.forEach(done => done())
+  await new Promise(setImmediate)
+  assert.deepEqual(starts.map(file => file.split('/').pop()), ['tp_cast.mp3'])
 })
