@@ -151,7 +151,7 @@ const CRY_T={};
 // 野獸發現主角（開打）時叫一聲：灰狼嚎、野豬哼、夜鉤猞低吼；roar＝夜鉤猞對峙結束撲上來前的咆哮。同一種野獸 3 秒內只叫一次（狼群一起衝過來不會疊成一團）
 function mobCry(m,roar){const d=Math.hypot(P.X-m.X,P.Y-m.Y);if(d>40)return;const sp=(GMON[m.sp]||[m.sp])[0],now=performance.now();if(!roar&&now-(CRY_T[sp]||0)<3000)return;CRY_T[sp]=now;const v=Math.max(.3,1-d/45);if(!rca('growl/'+sp+(roar?'/roar':''),v))sfx('growl',.45*v)}
 // 出招預備：野豬、夜鉤猞用短的錄音；灰狼的錄音只有長嚎，預備時仍用合成的低吼
-function mobWind(m){const sp=(GMON[m.sp]||[m.sp])[0];if(sp==='boar'&&rca('growl/boar',.5))return;if(sp==='tiger'&&rca('growl/tiger',.55))return;sfx('growl',.45)}
+function mobWind(m){const sp=(GMON[m.sp]||[m.sp])[0];if(sp==='wolf'&&rca('wolfBite',Math.max(.35,1-Math.hypot(P.X-m.X,P.Y-m.Y)/40)))return;if(sp==='boar'&&rca('growl/boar',.5))return;if(sp==='tiger'&&rca('growl/tiger',.55))return;sfx('growl',.45)}
 const CAST_SFX={fire:'cast/fire',blink:'cast/blink',missile:'cast',nova:'boom/magic'};
 // 腳步：每走約 1.3 m 一步，依地面換聲音（城內石板、橋與碼頭木板、淺水、其他草地）；跳躍、游泳、瞬移時不響
 const STP={d:0,x:null,y:null};
@@ -924,7 +924,7 @@ function impact(m,G,x,y,res,crit,skill){
  feelHit(m,OLD_FX&&crit&&!armor?FEEL.crush:OLD_FX?G:profile,x,y,armor);
  const l=Math.hypot(m.X-P.X,m.Y-P.Y),r=Math.min(l,Math.max(.25,l-1.18*bodyR(m),tgSurf(m,l)-.03));
  contactFX?.emit(_hp.set(P.X-600+x*r,m.y+(m.cb.h||.6)+.28,550-P.Y-y*r),.52+.68*profile.rc,armor,kill||crit,camera);
- sfx(armor?'armor':strong||crit||kill?'hitH':'hit',armor?.55:1,kill?.8:crit?1.16:skill?1.06:strong?.92:1)
+ if(armor||!rca('beastHit',kill?1.05:strong||crit?1:.9,kill?.9:crit?1.08:skill?1.04:strong?.95:1))sfx(armor?'armor':strong||crit||kill?'hitH':'hit',armor?.55:1,kill?.8:crit?1.16:skill?1.06:strong?.92:1)   /* 12-17 野獸受擊改用製作人選的 ElevenLabs 斬擊（兩版輪流） */
 }
 function feelHit(m,G,ux,uy,armored,ks=1){
  const len=Math.hypot(ux,uy)||1;ux/=len;uy/=len;

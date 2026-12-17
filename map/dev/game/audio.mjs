@@ -17,6 +17,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   let idx = null
   const bufs = {}
   const last = {}
+  const turn = {}
   let ready = false
   let musicGain = null
   let pending = null
@@ -91,9 +92,14 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     if (!a) return false
     last[key] = now
     // pick：同一事件幾個版本依權重隨機挑一個（連續觸發聽起來不會每下都一樣）
+    // cycle：依序輪流（製作人指定「輪流播放」的事件），不隨機
     if (cue.pick) {
-      let r = Math.random() * cue.pick.reduce((n, o) => n + (o.w ?? 1), 0)
-      const o = cue.pick.find(o => (r -= o.w ?? 1) < 0) || cue.pick[0]
+      let o
+      if (cue.cycle) o = cue.pick[(turn[key] = ((turn[key] ?? -1) + 1) % cue.pick.length)]
+      else {
+        let r = Math.random() * cue.pick.reduce((n, o) => n + (o.w ?? 1), 0)
+        o = cue.pick.find(o => (r -= o.w ?? 1) < 0) || cue.pick[0]
+      }
       cue = { ...cue, ...o, pick: null }
     }
     const parts = [cue, ...(cue.layers || [])]
@@ -229,6 +235,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     // 12-17 18:23 製作人選 C「壯麗」（Suno，法國號＋弦樂慢慢堆高，155 秒）。熄燈之塔在地圖外走不到，
     // 依製作人決定放在萊特岬一帶（主線 04 點燈、看得到對岸亮燈的地方）：spot() 回傳 'laite' 時優先於區域曲，戰鬥曲仍優先。
     laite: { file: '~/bgm/laite_majestic_full.mp3', gain: 1 },
+    // 12-17 19:00 第一幕完成結尾曲 Chapter One End（製作人 Suno，鋼琴＋豎琴開頭、弦樂法國號堆高再收回鋼琴，168 秒）。
+    // 任務事件 act1Complete 時 story('ending') 播一次（不循環），播完或進戰鬥就回到原本的曲子（不重播）。
+    ending: { file: '~/bgm/ending_chapter_one_full.mp3', gain: 1, once: true },
   }
   function zoneTrack(name) {
     if (!name) return 'meadow'
@@ -271,7 +280,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     const mine = cur = { name: track, src: null, gain: null }
     const s = a.createBufferSource()
     s.buffer = b
-    s.loop = true
+    // once：劇情曲（第一幕結尾）只播一次，播完交還區域曲
+    s.loop = !T.once
+    if (T.once) s.onended = () => { if (cur === mine && story === track) story = null }
     s.loopStart = 0
     s.loopEnd = T.loopAt || b.duration
     const g = a.createGain()
@@ -318,7 +329,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   }
 
   // 每半秒看一次：區域、交戰、開關
-  let started = false, handoff = null
+  let started = false, handoff = null, story = null
   function tick() {
     if (!started || !idx) return
     if (!musicOn()) {
@@ -327,7 +338,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     }
     const M = idx.music
     // 小範圍地點曲（萊特岬）優先於大區域曲；換曲仍走同一套 zoneHold，不會在邊界來回切
-    const z = spot() || zoneTrack(zone())
+    const z = story || spot() || zoneTrack(zone())
     // 登場對峙結束後，夜鉤猞追來就算交戰，不必等玩家出招或受傷。
     const allowed = !(M.noCombatIn || []).includes(z)
     const boss = allowed && elite()
@@ -335,6 +346,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     // 只用追擊延續菁英戰，避免改變一般戰鬥曲的進場條件。
     const fight = allowed && (boss || combat() || (keepElite && pursued()))
     const battle = M.combat || 'battle'
+    if (fight && story) story = null
     const t = fight ? (boss || keepElite ? 'elite' : battle) : z
     const now = performance.now() / 1000
     if (t !== want) {
@@ -342,7 +354,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       lastSwitch = now
     }
     // 區域切換先等一下（zoneHold），避免在邊界來回切；進入戰鬥較快（combatIn）
-    const hold = fight ? M.combatIn || 1 : (cur?.name === battle || cur?.name === 'elite') ? M.combatOut || 7 : Math.max(M.zoneHold || 2.5, 6)   /* 12-17 Astra 建議：跨區至少等 6 秒再換曲，邊界來回走不會一直切 */
+    const hold = !fight && story && want === story ? 0 : fight ? M.combatIn || 1 : (cur?.name === battle || cur?.name === 'elite') ? M.combatOut || 7 : Math.max(M.zoneHold || 2.5, 6)   /* 12-17 Astra 建議：跨區至少等 6 秒再換曲，邊界來回走不會一直切 */
     if ((!cur || cur.name !== want) && now - lastSwitch >= hold) switchTo(want)
   }
   setInterval(tick, 500)
@@ -351,6 +363,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     init,
     play,
     stop,
+    // 劇情曲：story('ending') 播一次；途中進入戰鬥就改播戰鬥曲、劇情曲取消（脫戰回區域曲，不重播）
+    story(name) { if (MAP_TRACKS[name]) story = name },
     get ready() {
       return ready
     },

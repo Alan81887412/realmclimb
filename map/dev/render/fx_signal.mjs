@@ -35,7 +35,7 @@ export function createSignalFx(T, scene, { renderer, fire = null }) {
       'mv.xy+=position.xy*r*2.;gl_Position=projectionMatrix*mv;}',
     fragmentShader: NOISE + 'uniform float uI,uT;uniform vec3 uC;varying vec2 vP;' + FOG +
       'void main(){float r=length(vP)*2.;if(r>1.)discard;' +
-      'float core=exp(-r*r*55.);float glow=pow(max(0.,1.-r),2.2)*.55+exp(-r*r*9.)*.6;' +
+      'float core=exp(-r*r*60.);float glow=pow(max(0.,1.-r),2.6)*.42+exp(-r*r*12.)*.5;' +
       'float streak=exp(-abs(vP.y)*90.)*pow(max(0.,1.-abs(vP.x)*2.),1.5)*.85;' +
       'float fl=.9+.1*fn(vec2(uT*7.,3.1));' +
       'vec3 col=uC*glow+mix(uC,vec3(1.,.97,.9),.7)*streak*smoothstep(.35,1.,uI)+vec3(1.,.98,.92)*core*1.6;' +
@@ -156,8 +156,8 @@ export function createSignalFx(T, scene, { renderer, fire = null }) {
       const p = pulse(L.t) * L.k
       const steady = L.lvl * (0.9 + 0.1 * Math.sin(time * 9.1 + L.size) * Math.sin(time * 5.3))
       const H = L.halo.material.uniforms
-      H.uI.value = Math.min(2.6, steady * 0.95 + p * 2.2)
-      H.uR.value = L.size * (1.7 + p * 6.5)
+      H.uI.value = Math.min(1.8, steady * 0.9 + p * 1.5)
+      H.uR.value = L.size * (1.4 + p * 3.0)
       H.uT.value = time; H.uVH.value = vh.value
       const R = L.ring.material.uniforms
       R.uK.value = Math.min(1, L.t / 1.1); R.uR.value = L.size * (1.5 + L.t * 16); R.uVH.value = vh.value

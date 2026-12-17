@@ -209,7 +209,7 @@ async function musicFixture(t, options, onFirstTrack) {
     tick()
     await new Promise(setImmediate)
   }
-  return { starts, at }
+  return { starts, at, audio }
 }
 
 test('原野跨區滿六秒才切，整首循環播放（不截中段）', async t => {
@@ -300,4 +300,31 @@ test('萊特岬地點曲優先於薩洛坡區域曲，戰鬥曲仍優先，離�
   await at(16000)
   await at(23500)
   assert.equal(files().at(-1), 'salo_open_grassland_full.mp3')
+})
+
+test('第一幕結尾曲播一次不循環、立即換上，播完回到區域曲；途中交戰就取消', async t => {
+  let fighting = false
+  const { starts, at, audio } = await musicFixture(t, { zone: () => '梅朵原', combat: () => fighting })
+  const files = () => starts.map(s => s.buffer.file.split('/').pop())
+  await at(6000)
+  audio.story('ending')
+  await at(6500)
+  assert.equal(files().at(-1), 'ending_chapter_one_full.mp3')
+  const s = starts.at(-1)
+  assert.equal(s.loop, false)
+  s.onended()
+  await at(7000)
+  await at(13500)
+  assert.equal(files().at(-1), 'meadow_grassland_air_full.mp3')
+  audio.story('ending')
+  await at(14000)
+  assert.equal(files().at(-1), 'ending_chapter_one_full.mp3')
+  fighting = true
+  await at(14500)
+  await at(16000)
+  assert.equal(files().at(-1), 'battle_fangs_in_the_grass_full.mp3')
+  fighting = false
+  await at(16500)
+  await at(24000)
+  assert.equal(files().at(-1), 'meadow_grassland_air_full.mp3')
 })
