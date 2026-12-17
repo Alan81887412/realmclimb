@@ -1,6 +1,6 @@
 """T44 兩個獨立遊戲頁面與 bot。依賴同 mp_test.py，MP_DELAY_MS 預設單向 200。
 加 --chat 測雙頁連發與重入。
-加 --mixed 以 Git 內的 7836838 舊頁面與新版同房，需本機有該提交。
+加 --mixed 以 Git 內的 ef67540 舊頁面與新版同房，需本機有該提交。
 加 --overlap 測 4 野豬、4 灰狼圍攻隊友和離線換手。MP_NEAR=1 讓主控也在場。
 """
 import json, os, subprocess, sys, threading, time
@@ -22,11 +22,14 @@ class LegacyPage(smoke.Local):
     # 用獨立的本機 HTTP 來源供應舊版差異檔，維持舊頁與本機假中繼的正常連線。
     def do_GET(self):
         path = self.path.partition('?')[0]
-        if path not in ('/map/index.html', '/map/mp/mp.js', '/map/mp/avatar_runtime.mjs', '/map/mp/mobsync.mjs', '/map/dev/game/loot.mjs', '/map/dev/game/shop_ui.mjs'):
+        if path not in ('/map/index.html', '/map/mp/mp.js', '/map/mp/mobsync.mjs',
+                        '/map/dev/game/input.mjs', '/map/dev/game/party_ui.mjs', '/map/dev/game/shop_ui.mjs',
+                        '/map/dev/game/audio.mjs', '/map/dev/game/chat_ui.mjs', '/map/dev/game/adventure.css',
+                        '/map/dev/render/model_versions.json'):
             return super().do_GET()
-        body = subprocess.check_output(['git', 'show', '7836838:' + path[1:]], cwd=HERE)
+        body = subprocess.check_output(['git', 'show', 'ef67540:' + path[1:]], cwd=HERE)
         self.send_response(200)
-        self.send_header('Content-Type', 'text/html; charset=utf-8' if path.endswith('.html') else 'application/javascript')
+        self.send_header('Content-Type', self.guess_type(path))
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -87,29 +90,26 @@ def mixed(b, port):
 def mixed_room(b, port, legacy_port):
     old = open_game(b, legacy_port, '舊版')
     new = open_game(b, port, '新版')
-    before, after = groups(old, 17), groups(new, 48)
+    before, after = groups(old, 32), groups(new, 48)
     assert all(after.get(k)==v for k,v in before.items())
-    assert set(map(int,after.keys()-before.keys())) == set(range(8,21)) | set(range(109,119)) | set(range(150,158))
+    assert set(map(int,after.keys()-before.keys())) == set(range(14,21)) | set(range(113,119)) | set(range(155,158))
     # 等兩端真的收到彼此心跳且角色已顯示，再檢查雙向選主與傷害隔離。
-    for page, peer, hb in [(old,new,'b72'),(new,old,'b44')]:
+    for page, peer, hb in [(old,new,'b72'),(new,old,'b72')]:
         pid=peer.evaluate('__mobSync.me')
         page.wait_for_function("""([id,k])=>RCMP.remotes.get(id)?.g.visible && RCMP.remotes.get(id).mix &&
             __mpRoom.peers().some(p=>p.peer===id && p.presence[k]?.[1])""",arg=[pid,hb],timeout=30000)
         assert page.evaluate('__mobSync.host===__mobSync.me && __dbg.MOBS.every(m=>!m.net?.follow)')
-    print('兩端角色互見、各自選主、舊 17 個編號和新增 31 個編號通過')
-    # bot 先只說舊協定，再送相同格式但不同版本的新版傷害，最後才加入新版。
-    send(s=[470,243,6,0,'Idle',0,1,0,0], b44=[1,0,0,1], d44=[[0,1,11]])
-    old.wait_for_function('boar.cb.hp===149')
-    # v3 使用相同的心跳欄位，卻缺 16 隻，不能參選也不能把傷害記到 v4。
-    send(mv=3,b72=[1,0,0,1],d72=[[0,1,19]])
-    new.wait_for_function('__mpRoom.peers().some(p=>p.presence.mv===3)')
+    print('兩端角色互見、各自選主、舊 32 個編號和新增 16 個編號通過')
+    # 兩版共用心跳欄位。v3 應收到自己的傷害，v4 不得入帳。
+    send(mv=3,s=[470,243,6,0,'Idle',0,1,0,0],b72=[1,0,0,1],d72=[[0,1,11]])
+    old.wait_for_function('boar.cb.hp===boar.cb.max-11')
     send(mv=5,b72=[1,0,0,1],d72=[[0,1,21]])
     new.wait_for_function("document.getElementById('toast').textContent.includes('遊戲已更新')")
     assert new.evaluate('boar.cb.hp===boar.cb.max && __mobSync.host===__mobSync.me')
     send(mv=4,b72=[2,0,0,1],d72=[[0,1,31]])
     new.wait_for_function('boar.cb.hp===boar.cb.max-31')
     time.sleep(1)
-    assert old.evaluate('boar.cb.hp===149 && __mobSync.host===__mobSync.me')
+    assert old.evaluate('boar.cb.hp===boar.cb.max-11 && __mobSync.host===__mobSync.me')
     assert new.evaluate('boar.cb.hp===boar.cb.max-31 && __mobSync.host===__mobSync.me')
     assert not errors,errors[:2]
     print('舊版扣 11，新版扣 31，異版傷害隔離與更新通知通過')
