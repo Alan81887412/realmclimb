@@ -295,6 +295,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     g.gain.linearRampToValueAtTime(target, a.currentTime + fade)
     s.connect(g).connect(musicGain)
     s.start()
+    // 短暫交戰可能在進曲等待或解碼時結束，實際開播才算一首。
+    if (isBattle(track)) nextBattle = track === 'battle' ? 'battle2' : 'battle'
     mine.src = s
     mine.gain = g
     // 第一首解碼成功且已播放才交接，避免把跨區等待時間變成靜音。
@@ -337,7 +339,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   // 每半秒看一次：區域、交戰、開關
   let started = false, handoff = null, story = null
   // 12-17 一般戰鬥曲兩首（Fangs in the Grass／Steel and Wildblood）：每場新戰鬥換另一首；脫戰 7 秒內又開打（舊曲還在播）就沿用，不中途換歌
-  let battleTurn = 1, wasFight = false
+  let nextBattle = 'battle'
   const isBattle = (n) => n === 'battle' || n === 'battle2'
   function tick() {
     if (!started || !idx) return
@@ -356,12 +358,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     const keepElite = cur?.name === 'elite' || want === 'elite'
     // 只用追擊延續菁英戰，避免改變一般戰鬥曲的進場條件。
     const fight = allowed && (boss || combat() || (keepElite && pursued()))
-    if (fight && !wasFight && !(boss || keepElite)) {
-      if (isBattle(cur?.name)) battleTurn = cur.name === 'battle2' ? 1 : 0
-      else battleTurn ^= 1
-    }
-    wasFight = fight
-    const battle = battleTurn ? 'battle2' : 'battle'
+    // 同場關開音樂時 cur 已清掉，仍沿用原本的戰曲。
+    const current = cur?.name ?? want
+    const battle = isBattle(current) ? current : nextBattle
     if (fight && story) story = null
     const t = fight ? (boss || keepElite ? 'elite' : battle) : z
     const now = performance.now() / 1000

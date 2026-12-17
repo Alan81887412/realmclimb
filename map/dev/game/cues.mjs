@@ -26,8 +26,11 @@ export const cues = {
   wolfBite: { file: '~/sfx/wolf_bite.mp3', vol: .75, gap: .8 },
   // 12-17 21:00 第二批（製作人 ElevenLabs，製作人指定 OK 的版本，隨機播）：
   // 普通揮劍＝#1、#4；重揮劍＝#1、#3（#3 原本晚 0.1 秒才出聲，已剪掉開頭靜音）。覆蓋音效庫的 swing、swing/strong（技能共用揮劍聲也一起換新）
-  swing: { gap: .06, pick: [{ file: '~/sfx/swing_a.mp3', vol: .7 }, { file: '~/sfx/swing_b.mp3', vol: .7 }] },
-  'swing/strong': { gap: .08, pick: [{ file: '~/sfx/swingh_a.mp3', vol: .8 }, { file: '~/sfx/swingh_b.mp3', vol: .8 }] },
+  swing: { gap: .06, pick: [{ file: '~/sfx/swing_a.mp3', vol: .55 }, { file: '~/sfx/swing_b.mp3', vol: .55 }] },
+  'swing/strong': { gap: .08, pick: [{ file: '~/sfx/swingh_a.mp3', vol: .56 }, { file: '~/sfx/swingh_b.mp3', vol: .56 }] },
+  // 飛撲只留低一些的破風，不佔用主角重揮的間隔。礦鎬拿收用背帶摩擦聲。
+  beastLeap: { file: '~/sfx/dash_whoosh.mp3', rate: .76, vol: .55, gap: .12 },
+  pickHandle: { g: 'cloth', n: 1, vol: .75, gap: .25 },
   // 拔劍＝#1、#2；收劍＝#1、#3（原本沒有聲音）。拔劍開始、收劍開始各播一次
   swordDraw: { gap: .4, pick: [{ file: '~/sfx/draw_a.mp3', vol: .6 }, { file: '~/sfx/draw_b.mp3', vol: .6 }] },
   swordSheathe: { gap: .4, pick: [{ file: '~/sfx/sheathe_a.mp3', vol: .6 }, { file: '~/sfx/sheathe_b.mp3', vol: .6 }] },

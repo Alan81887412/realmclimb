@@ -389,3 +389,67 @@ test('一般戰鬥曲兩首輪流：每場新戰鬥換另一首，脫戰換回�
   await at(31500); await at(33000)
   assert.equal(last(), 'battle_fangs_in_the_grass_full.mp3')
 })
+
+test('進曲前就結束的短交戰不跳過下一首，菁英與結尾不佔一般戰曲輪次', async t => {
+  let fight = false, boss = false
+  const { starts, at, audio } = await musicFixture(t, {
+    zone: () => '薩洛坡', spot: () => 'laite', combat: () => fight, elite: () => boss,
+  })
+  await at(6000)
+  fight = true
+  await at(6500)
+  fight = false
+  await at(7000)
+  fight = true
+  await at(7500); await at(9000)
+  boss = true
+  await at(9500); await at(11000)
+  boss = false
+  await at(12000); await at(14000)
+  fight = false
+  await at(14500); await at(22000)
+  audio.story('ending')
+  await at(22500)
+  fight = true
+  await at(23000); await at(24500)
+  assert.deepEqual(starts.map(s => s.buffer.file.split('/').pop()), [
+    'laite_majestic_full.mp3', 'battle_fangs_in_the_grass_full.mp3',
+    'elite_night_hook_full.mp3', 'laite_majestic_full.mp3',
+    'ending_chapter_one_full.mp3', 'battle_steel_and_wildblood_full.mp3',
+  ])
+})
+
+test('翻滾續拔、直接格擋、拔到一半格擋只響一次，礦鎬拿收不用劍聲', () => {
+  const src = readFileSync(new URL('../combat/combat.js', import.meta.url), 'utf8')
+  const played = [], b = { rig: {}, dir: 1, p: 0, idle: 0 }
+  const CB = { sword: { userData: {} } }
+  const step = runInNewContext(src.slice(src.indexOf('function cancelBlade('), src.indexOf('function cbHeroReady(')) + '\nstepBlade', {
+    CB, bladeState: b, P: {}, window: {}, heroActs: { MH_DRAW: true },
+    DRAW_GRIP: .44, DRAW_TIME: .46, SHEATHE_TIME: .69, STOW_DELAY: 4,
+    CL: (v, l, h) => Math.max(l, Math.min(h, v)), rca: k => played.push(k),
+  })
+  step(.1)
+  CB.dodge = true; step(.56)
+  CB.dodge = false; CB.engagedT = 1; step(.5)
+  CB.engagedT = 0; step(5)
+  CB.guardHeld = true; step(.1); step(.1)
+  CB.guardHeld = false; step(5)
+  b.dir = 1; step(.1)
+  CB.guardHeld = true; step(.1)
+  CB.guardHeld = false; step(5)
+  CB.sword.userData.pick = 1
+  b.dir = 1; step(.5); step(5)
+  assert.deepEqual(played, [...Array(3).fill(['swordDraw', 'swordSheathe']).flat(), 'pickHandle', 'pickHandle'])
+})
+
+test('同場關開音樂沿用原戰曲', async t => {
+  let on = true
+  const { starts, at } = await musicFixture(t, { zone: () => '梅朵原', combat: () => true, musicOn: () => on })
+  await at(1500)
+  on = false
+  await at(2000)
+  on = true
+  await at(2500); await at(4000)
+  assert.equal(starts.length, 2)
+  assert.equal(starts[0].buffer.file, starts[1].buffer.file)
+})
