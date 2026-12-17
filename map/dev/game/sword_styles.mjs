@@ -6,8 +6,8 @@
 // 缺值或未知款式一律當原劍。
 export const ORIGINAL = { id: 'plain', name: '原劍', tint: 0xffffff, wp: 0, base: 0 }
 export const SWORDS = [
-  { id: 'steel', name: '青鋼', tint: 0x65c3e8, price: 60, wp: 1, base: 0.10, model: 'SW2' },
-  { id: 'copper', name: '赤銅', tint: 0xff8154, price: 120, wp: 2, base: 0.18, model: 'SW3' },
+  { id: 'steel', name: '青鋼', tint: 0x65c3e8, price: 60, wp: 1, base: 0.10, model: 'SW2', icon: 'sword_steel' },
+  { id: 'copper', name: '赤銅', tint: 0xff8154, price: 120, wp: 2, base: 0.18, model: 'SW3', icon: 'sword_copper' },
 ]
 export const ALL_SWORDS = [ORIGINAL, ...SWORDS]
 export const swordStyle = id => SWORDS.find(s => s.id === id) || ORIGINAL
