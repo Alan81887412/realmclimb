@@ -10,12 +10,13 @@ from shutil import which
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'smoke'))
 import smoke
+from relay_port import relay_port
 from playwright.sync_api import sync_playwright
 
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/partyout'); OUT.mkdir(parents=True, exist_ok=True)
-PORT = int(os.getenv("MPPORT", "18797"))
+PORT = int(os.getenv("MPPORT", "0"))
 srv = subprocess.Popen(['node', str(HERE / 'fake_server.mjs'), str(PORT)], env={**os.environ}, stdout=open(OUT / 'server.log', 'w'), stderr=subprocess.STDOUT)
-time.sleep(0.8)
+PORT = relay_port(srv, OUT / 'server.log')
 files = smoke.scripts()
 fails = []
 def check(c, msg):
@@ -121,7 +122,13 @@ try:
         check(A.evaluate("()=>!document.getElementById('rcPartyFrame').hidden"), '左側顯示隊伍框')
         pty = last_rx('pty', match=lambda v: v.get('id') == pid and bp in v.get('m', []))
         check(bool(pty) and bp in (pty.get('m') or []), 'A 廣播的隊伍名單含 B')
-        assert A.evaluate("RCMP.save()")
+        save = A.evaluate("""async () => {
+          const before = RCMP.dbg().sv, start = performance.now()
+          const ok = await RCMP.save()
+          return {before, ok, after:RCMP.dbg().sv, ms:Math.round(performance.now()-start)}
+        }""")
+        print('入隊存檔', save, flush=True)
+        assert save['ok'], save
         uid = A.evaluate("JSON.parse(localStorage.getItem('fake-sb-session')).user.id")
         players = json.loads(subprocess.check_output(['curl', '-fsS', f'http://127.0.0.1:{PORT}/debug/players']))
         saved = players[uid]['data']['map1']
@@ -214,7 +221,7 @@ try:
         dump()
         b.close()
 finally:
-    srv.kill()
+    srv.kill(); srv.wait()
     for x in ('bot', 'botc'):
         if x in globals(): globals()[x].kill()
 print('結果：', '全部通過' if not fails else f'{len(fails)} 項失敗：{fails}')

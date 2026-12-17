@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { WebSocketServer } = require(process.env.WS_PATH || 'ws');
 
-const port = +process.argv[2] || 8787;
+const port = Number(process.argv[2] ?? 8787);
 const players = new Map(), tokens = new Map(); let nUser = 0;
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
 const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', ...cors }); res.end(JSON.stringify(obj)); };
@@ -114,4 +114,4 @@ server.on('upgrade', (req, sock, head) => {
     ws.on('close', () => { R.delete(ws); if (ws.a.hello && !ws.a.left) { ws.a.left = true; const lv = JSON.stringify({ t: 'leave', peer: ws.a.peer }); for (const x of R) if (x.a.hello) x.send(lv); console.log('LEAVE', name, ws.a.peer); } });
   });
 });
-server.listen(port, '127.0.0.1', () => console.log('fake server on', port));
+server.listen(port, '127.0.0.1', () => console.log('fake server on', server.address().port));

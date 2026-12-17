@@ -347,7 +347,8 @@ const remotes = new Map();      /* peer → 遠端玩家 */
 const RL = [];                  /* 同一批遠端玩家的陣列：每格用索引走訪，不建迭代器 */
 let nOnline = 0;
 async function netInit() {
-  const R = await withTimeout(import('./room.js'), 10000, 'load room');   /* js/sb/room.js 的複本（加了 rateHz），連線、傳輸層、設定照用 js/sb/ */
+  /* 背景載入不阻塞遊戲。慢裝置超過 10 秒才載好時，仍要建立房間；載入失敗照常交由外層處理。 */
+  const R = await import('./room.js');
   room = R.createRoom({
     getUid: async () => { try { const C = await import('../../js/sb/client.js'); if (!C.configured()) return deviceId(); return (await withTimeout(C.ensureSession(), 8000, 'uid')).id; } catch (e) { return deviceId(); } },
     rateHz: N => Math.max(3, Math.min(10, 100 / N)),   /* 10 人以內每秒 10 次；更多人自動降（伺服器每連線上限 30 則／秒） */
@@ -912,8 +913,7 @@ window.__mpTick = tick;
 
 /* ============================== 啟動 ============================== */
 /* 測試／除錯用：等到雲端已同步（或失敗）才回傳 */
-async function saveFlush() { saver.request('force'); const t0 = Date.now(); await new Promise(r => setTimeout(r, 0)); while (Date.now() - t0 < 9000) { const s = saver.state; if (s === 'synced') return true; if (s === 'conflict' || (s === 'offline' && saver.S.fail)) return false; await new Promise(r => setTimeout(r, 50)); } return false; }
-window.RCMP = { get writable() { return !SV.reconciling && !saver.S.conflict && activeOwner(true); }, dbg: () => ({ connected, building, queue: queue.length, sv: { ready: saver.S.ready, state: saver.state, err: saver.S.err, ver: saver.ver(), base: saver.base(), sent: saver.S.sent, fail: saver.S.fail, vrpc: saver.S.vrpc, passive: SV.passive }, stats: window.__sbStats && { sent: window.__sbStats.sent, recv: window.__sbStats.recv }, remotes: [...remotes.values()].map(r => ({ name: r.name, cc: !!r.cc, mix: !!r.mix, err: r.err || '', n: r.anim.n, x: r.x, y: r.y })) }), get connected() { return connected; }, get online() { return nOnline + (connected ? 1 : 0); }, remotes, save: saveFlush, saver, off: OFF };
+window.RCMP = { get writable() { return !SV.reconciling && !saver.S.conflict && activeOwner(true); }, dbg: () => ({ connected, building, queue: queue.length, sv: { ready: saver.S.ready, state: saver.state, err: saver.S.err, ver: saver.ver(), base: saver.base(), sent: saver.S.sent, fail: saver.S.fail, vrpc: saver.S.vrpc, passive: SV.passive }, stats: window.__sbStats && { sent: window.__sbStats.sent, recv: window.__sbStats.recv }, remotes: [...remotes.values()].map(r => ({ name: r.name, cc: !!r.cc, mix: !!r.mix, err: r.err || '', n: r.anim.n, x: r.x, y: r.y })) }), get connected() { return connected; }, get online() { return nOnline + (connected ? 1 : 0); }, remotes, save: saver.flush, saver, off: OFF };
 if (!OFF) {
   /* 雲端存檔與連線同時開始（不擋遊戲；失敗＝單機，進度照樣存在本機） */
   /* 第一次連不上雲端（離線開頁、伺服器暫時掛掉）：退避重試（5、10、20…最多 60 秒）＋網路恢復時馬上重試；期間進度照樣存在本機，連上後補送 */

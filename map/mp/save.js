@@ -240,6 +240,20 @@ export function createSaver(E) {
 
   return {
     S, commit, request, posTick, leave, pending, ver, base,
+    async flush() {
+      const end = now() + 9000;
+      request('force');
+      await new Promise(r => sT(r, 0));   /* 先讓 request 的微任務記下這次進度 */
+      while (now() < end) {
+        const state = stateNow();
+        if (state === 'synced') return true;
+        if (state === 'conflict') return false;
+        /* 上次失敗的記號在重試成功前都還在。沿用排程與退避，等不到確認仍回報失敗。 */
+        if (S.fail && !S.inflight && (!S.timer || S.retryAt >= end)) return false;
+        await new Promise(r => sT(r, 50));
+      }
+      return false;
+    },
     /* 雲端就緒：b＝目前雲端實際的版本（讀回後的基準；可能比本機記的已確認版本低，例如較舊的請求晚到），minVer＞0 表示本機要蓋過雲端（版本至少要到這個數） */
     start({ base: b = 0, minVer = 0 } = {}) {
       E.ls.set(K.base, String(Math.max(0, b)));
