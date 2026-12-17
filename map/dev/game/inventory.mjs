@@ -330,7 +330,11 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
     makeCharm: (id) => done(Ars.makeCharm(id)),
     setCharmCheck: (id) => Ars.setCharmCheck(cur(), id),
     setCharm: (id) => done(Ars.setCharm(cur(), id)),
-    removeCharm: () => done(Ars.removeCharm(cur())),
+    removeCharm() {
+      const id = Ars.charmOf(cur())
+      if (id && !room(P, id)) { say('toast', '背包已滿，請先騰出獸飾空間'); return false }
+      return done(Ars.removeCharm(cur()))
+    },
     // 熔掉不用的劍：每種素材各自隨機返還 10%～50%（無條件捨去、每種至少 1 個；工錢不退）；裝著的獸飾拆下放回背包
     // meltBack＝預覽可能拿回的範圍 { 素材: [最少, 最多] }
     meltBack(id) {
@@ -343,6 +347,10 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       if (s.id !== id || !Ars.has(s.wp)) return '沒有這把劍'
       if (id === P.style) return '拿在手上的不能熔，先換成別把'
       if (ALL_SWORDS.filter(x => Ars.has(x.wp)).length <= 1) return '這是你唯一的劍'
+      const charm = Ars.charmOf(s.wp)
+      if (charm && !room(P, charm)) return '背包已滿，請先騰出獸飾空間'
+      for (const [k, [, max]] of Object.entries(api.meltBack(id)))
+        if (room(P, k) < max) return '請先騰出空間放回' + ITEMS[k].name
       return ''
     },
     melt(id) {
@@ -358,7 +366,9 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
         got.push(ITEMS[o.c].name + '（拆下）')
       }
       for (const k in used) {
-        const r = MELT_MIN + (MELT_MAX - MELT_MIN) * rand()
+        // 用整數百分點抽取，讓四張狼皮也有機會拿回預覽上限的兩張。
+        const lo = Math.round(MELT_MIN * 100), hi = Math.round(MELT_MAX * 100)
+        const r = Math.min(hi, lo + Math.floor(rand() * (hi - lo + 1))) / 100
         const n = addItem(k, Math.max(1, Math.floor(used[k] * r)))
         if (n) got.push(ITEMS[k].name + ' ×' + n)
       }

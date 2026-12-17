@@ -309,7 +309,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       const sw = inv.weapon(s.id), back = inv.meltBack(s.id), why = inv.meltCheck(s.id)
       const items = Object.keys(back).map(k => `${esc(ITEMS[k].name)} ×${back[k][0] === back[k][1] ? back[k][0] : back[k][0] + '～' + back[k][1]}`)
       if (sw.c) items.push(esc(ITEMS[sw.c].name) + '（拆下）')
-      return `<div class="row"><span class="gl ic">${swordIcon(s)}</span><div><b>${esc(sw.name)}</b>　${tierName(sw.t)}<small>${items.length ? '可能拿回：' + items.join('、') : '沒有整備過，沒有素材可以還'}。熔掉後這把劍就沒有了。</small></div><div class="bt"><button class="${meltAsk === s.id ? 'go' : ''}" data-a="melt" data-id="${s.id}" ${why ? 'disabled' : ''} title="${esc(why)}">${meltAsk === s.id ? '確定熔掉' : '熔掉'}</button></div></div>`
+      return `<div class="row"><span class="gl ic">${swordIcon(s)}</span><div><b>${esc(sw.name)}</b>　${tierName(sw.t)}<small>${why ? esc(why) : items.length ? '可能拿回：' + items.join('、') : '沒有整備過，沒有素材可以還'}。熔掉後這把劍就沒有了。</small></div><div class="bt"><button class="${meltAsk === s.id ? 'go' : ''}" data-a="melt" data-id="${s.id}" ${why ? 'disabled' : ''} title="${esc(why)}">${meltAsk === s.id ? '確定熔掉' : '熔掉'}</button></div></div>`
     }).join('')
   }
   function renderForge() {
@@ -324,7 +324,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       else if (w.t >= inv.DEMO_TIER) body += '<p class="empty">這把已經整備到試玩版的上限。</p>'
       else {
         const show = I.show.length ? `<div class="mats">要出示（不消耗）：${I.show.map(([, n, ok]) => `<span class="${ok ? 'ok' : 'no'}">${esc(n)}</span>`).join('')}</div>` : ''
-        body += `<div class="det"><b>下一階：${tierName(I.tier)}</b>　傷害 +${Math.round(I.dmg * 100)}%${I.slot ? '，開獸飾格' : ''}<p>工錢 ${I.fee} 金${I.half ? '（這一階做過，素材減半）' : ''}</p>${matsHtml(I.mats)}${show}<p>${I.why ? `<span class="why">${esc(I.why)}</span>` : ''}</p><button class="go" data-a="upgrade" ${I.why ? 'disabled' : ''}>整備（${I.fee} 金）</button></div>`
+        body += `<div class="det"><b>下一階：${tierName(I.tier)}</b>　${dmgText({ base:w.base, dmg:I.dmg, total:(1+w.base)*(1+I.dmg)-1 })}${I.slot ? '，開獸飾格' : ''}<p>工錢 ${I.fee} 金${I.half ? '（這一階做過，素材減半）' : ''}</p>${matsHtml(I.mats)}${show}<p>${I.why ? `<span class="why">${esc(I.why)}</span>` : ''}</p><button class="go" data-a="upgrade" ${I.why ? 'disabled' : ''}>整備（${I.fee} 金）</button></div>`
       }
       if (w.t < inv.DEMO_TIER) body += `<p class="note">整備必定成功。${swordNote}</p>`
       body += meltRows()
@@ -372,7 +372,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     mode = m
     npc = id || ''
     panel.classList.toggle('npc', !!npc) // 12-17：跟 NPC 交易時面板靠右，左半邊留給拉近的 NPC
-    receipt = ''
+    receipt = meltAsk = ''
     line = id ? talkLine(id) || '' : ''
     if (m === 'forge') tab = 'tier'
     panel.hidden = false
@@ -440,6 +440,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     if (!b || b.disabled) return
     const a = b.dataset.a,
       id = b.dataset.id
+    if (a !== 'melt') meltAsk = ''
     if (b.dataset.tab) {
       tab = b.dataset.tab
       return render()
@@ -448,7 +449,6 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       sel = b.dataset.sel === sel ? '' : b.dataset.sel
       return render()
     }
-    if (a !== 'melt') meltAsk = ''
     if (a === 'close') return close()
     // 12-16 晚 製作人：傳送卷軸改成開大地圖點亮區傳送
     if (a === 'tpPick' && tp && tp.openMap) {
