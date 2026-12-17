@@ -356,10 +356,13 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     const order = [first, 'battle', 'battle2', 'elite', 'town', 'meadow', 'salo', 'laite', 'ending']
     for (const k of [...new Set(order)]) {
       const f = MAP_TRACKS[k]?.file
-      if (f) { try { await fetchBytes(f) } catch {} }
+      if (!f) continue
+      try {
+        await fetchBytes(f)
+        // 戰鬥曲下載完就開始解碼。後面任何一首區域曲卡住，都不應拖慢首次交戰。
+        if (isBattle(k)) mbuf(f, MAP_TRACKS[k].loopAt).catch(() => {})
+      } catch {}
     }
-    // 兩首戰鬥曲先解碼備用：開打時立刻有聲音
-    for (const k of ['battle', 'battle2']) mbuf(MAP_TRACKS[k].file).catch(() => {})
   }
 
   async function switchTo(track) {

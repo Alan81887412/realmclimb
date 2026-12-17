@@ -2218,7 +2218,7 @@ const CB={mode:false,hp:D.maxHp,st:D.maxSt,mp:D.maxMp,atk:null,dodge:null,charge
  hurt:null,dead:false,deadT:0,sword:null,swTip:new THREE.Vector3(),swBase:new THREE.Vector3(),visYaw:0,hop:0,log:[],hurtCount:0,stats:{perfect:0,parry:0,blocked:0,broken:0,hits:0}};
 // ---------- 聲音（WebAudio 合成，不用音檔） ----------
 let ACX=null;const sfxOn=()=>!document.hidden&&(!document.getElementById('bSfx')||document.getElementById('bSfx').classList.contains('on'));
-function acx(){if(!ACX){try{ACX=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ACX&&ACX.state==='suspended')ACX.resume();return ACX}
+function acx(){if(!ACX){try{ACX=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ACX&&!document.hidden&&ACX.state==='suspended')ACX.resume();return ACX}
 let NOISE=null;function noiseBuf(a){if(NOISE)return NOISE;const b=a.createBuffer(1,a.sampleRate*.6,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return NOISE=b}
 /* 12-16 真的錄音（萬獸原野音效庫，dev/game/audio.mjs）：對得到的就播錄音，沒有才用下面的合成音；區域音樂與戰鬥音樂也在那邊 */
 const SFX_EV={swing:'swing',swingH:'swing/strong',hit:'hit',slam:'ground-slam',armor:'block/weapon',hitL:'hit',hitH:'hit/strong',hurt:'hurt',dodge:'dodge/roll',perfect:'perfect',parry:'parry',block:'block/weapon',break:'break',growl:'growl',ding:'quest/found',down:'kill'};
@@ -2299,7 +2299,7 @@ function fadeTitleMusic(seconds){
 function rca(ev,v=1,r=1){return !!(RCA&&RCA.ready&&RCA.play(ev,v,r))}
 const CRY_T={};
 // 野獸發現主角（開打）時叫一聲：灰狼嚎、野豬哼、夜鉤猞低吼；roar＝夜鉤猞對峙結束撲上來前的咆哮。同一種野獸 3 秒內只叫一次（狼群一起衝過來不會疊成一團）
-function mobCry(m,roar){const d=Math.hypot(P.X-m.X,P.Y-m.Y);if(d>=40)return;const sp=(GMON[m.sp]||[m.sp])[0],now=performance.now();if(!roar&&now-(CRY_T[sp]||0)<3000)return;CRY_T[sp]=now;const v=1-d/40;if(!rca('growl/'+sp+(roar?'/roar':''),v))sfx('growl',.45*v)}
+function mobCry(m,roar){const d=Math.hypot(P.X-m.X,P.Y-m.Y);if(d>=40)return;const sp=(GMON[m.sp]||[m.sp])[0],now=performance.now();if(!roar&&now-(CRY_T[sp]??-Infinity)<3000)return;CRY_T[sp]=now;const v=1-d/40;if(!rca('growl/'+sp+(roar?'/roar':''),v))sfx('growl',.45*v)}
 // 出招預備：野豬、夜鉤猞用短的錄音；灰狼的錄音只有長嚎，預備時仍用合成的低吼
 function mobWind(m){
  const v=1-Math.hypot(P.X-m.X,P.Y-m.Y)/40
@@ -4041,10 +4041,9 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
   c.waitT=0
   // 同群可能分散在出生圈兩端。超出脫戰線時不能留下 agg，否則會一直跳過遊走。
   const startled=c.timid&&c.startled
-  if(c.timid){
-   c.startled=false
-   if(absent||d>=45)c.agg=false
-  }
+  if(c.timid)c.startled=false
+  // 挑釁、命中與接手主控可能只寫入仇恨。下一幀目標已離開時，全物種都要恢復遊走。
+  if(absent||d>=45)c.agg=false
   if((c.agg||((startled||((focus?focus.mode:CB.mode)||c.hostile||c.timid)&&d<c.aggro)&&!absent&&(focus||!window.RC_SAFE)))&&d<45){
    c.agg=true;c.st='chase';c.t=0;c.returning=false;c.route=null;c.lockT=0
    if(!c.timid)mobCry(m)
@@ -4055,7 +4054,8 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
    if(Math.hypot(m.X-m.hx,m.Y-m.hy)>.8*(5+m.rad)){
     navFollow(m,m.hx,m.hy,dt,true);navMove(m,dt,c.timid?2.6:m.v);locoAnim(m);return true
    }
-   c.returning=false;c.route=null;m.v1=0;mobAnim(m,c.idle,.3)
+   // 逃跑時可能踏進淺水。回到遊走時即使主控已超過一百公尺，也要重新檢查落腳面。
+   m.uT=undefined;c.returning=false;c.route=null;m.v1=0;mobAnim(m,c.idle,.3)
   }
   return c.agg}
  if(absent||d>45||c.timid&&c.st==='chase'&&(c.t>9||d>26&&c.t>1)){c.returning=true;c.route=null;c.guard=false;c.lift=c.lp=0;c.agg=false;c.st='roam';hideTel(m);freePack(m);m.st='idle';m.t=1;mobAnim(m,c.idle,.3);return true}
@@ -4920,7 +4920,7 @@ function stepMobs(dt){for(const m of MOBS){if(m.hide){m.g.visible=false;continue
  // T44：遠端野獸只走插值與本機受擊判定，不跑解卡、身體分離或轉向回退。
  if(m.net?.follow)cbMob(m,dt);
  else{
- const land=m.sp==='wolf'||m.sp==='boar'||m.sp==='deer'
+ const land=m.sp==='wolf'||m.sp==='boar'||m.sp==='deer'||m.sp==='lynx'
  // 遠處也會遊走，初生和重生先檢查一次。追擊和涉水物種保留原本的解卡規則。
  const spawn=land&&m.uT===undefined
  if(spawn||dP<100&&(m.uT=(m.uT||0)-dt)<=0){
