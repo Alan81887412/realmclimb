@@ -1,5 +1,5 @@
 // T143。只在本機測試頁注入，取真實出生表、地形、植被與模型。每區分層抽樣。
-window.survey=async seed=>{
+window.survey=async (seed,wolfCase)=>{
  const all=MOBS.slice(),rows=[],dt=1/30
  const random=s=>()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
  setTide('mid',true)
@@ -48,10 +48,10 @@ window.survey=async seed=>{
  function tick(){
   PACK_T-=dt;stepMobs(dt);navTick()
  }
- function trial(m,base,p,id){
+ function trial(m,base,p,id,roll=0){
   const {x,y,h,tx,ty,hx,hy,rad}=p
   function reset(){
-   Math.random=random(seed+id)
+   Math.random=random(seed+id+roll*104729)
    hideTel(m);navQueue.length=0;PACK=null;PACK_T=0
    window.RC_SAFE=window.RC_MODAL=false
    Object.assign(CB,{dead:false,mode:false,hp:D.maxHp,hurt:null})
@@ -70,6 +70,7 @@ window.survey=async seed=>{
   // 靜止 12 秒，從感知進入 chase 算到首次實際命中，另記起手。
   reset()
   const path=[],trace=[],c=m.cb
+  let guard=0,wait=0,activeStall=0
   let stall=0,pinned=false,wind=0,hit=0,clip=0,jitter=false,circle=false
   for(let i=1;i<=360;i++){
    tick()
@@ -83,12 +84,19 @@ window.survey=async seed=>{
    }
    if(c.hitDone&&!c.miss){hit=i;break}
    if(c.st!=='chase'){path.length=0;continue}
+   if(c.guard){
+    if(!guard)guard=i
+    wait++
+   }else wait=0
    path.push([m.X,m.Y,m.head])
    let turn=0,flips=0,last=0,still=true
    for(let j=path.length-2;j>=0;j--){
     const [a,b,h]=path[j],n=path.length-1-j,d=Math.hypot(a-m.X,b-m.Y)
     if(d>=.2)still=false
-    if(still)stall=Math.max(stall,n)
+    if(still){
+     stall=Math.max(stall,n)
+     if(!wait)activeStall=Math.max(activeStall,n)
+    }
     if(still&&n===46){
      const a=Math.atan2(tx-m.X,ty-m.Y)
      if(!mobFree(m.X,m.Y,m,a)||!mobFree(m.X+.25*Math.sin(a),m.Y+.25*Math.cos(a),m,m.head))pinned=true
@@ -101,6 +109,8 @@ window.survey=async seed=>{
     if(Math.abs(turn)>5.24&&d<1)circle=true
    }
   }
+  if(wolfCase)return {id,roll,wind,hit,stall}
+  const guardY=c.guard?m.Y:null
   // 獨立的終點檢查。無命中時另列短招範圍內可通過接觸面檢查的角度數。
   let openings=null,resume=null
   if(!hit){
@@ -113,9 +123,20 @@ window.survey=async seed=>{
      if(contactClear(m,u,v,tx,ty,d)&&mobFree(u,v,m,b,gridH(u,v)+.4)){openings++;break}
     }
    }
+   // #319 往最近的空地仍在城內。另將玩家放到牆外同側，保留野獸狀態驗能否立即重追。
+   const wall=seed===143&&id===319
+   if(wall){
+    if(!stand(tx,326)||wildCover(tx,326,0,0,0,PR)||mobBlockHero(tx,326,gridH(tx,326)))throw Error('牆外複驗位置不可站')
+    Object.assign(P,{X:tx,Y:326,y:gridH(tx,326)})
+    resume=0
+    for(let j=1;j<=240;j++){
+     tick()
+     if(c.hitDone&&!c.miss){resume=j;break}
+    }
+   }
    // 玩家從原站位往最近的空地步行，不重設野獸。沒有可走直線就另記。
-   resume=-1
-   exit:for(let n=10;n<=40;n+=5)for(let k=0;k<24;k++){
+   if(!wall)resume=-1
+   exit:for(let n=10;!wall&&n<=40;n+=5)for(let k=0;k<24;k++){
     const u=.15*Math.sin(k*Math.PI/12),v=.15*Math.cos(k*Math.PI/12)
     if(wildCover(tx+n*u,ty+n*v,0,0,0,.8))continue
     let ok=true
@@ -156,7 +177,21 @@ window.survey=async seed=>{
   const resetOK=!m.cb.agg&&m.cb.st==='roam'
   let home=0
   while(Math.hypot(m.X-hx,m.Y-hy)>.8*(5+rad)&&home<900){tick();home++}
-  return {...p,trace,openings,resume,out,id,wind,hit,stall,pinned,clip,jitter,circle,kite,overlap,kiteClip,resetOK,home}
+  return {...p,trace,guard,guardY,wait,activeStall,openings,resume,out,id,wind,hit,stall,pinned,clip,jitter,circle,kite,overlap,kiteClip,resetOK,home}
+ }
+ // 固定 #69 地形與朝向，改變出招亂數和同種野獸先前量得的膠囊，仍讓骨架逐幀更新最大值。
+ if(wolfCase){
+  const m=all.find(o=>o.sp==='wolf'),base={...m.cb},cap=CAPS.wolf
+  MOBS.length=0;MOBS.push(m)
+  try{
+   for(let i=0;i<128;i++){
+    CAPS.wolf={W:.6,F:2.15+(i%8)*.035,B:.85+(i%7)*.07}
+    rows.push(trial(m,base,wolfCase,69,i))
+    Math.random=original
+    await scheduler.yield()
+   }
+  }finally{CAPS.wolf=cap;Math.random=original}
+  return rows
  }
  for(const sp of Object.keys(MOBCB)){
   const m=all.find(o=>o.sp===sp),base={...m.cb}
