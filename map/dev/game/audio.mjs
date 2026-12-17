@@ -93,9 +93,10 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     last[key] = now
     // pick：同一事件幾個版本依權重隨機挑一個（連續觸發聽起來不會每下都一樣）
     // cycle：依序輪流（製作人指定「輪流播放」的事件），不隨機
+    let nextTurn
     if (cue.pick) {
       let o
-      if (cue.cycle) o = cue.pick[(turn[key] = ((turn[key] ?? -1) + 1) % cue.pick.length)]
+      if (cue.cycle) o = cue.pick[(nextTurn = ((turn[key] ?? -1) + 1) % cue.pick.length)]
       else {
         let r = Math.random() * cue.pick.reduce((n, o) => n + (o.w ?? 1), 0)
         o = cue.pick.find(o => (r -= o.w ?? 1) < 0) || cue.pick[0]
@@ -136,6 +137,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
           src.start(t, off, dur)
           voices++
         })
+        // 冷快取取消或聲道滿時，沒有實際播放就不跳過版本。
+        if (nextTurn != null) turn[key] = nextTurn
       })
       .catch(e => console.warn('音效播放失敗', key, e))
     return true
@@ -282,7 +285,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     s.buffer = b
     // once：劇情曲（第一幕結尾）只播一次，播完交還區域曲
     s.loop = !T.once
-    if (T.once) s.onended = () => { if (cur === mine && story === track) story = null }
+    if (T.once) s.onended = () => { if (cur === mine && story === track) { story = null; mine.finished = true; tick() } }
     s.loopStart = 0
     s.loopEnd = T.loopAt || b.duration
     const g = a.createGain()
@@ -312,6 +315,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   }
 
   function stopMusic() {
+    story = null
     pending = null
     if (!cur) return
     const a = ctx()
@@ -338,9 +342,11 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     }
     const M = idx.music
     // 小範圍地點曲（萊特岬）優先於大區域曲；換曲仍走同一套 zoneHold，不會在邊界來回切
-    const z = story || spot() || zoneTrack(zone())
+    const region = zoneTrack(zone())
+    // 城內交任時可能還有交戰計時，禁戰曲依實際區域判斷。
+    const z = story || spot() || region
     // 登場對峙結束後，夜鉤猞追來就算交戰，不必等玩家出招或受傷。
-    const allowed = !(M.noCombatIn || []).includes(z)
+    const allowed = !(M.noCombatIn || []).includes(region)
     const boss = allowed && elite()
     const keepElite = cur?.name === 'elite' || want === 'elite'
     // 只用追擊延續菁英戰，避免改變一般戰鬥曲的進場條件。
@@ -354,7 +360,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       lastSwitch = now
     }
     // 區域切換先等一下（zoneHold），避免在邊界來回切；進入戰鬥較快（combatIn）
-    const hold = !fight && story && want === story ? 0 : fight ? M.combatIn || 1 : (cur?.name === battle || cur?.name === 'elite') ? M.combatOut || 7 : Math.max(M.zoneHold || 2.5, 6)   /* 12-17 Astra 建議：跨區至少等 6 秒再換曲，邊界來回走不會一直切 */
+    const hold = !fight && (story || cur?.finished) ? 0 : fight ? M.combatIn || 1 : (cur?.name === battle || cur?.name === 'elite') ? M.combatOut || 7 : Math.max(M.zoneHold || 2.5, 6)   /* 12-17 Astra 建議：跨區至少等 6 秒再換曲，邊界來回走不會一直切 */
     if ((!cur || cur.name !== want) && now - lastSwitch >= hold) switchTo(want)
   }
   setInterval(tick, 500)

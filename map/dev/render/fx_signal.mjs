@@ -155,6 +155,7 @@ export function createSignalFx(T, scene, { renderer, fire = null }) {
       for (const o of [L.halo, L.ring, L.spark, L.beam]) o.position.y = globe.y
       L.halo.material.uniforms.uPush.value = globe.r * 1.1
     }
+    L.fogUniforms = [L.halo, L.ring, L.spark, L.beam, L.pool, L.globe].filter(Boolean).map(m => m.material.uniforms.fD)
     L.root = root
     L.set = (v, now = false) => { L.want = v; if (now) L.lvl = v }
     L.flash = (strength = 1) => { L.t = 0; L.k = strength; L.lvl = Math.max(L.lvl, L.want) }
@@ -176,6 +177,9 @@ export function createSignalFx(T, scene, { renderer, fire = null }) {
       H.uI.value = Math.min(1.45, steady * 0.9 + p * 1.1)
       H.uR.value = L.size * (1.2 + p * 2.2)
       H.uT.value = time; H.uVH.value = vh.value
+      // 光環和火星消散後停止送繪，避免持續繪製放大的透明光環。
+      L.ring.visible = L.t < 1.1
+      L.spark.visible = L.t < 1.6
       const R = L.ring.material.uniforms
       R.uK.value = Math.min(1, L.t / 1.1); R.uR.value = L.size * (1.5 + L.t * 16); R.uVH.value = vh.value
       L.spark.material.uniforms.uK.value = L.t
@@ -189,7 +193,7 @@ export function createSignalFx(T, scene, { renderer, fire = null }) {
       L.pool.visible = P.uI.value > 0.003
       if (L.fire) { const on = L.lvl > 0.05; L.fire[0].visible = on; L.fire[1].visible = on }
       if (L.globe) { const G = L.globe.material.uniforms; G.uI.value = Math.min(1.6, steady * 0.75 + p * 1.2); G.uT.value = time; L.globe.visible = G.uI.value > 0.003 }
-      if (fogDensity != null) for (const m of [L.halo, L.ring, L.spark, L.beam, L.pool, L.globe]) if (m) m.material.uniforms.fD.value = fogDensity
+      if (fogDensity != null) for (const u of L.fogUniforms) u.value = fogDensity
     }
   }
   return { lamp, update, lamps }
