@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { runInNewContext } from 'node:vm'
 import { existsSync, readFileSync } from 'node:fs'
 import { cues } from './cues.mjs'
 import { createAudio } from './audio.mjs'
@@ -150,4 +151,78 @@ test('首次傳送尚未解碼時取消，施放與出發都不補播，同一�
   pending.forEach(done => done())
   await new Promise(setImmediate)
   assert.deepEqual(starts.map(file => file.split('/').pop()), ['tp_cast.mp3'])
+})
+
+test('入隊音從角色進場計時，靜音期也更新名單，離隊與重播不響', () => {
+  const src = readFileSync(new URL('../combat/combat.js', import.meta.url), 'utf8')
+  const events = {}, played = []
+  let now = 0, state
+  runInNewContext(src.slice(src.indexOf('const ptSnd='), src.indexOf('function sfx(')), {
+    addEventListener: (k, f) => { events[k] = f },
+    performance: { now: () => now },
+    window: { RC_PARTY: { state: () => state } },
+    rca: key => played.push(key),
+  })
+  function change(id, n) {
+    state = { id, members: Array(n) }
+    events['rc:party']({ detail: { type: 'change' } })
+  }
+  now = 45000
+  events['rc:player']()
+  events['rc:party']({ detail: { type: 'invite' } })
+  now += 19999
+  change('a', 2)
+  now++
+  change('a', 2)
+  assert.deepEqual(played, ['partyInvite'])
+  change('a', 3)
+  change('a', 3)
+  change('a', 2)
+  change('b', 2)
+  change('', 0)
+  assert.deepEqual(played, ['partyInvite', 'partyJoin', 'partyJoin'])
+})
+
+test('原野跨區滿六秒才切，保留循環長度並消除解碼接點落差', async t => {
+  let now = 0, tick, zone = '梅朵原'
+  const starts = []
+  const node = () => ({ connect(next) { return next } })
+  const ctx = {
+    currentTime: 0,
+    createWaveShaper: node,
+    createGain: () => ({ ...node(), gain: { cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} } }),
+    createBufferSource: () => ({ ...node(), start() { starts.push(this) } }),
+    decodeAudioData(file) {
+      const pcm = new Float32Array(90000).fill(.5)
+      return { file, sampleRate: 1000, numberOfChannels: 1, length: pcm.length, getChannelData: () => pcm }
+    },
+  }
+  t.mock.method(performance, 'now', () => now)
+  t.mock.method(globalThis, 'setInterval', fn => { tick = fn })
+  t.mock.method(globalThis, 'setTimeout', () => 0)
+  t.mock.method(globalThis, 'fetch', async u => ({ ok: true, json: () => index, arrayBuffer: () => String(u) }))
+  const audio = createAudio({ ctx: () => ctx, zone: () => zone, musicOn: () => true, combat: () => false })
+  await audio.init()
+  audio.startMusic()
+  async function at(ms, name) {
+    now = ms
+    zone = name
+    tick()
+    await new Promise(setImmediate)
+  }
+  await at(6000, '梅朵原')
+  await at(7000, '薩洛坡')
+  await at(11000, '梅朵原')
+  await at(12000, '薩洛坡')
+  await at(17999, '薩洛坡')
+  assert.equal(starts.length, 1)
+  await at(18000, '薩洛坡')
+  assert.deepEqual(starts.map(s => s.loopEnd), [84.57, 79.78])
+  for (const s of starts) {
+    assert.ok(s.loop && s.buffer.file.includes('/map/bgm/'))
+    const pcm = s.buffer.getChannelData(0)
+    assert.equal(pcm[0], 0)
+    assert.equal(pcm[Math.round(s.loopEnd * 1000) - 1], 0)
+    assert.equal(pcm[1000], .5)
+  }
 })

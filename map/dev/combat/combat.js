@@ -150,7 +150,18 @@ document.addEventListener('click',e=>{
  const seq=panelSeq
  setTimeout(()=>{if(seq===panelSeq)rca('click',.4)},0)
 },true)
-addEventListener('rc:party',e=>{if(e.detail?.type==='invite')rca('partyInvite')})
+// 12-17 組隊音效：收到邀請＝豎琴；有人入隊（自己接受邀請入隊、或隊伍人數變多）＝木琴。進遊戲 20 秒內重新連回原本的隊伍不響
+const ptSnd={n:0,id:'',quietUntil:performance.now()+20000}
+// 角色載入或創角確認才算進場，標題與創角畫面的時間不抵扣靜音期。
+addEventListener('rc:player',()=>{ptSnd.quietUntil=performance.now()+20000})
+addEventListener('rc:party',e=>{
+ const t=e.detail?.type
+ if(t==='invite'){rca('partyInvite');return}
+ if(t!=='change')return
+ const s=window.RC_PARTY?.state?.(),id=s?.id||'',n=id?s.members.length:0
+ if(n>1&&(n>ptSnd.n||id!==ptSnd.id)&&performance.now()>=ptSnd.quietUntil)rca('partyJoin')
+ ptSnd.n=n;ptSnd.id=id
+})
 function sfx(kind,vol=1,rate=1){if(!sfxOn())return;if(RCA&&RCA.ready&&SFX_EV[kind]&&RCA.play(SFX_EV[kind],vol,rate))return;const a=acx();if(!a)return;const t0=a.currentTime,out=a.createGain();out.gain.value=.55*vol;out.connect(a.destination);
  const nz=(dur,f0,f1,q,g0,type='bandpass')=>{const s=a.createBufferSource();s.buffer=noiseBuf(a);const f=a.createBiquadFilter();f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t0);f.frequency.exponentialRampToValueAtTime(f1,t0+dur);
   const g=a.createGain();g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(g0,t0+.012);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);s.connect(f);f.connect(g);g.connect(out);s.start(t0);s.stop(t0+dur+.02)};

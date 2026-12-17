@@ -39,12 +39,26 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
   let want = null
   let lastSwitch = 0
 
-  async function buf(file) {
+  async function buf(file, loopAt) {
     if (bufs[file]) return bufs[file]
     bufs[file] = (async () => {
       const r = await fetch(url(file))
       if (!r.ok) throw new Error(file + ' ' + r.status)
-      return await ctx().decodeAudioData(await r.arrayBuffer())
+      const b = await ctx().decodeAudioData(await r.arrayBuffer())
+      // 原野曲已做交叉淡化，但 MP3 解碼後首尾仍有振幅落差。只在快取前把接點兩側各 2 ms 平滑收至零。
+      if (loopAt) {
+        const end = Math.min(b.length, Math.round(loopAt * b.sampleRate))
+        const n = Math.min(end >> 1, Math.round(.002 * b.sampleRate))
+        for (let ch = 0; ch < b.numberOfChannels; ch++) {
+          const pcm = b.getChannelData(ch)
+          for (let i = 0; i < n; i++) {
+            const gain = .5 - .5 * Math.cos(Math.PI * i / n)
+            pcm[i] *= gain
+            pcm[end - 1 - i] *= gain
+          }
+        }
+      }
+      return b
     })()
     return bufs[file]
   }
@@ -199,9 +213,17 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
   }
 
   // ---------- 音樂 ----------
+  // 12-17 製作人用 Suno 生成的原野曲（map/bgm/，Claude 找循環點、1.5 秒交叉淡化、響度對齊既有曲目 −18.5 LUFS）。
+  // 與 Astra 討論後採「依區域分」：梅朵原＝Grassland Air（製作人最喜歡），薩洛坡（含萊特岬一帶）＝Open Grassland。
+  // 同區不輪播：換曲只發生在跨區，沿用既有 zoneHold 與脫戰 7 秒，不會來回切。
+  const MAP_TRACKS = {
+    meadow: { file: '~/bgm/meadow_grassland_air.mp3', loopAt: 84.57, gain: 1 },
+    salo: { file: '~/bgm/salo_open_grassland.mp3', loopAt: 79.78, gain: 1 },
+  }
   function zoneTrack(name) {
     if (!name) return 'meadow'
     if (/艾柏|城/.test(name)) return 'town'
+    if (/薩洛坡/.test(name)) return 'salo'
     if (/迷斯林|林|谷/.test(name)) return 'forest'
     if (/高地|坡|崖|石/.test(name)) return 'canyon'
     return 'meadow'
@@ -212,7 +234,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
     const a = ctx()
     if (!a) return
     const M = idx.music
-    const T = M.tracks[track]
+    const T = MAP_TRACKS[track] || M.tracks[track]
     if (!T) return
     if (cur && cur.name === track) return
     const fade = M.switchFade || 2.2
@@ -227,7 +249,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
     pending = track
     let b
     try {
-      b = await buf(T.file)
+      b = await buf(T.file, MAP_TRACKS[track]?.loopAt)
     } catch {
       if (pending === track) pending = null
       return
@@ -297,7 +319,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
       lastSwitch = now
     }
     // 區域切換先等一下（zoneHold），避免在邊界來回切；進入戰鬥較快（combatIn）
-    const hold = fight ? M.combatIn || 1 : cur && cur.name === (M.combat || 'battle') ? M.combatOut || 7 : M.zoneHold || 2.5
+    const hold = fight ? M.combatIn || 1 : cur && cur.name === (M.combat || 'battle') ? M.combatOut || 7 : Math.max(M.zoneHold || 2.5, 6)   /* 12-17 Astra 建議：跨區至少等 6 秒再換曲，邊界來回走不會一直切 */
     if ((!cur || cur.name !== want) && now - lastSwitch >= hold) switchTo(want)
   }
   setInterval(tick, 500)

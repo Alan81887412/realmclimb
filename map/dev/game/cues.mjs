@@ -10,10 +10,13 @@ export const cues = {
   // 傳送卷軸：讀條開始播施放（第 4 版），讀到 0.71 秒播出發（第 4 版，最響處 0.79 秒正好落在讀條滿 1.5 秒、人消失）；讀條被打斷就收掉
   tpCast: { file: '~/sfx/tp_cast.mp3', vol: .8, gap: .5 },
   tpGo: { file: '~/sfx/tp_go.mp3', vol: .9, gap: .5 },
-  talent: { g: 'ui-confirm', vol: .92, gap: .35,
-    layers: [{ g: 'ui-confirm', rate: 1.5, vol: .82, delay: .14 }] },
-  partyInvite: { g: 'invite-k', vol: 1.24, gap: 1 },
-  lowTide: { g: 'jingle-sting', rate: 1.05, vol: .61, gap: 2 },
+  // 12-17 學技能（天賦球）：製作人 ElevenLabs 生成、直接指定用這版（魔法吸收＋上揚閃光＋收尾鈴聲）
+  talent: { file: '~/sfx/talent.mp3', vol: .9, gap: .35 },
+  // 12-17 製作人選的介面音（ElevenLabs 做不準音高的，改用 Claude 程式合成）：
+  // 組隊邀請＝ElevenLabs 豎琴撥弦第 2 版（D4、G4 兩音，製作人生成）；有人入隊＝合成木琴兩個上行音（C5→G5）；低潮到了＝合成退水聲＋豎琴三個下行音（G5→E5→C5）
+  partyInvite: { file: '~/sfx/party_invite.mp3', vol: .9, gap: 1 },
+  partyJoin: { file: '~/sfx/party_join.mp3', vol: .9, gap: 1 },
+  lowTide: { file: '~/sfx/low_tide.mp3', vol: .9, gap: 2 },
   risingTide: { file: 'amb-lap-wave.mp3', offset: 8.25, duration: 3.6, fade: .38, vol: .68, gap: 4 },
   qpot: { g: 'drink-a', n: 0, rate: 1.38, vol: .74, gap: .4 },
   potion: { g: 'drink-a', n: 1, rate: .86, vol: .75, gap: .6 },
