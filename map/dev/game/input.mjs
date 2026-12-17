@@ -454,3 +454,6 @@ export function attachInput(canvas, { menu, ready, devKey, clearDrag, dragAttack
     reset()
   }
 }
+
+// 鐵匠鋪的換裝提示與選單入口使用相同的裝置判斷。
+export const touchControls = () => typeof window !== 'undefined' && ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0) && !(window.matchMedia && window.matchMedia('(pointer: fine)').matches)

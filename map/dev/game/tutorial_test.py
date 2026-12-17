@@ -112,6 +112,14 @@ with ThreadingHTTPServer(
     get("tut.reset()")
     expect("move")
     assert get("q.view().step===1 && input.label('forward')==='X'")
+    # 已完成移動的存檔重設後，不送按鍵或 touchmove，靠實際位移完成教學。
+    get("window.__mpHost={P:{X:10,Y:20}}")
+    page.wait_for_timeout(650)
+    get("__mpHost.P.X=13")
+    page.wait_for_timeout(650)
+    expect("move")
+    get("__mpHost.P.X=14")
+    page.wait_for_function("tut.current==='camera'", timeout=3000)
     get("tut.destroy();fire('combat')")
     assert get("!document.querySelector('.rc-tut')")
     assert not errors, errors

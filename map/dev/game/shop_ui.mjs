@@ -7,7 +7,7 @@ import { TIERS, TIER_MAX, CHARMS, CHARM_IDS, CHARM_FEE, CHARM_TIER, CLOAKS } fro
 import { SHOPS, sellable, npcText } from './inventory.mjs'
 import { ORIGINAL, SWORDS, ALL_SWORDS, swordStyle } from './sword_styles.mjs'
 import { itemIcon, weaponIcon } from './item_icons.mjs'
-import { panelKey } from './input.mjs'
+import { panelKey, touchControls as touch } from './input.mjs'
 
 // NPC 職能（照 rebuild/design：布洛克＝鐵匠鋪、瑟琳＝藥草屋、卡斯帕＝費瑞商會）
 export const ROLES = {
@@ -148,7 +148,6 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
   }
   const keyHint = (key) => key && key !== '—' ? '（' + esc(key) + '）' : ''
   // 12-17 Astra T154 P2：觸控版沒有鍵盤，換裝提示改成告訴他從右下選單打開
-  const touch = () => typeof window !== 'undefined' && ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0) && !(window.matchMedia && window.matchMedia('(pointer: fine)').matches)
   const equipHint = () => touch() ? '（右下選單 ☰ 裡）' : keyHint(equipKey())
   function hud() {
     goldB.textContent = inv.P.gold
@@ -232,7 +231,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       `<div class="slot${w.c || charmOn ? '' : ' off'}">${charm}</div>` +
       `<div class="slot">${ck}</div></div>` +
       `<div class="eqs"><span>造成的傷害<b>×${G.dmg.toFixed(2)}</b></span><span>重擊<b>×${G.heavy.toFixed(2)}</b></span><span>暴擊率<b>+${Math.round(G.crit * 100)}%</b></span><span>體力消耗<b>×${G.act.toFixed(2)}</b></span><span>減傷<b>${Math.round(G.dr * 100)}%</b></span></div>` +
-      `<div class="eqb"><button data-a="toBag">開啟背包${keyHint(bagKey())}</button></div>` +
+      `<div class="eqb"><button data-a="toBag">開啟背包${touch() ? '' : keyHint(bagKey())}</button></div>` +
       `<p class="note">找鐵匠鋪的布洛克整備武器。試玩版開放到二階「鑲牙」。${touch() ? '' : `按 ${equipKey() === '—' ? '' : esc(equipKey()) + ' 或 '}Esc 關閉。`}</p></div>`
   }
 

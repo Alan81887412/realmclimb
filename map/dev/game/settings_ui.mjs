@@ -1,5 +1,5 @@
 import { mouse, saveMouse } from './mouse_view.mjs'
-import { actions, input, keyName, valid } from './input.mjs'
+import { actions, input, keyName, touchControls, valid } from './input.mjs'
 
 export function settingsUI({ account, quality, setQuality, refresh, clearDrag, onPanel = () => {}, qualityInfo = null }) {
   const sheet = document.createElement('link')
@@ -14,6 +14,7 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, o
  <header><div><small>登界　／　REALMCLIMB</small><h2 id="rcHeading">遊戲選單</h2></div><button id="rcBack">關閉</button></header>
  <section id="rcHome">
  <button id="rcResume" class="primary">繼續遊戲</button>
+ <button id="rcEquip" hidden>當前裝備 <span>›</span></button>
  <button id="linkGoogle" hidden>綁定 Google（保留目前角色）</button>
  <button id="unlinkGoogle" hidden>登出 Google 帳號</button>
  <small id="accountMenu" role="status"></small>
@@ -213,6 +214,7 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, o
     }[page]
     $('Back').textContent = page === 'Home' || skills ? '關閉' : '返回'
     $('Notice').textContent = ''
+    $('Equip').hidden = !touchControls()
     if (!dialog.open) {
       input.reset()
       clearDrag()
@@ -235,6 +237,10 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, o
   $('Help').onclick = () => show('Guide')
   $('Back').onclick = back
   $('Resume').onclick = () => dialog.close()
+  $('Equip').onclick = () => {
+    dialog.close()
+    window.dispatchEvent(new Event('rc:open-equip'))
+  }
   $('Done').onclick = back
   launcher.onclick = () => show('Home')
   input.onPress('menu', launcher.onclick)
