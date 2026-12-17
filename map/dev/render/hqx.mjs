@@ -132,6 +132,7 @@ export function createNear(T, load, track, changed, fallback) {
     attached = new WeakSet()
   let selected = null,
     started = false,
+    scheduled = false,
     running = 0
   function swap(source) {
     const model = source.levels[selected]
@@ -171,12 +172,22 @@ export function createNear(T, load, track, changed, fallback) {
       changed(lod)
     }
   }
+  // 沿用近景剔除結果。SB、HT 的兩級幾何都比樹小，同時在畫面附近時先送小檔。
+  // 最多九款、同檔每款只排一次。同順位保持註冊順序，移動鏡頭不取消在途工作。
+  function rank(source) {
+    for (const { mesh } of source.slots) {
+      if (!mesh.isInstancedMesh || !mesh.visible || !mesh.count) continue
+      return source.name === 'SBc' ? 0 : source.name === 'HTc' ? 1 : 2
+    }
+    return 3
+  }
   function pump() {
-    if (!started || !selected) return
+    if (!started || !selected || running >= 2) return
     const level = selected
-    for (const s of sources.values()) {
+    const candidates = Array.from(sources.values()).filter((s) => !(level in s.levels))
+    candidates.sort((a, b) => rank(a) - rank(b))
+    for (const s of candidates) {
       if (running >= 2) break
-      if (level in s.levels) continue
       const retry = s.failed.delete(level)
       running++
       s.levels[level] = null
@@ -247,7 +258,14 @@ export function createNear(T, load, track, changed, fallback) {
       if (!s.materials.has(m)) s.materials.set(m, { map: m.map, normalMap: m.normalMap, side: m.side })
       s.slots.push({ mesh, original: mesh.geometry, material: s.materials.get(m), lod, wrap: {} })
       if (s.current) swap(s)
-      pump()
+      // 先收齊同一輪的 attach，避免樹木在草叢登記前就占滿兩個名額。
+      if (!scheduled && started && selected && running < 2) {
+        scheduled = true
+        queueMicrotask(() => {
+          scheduled = false
+          pump()
+        })
+      }
     },
   }
 }
