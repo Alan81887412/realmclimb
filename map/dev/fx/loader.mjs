@@ -7,7 +7,7 @@ export async function load(frame, sex) {
       return r.text()
     }),
   )
-  const cut = game.indexOf('await titleGate();')
+  const cut = game.indexOf('await titleGate(')
   if (
     cut < 0 ||
     ![

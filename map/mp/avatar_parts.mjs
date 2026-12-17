@@ -26,9 +26,9 @@ const FACE={
  eye:{pre:'eye',n:16,f:[[9,'杏眼'],[10,'下垂萌眼'],[11,'上揚貓眼'],[12,'星光眼']],m:[[13,'劍眼'],[14,'溫和單眼皮'],[15,'半瞇眼'],[16,'堅毅眼']],both:[[1,'閃亮大眼'],[2,'豆豆眼'],[3,'溫柔眼'],[4,'銳利眼'],[5,'睫毛大眼'],[6,'睫毛豆豆眼'],[7,'睫毛溫柔眼'],[8,'睫毛銳利眼']]},
  brow:{pre:'brow',n:15,f:[[8,'細高挑眉'],[9,'柔和平眉'],[10,'八字眉'],[11,'麻呂眉']],m:[[12,'粗平眉'],[13,'劍眉'],[14,'濃眉'],[15,'斷眉']],both:[[1,'英氣眉'],[2,'粗短眉'],[3,'柔和眉'],[4,'銳利眉'],[5,'彎月眉'],[6,'一字眉'],[7,'拱形眉']]},
  mouth:{pre:'mo',n:8,f:[[1,'溫柔微笑'],[2,'嘟嘴'],[3,'張嘴笑'],[4,'貓咪嘴']],m:[[5,'一字嘴'],[6,'歪嘴笑'],[7,'露齒大笑'],[8,'下彎嘴']]},
- nose:{pre:'no',n:8,both:[[1,'小圓鼻'],[2,'小尖鼻'],[3,'翹鼻'],[4,'寬扁鼻'],[5,'線條鼻'],[6,'點點鼻']],m:[[7,'直挺鼻樑'],[8,'鷹勾鼻']]},
+ nose:{pre:'no',n:8,both:[[1,'小圓鼻'],[2,'小尖鼻'],[3,'翹鼻'],[4,'寬扁鼻'],[5,'線條鼻'],[6,'點點鼻']],m:[[7,'直挺鼻樑'],[8,'鷹鉤鼻']]},
  mark:{pre:'mk',n:8,both:[[0,'無'],[1,'柔和腮紅'],[2,'動漫腮紅'],[3,'雀斑'],[4,'美人痣'],[5,'臉頰疤'],[6,'眼部刀疤'],[7,'戰士紋臉'],[8,'額頭彎月']]},
- beard:{pre:'bd',n:6,m:[[0,'無'],[1,'鬍渣'],[2,'短絡腮鬍'],[3,'山羊鬍'],[4,'小八字鬍'],[5,'下巴繫帶鬍'],[6,'濃落腮鬍']],f:[[0,'無']]},
+ beard:{pre:'bd',n:6,m:[[0,'無'],[1,'鬍渣'],[2,'短絡腮鬍'],[3,'山羊鬍'],[4,'小八字鬍'],[5,'下巴繫帶鬍'],[6,'濃絡腮鬍']],f:[[0,'無']]},
  makeup:{pre:'mu',n:8,f:[[0,'無'],[1,'粉色眼影'],[2,'蜜桃眼影'],[3,'淡紫眼影'],[4,'自然棕眼影'],[5,'臥蠶'],[6,'眼尾紅'],[7,'藍綠漸層'],[8,'金色亮片']],m:[[0,'無']]}};
 /* 選單：眼睛、眉毛＝自己性別專屬在前＋共用；嘴巴＝自己性別在前＋另一性別；鼻子、記號＝共用在前＋專屬 */
 const optList=k=>{const F=FACE[k],o=S.sex==='f'?'m':'f';if(k==='mouth')return[...F[S.sex],...F[o]];if(k==='nose'||k==='mark')return[...(F.both||[]),...(F[S.sex]||[])];return[...(F[S.sex]||[]),...(F.both||[])]};
@@ -112,26 +112,23 @@ async function prepare(sex){const t0=performance.now();
     const k=y*TW+x;if(seen[k])continue;seen[k]=1;hT.push(k);for(let d=0;d<3;d++){hP.push(l1*W[a*3+d]+l2*W[b*3+d]+l3*W[c*3+d]);hN.push(l1*NW[a*3+d]+l2*NW[b*3+d]+l3*NW[c*3+d])}}}}
  // 皮膚參考色：臉部 texel 的中位數
  await pause()
- const med=a=>{
-  const bins=new Uint32Array(256)
-  for(let i=0;i<a.length;i++)bins[a[i]]++
-  let k=a.length>>1
-  for(let i=0;i<256;i++)if((k-=bins[i])<0)return i
- };const rs=[],gs=[],bs=[];for(let n=0;n<fT.length;n+=3){if(!(n&4095)&&performance.now()>=deadline){await pause();deadline=performance.now()+5}const i=fT[n]*4;rs.push(px[i]);gs.push(px[i+1]);bs.push(px[i+2])}
+ const med=a=>{const bins=new Uint32Array(256);for(let i=0;i<a.length;i++)bins[a[i]]++;let k=a.length>>1;for(let i=0;i<256;i++)if((k-=bins[i])<0)return i};const rs=[],gs=[],bs=[];for(let n=0;n<fT.length;n+=3){if(!(n&4095)&&performance.now()>=deadline){await pause();deadline=performance.now()+5}const i=fT[n]*4;rs.push(px[i]);gs.push(px[i+1]);bs.push(px[i+2])}
  const ref=[med(rs),med(gs),med(bs)];const dev=i=>Math.hypot(px[i*4]-ref[0],px[i*4+1]-ref[1],px[i*4+2]-ref[2])/255;
  // 縫隙（全黑）往外補色，避免取樣混到黑邊
  const gut=new Uint8Array(TW*TH);for(let i=0;i<TW*TH;i++)gut[i]=px[i*4]+px[i*4+1]+px[i*4+2]<18?1:0;
  {for(let it=0;it<6;it++){const g=gut.slice();for(let y=1;y<TH-1;y++){if(!(y&15)&&performance.now()>=deadline){await pause();deadline=performance.now()+5}for(let x=1;x<TW-1;x++){const i=y*TW+x;if(!g[i])continue;let r2=0,g2=0,b2=0,n=0;for(const j of[i-1,i+1,i-TW,i+TW])if(!g[j]){r2+=px[j*4];g2+=px[j*4+1];b2+=px[j*4+2];n++}if(n){px[i*4]=r2/n;px[i*4+1]=g2/n;px[i*4+2]=b2/n;gut[i]=0}}}}
  }
  // 臉部清理：偏離膚色的 texel 換成附近正常皮膚的平均色（半徑 24）
+ // 底圖各通道為整數，距離平方 234.09 和 6658.56 都不在整數上。只在漸層內才需要原距離。
+ const dev2=i=>{const a=px[i*4]-ref[0],b=px[i*4+1]-ref[1],c=px[i*4+2]-ref[2];return a*a+b*b+c*c};
  {const R=12,Sm=[0,1,2,3].map(()=>new Uint32Array((TW+1)*(TH+1)));
-  for(let y=0;y<TH;y++){if(!(y&15)&&performance.now()>=deadline){await pause();deadline=performance.now()+5}let a0=0,a1=0,a2=0,a3=0;for(let x=0;x<TW;x++){const i=y*TW+x,ok=!gut[i]&&dev(i)<.06?1:0;a0+=ok*px[i*4];a1+=ok*px[i*4+1];a2+=ok*px[i*4+2];a3+=ok;const o=(y+1)*(TW+1)+x+1,u=y*(TW+1)+x+1;Sm[0][o]=Sm[0][u]+a0;Sm[1][o]=Sm[1][u]+a1;Sm[2][o]=Sm[2][u]+a2;Sm[3][o]=Sm[3][u]+a3}}
+  for(let y=0;y<TH;y++){if(!(y&15)&&performance.now()>=deadline){await pause();deadline=performance.now()+5}let a0=0,a1=0,a2=0,a3=0;for(let x=0;x<TW;x++){const i=y*TW+x,ok=!gut[i]&&dev2(i)<(.06*255)**2?1:0;a0+=ok*px[i*4];a1+=ok*px[i*4+1];a2+=ok*px[i*4+2];a3+=ok;const o=(y+1)*(TW+1)+x+1,u=y*(TW+1)+x+1;Sm[0][o]=Sm[0][u]+a0;Sm[1][o]=Sm[1][u]+a1;Sm[2][o]=Sm[2][u]+a2;Sm[3][o]=Sm[3][u]+a3}}
   const q=(k,x0,y0,x1,y1)=>Sm[k][y1*(TW+1)+x1]-Sm[k][y0*(TW+1)+x1]-Sm[k][y1*(TW+1)+x0]+Sm[k][y0*(TW+1)+x0];
   const fix=[];for(let n=0;n<fT.length;n++){if(!(n&2047)&&performance.now()>=deadline){await pause();deadline=performance.now()+5}const i=fT[n],d=dev(i),k=SS(.03,.09,d);if(k<=0)continue;const x=i%TW,y=(i/TW)|0,x0=Math.max(0,x-R),x1=Math.min(TW,x+R+1),y0=Math.max(0,y-R),y1=Math.min(TH,y+R+1),c=q(3,x0,y0,x1,y1);
    const Lc=c<30?ref:[q(0,x0,y0,x1,y1)/c,q(1,x0,y0,x1,y1)/c,q(2,x0,y0,x1,y1)/c];fix.push([i,k,Lc])}
   for(const[i,k,Lc]of fix)for(let c=0;c<3;c++)px[i*4+c]=px[i*4+c]*(1-k)+Lc[c]*k}
  // 膚色遮罩（換膚色用）：接近皮膚參考色的 texel
- const skinIdx=[],skinW=[];for(let i=0;i<TW*TH;i++){if(!(i&8191)&&performance.now()>=deadline){await pause();deadline=performance.now()+5}if(gut[i])continue;const d=dev(i);if(d<.32){skinIdx.push(i);skinW.push(SS(.32,.2,d))}}
+ const skinIdx=[],skinW=[];for(let i=0;i<TW*TH;i++){if(!(i&8191)&&performance.now()>=deadline){await pause();deadline=performance.now()+5}if(gut[i])continue;const d2=dev2(i);if(d2<(.32*255)**2){skinIdx.push(i);skinW.push(d2<=51*51?1:SS(.32,.2,dev(i)))}}
  const bindMW=sk.matrixWorld.clone();
  head.updateMatrixWorld(true);const headBind=new THREE.Matrix4().copy(head.matrixWorld).invert(),headBindS=new THREE.Vector3().setFromMatrixScale(head.matrixWorld).x;
 return {root,sk,H,bindMW,headBind,defData,
@@ -184,10 +181,10 @@ async function scalpWeights(C,geo){let deadline=performance.now()+5;const Pa=geo
  const hg=new Map();for(const[k,a]of g){const buf=new Float32Array(3*a.length);let i=0;for(const j of a){buf[i++]=pts[j];buf[i++]=pts[j+1];buf[i++]=pts[j+2]}hg.set(k,buf)}
  for(let i=0;i<NC;i++){if(!(i&63)&&performance.now()>=deadline){await pause();deadline=performance.now()+5}const px=sp[i*3]/cnt[i],py=sp[i*3+1]/cnt[i],pz=sp[i*3+2]/cnt[i];let nx=sn[i*3],ny=sn[i*3+1],nz=sn[i*3+2];const nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;
   fr[i]=nz>.3&&py<H.noseY+H.r*1.45?1:0;const tmx=fr[i]?.015:.06,R=fr[i]?1:2;/* 額頭正面：頭髮要貼在 1.5 公分內才算蓋住（瀏海懸空就不上色）；頭頂後腦 8 公分內都算 */
-  const cx=Math.floor(px/CS),cy=Math.floor(py/CS),cz=Math.floor(pz/CS);let best=9;
-  for(let dx=-R;dx<=R;dx++)for(let dy=-R;dy<=R;dy++)for(let dz=-R;dz<=R;dz++){const a=hg.get(key(cx+dx,cy+dy,cz+dz));if(!a)continue;
-   for(let jj=0;jj<a.length;jj+=3){const hx=a[jj]-px,hy=a[jj+1]-py,hz=a[jj+2]-pz,t=hx*nx+hy*ny+hz*nz;if(t<-.004||t>tmx)continue;const lat=Math.hypot(hx-t*nx,hy-t*ny,hz-t*nz);if(lat<best)best=lat}}
-  v0[i]=best<.009?1:0}
+  const cx=Math.floor(px/CS),cy=Math.floor(py/CS),cz=Math.floor(pz/CS);
+  // 頭皮只需判斷有無合格髮點，找到第一個就結束。
+  search:for(let dx=-R;dx<=R;dx++)for(let dy=-R;dy<=R;dy++)for(let dz=-R;dz<=R;dz++){const a=hg.get(key(cx+dx,cy+dy,cz+dz));if(!a)continue;
+   for(let jj=0;jj<a.length;jj+=3){const hx=a[jj]-px,hy=a[jj+1]-py,hz=a[jj+2]-pz,t=hx*nx+hy*ny+hz*nz;if(t<-.004||t>tmx)continue;const lat=Math.hypot(hx-t*nx,hy-t*ny,hz-t*nz);if(lat<.009){v0[i]=1;break search}}}}
  TT.push(performance.now());/* 上色範圍在 3D 空間整理：合攏（填滿髮束縫隙）→ 去小碎塊 → 往內縮 → 平滑 */
  const offs=R=>{const o=[];for(let x=-R;x<=R;x++)for(let y=-R;y<=R;y++)for(let z=-R;z<=R;z++)if(x*x+y*y+z*z<=R*R+.5)o.push([x,y,z]);return o};
  const offI=R=>Int32Array.from(offs(R).map(([x,y,z])=>(x*GY+y)*GZ+z)),base=Int32Array.from({length:NC},(_,i)=>gi(cx3[i]-gx0,cy3[i]-gy0,cz3[i]-gz0));

@@ -163,7 +163,11 @@ function musicZone(){
  }
  return window.__rcZone
 }
-let RCA=null;import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:fightNow,calm:fightCalm,zone:musicZone,elite:eliteFight,pursued:()=>!CB.dead&&pursuedNear(45),spot:laiteSpot,pos:()=>P,riverDist});window.RC_AUDIO=RCA;return RCA.init()}).then(()=>{/* 12-17 載入畫面期間先抓城內、梅朵原兩首（新玩家與多數存檔的出生區），進遊戲就有音樂 */RCA?.preloadMusic?.('艾柏城');RCA?.preloadMusic?.('梅朵原')}).catch(()=>{});
+let RCA=null;const audioReady=import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:fightNow,calm:fightCalm,zone:musicZone,elite:eliteFight,pursued:()=>!CB.dead&&pursuedNear(45),spot:laiteSpot,pos:()=>P,riverDist});window.RC_AUDIO=RCA;return RCA.init()}).catch(()=>{});
+// 標題曲持續播到進入遊戲。揭幕時依當前位置只預抓第一首區域曲，沿用音樂模組的請求去重。
+function primeZoneMusic(){
+ audioReady.then(()=>{if(localStorage.getItem('rcMus')!=='0')RCA?.preloadMusic?.(musicZone()||regionAt(P.X,P.Y).n)}).catch(()=>{})
+}
 // 標題曲跟第一首區域／戰鬥曲同步淡出，音樂開關仍可隨時中止。
 function fadeTitleMusic(seconds){
  const b=document.getElementById('bgmA');
@@ -291,8 +295,6 @@ const SWDEF={SW1:{f:'m/SW1.json',K:.497,G:-.58,tip:.951,base:-.308},SW2:{f:'m/SW
 function swLoad(n){const D=SWDEF[n]||SWDEF.SW1;return SWP[n]||(SWP[n]=loadGLB(D.f).then(gl=>{let m=null;gl.scene.traverse(o=>{if(o.isMesh&&!m)m=o});if(!m)throw new Error(n+' no mesh');
  m.name=n;m.material.roughness=.5;m.material.metalness=0;m.material.metalnessMap=null;return m}).catch(e=>{console.log(n+' fail',e.message);return null}))}
 function sw1Load(){return swLoad('SW1')}
-// 款式模型都很小（約 0.5 MB），開場幾秒後先載好，買劍、換劍時才不用排在其他模型後面
-setTimeout(()=>{for(const n in SWDEF)swLoad(n)},4000);
 const swStyle=()=>window.__inv?.INV?.weaponStyle?.()||{tint:window.__inv?.INV?.weaponTint?.()??0xffffff};
 // 依款式做一把掛在握點群組裡的劍（模型的位置是整數壓縮過的，解壓用的縮放、位移在節點上：要乘上去，不能蓋掉）
 function swMake(m,st){const D=SWDEF[m.name]||SWDEF.SW1,c=m.clone();c.scale.copy(m.scale).multiplyScalar(D.K);c.position.copy(m.position).multiplyScalar(D.K);c.position.y-=D.G*D.K;c.castShadow=true;c.frustumCulled=false;

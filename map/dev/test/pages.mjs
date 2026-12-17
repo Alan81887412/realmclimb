@@ -220,9 +220,17 @@ function group(pattern, source = html) {
   if (!match) throw Error('找不到動態資源清單 ' + pattern)
   return match[1]
 }
+const hook = group(/game\.indexOf\('([^']+)'\)/, text('/dev/fx/loader.mjs'))
+if (!html.includes(hook)) fail('/dev/fx/loader.mjs', '招式預覽找不到啟動位置 ' + hook)
+const entries = html.includes('./dev/render/entry_models.json') ? json('/dev/render/entry_models.json') : null
 for (const key of ['ACT_MODELS', 'TOWN_MODELS']) {
   const names = strings(group(new RegExp('const ' + key + '=\\[([^\\]]+)'), html))
-  for (const n of names) check(home, 'm/' + n + '.json')
+  for (const n of names) {
+    const path = 'm/' + n + '.json',
+      p = check(home, path)
+    if (entries && p && entries[table[path]] !== text(p))
+      fail('/dev/render/entry_models.json', '進場描述不符 ' + path)
+  }
 }
 for (const [, list] of html.matchAll(/(?:Promise.all\()\[([^\]]+)\](?=;|\.map\(k=>loadGLB)/g))
   for (const n of strings(list)) check(home, 'm/' + n + '.json')
