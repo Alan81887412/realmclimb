@@ -39,6 +39,7 @@ async ([sex, hair, shoulder, node]) => {
   }
   if (node) await loaded(cloakVisible, node)
   const scene = new T.Scene(), camera = new T.OrthographicCamera(-.72, .72, .72, -.72, .01, 12)
+  if (node) scene.onBeforeRender = window.__cloak.render
   scene.background = new T.Color(0x738393)
   scene.add(new T.HemisphereLight(0xffffff, 0xdad6cc, 1.05))
   const light = new T.DirectionalLight(0xfff5e8, .95)
@@ -46,7 +47,10 @@ async ([sex, hair, shoulder, node]) => {
   renderer.setPixelRatio(1)
   renderer.setSize(innerWidth, innerWidth, false)
   renderer.shadowMap.enabled = false
-  function views() {
+  function views(half = .72, yaw = 0) {
+    camera.left = camera.bottom = -half
+    camera.right = camera.top = half
+    camera.updateProjectionMatrix()
     const { hero } = d, parent = hero.parent, images = {}
     scene.add(hero)
     try {
@@ -54,7 +58,7 @@ async ([sex, hair, shoulder, node]) => {
       const center = hero.getObjectByName('mixamorigSpine2').getWorldPosition(new T.Vector3())
       center.y += .06
       for (const [name, angle] of [['front', 0], ['side', -Math.PI / 2], ['back', Math.PI]]) {
-        const a = hero.rotation.y + angle
+        const a = hero.rotation.y + yaw + angle
         camera.position.set(Math.sin(a), .04, Math.cos(a)).multiplyScalar(3).add(center)
         camera.lookAt(center)
         light.position.copy(camera.position).sub(center)
@@ -69,6 +73,7 @@ async ([sex, hair, shoulder, node]) => {
   const stowed = () => !CB.atk && CB.blade.p === 0 && !CB.blade.dir && !CB.sword.userData.pick
   let model, vein = 0
   window.cloakQA = {
+    views,
     async equip(id) {
       d.teleport(560, 240)
       tick(45)

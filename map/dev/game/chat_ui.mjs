@@ -1,6 +1,6 @@
 // 12-16 凌晨 Claude：聊天介面（製作人：沒有和其他玩家對話的功能，萬獸原野那版有）。
 // - 12-17 23:10 製作人：「沒有一個聊天窗的感覺，訊息被洗上去就看不到了，至少要保留 100～200 行，而且會跟等級／經驗遮掩到」
-//   → 改成真正的聊天視窗：左下、經驗條上方；保留 200 行可捲動查看；往上捲在看舊訊息時，新訊息不會把畫面拉走（下方出現「新訊息 ↓」）；
+//   → 改成真正的聊天視窗：左下、經驗條上方；保留 200 行可捲動查看；往上捲在看舊訊息時，新訊息不會把畫面拉走（顯示「新訊息 ↓」）；
 //     系統訊息（撿東西、提示）也記進來；可收合成一行；閒置 10 秒外框變淡但訊息仍在。
 // - 按 Enter 開輸入框（會先放開滑鼠視角），Enter 送出、Esc 取消；送出走 window.RC_CHAT.say（mp/mp.js，presence 的 say 欄位）。
 // - 沒連上多人時也能打字，只會顯示在自己畫面上並提示「目前沒有其他玩家在線」。
@@ -65,14 +65,26 @@ export function mountChat({ blocked, sync }) {
     if (cls !== 'sys' || !box.classList.contains('awake')) wake()
   }
   log.addEventListener('scroll', () => { if (atBottom()) more.hidden = true })
+  // 打字時若先失焦，輸入框會縮起來，標題列在按下與放開之間移位，導致點不到。
+  // 保留原生 click（含鍵盤觸發）。看新訊息時繼續編輯，收合時才結束輸入。
+  for (const button of [more, fold]) button.addEventListener('mousedown', (e) => {
+    if (e.button === 0 && !input.hidden) e.preventDefault()
+  })
   more.addEventListener('click', toBottom)
   fold.addEventListener('click', () => {
+    if (!input.hidden) close()
     const f = box.classList.toggle('folded')
-    fold.textContent = f ? '＋' : '－'
+    updateFold()
     try { localStorage.setItem('rc_chat_fold', f ? '1' : '0') } catch (e) {}
     if (!f) toBottom()
   })
-  if (box.classList.contains('folded')) fold.textContent = '＋'
+  function updateFold() {
+    const folded = box.classList.contains('folded')
+    fold.textContent = folded ? '＋' : '－'
+    fold.setAttribute('aria-expanded', String(!folded))
+    fold.setAttribute('aria-label', folded ? '展開聊天視窗' : '收合聊天視窗')
+  }
+  updateFold()
   // 系統訊息入口：撿東西、商店提示等（shop_ui 的 feedLine 也會寫進來）
   window.RC_CHATLOG = (text, kind) => line('', String(text || ''), kind === 'warn' ? 'sys warn' : 'sys')
 

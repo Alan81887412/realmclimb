@@ -99,7 +99,7 @@ export function contacts(T, rig) {
     linkQ = new Q(),
     plane = new Q()
   const pos = (o, v) => v.setFromMatrixPosition(o.matrixWorld)
-  const world = (o, q) => o.getWorldQuaternion(q)
+  const world = readRotation(T)
   const { pads, shoulder } = rig.species ?? wolf
   const adjust = shoulder && foreleg(T, shoulder)
   const states = rig.feet.map((f) => {
@@ -310,12 +310,13 @@ export function meshContacts(T, r, fixed = false) {
     axis = new V(1, 0, 0),
     rot = new Q()
   const pos = (o, out) => out.setFromMatrixPosition(o.matrixWorld)
+  const world = readRotation(T)
   function orient(o, goal) {
-    o.quaternion.copy(o.parent.getWorldQuaternion(parent).invert().multiply(goal))
+    o.quaternion.copy(world(o.parent, parent).invert().multiply(goal))
     o.updateMatrixWorld(true)
   }
   function aim(o, from, to) {
-    q.setFromUnitVectors(from.normalize(), to.normalize()).multiply(o.getWorldQuaternion(rot))
+    q.setFromUnitVectors(from.normalize(), to.normalize()).multiply(world(o, rot))
     orient(o, q)
   }
   const endPoint = new V(),
@@ -340,7 +341,7 @@ export function meshContacts(T, r, fixed = false) {
       const shift = Math.min(excess, Math.max(0, (f.front ? 0.1 : 0.07) + f.allowance - f.slide))
       f.slide += shift
       f.hip.position.addScaledVector(
-        v.copy(dir).normalize().applyQuaternion(f.hip.parent.getWorldQuaternion(parent).invert()),
+        v.copy(dir).normalize().applyQuaternion(world(f.hip.parent, parent).invert()),
         shift / scale,
       )
       f.hip.updateMatrixWorld(true)
@@ -419,13 +420,13 @@ export function meshContacts(T, r, fixed = false) {
         f.hip.quaternion.angleTo(state.lastHip) > state.bendLimit)
     ) {
       pos(f.link, endPoint)
-      f.link.getWorldQuaternion(correction)
+      world(f.link, correction)
       const cap = state.bendLimit
       damp(f.knee, state.lastKnee, cap)
       damp(f.hip, state.lastHip, cap)
       f.hip.updateMatrixWorld(true)
       if (!fixed) f.hip.position.addScaledVector(
-        endPoint.sub(pos(f.link, v)).applyQuaternion(f.hip.parent.getWorldQuaternion(parent).invert()),
+        endPoint.sub(pos(f.link, v)).applyQuaternion(world(f.hip.parent, parent).invert()),
         1 / r.root.scale.x,
       )
       f.hip.updateMatrixWorld(true)
@@ -435,5 +436,15 @@ export function meshContacts(T, r, fixed = false) {
       state.lastKnee.copy(f.knee.quaternion)
       state.lastHip.copy(f.hip.quaternion)
     }
+  }
+}
+
+// 進入接地解算前已更新全身，每次改姿勢也立刻更新該骨以下的矩陣。
+// 沿用 r128 的 decompose 讀法，避免每次拿方向都從場景根節點重算到腳趾。
+function readRotation(T) {
+  const position = new T.Vector3(), scale = new T.Vector3()
+  return (o, q) => {
+    o.matrixWorld.decompose(position, q, scale)
+    return q
   }
 }

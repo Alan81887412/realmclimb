@@ -1,7 +1,12 @@
+import { riverMirror, mirrorShader } from './river_mirror.mjs'
+export { mirrorShader }
+
 // 只處理 3D 場景。共用一次多重採樣與深度解析，介面仍直接由網頁繪製。
 // 相反方向成對取樣，斜坡本身的深度差不應產生暗紋。
 const fragmentShader = `
-uniform sampler2D image,depth;
+uniform sampler2D image;
+// 斜面相鄰像素的深度差小，低精度取樣會把石板量化成一排排暗紋。
+uniform highp sampler2D depth;
 uniform vec2 pixel,clipRange;
 uniform float extra;
 varying vec2 coord;
@@ -34,9 +39,10 @@ void main(){
   c+=.045*bloom*(1.-c);
  }
  c*=1.-(.035-.014*extra)*occ*(1.-smoothstep(16.,36.,z));
- gl_FragColor=vec4(clamp(c+fine*(.22+.09*extra),0.,1.),1.);
+ gl_FragColor=vec4(clamp(c+fine*.08*smoothstep(12.,35.,z),0.,1.),1.);
 }`
-export function finishPass(T, renderer) {
+export function finishPass(T, renderer, water, waters) {
+  const mirror = riverMirror(T, renderer, water, waters)
   const size = new T.Vector2(),
     camera = new T.Camera(),
     stage = new T.Scene()
@@ -63,6 +69,7 @@ export function finishPass(T, renderer) {
   let target = null
   function release() {
     if (!target) return
+    mirror.release()
     target.dispose()
     uniforms.image.value = uniforms.depth.value = target = null
   }
@@ -93,6 +100,7 @@ export function finishPass(T, renderer) {
     }
     uniforms.clipRange.value.set(view.near, view.far)
     uniforms.extra.value = q === 'extreme' ? 1 : 0
+    mirror.begin(target, view, uniforms.extra.value)
     const reset = renderer.info.autoReset
     renderer.setRenderTarget(target)
     try {

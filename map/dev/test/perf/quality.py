@@ -63,6 +63,22 @@ SAMPLE = """q=>{
    if(gl.getUniform(prog.program,loc)!==water.uniforms.uQ.value)throw Error('波紋層數未套用')
    if(!prog.cacheKey.includes(plus?'for(int o=0;o<6;o++)':'for(int o=0;o<4;o++)'))throw Error('水面快取未切換')
  }
+ const beams=d.scene.getObjectByName('月環雲隙光')
+ const tier=q==='extreme'?2:q==='ultra'?1:0
+ if((beams?.visible?beams.material.uniforms.tier.value:0)!==tier)throw Error('月環光未切換')
+ if(window.river172&&plus){
+   const prog=r.properties.get(water).currentProgram.program
+   if(gl.getUniform(prog,gl.getUniformLocation(prog,'mirrorTier'))!==tier)throw Error('倒影未切換')
+ }
+ if(plus){
+   const sb=d.cvM.sb.h
+   if(sb.material.map.name!=='SBc_c.jpg'||sb.material.normalMap.name!=='SBc_n.jpg')throw Error('灌木貼圖錯誤')
+   const n=sb.geometry.attributes.normal
+   for(let i=0;i<n.count;i++){
+     const length=n.getX(i)**2+n.getY(i)**2+n.getZ(i)**2
+     if(!(length>=126**2&&length<=128**2))throw Error('灌木法線異常 '+i)
+   }
+ }
  const grass=d.scene.children.find(o=>o.instanceMatrix?.count===(plus?110000:36000))
  const sky=d.scene.getObjectByName('雲帶')
  const clouds=sky.visible?sky.children.filter(x=>x.visible).length:0
@@ -79,6 +95,36 @@ SAMPLE = """q=>{
  terrain:[!!u?.hero79,!!u?.ao79],ratio:r.getPixelRatio(),fog:d.scene.fog.density,shadow:[sh.map.width,sh.camera.right,sh.bias,sh.normalBias],
  memory:[r.info.memory.geometries,r.info.memory.textures,textureMiB(),window.live172.get(gl)],programs:r.info.programs.length,err:gl.getError()}
 }"""
+
+
+def plane(browser, port):
+    # 純色斜面不應在後製出現假凹陷。固定取中線下方 200 點，排除地平線邊界。
+    page = browser.new_page()
+    page.route('**/probe.html', lambda r: r.fulfill(body='<body></body>', content_type='text/html'))
+    page.goto(f'http://127.0.0.1:{port}/probe.html')
+    page.add_script_tag(path=next(iter(scripts().values())))
+    values = page.evaluate("""async()=>{
+      const {finishPass}=await import('/map/dev/render/finish.mjs')
+      const T=THREE,s=new T.Scene(),r=new T.WebGLRenderer({antialias:true})
+      r.setSize(800,450)
+      const camera=new T.PerspectiveCamera(55,800/450,.2,9000)
+      camera.position.set(0,2.56,0);camera.rotation.x=-.19
+      const ground=new T.Mesh(new T.PlaneGeometry(200,200),new T.MeshBasicMaterial({color:0xb0b0b0}))
+      ground.rotation.x=-Math.PI/2;s.add(ground)
+      const pass=finishPass(T,r,{uniforms:{}},[]),gl=r.getContext()
+      const pixels=new Uint8Array(4*200),out=[]
+      for(const tier of ['ultra','extreme']){
+        pass.draw(s,camera,tier)
+        gl.readPixels(380,0,1,200,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+        const a=pixels.filter((_,i)=>i%4===0)
+        out.push([Math.min(...a),Math.max(...a),gl.getError()])
+      }
+      pass.release()
+      return out
+    }""")
+    page.close()
+    print('斜面', values, flush=True)
+    assert all(175 <= lo <= hi <= 177 and not err for lo, hi, err in values)
 
 
 def run(browser, port, start):
@@ -163,10 +209,71 @@ def run(browser, port, start):
             round(heap['usedSize'] / 1048576, 2),
             round(heap.get('backingStorageSize', 0) / 1048576, 2),
         ]
+        files = [url.split('?')[0] for url in requests if '/m/hqx/' in url]
+        assert len(files) == len(set(files)), '重複下載近景模型'
+        if not i:
+            assert len(files) == (36 if q in ('ultra', 'extreme') else 0), files
+        if q in ('ultra', 'extreme'):
+            suffix = '_u.bin' if q == 'ultra' else '_x.bin'
+            assert sum(f.endswith(suffix) for f in files) == 9
+            assert sum(f.endswith('.jpg') for f in files) == 18
         print(start, i, q, metrics, data, errors, flush=True)
         samples.append((q, data, metrics))
+    if os.getenv('CLOAK') and start == 'high':
+        check_cloak(page)
     page.close()
     return samples, errors
+
+
+def check_cloak(page):
+    # 第一次姿勢檔損壞，先走膠囊備援。下一次同步應恢復修正，不能重穿或留下兩件。
+    page.route('**/m/wolf_*.dat?*', lambda r: r.fulfill(body=b'broken'), times=1)
+    page.evaluate("""()=>{const i=__inv.INV;i.gain(600,[['pelt_wolf',4],['pelt_deer',2]])
+        if(!i.makeCloak('cloak_wolf'))throw Error('披肩製作失敗')
+    }""")
+    page.wait_for_function('()=>!!__dbg.heroRoot?.userData.cloak?.retryAt', polling=100, timeout=120000)
+    page.wait_for_function('()=>!!__dbg.heroRoot?.userData.cloak?.fit', polling=250, timeout=120000)
+    assert page.evaluate("""()=>{
+      let n=0
+      __dbg.heroRoot.traverse(o=>{if(o.name==='cloak_wolf')n++})
+      return n
+    }""") == 1
+    for i, q in enumerate(['low', 'mid', 'high', 'ultra', 'extreme', 'low', 'high']):
+        page.set_viewport_size({'width': 465 + 9 * i, 'height': 268 + 3 * i})
+        page.evaluate("q=>document.querySelector('#qSel [data-q='+q+']').click()", q)
+        page.wait_for_function(READY, timeout=240000)
+        modes = ['A', 'D', 'C'] if i in [0, 4] else ['C']
+        for mode in modes:
+            v = page.evaluate(
+                """async mode=>{
+              const d=__dbg,r=d.renderer,g=r.getContext(),cl=d.heroRoot.userData.cloak
+              if(await d.lookSet(mode)!==mode)throw Error('光色切換失敗')
+              const hooks=d.scene.userData.pre
+              const attr=cl.mesh.geometry.attributes.mantle
+              const prev=attr.version
+              const getSize=r.getDrawingBufferSize, sizes=[]
+              r.getDrawingBufferSize=function(v){sizes.push(v);return getSize.call(r,v)}
+              try{d.frame(1,1/30)}finally{r.getDrawingBufferSize=getSize}
+              const w=g.drawingBufferWidth,h=g.drawingBufferHeight
+              const inv=sizes.filter(v=>Math.abs(v.x*w-1)<1e-5&&Math.abs(v.y*h-1)<1e-5)
+              const s=r.properties.get(cl.mesh.material).currentProgram?.program
+              const loc=s&&g.getUniformLocation(s,'lookInvSize')
+              const actual=loc&&Array.from(g.getUniform(s,loc))
+              return [d.quality,mode,hooks.map(h=>h.name),attr.version-prev,w,h,inv.length,actual,g.getError(),!!s&&g.getAttribLocation(s,'mantle')>=0]
+            }""",
+                mode,
+            )
+            print('hook', v, flush=True)
+            assert (
+                v[0] == q
+                and v[2].count('render') == 1
+                and v[2].count('sizeHook') == v[6] == int(mode != 'A')
+                and v[3] == 1
+                and not v[8]
+                and v[9]
+            ), v
+            if mode == 'D':
+                assert v[7] and all(abs(x * y - 1) < 1e-5 for x, y in zip(v[7], v[4:6])), v
 
 
 def software_gl():
@@ -193,6 +300,7 @@ if __name__ == '__main__':
             executable_path=which('chromium'),
             **software_gl(),
         )
+        plane(browser, server.server_port)
         runs = [
             run(browser, server.server_port, q)
             for q in os.getenv('START', 'high low mid ultra extreme').split()
@@ -206,7 +314,7 @@ if __name__ == '__main__':
                 assert data['clouds'] == dict(low=0, mid=14, high=14, ultra=19, extreme=24)[q]
                 if not RIVER and q in ('high', 'ultra', 'extreme'):
                     assert 'sbh' in data['rows'] and 'oakq' in data['rows']
-                    assert data['rows']['sbh'][-1] == 3 * dict(high=44156, ultra=77274, extreme=176624)[q]
+                    assert data['rows']['sbh'][-1] == 3 * dict(high=44156, ultra=77270, extreme=176618)[q]
                 assert data['shadow'][1] == dict(low=32, mid=55, high=55, ultra=72, extreme=108)[q]
                 assert (
                     data['fog'] == dict(low=0.005, mid=0.005, high=0.00376, ultra=0.00325, extreme=0.0028)[q]

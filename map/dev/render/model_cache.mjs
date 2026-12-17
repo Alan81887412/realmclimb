@@ -24,6 +24,8 @@ export async function modelCache(versions) {
       .catch(() => {})
   async function read(path, opts) {
     const url = key(path)
+    // 分離的近景描述、量化緩衝與貼圖必須同版。長度相同也可能是舊索引。
+    const strict = path.startsWith('g/') || path.startsWith('m/hqx/')
     if (cache)
       try {
         const hit = await cache.match(url)
@@ -31,10 +33,10 @@ export async function modelCache(versions) {
       } catch {}
     const signal = opts?.signal ?? AbortSignal.timeout?.(45000)
     for (const mode of ['default', 'reload']) {
-      const response = await fetch(url, { signal, cache: mode })
+      const response = await fetch(url, { signal, cache: mode, priority:opts?.priority })
       if (!response.ok) throw Error(path + ' ' + response.status)
       const blob = await response.blob()
-      if (!cache && !path.startsWith('g/')) return blob
+      if (!cache && !strict) return blob
       let digest
       try {
         const bytes = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
@@ -42,9 +44,9 @@ export async function modelCache(versions) {
       } catch {
         return blob
       }
-      // CDN 可能在新鍵回傳舊內容。角色模型略過 HTTP 快取重試一次，避免混用兩版骨架與貼圖。
+      // CDN 可能在新鍵回傳舊內容。角色和近景略過 HTTP 快取重試一次，仍不符就讓呼叫端回退。
       if (digest !== versions[path]) {
-        if (!path.startsWith('g/')) return blob
+        if (!strict) return blob
         if (mode === 'reload') throw Error(path + ' 版本不符')
         continue
       }
