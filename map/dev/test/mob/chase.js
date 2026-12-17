@@ -28,7 +28,7 @@ window.runChase=async label=>{
   Object.assign(m,{X:250,Y:375,y:gridH(250,375),head:0,v1:0,bfOk:false,
    net:{follow:false,focus,target:()=>focus,attack:0,solo:()=>false}})
   Object.assign(m.cb,{st:'chase',agg:true,t:0,cd:.5})
-  if(!mobClipN(m.X,m.Y,m,m.head))throw Error('原野灌木座標已變更')
+  if(!WOLFMOD.R.brushBlocked(CVG,CVS,m.X,m.Y,0,1,mobHalf(m),mobWidth(m))||mobClipN(m.X,m.Y,m,m.head))throw Error('原野灌木應可站立')
   let i=0
   for(;i<240&&m.cb.st==='chase';i++){
    await scheduler.yield()
@@ -88,8 +88,8 @@ window.runChase=async label=>{
     if(edge){
      c.capF=1.8118610575026364;c.capB=1.2000874463592708
      CAPS.lynx={W:c.capW,F:c.capF+c.capW,B:c.capB}
-     if(chaseClear(m,x,y,P.X,P.Y)||contactClear(m,P.X,P.Y+4,P.X,P.Y,4))
-      throw Error('萊特岬不可隔灌木突進或從灌木背面爪擊')
+     if(chaseClear(m,x,y,P.X,P.Y)||!contactClear(m,P.X,P.Y+4,P.X,P.Y,4))
+      throw Error('萊特岬玩家在灌木內應可近身爪擊，不能直撲')
     }else if(h!==undefined){
      // 舊路點 (596.476,348.378) 方向的第一小步，確實會更深地撞入玩家。
      if(mobSweep(m,x-.05,y-.05)!==0||!c.capBlk)throw Error('原路點未觸發玩家碰撞')
@@ -190,6 +190,31 @@ window.runChase=async label=>{
   g.stroke();g.fillStyle='white';disk(-7,0,.27)
   g.fillStyle='#ffcd70';g.translate(6,0);g.rotate(Math.PI/4);g.fillRect(-.3,-.3,.6,.6);g.restore()
  }
+ // T168：整段都被交疊的灌木、蕨叢和石楠覆蓋，玩家不動。實際走到命中，不只驗起手。
+ if(label==='after'){
+  blocked=()=>false
+  CVG.clear()
+  for(let i=-7;i<=7;i++){
+   const e={x:base+i,y:base,t:['sb','ht','fe'][(i+7)%3],s:1.2}
+   const key=Math.floor(e.x/CVS)*1000+Math.floor(e.y/CVS)
+   if(!CVG.has(key))CVG.set(key,[])
+   CVG.get(key).push(e)
+  }
+  for(const sp of ['wolf','boar','lynx']){
+   const m=all.find(o=>o.sp===sp),c=m.cb
+   MOBS.length=0;MOBS.push(m)
+   hideTel(m);PACK=null;PACK_T=0;navQueue.length=0
+   Object.assign(P,{X:base+6,Y:base,y:0})
+   Object.assign(CB,{dead:false,hp:D.maxHp,hurt:null})
+   Object.assign(m,{X:base-7,Y:base,y:0,head:Math.PI/2,v1:0,va:0,hide:false,bfOk:false,net:null,uT:1})
+   Object.assign(c,{st:'chase',agg:true,t:0,cd:.5,mcd:{},aimKey:null,route:null,hitDone:false,guard:false,searchT:0,lockT:0,jam:0})
+   const {attack,stall}=await measure(m,base)
+   if(!attack||stall>.8||c.guard||['line','leap'].includes(c.moves[c.mv].shape))throw Error(sp+' 密集植被未近身出招 '+[attack,stall,c.mv])
+   for(let i=0;i<60&&!c.hitDone;i++){stepMobs(1/30);navTick()}
+   if(!c.hitDone||c.miss||mobClipN(m.X,m.Y,m,m.head))throw Error(sp+' 密集植被未命中')
+   rows.push({name:'密集植被內 '+sp,attack,stall})
+  }
+ }
  // 野鹿不列入主動追擊排名。在無障礙平面分別測距離、背後反擊與低血量角頂。
  const deer=all.find(o=>o.sp==='deer')
  if(label==='after'&&(!deer?.cb||!deer.acts.D_horse_Sprint||!deer.acts.deer_charge))throw Error('野鹿或動作未載入')
@@ -225,6 +250,13 @@ window.runChase=async label=>{
   if(c.mv!=='deer_kick'||c.st!=='wind'||c.wind!==.36)throw Error('未向後蹬')
   for(let i=0;i<34;i++)step()
   if(c.st!=='recover'||c.rec!==.45||!c.hitDone||c.miss)throw Error('後蹬未命中')
+  if(label==='after'){
+   reset(2,Math.PI,43)
+   CVG.set(Math.floor(P.X/CVS)*1000+Math.floor(P.Y/CVS),[{x:P.X,y:P.Y,t:'sb',s:1.5}])
+   for(let i=0;i<36;i++)step()
+   if(c.mv!=='deer_kick'||!c.hitDone||c.miss||c.rammed)throw Error('草叢內後蹬失敗')
+   CVG.clear()
+  }
   reset(6,0,44);step();step()
   if(c.st==='wind')throw Error('剛好 55% 不應角頂')
   reset(6,0,43);step();step()

@@ -1,5 +1,5 @@
 // T143。只在本機測試頁注入，取真實出生表、地形、植被與模型。每區分層抽樣。
-window.survey=async (seed,wolfCase)=>{
+window.survey=async (seed,wolfCase,fixed=[])=>{
  const all=MOBS.slice(),rows=[],dt=1/30
  const random=s=>()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
  setTide('mid',true)
@@ -228,10 +228,16 @@ window.survey=async (seed,wolfCase)=>{
   // 最近的河岸，避免在沒有水的原生區硬塞水邊樣本。
   const [wx,wy]=ends.find(([a,b])=>Array.from({length:16},(_,i)=>[a+5*Math.sin(i*.4),b+5*Math.cos(i*.4)]).some(([x,y])=>waterAt(x,y)>gridH(x,y)))
   for(const [,hx,hy,,rad,extra=false] of [...native,[sp,bx,by,1,6,'bridge'],[sp,wx,wy,1,24,'bank']]){
-   const picks=sample(m,hx,hy,rad,extra)
+   // 仍消耗相同亂數，讓後面的鹿群保持原本種子序列。
+   let picks=sample(m,hx,hy,rad,extra)
+   if(rows.length<fixed.length){
+    picks=fixed.slice(rows.length,rows.length+(extra?3:30))
+    if(picks.some(p=>p.sp!==sp||p.hx!==hx||p.hy!==hy||p.extra!==extra))throw Error('T143 出生區不符 '+rows.length)
+   }
    console.log('T143',sp,hx,hy,picks.length)
    if(picks.length!==(extra?3:30))throw Error('樣本不足')
    for(const p of picks){
+    if(fixed.length&&p.tags.includes('灌木內')&&!brush(CVG,CVS,p.tx,p.ty,0,0,0,0))throw Error('灌木座標已變更 '+rows.length)
     const r=trial(m,base,p,rows.length)
     rows.push(r)
     if(sp==='deer'){if(r.stall>45||r.home===900||r.clip||r.overlap)console.log('T143 deer',r.id,r.stall,r.guard,r.home)}
