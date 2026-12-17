@@ -31,7 +31,7 @@ export async function modelCache(versions) {
       } catch {}
     const signal = opts?.signal ?? AbortSignal.timeout?.(45000)
     for (const mode of ['default', 'reload']) {
-      const response = await fetch(url, { signal, cache: mode })
+      const response = await fetch(url, { signal, cache: mode, priority:opts?.priority })
       if (!response.ok) throw Error(path + ' ' + response.status)
       const blob = await response.blob()
       if (!cache && !path.startsWith('g/')) return blob

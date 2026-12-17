@@ -320,5 +320,51 @@ export function duskTower(T, scene, load, quality, sky, sunDir, lit) {
       }catch(e){console.warn('熄燈之塔載入失敗',key,e)}
     }
   }
-  return {ready:select(quality), select, clock}
+  // 月環下的雲隙光與塔共用朝向、時計和噪聲。只為預設月環建立一張薄幕。
+  let rays
+  function beams(level) {
+    if (style !== 3) return
+    const tier = level === 'extreme' ? 2 : level === 'ultra' ? 1 : 0
+    if (!rays && tier) {
+      rays = new T.Mesh(new T.PlaneGeometry(1600,900).translate(0,-350,0), new T.ShaderMaterial({
+        uniforms:{clock,noiseMap:{value:noiseMap},tier:{value:tier}},
+        vertexShader:capVS, transparent:true,depthWrite:false,toneMapped:false,fog:false,
+        fragmentShader:`
+          uniform float tier,clock;
+          uniform sampler2D noiseMap;
+          varying vec2 p;
+          void main(){
+            // 從雲底扇形散開，淡入淡出都在薄幕內完成，塔軸中央保留輪廓。
+            float h=-p.y-50.;
+            float mask=smoothstep(-48.,30.,h)*(1.-smoothstep(260.,738.,h));
+            float x=p.x/(1.+max(0.,h)*.0022);
+            mask*=smoothstep(28.,78.,abs(p.x))*(1.-smoothstep(530.,780.,abs(p.x)));
+            float t=clock*.008;
+            float cloud=texture2D(noiseMap,vec2(x*.00058+t,.35)).r;
+            float dust=texture2D(noiseMap,vec2(x*.0023-t,.56)).r;
+            float gap=exp(-abs(x+178.)*.024)+.85*exp(-abs(x-151.)*.032);
+            float strands=smoothstep(.39,.91,cloud*.77+.23*dust);
+            float rays=gap*(.6+.45*cloud)+strands*.43;
+            if(tier>1.5){
+              float filaments=texture2D(noiseMap,vec2(x*.004+t,.69)).r;
+              rays+=.22*filaments*strands+.55*exp(-abs(abs(x)-268.)*.045);
+            }
+            float band=1.-smoothstep(238.,340.,abs(x));
+            vec3 color=mix(vec3(.19,.39,.70),vec3(.42,.94,1.),smoothstep(.05,.48,rays));
+            color=mix(color,vec3(.96,1.,1.),smoothstep(.45,1.12,rays));
+            float alpha=band*mask*min(.87,.21+.72*rays)*(tier>1.5?1.:.59);
+            gl_FragColor=vec4(color,alpha);
+          }`
+      }))
+      rays.name = '月環雲隙光'
+      rays.renderOrder = -7
+      rays.position.y = cap.position.y
+      root.add(rays)
+    }
+    if (rays) {
+      rays.visible = tier > 0
+      rays.material.uniforms.tier.value = tier
+    }
+  }
+  return {ready:select(quality), select, clock, beams}
 }

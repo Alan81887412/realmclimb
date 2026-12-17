@@ -27,7 +27,7 @@ sites = [
 ]
 
 
-def run(browser, s, q, out):
+def run(browser, s, q, out, compare=False):
     errors = []
     p = browser.new_page(viewport={'width': 800, 'height': 450})
     p.on('pageerror', lambda e: errors.append(str(e)))
@@ -47,6 +47,9 @@ def run(browser, s, q, out):
         PROBE
         + """let seed169=137;Math.random=()=>((seed169=Math.imul(seed169,1664525)+1013904223>>>0)/4294967296);Date.now=()=>1800000000000"""
     )
+    p.add_init_script("""new MutationObserver((list,observer)=>{
+      if(document.querySelector('#load.out')){window.reveal=performance.now();observer.disconnect()}
+    }).observe(document,{subtree:true,attributes:true,attributeFilter:['class']})""")
     p.goto(
         f'http://127.0.0.1:{s.server_port}/map/index.html?go&mp=0&q={q}',
         wait_until='domcontentloaded',
@@ -55,9 +58,16 @@ def run(browser, s, q, out):
     e = p.evaluate
     wait = lambda: p.wait_for_function(READY, polling=150, timeout=300000)
     wait()
-    ready = e('[performance.now(),RC_HQ]')
+    ready = e("""()=>{
+      const files=performance.getEntriesByType('resource').filter(f=>f.name.includes('/m/hqx/'))
+      return [performance.now(),RC_HQ,reveal,files.length,files.length?Math.min(...files.map(f=>f.startTime)):null,files.reduce((n,f)=>n+f.encodedBodySize,0)]
+    }""")
     print(q, 'ready', ready)
     assert not ready[1]['failed']
+    if q in ('ultra','extreme'):
+        assert ready[3] == 36 and ready[4] >= ready[2], ready
+    else:
+        assert ready[3] == 0, ready
     p.wait_for_timeout(2000)
     wait()
     e(
@@ -66,7 +76,7 @@ def run(browser, s, q, out):
  }"""
     )
     sess = p.context.new_cdp_session(p)
-    for site in sites:
+    for site in sites + ([['bank', 649, 231, 42, .18]] if compare else []):
         e(
             """([k,x,y,yaw,pitch])=>{d.teleport(x,y);d.cam.yaw=d.P.head=yaw*Math.PI/180;d.cam.pitch=pitch;const draw=r.render;r.render=()=>{};try{d.frame(24)}finally{r.render=draw}}""",
             site,
@@ -90,6 +100,28 @@ def run(browser, s, q, out):
                 | {'heap': h['usedSize'] // 1048576, 'external': h.get('backingStorageSize', 0) // 1048576}
             ),
         )
+        if compare and site[0] in ('bank','tower') and q in ('extreme','ultra'):
+            # 只切換該項效果，保持幾何、光照、潮位及動畫時計不動。
+            e("""kind=>{
+              const rays=d.scene.getObjectByName('月環雲隙光')
+              const water=d.scene.children.filter(o=>o.material?.uniforms?.tW)
+              const resolve=water[0].onBeforeRender
+              window.toggle172=on=>{
+                if(kind==='tower')rays.material.visible=on
+                else for(const o of water)o.onBeforeRender=on?resolve:()=>{}
+              }
+            }""", site[0])
+            for on in [False,True,True,False,False,True]:
+                e('toggle172('+json.dumps(on)+')')
+                res = e("""()=>{const ms=step172(),u=d.scene.children.find(o=>o.material?.uniforms?.tW).material.uniforms
+                  return {ms,calls:r.info.render.calls,mirror:u.mirrorTier.value,err:gl.getError(),
+                    photo:r.domElement.toDataURL('image/jpeg',.96)}}""")
+                assert not res['err'] and not errors, errors
+                if site[0]=='bank':
+                    assert res['mirror']==(2 if q=='extreme' else 1)*on
+                suffix = 'on' if on else 'off'
+                (out / f'{q}-{site[0]}-{suffix}.jpg').write_bytes(base64.b64decode(res.pop('photo').split(',')[1]))
+                print(q, site[0], suffix, res)
     p.close()
 
 
@@ -97,6 +129,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('out', type=Path)
     parser.add_argument('tiers', nargs='*', default=['low', 'mid', 'high', 'ultra', 'extreme'])
+    parser.add_argument('--compare', action='store_true')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     with ThreadingHTTPServer(
@@ -105,5 +138,5 @@ if __name__ == '__main__':
         threading.Thread(target=s.serve_forever, daemon=True).start()
         b = pw.chromium.launch(executable_path=which('chromium'), **software_gl())
         for q in args.tiers:
-            run(b, s, q, args.out)
+            run(b, s, q, args.out, args.compare)
         b.close()

@@ -1,0 +1,168 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createNear, decodeNear } from '../../render/hqx.mjs'
+import { mirrorShader, riverMirror } from '../../render/river_mirror.mjs'
+
+const names = ['TAc', 'FRc', 'SBc', 'HTc', 'A08n', 'A09n', 'A21An', 'A21Bn', 'A21Cn']
+const read = (path) => readFileSync(new URL('../../../' + path, import.meta.url))
+const json = (path) => JSON.parse(read(path))
+
+test('九款原稿的兩個層級都有獨立索引、相同貼圖與正確的量化座標', async () => {
+  const stamps = json('dev/render/model_versions.json')
+  for (const name of names) {
+    const high = json('m/hq/' + name + '.json')
+    const count = high.accessors[high.meshes[0].primitives[0].indices].count
+    const p = high.accessors[high.meshes[0].primitives[0].attributes.POSITION]
+    for (const [suffix, ratio] of [
+      ['_u', 1.75],
+      ['_x', 4],
+    ]) {
+      const key = 'm/hqx/' + name + suffix
+      const doc = json(key + '.json')
+      const data = read(key + '.bin')
+      assert.equal(data.byteLength, doc.buffers[0].byteLength)
+      assert.deepEqual(
+        doc.images.map((i) => i.uri),
+        [name + '_c.jpg', name + '_n.jpg'],
+      )
+      for (const path of [key + '.bin', key + '.json', ...doc.images.map((i) => 'm/hqx/' + i.uri)])
+        assert.ok(stamps[path])
+      const [a, , , index] = doc.accessors
+      assert.ok(Math.abs(index.count / count - ratio) < 0.001)
+      assert.equal(index.count % 3, 0)
+      const idx = new Uint32Array(data.buffer, data.byteOffset + doc.bufferViews[3].byteOffset, index.count)
+      for (let i = 0; i < idx.length; i++) if (idx[i] >= a.count) assert.fail(key + ' 索引越界')
+      const n = doc.nodes[0],
+        h = high.nodes[0]
+      for (const limit of ['min', 'max'])
+        for (let axis = 0; axis < 3; axis++) {
+          const prev = (p[limit][axis] / 32767) * h.scale[axis] + h.translation[axis]
+          const next = a[limit][axis] * n.scale[axis] + n.translation[axis]
+          assert.ok(Math.abs(prev - next) < 0.03, key + ' 外框偏移 ' + Math.abs(prev - next))
+        }
+      await assert.rejects(decodeNear({}, doc, new ArrayBuffer(1)), /近景模型格式不符/)
+    }
+  }
+})
+
+test('揭幕前不發請求，跨級交錯完成不覆寫，原始材質可復原且非清單模型仍走細分', async () => {
+  const work = [],
+    forwarded = []
+  const mesh = () => ({
+    geometry: { attributes: {}, dispose() {} },
+    material: { map: '底色', normalMap: '法線', side: 0 },
+    updateMatrix() {},
+  })
+  const pending = []
+  const api = createNear(
+    { DoubleSide: 2 },
+    (s, level) =>
+      new Promise((ok) => {
+        const geometry = { attributes: {}, name: s.name + level, dispose() {} }
+        pending.push(() => ok({ geometry, maps: [{ dispose() {} }, { dispose() {} }], double: true }))
+      }),
+    (task) => {
+      work.push(task)
+      return task
+    },
+    () => {},
+    {
+      select() {},
+      attach(m) {
+        forwarded.push(m)
+      },
+    },
+  )
+  const a = mesh(),
+    b = mesh(),
+    c = mesh(),
+    other = mesh()
+  const original = a.geometry
+  api.select('extreme')
+  for (const [name, m] of [
+    ['A08n', a],
+    ['A08n', a],
+    ['A08n', b],
+    ['A09n', c],
+    ['其他', other],
+  ])
+    api.attach(name, m, null, {})
+  assert.deepEqual(forwarded, [other])
+  assert.equal(work.length, 0)
+  api.start()
+  api.select('ultra')
+  await Promise.resolve()
+  assert.equal(work.length, 2)
+  pending[0]()
+  await work[0]
+  assert.equal(a.geometry, original)
+  pending[1]()
+  await work[1]
+  pending[2]()
+  pending[3]()
+  await Promise.all(work)
+  for (let i = 0; i < 1000; i++) {
+    const q = [null, 'extreme', 'ultra', null, 'ultra', 'extreme', null][i % 7]
+    api.select(q)
+    assert.equal(a.geometry.name, q ? 'A08n' + q : undefined)
+    if (q) {
+      assert.equal(a.geometry, b.geometry)
+      assert.equal(c.geometry.name, 'A09n' + q)
+      assert.equal(a.material.side, 2)
+    } else {
+      assert.equal(a.geometry, original)
+      assert.deepEqual(a.material, { map: '底色', normalMap: '法線', side: 0, needsUpdate: true })
+    }
+  }
+  assert.equal(work.length, 4)
+})
+
+test('多片水面同幀只解析一次，換檔後解除掛鉤及貼圖，無獨立緩衝時不取樣', () => {
+  const water = { uniforms: {} },
+    waters = [{ m: {} }, { m: {} }],
+    target = { texture: {}, depthTexture: {} }
+  const gl = {
+    blitFramebuffer() {
+      copies++
+    },
+  }
+  const buffers = { __webglMultisampledFramebuffer: {}, __webglFramebuffer: {} }
+  let copies = 0
+  const T = {
+    Vector2: class {
+      set() {}
+    },
+    Object3D: class {
+      onBeforeRender() {}
+    },
+  }
+  const mirror = riverMirror(
+    T,
+    {
+      getContext: () => gl,
+      getRenderTarget: () => target,
+      properties: { get: () => buffers },
+      state: { bindFramebuffer() {} },
+    },
+    water,
+    waters,
+  )
+  const view = { projectionMatrix: { elements: [] } }
+  for (const extra of [0, 1]) {
+    mirror.begin(target, view, extra)
+    for (const { m } of waters) m.onBeforeRender()
+    assert.equal(water.uniforms.mirrorTier.value, extra + 1)
+    mirror.release()
+    for (const { m } of waters) m.onBeforeRender()
+    assert.equal(water.uniforms.bankScene.value, null)
+    assert.equal(water.uniforms.bankZ.value, null)
+  }
+  buffers.__webglFramebuffer = buffers.__webglMultisampledFramebuffer
+  mirror.begin(target, view, 1)
+  waters[0].m.onBeforeRender()
+  assert.equal(copies, 2)
+  assert.equal(water.uniforms.mirrorTier.value, 0)
+  const src = read('index.html').toString().split('const waterMat=')[1].split('const waterBase=')[0]
+  assert.ok(mirrorShader(src).includes('col=riverMirror('))
+})
