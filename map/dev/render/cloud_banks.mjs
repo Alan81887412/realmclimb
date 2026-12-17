@@ -93,31 +93,42 @@ export function createCloudBanks(T, scene, { sunDir, horizon, quality }) {
   const banks = []
   let r = 7
   const rnd = () => { r = (Math.imul(r, 16807) % 2147483647 + 2147483647) % 2147483647; return r / 2147483647 }
-  const N = 14
-  for (let i = 0; i < N; i++) {
-    const R = 2700 + rnd() * 1500, span = .42 + rnd() * .2, H = 1300, W = Math.round(R * span)
-    const th0 = (i / N) * Math.PI * 2 + rnd() * .3
-    const g = new T.CylinderGeometry(R, R, H, 24, 1, true, th0, span)
-    const m = new T.ShaderMaterial({
-      uniforms: { noiseMap: { value: noiseMap }, clock, seed: { value: rnd() * 10 }, far: { value: (R - 2700) / 1500 }, hz: { value: horizon }, sunDir: { value: sunDir } },
-      vertexShader: VS.replace('${W}', W.toFixed(1)).replace('${H}', H.toFixed(1)),
-      fragmentShader: FS.replaceAll('${W}', W.toFixed(1)),
-      transparent: true, depthWrite: false, toneMapped: false, fog: false, side: T.BackSide,
-    })
-    const mesh = new T.Mesh(g, m)
-    mesh.position.y = 380 + rnd() * 380 + H / 2
-    mesh.renderOrder = -8
-    mesh.frustumCulled = false
-    root.add(mesh)
-    banks.push(mesh)
+  // 額外雲帶延用同一亂數序列，保留前十四條的形狀與方位。
+  function extend(count) {
+    const N = 14
+    for (let i = banks.length; i < count; i++) {
+      const R = 2700 + rnd() * 1500, span = .42 + rnd() * .2, H = 1300, W = Math.round(R * span)
+      const th0 = (i<N ? i/N : (i-N)*.618034+.035) * Math.PI * 2 + rnd() * .3
+      const g = new T.CylinderGeometry(R, R, H, 24, 1, true, th0, span)
+      const m = new T.ShaderMaterial({
+        uniforms: { noiseMap: { value: noiseMap }, clock, seed: { value: rnd() * 10 }, far: { value: (R - 2700) / 1500 }, hz: { value: horizon }, sunDir: { value: sunDir } },
+        vertexShader: VS.replace('${W}', W.toFixed(1)).replace('${H}', H.toFixed(1)),
+        fragmentShader: FS.replaceAll('${W}', W.toFixed(1)),
+        transparent: true, depthWrite: false, toneMapped: false, fog: false, side: T.BackSide,
+      })
+      const mesh = new T.Mesh(g, m)
+      mesh.position.y = 380 + rnd() * 380 + H / 2
+      mesh.renderOrder = -8
+      mesh.frustumCulled = false
+      root.add(mesh)
+      banks.push(mesh)
+    }
   }
+  extend(14)
   scene.add(root)
+  let active=14
   const t0 = performance.now()
   return {
     root,
     update(camera, q) {
       root.visible = q !== 'low'
       if (!root.visible) return
+      const count=q==='extreme'?24:q==='ultra'?19:14
+      if(count!==active){
+        if(count>banks.length)extend(count)
+        for(let i=14;i<banks.length;i++)banks[i].visible=i<count
+        active=count
+      }
       const t = (performance.now() - t0) / 1000
       clock.value = t
       root.position.set(camera.position.x, 0, camera.position.z)   // 雲帶跟著鏡頭（永遠在天邊）

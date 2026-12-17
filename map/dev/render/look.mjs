@@ -230,8 +230,14 @@ export function createLook(
     this.needsUpdate = true
     filters.delete(this)
   }
+  let tier
   function quality(q) {
-    const next = mode !== 'C' || !world ? 0 : q === 'high' ? 2 : q === 'mid' ? 1 : 0
+    tier = q
+    const hq = q === 'high' || q === 'ultra' || q === 'extreme'
+    const next = mode !== 'C' || !world ? 0 : hq ? 2 : q === 'mid' ? 1 : 0
+    // 高以上共用材質程式，換檔仍須更新霧距。
+    if (next === 2)
+      world.fog.density = q === 'extreme' ? 0.0028 : q === 'ultra' ? 0.00325 : style === 'b' ? 0.00465 : 0.00376
     if (next === level) return
     if (next && !land) land = landscape(T, world)
     if (level === 2) sun.color.copy(orig.daylight)
@@ -249,7 +255,7 @@ export function createLook(
       sun.intensity = !level ? 0.78 : soft ? 0.73 : rich ? 1.08 : 1.02
       renderer.toneMappingExposure = !level ? 0.89 : soft ? 0.9 : 0.93
     }
-    world.fog.density = level === 2 ? (style === 'b' ? 0.00465 : 0.00376) : 0.005
+    if (level !== 2) world.fog.density = 0.005
     if (level !== 2) for (const t of filters.keys()) restore.call(t)
     for (const [m, rec] of mats) {
       // r128 命中舊程式時會沿用上一檔的 uniform 表。先換回該檔編譯時的參數。
@@ -289,7 +295,7 @@ export function createLook(
       center.add(right)
       sun.position.add(right)
     }
-    land.update(level)
+    land.update(level, tier)
     const p = world.player,
       b = land.band
     hero.value.set(p.X - 600, p.y, 550 - p.Y)
@@ -398,7 +404,11 @@ export function createLook(
       if (s !== scene || m.isMeshDepthMaterial || m.isMeshDistanceMaterial || !m.toneMapped)
         return draw.call(this, c, s, g, m, o, group)
       // 改畫質或還原 WebGL 時，three 可能已經換了一張陰影圖。
-      if (level === 2 && m.uniforms?.tW) land.bankDepth.value = sun.shadow.map?.texture
+      if (level === 2 && m.uniforms?.tW) {
+        land.bankDepth.value = sun.shadow.map?.texture
+        const pixel = renderer.properties.get(m).uniforms?.bankPixel
+        if (pixel) pixel.value = 1 / sun.shadow.mapSize.x
+      }
       let rec = mats.get(m)
       if (
         !rec ||
