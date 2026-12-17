@@ -3,7 +3,7 @@
 // 直接沿用萬獸原野的音效庫 assets/audio（audio-index.json：Kenney CC0、0 A.D. CC BY-SA 3.0 等，出處見該檔 credits）。
 // - 音效：sfx(kind) 先問這裡，對得到的事件播真的錄音（揮劍、打擊、受傷、翻滾、格擋、擊殺、升級、任務），沒有才退回原本的合成音。
 // - 音樂：依所在區域換曲（城內 town、野外 meadow、森林 forest、高地 canyon），交戰時換戰鬥曲（城內不換），曲與曲之間淡入淡出。
-//   標題與載入畫面維持原本的 ui/bgm.mp3，進入遊戲後才換成區域音樂。
+//   標題與載入畫面播 bgm/title_theme_full.mp3（index.html 的 #bgmA），進入遊戲後才換成區域音樂。
 // - 開關：沿用右下 ♪（rcMus）與設定裡的音效開關（sfxOn）。
 
 import { cues } from './cues.mjs'
@@ -224,8 +224,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     town: { file: '~/bgm/town_ember_harbor_full.mp3', gain: 0.89 },
     // 戰鬥曲（一般野獸）＝Fangs in the Grass
     battle: { file: '~/bgm/battle_fangs_in_the_grass_full.mp3', gain: 1 },
-    // 菁英戰（夜鉤猞）＝Night Hook 第二版（12-17 17:38 製作人重新生成，157 秒；頻譜重心約 1340 Hz，比第一版 2290 Hz 暗很多，比一般戰鬥曲低沉）
-    elite: { file: '~/bgm/elite_night_hook_v2_full.mp3', gain: 1 },
+    // 菁英戰（夜鉤猞）＝Night Hook
+    elite: { file: '~/bgm/elite_night_hook_full.mp3', gain: 1 },
   }
   function zoneTrack(name) {
     if (!name) return 'meadow'
