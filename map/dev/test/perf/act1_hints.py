@@ -57,7 +57,7 @@ with sync_playwright() as pw:
 
     start()
     e(
-        """async()=>{window.pad=(await import('./dev/game/input.mjs')).input;window.m=d.MOBS.find(o=>o.sp==='lynx');window.place=(x,y)=>{m.X=x;m.Y=y;m.cb.introT=8;m.cb.st='roam';m.hide=false;tick(2);return info()}}"""
+        """async()=>{window.pad=(await import('./dev/game/input.mjs')).input;window.m=d.MOBS.find(o=>o.sp==='lynx');window.place=(x,y)=>{m.X=x;m.Y=y;m.cb.introT=8;m.cb.st='roam';m.hide=false;tick(5);return info()}}"""
     )
     e("d.teleport(599,348);d.cam.yaw=0;d.cam.pitch=.32;tick(10);place(599,355)")
     p.wait_for_selector("#skBar .pg.learnable")
@@ -72,7 +72,7 @@ with sync_playwright() as pw:
     assert e(
         "!document.querySelector('#skBar .pg.learnable')&&JSON.parse(localStorage.rc_hotbar_t180)[0].id==='cleave'"
     )
-    print(e("d.cam.yaw=Math.PI;tick(3);info()"))
+    print(e("d.cam.yaw=Math.PI;tick(5);info()"))
     assert e("d.qM") == [592, 343]
     print(e("d.cam.yaw=0;d.teleport(585,348);tick(8);place(585,358)"))
     assert e("d.qM") == [592, 343]

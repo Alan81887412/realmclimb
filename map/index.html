@@ -7275,7 +7275,8 @@ const TIDE_NM={low:'低潮',mid:'中潮',high:'高潮'};let qTideTx='';
 //   互動圈中心往城那側（北門方向，玩家來的方向）挪 4 m、半徑 5.5 m：從城那側與東、西兩面走近時離台子還有 3～5 m 就出現提示；任務標記照舊在台子上
 const QINT={L2:[585,348,5.5]};
 function qReach(m){return m.on==='talk'&&qIsNpc(m.target)?2.6:QINT[m.target]?.[2]??Math.max(2.6,Math.min(m.radius||3,6))}
-function qMarker(m){qLab.suppressed=false;qLab.occ=undefined;if(qMk&&qMk.reg)window.__demo.removeInteract(qMk.reg);qMk=m?{...m}:null;qMX=qMk?qMk.x:NaN;qMY=qMk?qMk.y:NaN;if(!qMk){qPin.visible=false;qLab.y=-999;return}
+let qFocusMob=null,qFocusWait=0;
+function qMarker(m){qFocusMob=null;qFocusWait=0;qLab.suppressed=false;qLab.occ=undefined;if(qMk&&qMk.reg)window.__demo.removeInteract(qMk.reg);qMk=m?{...m}:null;qMX=qMk?qMk.x:NaN;qMY=qMk?qMk.y:NaN;if(!qMk){qPin.visible=false;qLab.y=-999;return}
  // 對話目標是地圖上的 NPC → 走近按互動鍵（rc:talk）；不是 NPC 的對話點（巡守哨）和調查目標 → 登記成互動點
  if(qMk.on==='interact'||(qMk.on==='talk'&&!qIsNpc(qMk.target))){qMk.reg='q:'+qMk.target;const qi=QINT[qMk.target],v=QST?.view();window.__demo.addInteract(qMk.reg,qi?qi[0]:qMk.x,qi?qi[1]:qMk.y,(qMk.on==='talk'||qMk.speaker?'對話（':v?.canRub?'拓印（':v?.waitTide?'查看潮況（':'調查（')+qMk.name+'）',qReach(qMk))}
  qLab.d.textContent=(qMk.on==='talk'?qMk.icon+' ':'◆ ')+qMk.name;qPin.visible=qMk.on!=='talk'||!qIsNpc(qMk.target)}
@@ -7365,7 +7366,7 @@ function visibleQuestLynx(){
   v3.set(m.X-600,h,550-m.Y).project(camera)
   if(!(Math.abs(v3.x)<=1&&Math.abs(v3.y)<=1&&Math.abs(v3.z)<=1))continue
   const x=camera.position.x+600,y=550-camera.position.z,z=camera.position.y
-  const dx=m.X-x,dy=m.Y-y,dz=h-z,n=Math.ceil(Math.hypot(dx,dy,dz)/.25)
+  const dx=m.X-x,dy=m.Y-y,dz=h-z,n=Math.ceil(Math.hypot(dx,dy,dz)/.5)
   for(let i=1;i<n;i++){
    const f=i/n
    if(solidAt(x+dx*f,y+dy*f,z+dz*f))return null
@@ -7374,9 +7375,17 @@ function visibleQuestLynx(){
  }
  return null
 }
-function questFocus(){
+function questFocus(dt){
  if(qMk?.target!=='lynxArea'||qMk.on!=='kill'||!QUI)return
- const m=visibleQuestLynx()
+ if(window.RC_MODAL){qFocusWait=0;return}
+ // 兩次視線檢查間只追座標。擊倒事件走 qMarker，直接切北門，不等倒數。
+ qFocusWait-=dt
+ if(qFocusWait>0){
+  if(qFocusMob){qMX=qFocusMob.X;qMY=qFocusMob.Y}
+  return
+ }
+ qFocusWait=.12
+ const m=qFocusMob=visibleQuestLynx()
  qLab.suppressed=!!m
  qPin.visible=!m
  if(m){qMX=m.X;qMY=m.Y}
@@ -7385,7 +7394,7 @@ function questFocus(){
 function questTick(dt,t){
  if(!window.RC_DEV){qTT+=dt;if(qTT>1){qTT=0;const tn=tideNow();if(tn===tide)QST?.tide(tn);else setTide(tn);   /* 12-17 T119 A7：等潮的人到點提醒 */const tx=TIDE_NM[tide]+'　'+Math.ceil(tideLeft()/60)+' 分鐘內轉潮';if(tx!==qTideTx){qTideTx=tx;tideEl.textContent=tx}}}   /* 每秒檢查一次（不在每幀建字串） */
  if(!QST)return;if(qMk){let x=qMk.x,y=qMk.y;if(qMk.on==='talk'&&qIsNpc(qMk.target)){const p=qNpcPos(qMk.target);if(p){x=p[0];y=p[1]}}
-  const g=walkTop(x,y,999);qLab.X=x;qLab.Y=y;qMX=x;qMY=y;qLab.y=g+(qMk.on==='talk'&&qIsNpc(qMk.target)?2.9:qMk.target==='post'?9:3.4);if(qPin.visible||qMk.target==='lynxArea'){qPin.position.set(x-600,g+(qMk.target==='post'?8.2:2.6)+Math.sin(t/400)*.18,550-y);qPin.rotation.y=t/700}}
+  const g=walkTop(x,y,999);qLab.X=x;qLab.Y=y;if(qMk.target!=='lynxArea'||!window.RC_MODAL){qMX=x;qMY=y}qLab.y=g+(qMk.on==='talk'&&qIsNpc(qMk.target)?2.9:qMk.target==='post'?9:3.4);if(qPin.visible||qMk.target==='lynxArea'){qPin.position.set(x-600,g+(qMk.target==='post'?8.2:2.6)+Math.sin(t/400)*.18,550-y);qPin.rotation.y=t/700}}
  qT+=dt;if(qT<.25||window.RC_MODAL)return;qT=0;gavinTick();QST.enter(P.X,P.Y);const qi=qMk&&QINT[qMk.target];if(qMk?.target!=='lynxArea')QUI.update(P.X,P.Y,qi?qi[0]:qMX,qi?qi[1]:qMY);
  if(!qWasCb&&inCombat()){qWasCb=true;window.dispatchEvent(new CustomEvent('rc:combat'))}else if(qWasCb&&!inCombat())qWasCb=false}
 // ===================== 12-15 地圖內創角 =====================
@@ -7568,7 +7577,7 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
   WU.uT.value=t/1000;WU.uQ.value=Q.waves||(QN==='low'?0:QN==='mid'?1:2);
   {const k=scene.fog?Math.min(.9,.42+.48*SS(60,600,cam.dist)):0;for(const m of ringMats)m.uniforms.fogK.value=k*(m.k??1)}   // 霧開著時鏡頭拉越遠，遠山越淡（不能比前景清楚）
   if(first)fp.warn(MOBS,P,cam.yaw)
-  cbShake(dt);if(dusk)dusk.clock.value+=dt;camera.updateMatrixWorld();updateGround();updateScenery();if(art)art.update();detail?.update(camera,QN);fogCull(dt);if(window.__mpTick)window.__mpTick(dt);questFocus();updLabels();heroTagTick();drawMinimap();if(Q.plus&&post)post.draw(scene,camera,QN);else renderer.render(scene,camera);fpsTick(t);gameInput.endFrame()}
+  cbShake(dt);if(dusk)dusk.clock.value+=dt;camera.updateMatrixWorld();updateGround();updateScenery();if(art)art.update();detail?.update(camera,QN);fogCull(dt);if(window.__mpTick)window.__mpTick(dt);questFocus(dt);updLabels();heroTagTick();drawMinimap();if(Q.plus&&post)post.draw(scene,camera,QN);else renderer.render(scene,camera);fpsTick(t);gameInput.endFrame()}
  // 遮罩完全不透明時只繪製首幀預熱。讓出事件迴圈給揭幕計時器、模型與輸入，淡出起即恢復更新。
  let preview=false,running=false;
  (function loop(t){
