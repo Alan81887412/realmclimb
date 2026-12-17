@@ -169,3 +169,31 @@ test('中鍵組合放開順序不誤觸鎖定、攻擊或格擋，設定仍可�
   menu.open = true
   assert.deepEqual(mouse('+1', '-1'), ['Mouse1'])
 })
+
+test('已攔截的 Ctrl+S 不觸發後退，自訂 Ctrl 及單按 S 仍有效', async t => {
+  const { attachInput, input } = await import('./input.mjs')
+  const canvas = new EventTarget()
+  globalThis.window = canvas
+  globalThis.document = new EventTarget()
+  const off = attachInput(canvas, { menu: { open: false }, ready: () => true, devKey: () => false, clearDrag() {} })
+  const prev = input.code('guard', 1)
+  t.after(() => {
+    off()
+    input.bind('guard', 1, prev)
+    delete globalThis.window
+    delete globalThis.document
+  })
+  input.bind('guard', 1, 'ControlLeft')
+  function press(code, ctrlKey) {
+    const e = Object.assign(new Event('keydown', { cancelable: true }), { code, ctrlKey })
+    if (code === 'KeyS' && ctrlKey) e.preventDefault()
+    canvas.dispatchEvent(e)
+  }
+  press('ControlLeft', true)
+  assert.ok(input.isDown('guard'))
+  press('KeyS', true)
+  assert.ok(!input.isDown('back'))
+  canvas.dispatchEvent(Object.assign(new Event('keyup'), { code: 'ControlLeft' }))
+  press('KeyS', false)
+  assert.ok(input.isDown('back'))
+})

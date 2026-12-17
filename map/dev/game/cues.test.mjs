@@ -186,7 +186,7 @@ test('入隊音從角色進場計時，靜音期也更新名單，離隊與重�
 async function musicFixture(t, options, onFirstTrack, beforeDecode) {
   let now = 0, tick
   const starts = []
-  const node = () => ({ connect(next) { return next } })
+  const node = () => ({ connect(next) { return next }, disconnect() { this.disconnected = true } })
   const ctx = {
     currentTime: 0,
     createWaveShaper: node,
@@ -560,4 +560,137 @@ test('提前解碼回光與撞台不出聲，也不吞首次播放', async t => 
   await new Promise(setImmediate)
   assert.deepEqual(played(), events)
   assert.deepEqual(decoded.filter(f => events.includes(f)), events)
+})
+
+test('背景預抓與換曲共用解碼，慢請求不擠掉播放中曲目，取消後不搶播', async t => {
+  let zone = '梅朵原', fight = false, release
+  const gate = new Promise(resolve => { release = resolve })
+  const decoded = []
+  const { starts, at, audio } = await musicFixture(t, {
+    zone: () => zone, combat: () => fight, calm: () => true,
+  }, null, file => {
+    if (!file.includes('/bgm/')) return
+    decoded.push(file)
+    return file.includes('meadow') ? null : gate
+  })
+  await at(0)
+  for (const [i, name] of ['艾柏城', '薩洛坡', '艾柏城'].entries()) {
+    zone = name
+    await at(4000 * i + 100)
+    await at(4000 * i + 3100)
+  }
+  fight = true
+  zone = '梅朵原'
+  await at(12000)
+  await at(12300)
+  fight = false
+  await at(12400)
+  assert.equal(audio.musicCached, 1)
+  assert.equal(new Set(decoded).size, decoded.length)
+  release()
+  await at(13000)
+  assert.equal(audio.musicCached, 4)
+  assert.equal(starts.length, 1)
+  zone = '薩洛坡'
+  await at(14000)
+  await at(17000)
+  zone = '梅朵原'
+  await at(18000)
+  await at(21000)
+  assert.equal(starts.length, 3)
+  assert.equal(starts.at(-1).buffer, starts[0].buffer)
+  starts[0].onended()
+  assert.ok(starts[0].disconnected)
+})
+
+test('各區配樂逐區核對，反覆換區時解碼快取最多四首', async t => {
+  let zone = '艾柏城'
+  const { starts, at, audio } = await musicFixture(t, { zone: () => zone })
+  await at(0)
+  let now = 0
+  for (const [track, areas] of [
+    ['salo', ['薩洛坡', '葛雷高地・惠斯崖', '邊界山', '法倫谷', '界門谷', '迷斯林']],
+    ['meadow', ['梅朵原', '波默園', '克雷渡', '瑞德灣・霍姆洲', '諾德水道', '貝洛池', '河口', '艾柏環道']],
+  ]) {
+    for (const name of areas) {
+      for (const next of [name, '艾柏河', '艾柏城']) {
+        zone = next
+        await at(now += 100)
+        await at(now += 3000)
+        assert.ok(starts.at(-1).buffer.file.includes('/' + (next === '艾柏城' ? 'town' : track) + '_'), next)
+        assert.ok(audio.musicCached <= 4)
+      }
+    }
+  }
+})
+
+test('等待解碼時走回原區又折返，舊請求不可略過第二次的跨區等待', async t => {
+  let zone = '梅朵原', release, decodes = 0
+  const gate = new Promise(resolve => { release = resolve })
+  const { starts, at } = await musicFixture(t, { zone: () => zone }, null, file => {
+    if (file.includes('/salo_')) { decodes++; return gate }
+  })
+  await at(0)
+  zone = '薩洛坡'
+  await at(100); await at(3100)
+  zone = '梅朵原'
+  await at(3200)
+  zone = '薩洛坡'
+  await at(3300)
+  release()
+  await at(6299)
+  assert.equal(starts.length, 1)
+  await at(6300)
+  assert.equal(starts.length, 2)
+  assert.equal(decodes, 1)
+})
+
+test('實際艾柏河水面與橋中央沿用原曲，兩岸依陸地分區，不改房間區名', () => {
+  const src = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
+  const part = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)))
+  const P = { X: 620, Y: 240 }, window = { __rcZone: '艾柏城' }
+  const zone = runInNewContext([
+    part('const L=(a,b,t)', 'function inPoly('),
+    part('const RIV=[', 'const REED='),
+    part('const riverCells=', 'function waterAt('),
+    part('function musicZone()', 'let RCA=null'),
+    'musicZone',
+  ].join('\n'), { P, window })
+  assert.equal(zone(), '艾柏城')
+  P.X = 650
+  assert.equal(zone(), '艾柏河')
+  assert.equal(window.__rcZone, '艾柏城')
+  window.__rcZone = '波默園'
+  assert.equal(zone(), '艾柏河')
+  P.X = 680
+  assert.equal(zone(), '波默園')
+  Object.assign(P, { X: 445, Y: 262 })
+  window.__rcZone = '梅朵原'
+  assert.equal(zone(), '梅朵原')
+})
+
+test('揮空、受驚的鹿和回巢都不觸發配樂，追擊與命中會觸發，收劍須等交戰結束', () => {
+  const src = readFileSync(new URL('../combat/combat.js', import.meta.url), 'utf8')
+  const CB = { engagedT: 6, fightT: 0, blade: { p: 0, dir: 0 } }
+  const cb = { hp: 100, st: 'chase', agg: false }
+  const m = { X: 10, Y: 0, cb, g: { visible: true } }
+  const [fight, calm] = runInNewContext(src.slice(src.indexOf('function fightNow()'), src.indexOf('function eliteFight()')) +
+    '\n;[fightNow,fightCalm]', { CB, MOBS: [m], P: { X: 0, Y: 0 } })
+  assert.equal(fight(), false)
+  cb.agg = true
+  assert.equal(fight(), true)
+  for (const key of ['timid', 'returning', 'introT']) {
+    cb[key] = 1
+    assert.equal(fight(), false)
+    cb[key] = 0
+  }
+  cb.hp = 0
+  assert.equal(fight(), false)
+  CB.fightT = 4
+  assert.equal(fight(), true)
+  assert.equal(calm(), false)
+  CB.fightT = 0
+  assert.equal(calm(), true)
+  CB.blade.dir = 1
+  assert.equal(calm(), false)
 })
