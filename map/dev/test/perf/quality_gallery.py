@@ -1,4 +1,4 @@
-"""五檔、四景同鏡位截圖與同步繪製量測。使用方式見 dev/docs/t172。"""
+"""五檔、四景同鏡位截圖與同步繪製量測。使用方式見 dev/docs/t172b。"""
 
 import argparse
 import base64
@@ -27,7 +27,66 @@ sites = [
 ]
 
 
-def run(browser, s, q, out, compare=False):
+def gpu_cost(page, tier, site):
+    """用驅動的計時查詢量指定物件。只在診斷模式執行，與全幀計時分開。"""
+    page.evaluate(
+        """kind=>{
+      const ex=gl.getExtension('EXT_disjoint_timer_query_webgl2')
+      if(!ex)throw Error('此裝置不提供 WebGL 計時查詢')
+      const list=kind==='tower'?[d.scene.getObjectByName('月環雲隙光')]:
+        d.scene.children.filter(o=>o.material?.uniforms?.tW)
+      const queries=[]
+      gl.getParameter(ex.GPU_DISJOINT_EXT)
+      for(const m of list){
+        const before=m.onBeforeRender,after=m.onAfterRender
+        m.savedBefore=before;m.savedAfter=after
+        m.onBeforeRender=function(...args){
+          const q=gl.createQuery()
+          queries.push(q)
+          // 軟體驅動會延後真正的光柵化，查詢前後要排空佇列。
+          gl.finish()
+          gl.beginQuery(ex.TIME_ELAPSED_EXT,q)
+          if(window.enabled)before.apply(this,args)
+        }
+        m.onAfterRender=function(...args){
+          gl.finish()
+          gl.endQuery(ex.TIME_ELAPSED_EXT)
+          after.apply(this,args)
+        }
+      }
+      window.gpuReady=()=>queries.every(q=>gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE))
+      window.gpuRead=()=>{
+        if(gl.getParameter(ex.GPU_DISJOINT_EXT))throw Error('計時中斷')
+        const times=queries.map(q=>gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6)
+        for(const q of queries)gl.deleteQuery(q)
+        queries.length=0
+        return [times,gl.getError()]
+      }
+      window.gpuRestore=()=>{for(const m of list){
+        m.onBeforeRender=m.savedBefore
+        m.onAfterRender=m.savedAfter
+        delete m.savedBefore;delete m.savedAfter
+      }}
+    }""",
+        site,
+    )
+    try:
+        states = (
+            [True] * 5
+            if site == 'tower'
+            else [False, True, True, False, False, True, True, False, False, True]
+        )
+        for on in states:
+            page.evaluate('on=>{window.enabled=on;step172()}', on)
+            page.wait_for_function('gpuReady()', polling=30)
+            times, err = page.evaluate('gpuRead()')
+            assert not err and times
+            print(tier, site, 'on' if on else 'off', times, flush=True)
+    finally:
+        page.evaluate('gpuRestore()')
+
+
+def run(browser, s, q, out, compare=False, timers=False):
     errors = []
     p = browser.new_page(viewport={'width': 800, 'height': 450})
     p.on('pageerror', lambda e: errors.append(str(e)))
@@ -76,7 +135,9 @@ def run(browser, s, q, out, compare=False):
  }"""
     )
     sess = p.context.new_cdp_session(p)
-    for site in sites + ([['bank', 649, 231, 42, 0.18]] if compare else []):
+    bank = ['bank', 649, 231, 42, 0.18]
+    route = [sites[2], bank] if timers else sites + ([bank] if compare else [])
+    for site in route:
         e(
             """([k,x,y,yaw,pitch])=>{d.teleport(x,y);d.cam.yaw=d.P.head=yaw*Math.PI/180;d.cam.pitch=pitch;const draw=r.render;r.render=()=>{};try{d.frame(24)}finally{r.render=draw}}""",
             site,
@@ -85,6 +146,10 @@ def run(browser, s, q, out, compare=False):
         wait()
         e('step172()')
         wait()
+        if timers:
+            gpu_cost(p, q, site[0])
+            assert not errors, errors
+            continue
         vals = e(
             """()=>{const ms=[step172(),step172(),step172()];return {ms,quality:d.quality,err:gl.getError(),fog:d.scene.fog.density,shadow:d.scene.children.find(x=>x.isDirectionalLight).shadow.map?.width,tex:textureMiB(),...r.info.memory,...r.info.render,hero:d.P.X,photo:r.domElement.toDataURL('image/jpeg',.93)}}"""
         )
@@ -137,7 +202,12 @@ if __name__ == '__main__':
     parser.add_argument('out', type=Path)
     parser.add_argument('tiers', nargs='*', default=['low', 'mid', 'high', 'ultra', 'extreme'])
     parser.add_argument('--compare', action='store_true')
+    parser.add_argument('--timers', action='store_true', help='只量塔光與河面繪製指令')
     args = parser.parse_args()
+    if args.timers:
+        args.tiers = [q for q in args.tiers if q in ('ultra', 'extreme')]
+        if not args.tiers:
+            parser.error('計時需指定超高或極限')
     args.out.mkdir(parents=True, exist_ok=True)
     with ThreadingHTTPServer(
         ('127.0.0.1', 0), partial(Local, directory=str(ROOT))
@@ -145,5 +215,5 @@ if __name__ == '__main__':
         threading.Thread(target=s.serve_forever, daemon=True).start()
         b = pw.chromium.launch(executable_path=which('chromium'), **software_gl())
         for q in args.tiers:
-            run(b, s, q, args.out, args.compare)
+            run(b, s, q, args.out, args.compare, args.timers)
         b.close()
