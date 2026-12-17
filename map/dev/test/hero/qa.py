@@ -37,7 +37,7 @@ def load(browser, url, sex):
     html = (ROOT / "map/index.html").read_text()
     js = (HERE / "qa.js").read_text()
     # 攝影棚使用平地。略去城鎮與 NPC 的啟動流程，保留真正的 heroSet、播放與淡入。
-    a = html.index("await titleGate();")
+    a = html.index("await titleGate(")
     b = html.index("</script>", a)
     html = (
         html[:a]

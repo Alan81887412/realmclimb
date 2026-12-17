@@ -92,5 +92,10 @@ export async function modelCache(versions) {
       for (const url of urls) URL.revokeObjectURL(url)
     }
   }
-  return { request, parse }
+  // 只把當版描述交給擺設流程。用檔案內容的版本章當索引，不依賴檔案順序。
+  function entryText(entries, path) {
+    const text = entries?.[versions[path]]
+    return typeof text === 'string' ? text : null
+  }
+  return { request, parse, entryText }
 }

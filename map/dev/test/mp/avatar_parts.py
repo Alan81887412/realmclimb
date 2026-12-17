@@ -17,18 +17,18 @@ for n, token in {
     57: "const drawPlain=",
     74: "const loadGLB=",
     84: "async function prepare",
-    155: "const skinIdx",
-    184: "headBind=",
-    211: "const al=",
-    222: "scalpWeights",
-    307: "function hairDepth",
-    323: "function hairDet",
-    358: "async function setHair",
-    424: "function earAux",
-    433: "function defNormals",
-    440: "function deform",
-    442: "D.tuckSrc",
-    470: "computeBoundingSphere",
+    157: "const skinIdx",
+    186: "headBind=",
+    213: "const al=",
+    224: "scalpWeights",
+    309: "function hairDepth",
+    325: "function hairDet",
+    360: "async function setHair",
+    426: "function earAux",
+    435: "function defNormals",
+    442: "function deform",
+    444: "D.tuckSrc",
+    472: "computeBoundingSphere",
 }.items():
     if token not in take(n):
         raise ValueError(f"請核對 cc.js 第 {n} 行的 {token}")
@@ -58,12 +58,12 @@ s += take(72, 74).replace(
 )
 # 每個性別只分析一次。貼圖與清除五官底色的取樣半徑一起縮半。
 s += (
-    take(84, 155)
+    take(84, 157)
     .replace("TW=img.width,TH=img.height", "TW=1024,TH=1024")
     .replace("drawImage(img,0,0)", "drawImage(img,0,0,TW,TH)")
     .replace("const R=24,Sm", "const R=12,Sm")
-    + take(169)
-    + take(184)
+    + take(171)
+    + take(186)
 )
 s += (
     """return {root,sk,H,bindMW,headBind,defData,
@@ -73,14 +73,14 @@ s += (
 }
 function paint(C){const F=C.face,H=C.H,r=H.r;
 """
-    + take(190, 192)
-    + take(194, 211)
+    + take(192, 194)
+    + take(196, 213)
     + """F.cx.putImageData(out,0,0);return F.cx.canvas}
 """
 )
-s += take(220, 290).replace(
+s += take(222, 292).replace(
     "window.__scT=TT.map((t,i)=>i?Math.round(t-TT[i-1]):NC);", ""
-) + take(307, 357).replace("(isPrem()||VIVALL)?1:0", "h.userData.vivid?1:0")
+) + take(309, 359).replace("(isPrem()||VIVALL)?1:0", "h.userData.vivid?1:0")
 # 失敗的圖不能留在快取裡，否則遠端重試仍會一直得到空貼圖。
 s = s.replace(
     "()=>ok(null)));return detCache[id]",
@@ -88,15 +88,15 @@ s = s.replace(
 )
 # 保留收耳和臉部形變，捨去本機編輯器的貼圖操作和已停用的胸臀滑桿。
 s += (
-    take(424, 429)
+    take(426, 431)
     .replace(";window.__earHide=ax.hide.length", "")
     .replace(";window.__earHide=0", "")
     + "}\n"
-    + take(433, 438)
-    + take(440)
-    + take(442, 443)
-    + take(447, 454)
-    + take(465, 470)
+    + take(435, 440)
+    + take(442)
+    + take(444, 445)
+    + take(449, 456)
+    + take(467, 472)
 )
 s += """return {DEF,SS,loader,earAux,prepare,loadFace,loadGLB,paint,deform,hairDet,scalpWeights,hairStrand,hairDepth,
  gradCoord,hairTint,hairShade,HRF,HNS,HEADK,RF,
@@ -119,8 +119,7 @@ patch("function scalpWeights(C,geo)", "async function scalpWeights(C,geo)")
 patch("const morph=(src", "const morph=async(src")
 patch("=morph(", "=await morph(")
 patch("(morph(", "(await morph(")
-# 權重只在 [0,1] 裡取最小或最大值，已達極值就不需搜尋剩下的鄰格。
-patch("if(isMax?v>m:v<m)m=v", "if(isMax?v>m:v<m)m=v;if(m===(isMax?1:0))break")
+
 patch("async function prepare(sex)", """// 每段至多約 5 ms，交還事件迴圈處理鍵盤、觸控和畫面。只用於外觀建置。
 const pause=()=>globalThis.scheduler?.yield?.()??new Promise(ok=>setTimeout(ok,0))
 async function prepare(sex)""")
@@ -137,14 +136,7 @@ cut("for(let t=0;t<I.length;t+=3){", "t", 63)
 patch("for(let y=1;y<TH-1;y++)for(let x=1;x<TW-1;x++){", "for(let y=1;y<TH-1;y++){if(!(y&15)&&performance.now()>=deadline){await pause();deadline=performance.now()+5}for(let x=1;x<TW-1;x++){")
 patch("// 臉部清理：", "}\n // 臉部清理：")
 # 來源為 8 位元顏色。用直方圖取與排序相同的上中位數，避免三次大陣列排序。
-patch("const med=a=>{a.sort((x,y)=>x-y);return a[a.length>>1]};",
-      """await pause()
- const med=a=>{
-  const bins=new Uint32Array(256)
-  for(let i=0;i<a.length;i++)bins[a[i]]++
-  let k=a.length>>1
-  for(let i=0;i<256;i++)if((k-=bins[i])<0)return i
- };""")
+patch("const med=a=>", "await pause()\n const med=a=>")
 cut("for(let n=0;n<fT.length;n+=3){", "n", 4095)
 cut("for(let n=0;n<fT.length;n++){", "n", 2047)
 cut("for(let y=0;y<TH;y++){", "y", 15)
@@ -156,6 +148,5 @@ cut("for(let i=0;i<n;i++){v.set(Pa.getX(i),Pa.getY(i),Pa.getZ(i)).applyMatrix4(m
 cut("for(let q=0;q<n;q++){", "q", 2047)
 cut("for(let i=0;i<NC;i++){", "i", 63)
 cut("for(let t=0;t<Ia.length;t+=3){", "t", 4095)
-patch("for(const[k,a]of g)hg.set(k,Float32Array.from(a.flatMap(j=>[pts[j],pts[j+1],pts[j+2]])));",
-      "for(const[k,a]of g){const buf=new Float32Array(3*a.length);let i=0;for(const j of a){buf[i++]=pts[j];buf[i++]=pts[j+1];buf[i++]=pts[j+2]}hg.set(k,buf)}")
+
 (root / "mp/avatar_parts.mjs").write_text(s)
