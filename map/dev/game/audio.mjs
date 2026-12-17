@@ -39,12 +39,26 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
   let want = null
   let lastSwitch = 0
 
-  async function buf(file) {
+  async function buf(file, loopAt) {
     if (bufs[file]) return bufs[file]
     bufs[file] = (async () => {
       const r = await fetch(url(file))
       if (!r.ok) throw new Error(file + ' ' + r.status)
-      return await ctx().decodeAudioData(await r.arrayBuffer())
+      const b = await ctx().decodeAudioData(await r.arrayBuffer())
+      // 原野曲已做交叉淡化，但 MP3 解碼後首尾仍有振幅落差。只在快取前把接點兩側各 2 ms 平滑收至零。
+      if (loopAt) {
+        const end = Math.min(b.length, Math.round(loopAt * b.sampleRate))
+        const n = Math.min(end >> 1, Math.round(.002 * b.sampleRate))
+        for (let ch = 0; ch < b.numberOfChannels; ch++) {
+          const pcm = b.getChannelData(ch)
+          for (let i = 0; i < n; i++) {
+            const gain = .5 - .5 * Math.cos(Math.PI * i / n)
+            pcm[i] *= gain
+            pcm[end - 1 - i] *= gain
+          }
+        }
+      }
+      return b
     })()
     return bufs[file]
   }
@@ -235,7 +249,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
     pending = track
     let b
     try {
-      b = await buf(T.file)
+      b = await buf(T.file, MAP_TRACKS[track]?.loopAt)
     } catch {
       if (pending === track) pending = null
       return
