@@ -8,6 +8,7 @@ from shutil import which
 
 from detail import PROBE, ROOT, Local, scripts, sync_playwright
 
+RIVER = os.getenv('SITE') == 'river'
 READY = """()=>{const d=window.__dbg;if(!d)return false;d.manual(true)
  return d.heroActs?.Idle && d.creaturesReady && d.sceneryReady &&
  RC_HQ.ready&&!__gate().LN&&!__gate().LQ}"""
@@ -53,6 +54,15 @@ SAMPLE = """q=>{
  }
  const sh=d.scene.children.find(o=>o.isDirectionalLight).shadow
  const plus=q==='ultra'||q==='extreme'
+ const water=d.scene.children.find(o=>o.material?.uniforms?.tW)?.material
+ if(!water?.fragmentShader.includes(plus?'for(int o=0;o<6;o++)':'for(int o=0;o<4;o++)')||
+    water.uniforms.uQ.value!==['low','mid','high','ultra','extreme'].indexOf(q))throw Error('水面畫質未切換')
+ if(window.river172){
+   const prog=r.properties.get(water).currentProgram
+   const loc=gl.getUniformLocation(prog.program,'uQ')
+   if(gl.getUniform(prog.program,loc)!==water.uniforms.uQ.value)throw Error('波紋層數未套用')
+   if(!prog.cacheKey.includes(plus?'for(int o=0;o<6;o++)':'for(int o=0;o<4;o++)'))throw Error('水面快取未切換')
+ }
  const grass=d.scene.children.find(o=>o.instanceMatrix?.count===(plus?110000:36000))
  const sky=d.scene.getObjectByName('雲帶')
  const clouds=sky.visible?sky.children.filter(x=>x.visible).length:0
@@ -95,13 +105,33 @@ def run(browser, port, start):
     page.wait_for_timeout(3500)
     print('進場', start, page.evaluate('[performance.now(),requests().reduce((n,r)=>n+r[3],0)]'), flush=True)
     page.evaluate(
-        """()=>{const d=__dbg;d.setTide('mid',true);d.teleport(407,239);d.cam.yaw=d.P.head=-42*Math.PI/180
-    const draw=d.renderer.render;d.renderer.render=()=>{};d.frame(20);d.renderer.render=draw}"""
+        """river=>{const d=__dbg;d.setTide('mid',true);window.river172=river
+    if(river){d.teleport(635,224);d.cam.yaw=d.P.head=70*Math.PI/180;d.cam.pitch=.23}
+    else{d.teleport(407,239);d.cam.yaw=d.P.head=-42*Math.PI/180}
+    const draw=d.renderer.render;d.renderer.render=()=>{};d.frame(20);d.renderer.render=draw}""",
+        RIVER,
     )
+    if RIVER:
+        # 碼頭的 A47n 等近模分批串流。隊列短暫清空後仍有下一批，
+        # 讓 0.2 秒掃描週期跑過去，等連續兩輪無請求再取直接開頁的基準。
+        quiet = 0
+        for _ in range(40):
+            page.wait_for_function(READY, timeout=240000)
+            count = len(requests)
+            page.evaluate("""()=>{const d=__dbg,r=d.renderer,draw=r.render;r.render=()=>{}
+                try{d.frame(16,1/60)}finally{r.render=draw}} """)
+            page.wait_for_function(READY, timeout=240000)
+            quiet = quiet + 1 if len(requests) == count else 0
+            if quiet >= 2:
+                break
+        else:
+            raise AssertionError('河邊近模尚未載完')
     session = page.context.new_cdp_session(page)
     samples = []
     cycle = ['low', 'extreme', 'mid', 'ultra', 'high']
-    if start == 'high':
+    if RIVER and start == 'high':
+        sequence = ['high', 'ultra', 'high', 'extreme'] + ['low', 'mid', 'ultra', 'extreme', 'high'] * 3
+    elif start == 'high':
         sequence = [start, 'low', 'high', 'mid', 'low', 'mid', 'high']
         sequence += cycle * int(os.getenv('ROUNDS', '3'))
     else:
@@ -174,7 +204,7 @@ if __name__ == '__main__':
                 assert not data['err'] and data['rows']
                 assert all(row[4] == 3001 for row in data['rows'].values() if row[3])
                 assert data['clouds'] == dict(low=0, mid=14, high=14, ultra=19, extreme=24)[q]
-                if q in ('high', 'ultra', 'extreme'):
+                if not RIVER and q in ('high', 'ultra', 'extreme'):
                     assert 'sbh' in data['rows'] and 'oakq' in data['rows']
                     assert data['rows']['sbh'][-1] == 3 * dict(high=44156, ultra=77274, extreme=176624)[q]
                 assert data['shadow'][1] == dict(low=32, mid=55, high=55, ultra=72, extreme=108)[q]
@@ -183,7 +213,7 @@ if __name__ == '__main__':
                 )
                 if q in direct:
                     assert data == direct[q], (q, data, direct[q])
-            if len(samples) >= 17:
+            if len(samples) >= 14:
                 for (_, _, a), (_, _, b) in zip(samples[-10:-5], samples[-5:]):
                     # 請求、GPU 物件與著色程式逐項相等。另容許少量測試紀錄和 JIT 差異。
                     assert a[:3] == b[:3], (a, b)
