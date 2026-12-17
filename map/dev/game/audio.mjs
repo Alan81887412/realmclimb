@@ -233,6 +233,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     town: { file: '~/bgm/town_ember_harbor_full.mp3', gain: 0.89 },
     // 戰鬥曲（一般野獸）＝Fangs in the Grass
     battle: { file: '~/bgm/battle_fangs_in_the_grass_full.mp3', gain: 1 },
+    // 12-17 21:00 第二首一般戰鬥曲 Steel and Wildblood（製作人 Suno，68 秒，第一秒就進入戰鬥節奏、起伏平穩、最後一記重擊收尾）
+    battle2: { file: '~/bgm/battle_steel_and_wildblood_full.mp3', gain: 1 },
     // 菁英戰（夜鉤猞）＝Night Hook
     elite: { file: '~/bgm/elite_night_hook_full.mp3', gain: 1 },
     // 12-17 18:23 製作人選 C「壯麗」（Suno，法國號＋弦樂慢慢堆高，155 秒）。熄燈之塔在地圖外走不到，
@@ -334,6 +336,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
 
   // 每半秒看一次：區域、交戰、開關
   let started = false, handoff = null, story = null
+  // 12-17 一般戰鬥曲兩首（Fangs in the Grass／Steel and Wildblood）：每場新戰鬥換另一首；脫戰 7 秒內又開打（舊曲還在播）就沿用，不中途換歌
+  let battleTurn = 1, wasFight = false
+  const isBattle = (n) => n === 'battle' || n === 'battle2'
   function tick() {
     if (!started || !idx) return
     if (!musicOn()) {
@@ -351,7 +356,12 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     const keepElite = cur?.name === 'elite' || want === 'elite'
     // 只用追擊延續菁英戰，避免改變一般戰鬥曲的進場條件。
     const fight = allowed && (boss || combat() || (keepElite && pursued()))
-    const battle = M.combat || 'battle'
+    if (fight && !wasFight && !(boss || keepElite)) {
+      if (isBattle(cur?.name)) battleTurn = cur.name === 'battle2' ? 1 : 0
+      else battleTurn ^= 1
+    }
+    wasFight = fight
+    const battle = battleTurn ? 'battle2' : 'battle'
     if (fight && story) story = null
     const t = fight ? (boss || keepElite ? 'elite' : battle) : z
     const now = performance.now() / 1000
@@ -360,7 +370,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       lastSwitch = now
     }
     // 區域切換先等一下（zoneHold），避免在邊界來回切；進入戰鬥較快（combatIn）
-    const hold = !fight && (story || cur?.finished) ? 0 : fight ? M.combatIn || 1 : (cur?.name === battle || cur?.name === 'elite') ? M.combatOut || 7 : Math.max(M.zoneHold || 2.5, 6)   /* 12-17 Astra 建議：跨區至少等 6 秒再換曲，邊界來回走不會一直切 */
+    const hold = !fight && (story || cur?.finished) ? 0 : fight ? M.combatIn || 1 : (isBattle(cur?.name) || cur?.name === 'elite') ? M.combatOut || 7 : Math.max(M.zoneHold || 2.5, 6)   /* 12-17 Astra 建議：跨區至少等 6 秒再換曲，邊界來回走不會一直切 */
     if ((!cur || cur.name !== want) && now - lastSwitch >= hold) switchTo(want)
   }
   setInterval(tick, 500)

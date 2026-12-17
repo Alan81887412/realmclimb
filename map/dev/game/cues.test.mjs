@@ -362,3 +362,30 @@ test('野獸受擊按實播順序輪流，解碼前取消不跳版', async t => 
   assert.deepEqual(starts.map(s => s.buffer.file.split('/').pop()),
     ['beast_hit_a.mp3', 'beast_hit_b.mp3', 'beast_hit_a.mp3'])
 })
+
+test('一般戰鬥曲兩首輪流：每場新戰鬥換另一首，脫戰換回區域曲前又開打就沿用原曲', async t => {
+  let fighting = false
+  const { starts, at } = await musicFixture(t, { zone: () => '梅朵原', combat: () => fighting })
+  const last = () => starts.at(-1).buffer.file.split('/').pop()
+  await at(6000)
+  fighting = true
+  await at(6500); await at(8000)
+  assert.equal(last(), 'battle_fangs_in_the_grass_full.mp3')
+  fighting = false
+  await at(8500); await at(16000)
+  assert.equal(last(), 'meadow_grassland_air_full.mp3')
+  fighting = true
+  await at(16500); await at(18000)
+  assert.equal(last(), 'battle_steel_and_wildblood_full.mp3')
+  // 脫戰 3 秒（還沒換回原野曲）又開打：沿用同一首
+  fighting = false
+  await at(18500); await at(21000)
+  fighting = true
+  await at(21500); await at(23000)
+  assert.equal(last(), 'battle_steel_and_wildblood_full.mp3')
+  fighting = false
+  await at(23500); await at(31000)
+  fighting = true
+  await at(31500); await at(33000)
+  assert.equal(last(), 'battle_fangs_in_the_grass_full.mp3')
+})

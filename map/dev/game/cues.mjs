@@ -24,6 +24,17 @@ export const cues = {
   'growl/tiger/roar': { file: '~/sfx/lynx_roar.mp3', vol: .9, gap: 3 },
   // 灰狼撲咬＝第 2 版（從低吼直接接咬合，吼聲最長、最有壓迫感）。灰狼出招預備時播
   wolfBite: { file: '~/sfx/wolf_bite.mp3', vol: .75, gap: .8 },
+  // 12-17 21:00 第二批（製作人 ElevenLabs，製作人指定 OK 的版本，隨機播）：
+  // 普通揮劍＝#1、#4；重揮劍＝#1、#3（#3 原本晚 0.1 秒才出聲，已剪掉開頭靜音）。覆蓋音效庫的 swing、swing/strong（技能共用揮劍聲也一起換新）
+  swing: { gap: .06, pick: [{ file: '~/sfx/swing_a.mp3', vol: .7 }, { file: '~/sfx/swing_b.mp3', vol: .7 }] },
+  'swing/strong': { gap: .08, pick: [{ file: '~/sfx/swingh_a.mp3', vol: .8 }, { file: '~/sfx/swingh_b.mp3', vol: .8 }] },
+  // 拔劍＝#1、#2；收劍＝#1、#3（原本沒有聲音）。拔劍開始、收劍開始各播一次
+  swordDraw: { gap: .4, pick: [{ file: '~/sfx/draw_a.mp3', vol: .6 }, { file: '~/sfx/draw_b.mp3', vol: .6 }] },
+  swordSheathe: { gap: .4, pick: [{ file: '~/sfx/sheathe_a.mp3', vol: .6 }, { file: '~/sfx/sheathe_b.mp3', vol: .6 }] },
+  // 野獸倒下＝#1（原本是擊殺提示的叮咚聲）
+  beastDown: { file: '~/sfx/beast_down.mp3', vol: .8, gap: .15 },
+  // 野豬衝撞＝四版隨機（四版長度、音色接近，製作人選不出來；輪流隨機反而不會每次一樣）
+  boarCharge: { gap: .5, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/boar_charge_${i}.mp3`, vol: .8 })) },
   // 12-17 製作人選的介面音（ElevenLabs 做不準音高的，改用 Claude 程式合成）：
   // 組隊邀請＝ElevenLabs 豎琴撥弦第 2 版（D4、G4 兩音，製作人生成）；有人入隊＝合成木琴兩個上行音（C5→G5）；低潮到了＝合成退水聲＋豎琴三個下行音（G5→E5→C5）
   partyInvite: { file: '~/sfx/party_invite.mp3', vol: .9, gap: 1 },
