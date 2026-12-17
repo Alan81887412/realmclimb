@@ -121,3 +121,21 @@ test('信號柱 #325 橫移半格擦到灌木時，第一段不能反覆走同�
  assert.notEqual(path[0],0)
  assert.ok(Math.hypot(path.at(-2),path.at(-1)-2.85)<=2.6)
 })
+
+test('水邊坡度格交界不因野獸起點的小數偏移而斷路',()=>{
+ for(const [x,y] of [[-1.13,-1.01],[-1.03,-1.15]]){
+  const {m,world,api,drain}=fixture()
+  Object.assign(world,{
+   blocked:()=>false,ang:a=>Math.atan2(Math.sin(a),Math.cos(a)),
+   capDistance:(_,x,y)=>Math.hypot(x,y)-1.5,
+   slopeAt:(x,y)=>(x<0)!==(y<0) ? .81 : 0
+  })
+  Object.assign(m,{X:x,Y:y,head:Math.PI/4})
+  Object.assign(m.cb,{capW:.6,moves:{wolf_snap:{max:2.6,arc:.8},wolf_bite:{max:3.1}}})
+  api.navFollow(m,2.4,2.4,.03)
+  const path=drain()
+  assert.ok(m.cb.route.bank)
+  assert.ok(path.some((x,i)=>i%2===0&&x===0&&path[i+1]===0))
+  assert.ok(path.at(-2)>0&&path.at(-1)>0)
+ }
+})

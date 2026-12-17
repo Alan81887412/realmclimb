@@ -1193,20 +1193,22 @@ function navPop(){
 }
 const navNear={pl:[],wk:[]}
 // 近身先沿目前身體朝向側移或退開，不能沿著指向玩家中心的捷徑硬擠。
-// 與一般 A* 共用 navTick 的時間預算和工作區，一般搜尋周圍 3 m，受困時近距離擴到 6 m。
+// 與一般 A* 共用 navTick 的時間預算和工作區，一般搜尋周圍 3 m，受困時近距離擴到 6 m，陡坡擴到 10 m。
 function* navFlank(m,r){
  const {tx,ty}=r,sx=m.X,sy=m.Y,h=m.head,M=m.cb.moves
  const reach=(M.wolf_snap||M.boar_spin||M.tiger_swipe).max
  const dist=Math.hypot(tx-sx,ty-sy)
  // 即使已近身，繞障路線也可能要先往反方向走，不能只朝玩家試轉。
  const turnAway=(r.wx-sx)*(tx-sx)+(r.wy-sy)*(ty-sy)<0
- const mid=r.escape&&dist<10&&!r.orbit ? 24 : 12,w=mid*2+1,start=mid*w+mid
+ // 坡度取地形最近格。沿岸格心對齊地圖，避免同一條坡脊因起點小數不同而忽通忽斷。
+ const ox=r.bank?Math.round(sx*4)/4:sx,oy=r.bank?Math.round(sy*4)/4:sy
+ const mid=r.bank ? 40 : r.escape&&dist<10&&!r.orbit ? 24 : 12,w=mid*2+1,start=mid*w+mid
  navPrev.fill(-1,0,w*w);navPrev[start]=start
  navFloor[start]=mobSupport(sx,sy,m)
  navHeap[0]=start
  let count=1,escape=-1,score=Infinity,slide=-1,remaining=Math.hypot(r.wx-sx,r.wy-sy)-.75
  for(let k=0;k<count;k++){
-  const i=navHeap[k],a=i%w,b=i/w|0,x=sx+(a-mid)*.25,y=sy+(b-mid)*.25
+  const i=navHeap[k],a=i%w,b=i/w|0,x=i===start?sx:ox+(a-mid)*.25,y=i===start?sy:oy+(b-mid)*.25
   const d=Math.hypot(tx-x,ty-y),face=Math.atan2(tx-x,ty-y)
   if(!r.escape&&i!==start&&d<=reach&&capDistance(m,tx-x,ty-y,face)>=0&&
      mobFree(x,y,m,face,navFloor[i]+.05)&&contactClear(m,x,y,tx,ty,d)){
@@ -1226,6 +1228,10 @@ function* navFlank(m,r){
     escape=i;break
    }
   }
+  if(r.bank&&i!==start&&d>reach&&d<=(M.wolf_bite||M.boar_charge||M.tiger_lunge).max&&
+     chaseClear(m,x,y,tx,ty)&&navTurnClear(m,x,y,h,face,navFloor[i],tx,ty,false)){
+   escape=i;break
+  }
   if(i!==start&&r.escape&&(dist>=6||turnAway||r.orbit)){
    const dx=r.wx-x,dy=r.wy-y,len=Math.hypot(dx,dy),dir=Math.atan2(dx,dy)
    const cost=len+.5*Math.hypot(x-sx,y-sy)
@@ -1233,20 +1239,24 @@ function* navFlank(m,r){
    if(cost<score&&navTurnClear(m,x,y,h,dir,navFloor[i],tx,ty,r.orbit)&&
       (len<.36||navLine(m,x,y,x+dx/len,y+dy/len,navFloor[i]))){
     escape=i;score=cost
-    if(len<.36||dist>10&&cost<Math.hypot(r.wx-sx,r.wy-sy)-.5)break
+    if(!r.bank&&(len<.36||dist>10&&cost<Math.hypot(r.wx-sx,r.wy-sy)-.5))break
    }
   }
   const gap=capDistance(m,tx-x,ty-y,h)
-  for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){
+  for(let v=-1;v<=1;v++)edge:for(let u=-1;u<=1;u++){
    const j=i+u+w*v
    if(a+u<0||a+u>=w||j<0||j>=w*w||navPrev[j]!==-1)continue
-   const X=x+u*.25,Y=y+v*.25,z=navFloor[i]
+   const X=ox+(a+u-mid)*.25,Y=oy+(b+v-mid)*.25,z=navFloor[i]
    if(!r.orbit&&capDistance(m,tx-X,ty-Y,h)<Math.min(0,gap))continue
    // 不只對角線。貼著弧形灌木橫移時，兩端都能站，半格處仍可能被實際掃掠擋回。
    if(slopeAt(X,Y)>=.75||waterAt(X,Y)-gridH(X,Y)>=.5||!mobFree(X,Y,m,h,z+.05))continue
-   const mx=(x+X)/2,my=(y+Y)/2
-   if((!r.orbit&&capDistance(m,tx-mx,ty-my,h)<Math.min(0,gap))||slopeAt(mx,my)>=.75||
-      waterAt(mx,my)-gridH(mx,my)>=.5||!mobFree(mx,my,m,h,z+.05))continue
+   // 陡坡格的角落和橋墩可能只佔一小段，岸邊提高取樣密度。
+   const steps=r.bank?4:2
+   for(let t=1;t<steps;t++){
+    const mx=L(x,X,t/steps),my=L(y,Y,t/steps)
+    if((!r.orbit&&capDistance(m,tx-mx,ty-my,h)<Math.min(0,gap))||slopeAt(mx,my)>=.75||
+       waterAt(mx,my)-gridH(mx,my)>=.5||!mobFree(mx,my,m,h,z+.05))continue edge
+   }
    const floor=mobSupport(X,Y,m,z+.05)
    if(floor-z>STEP)continue
    navFloor[j]=floor;navPrev[j]=i;navHeap[count++]=j
@@ -1257,7 +1267,7 @@ function* navFlank(m,r){
  if(escape<0)escape=slide
  if(escape<0)return false
  // 由終點回溯，先存 (y,x)，整列反轉後就是從起點往前走的 (x,y) 路點。
- for(let j=escape;j!==start;j=navPrev[j])r.points.push(sy+((j/w|0)-mid)*.25,sx+(j%w-mid)*.25)
+ for(let j=escape;j!==start;j=navPrev[j])r.points.push(oy+((j/w|0)-mid)*.25,ox+(j%w-mid)*.25)
  r.points.reverse()
  return true
 }
@@ -1414,9 +1424,14 @@ function navFollow(m,tx,ty,dt,orbit=false,escape=false){
  const stuck=r&&!r.job&&r.still>(near ? .2 : .32)
  if(escape||stuck||!r||r.mob!==m||r.retry||r.orbit!==orbit||blockedAhead||Math.hypot(r.tx-tx,r.ty-ty)>(r.flank ? .35 : 1.5)||!r.job&&r.age>.4&&r.i>=r.points.length){
   escape=escape||!!(stuck&&c.capW)
+  // 岸邊陡坡可能一路延伸到近招範圍外。優先尋找同一側能合法起手的空地。
+  let bank=false
+  if(!orbit&&c.capW&&Math.hypot(tx-x,ty-y)<10){
+   for(let i=1;i<16;i++)if(slopeAt(L(x,tx,i/16),L(y,ty,i/16))>=.75){bank=escape=true;break}
+  }
   const flank=escape||near&&m.rig&&wildCover(tx,ty,0,0,0,PR)
   const wx=r?.points[r.i]??tx,wy=r?.points[r.i+1]??ty
-  r=c.route={mob:m,tx,ty,orbit,flank,escape,wx,wy,x,y,points:[],age:0,i:0,still:0}
+  r=c.route={mob:m,tx,ty,orbit,flank,escape,bank,wx,wy,x,y,points:[],age:0,i:0,still:0}
   r.job=navSearch(m,r);navQueue.push(r)
  }
  const p=r.points
