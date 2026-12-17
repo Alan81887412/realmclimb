@@ -2830,15 +2830,34 @@ function mobFlash(m,dt){const c=m.cb;c.flash=Math.max(0,c.flash-dt*7);const k=c.
 const MOBPTS=[0,.5,-.5,1,-1];
 function mobHalf(m){return Math.max(0,(m.spec.len||1)*.4-.35)}   // 頭尾檢查點到中心的距離（身長 40%，扣掉 PR 膨脹）
 function mobSupport(x,y,m,cur,near){return walkTop(x,y,cur!==undefined?cur:(m&&m.y!==undefined?m.y:gridH(x,y))+.05,near)}
-// 植被只擋三種戰鬥獸。沿用地圖植被格網，頭尾中線與兩側一起檢查。
+// 鹿群逃跑時會同時搜尋多條路。一次確認整個足跡
+// 沒有行人與靜態碰撞候選，就不用逐一查中線與兩側的 15 個取樣點。
+// 只略過 blocked(...,true)，植被、坡度、板面與其他生物仍要檢查。
+const mapBlocked=blocked
+function clearMobArea(x,y,r){
+ if(blocked!==mapBlocked)return false
+ const i1=Math.floor((x+r)/CELL),j1=Math.floor((y+r)/CELL)
+ for(let i=Math.floor((x-r)/CELL);i<=i1;i++)for(let j=Math.floor((y-r)/CELL);j<=j1;j++){
+   const cells=COLS.get(i*1000+j)
+   if(cells)for(const c of cells){
+    if(!c.tree&&!c.circle)return false
+    if(Math.abs(c.x-x)<=r+c.r+PR&&Math.abs(c.y-y)<=r+c.r+PR)return false
+   }
+  }
+ for(const w of WALKERS)if(Math.abs(w.X-x)<=r+.45+PR&&Math.abs(w.Y-y)<=r+.45+PR)return false
+ return true
+}
+// 植被只擋戰鬥獸。沿用地圖植被格網，頭尾中線與兩側一起檢查。
 function wildCover(x,y,fx,fy,half,w){
  const test=WOLFMOD.R.brushBlocked
  return test(CVG,CVS,x,y,fx,fy,half,w)||test(rockGrid,CVS,x,y,fx,fy,half,w)
 }
-function wildBlock(m,x,y,fx,fy,half,g){
+function mobWidth(m){return m?.sp==='lynx'?.78:m?.sp==='boar'?.52:.42}
+function wildBlock(m,x,y,fx,fy,half,g,clear=false){
  if(!m?.rig&&!m?.cover)return false
- const w=m.sp==='lynx'?.78:m.sp==='boar'?.52:.42
+ const w=mobWidth(m)
  if(wildCover(x,y,fx,fy,half,w))return true
+ if(clear)return false
  const u=fy*(w-PR),v=-fx*(w-PR)
  for(let i=0;i<MOBPTS.length;i++){
   const t=MOBPTS[i]*half,a=x+fx*t,b=y+fy*t
@@ -2848,8 +2867,10 @@ function wildBlock(m,x,y,fx,fy,half,g){
 }
 function mobFree(x,y,m,h,cur,near){const hh=h===undefined?(m?m.head:0):h,fx=Math.sin(hh),fy=Math.cos(hh),half=m?mobHalf(m):0;
  const sy=mobSupport(x,y,m,cur,near),y0=m&&cur===undefined?mobSupport(m.X,m.Y,m):sy;if(sy-y0>STEP)return false;   // 一步最多踏上 0.6 m（同主角）
- for(const k of MOBPTS){const px=x+fx*half*k,py=y+fy*half*k;if(blocked(px,py,sy,true))return false}
- if(wildBlock(m,x,y,fx,fy,half,sy))return false
+ // 半長加兩側橫移量，向外留 1 cm，涵蓋所有取樣點。
+ const clear=clearMobArea(x,y,half+Math.abs(mobWidth(m)-PR)+.01)
+ if(!clear)for(const k of MOBPTS){const px=x+fx*half*k,py=y+fy*half*k;if(blocked(px,py,sy,true))return false}
+ if(wildBlock(m,x,y,fx,fy,half,sy,clear))return false
  if(m&&mobBodyBlock(m,x,y,hh))return false   // 12-15 body-col：生物之間改用膠囊（不能更深地疊進另一隻；已經重疊時允許分開）
  return true}
 // 身體中線 5 點有幾點卡在障礙物裡（已經卡住時，用「卡住的點變少」判斷能不能往那裡走，才脫得出來）
