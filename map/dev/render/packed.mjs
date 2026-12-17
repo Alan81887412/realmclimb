@@ -15,7 +15,7 @@ export async function install(T, renderer, loader, report, request = fetch) {
   const files = await res.json(),
     pending = new Map(),
     jpeg = new T.TextureLoader()
-  const worker = new Worker(new URL('./basis/worker.js?v=1', import.meta.url))
+  const worker = new Worker(new URL('./basis/worker.js?v=4f4f3f1aa0', import.meta.url))
   let seq = 0,
     broken = false
   function stop() {

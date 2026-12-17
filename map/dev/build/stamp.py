@@ -23,6 +23,34 @@ if '--check' in sys.argv:
         sys.exit('模型清單需要重新蓋章')
 elif not table.exists() or table.read_text()!=manifest:
     table.write_text(manifest)
+# 先更新模組內的靜態依賴，最後才計算 importmap。Worker 不會繼承網頁的 importmap。
+def revise(rel, replacements):
+    dest=MAP/rel
+    old=new=dest.read_text(encoding='utf-8')
+    for pattern,asset in replacements:
+        tag=hashlib.sha256((MAP/asset).read_bytes()).hexdigest()[:10]
+        new,n=re.subn(pattern,lambda m:m[1]+tag,new)
+        if n!=1:
+            sys.exit(f'{rel} 找不到唯一的版本位置 {asset}')
+    if old!=new:
+        if '--check' in sys.argv:
+            sys.exit(f'{rel} 資源需要重新蓋章')
+        dest.write_text(new,encoding='utf-8')
+
+def tagged(url,path):
+    return (r'('+re.escape(url+'?v=')+r')[\w.-]+',path)
+
+revise('dev/render/basis/worker.js',[
+    tagged('./basis_transcoder.'+ext,'dev/render/basis/basis_transcoder.'+ext)
+    for ext in ('js','wasm')])
+revise('dev/render/packed.mjs',[tagged('./basis/worker.js','dev/render/basis/worker.js')])
+revise('dev/game/settings_ui.mjs',[tagged('./settings.css','dev/game/settings.css')])
+revise('dev/game/cloak_shapes.mjs',[
+    (r"(\b"+sex+r": ')[\w.-]+",'m/wolf_'+sex+'.dat') for sex in ('m','f')])
+orb=tagged('ui/orb_frame.png','ui/orb_frame.png')
+for rel in ('dev/combat/combat.js','index.html'):
+    revise(rel,[orb])
+s=IDX.read_text(encoding='utf-8')
 mods, seen = [], set()
 def walk(p):
     p = p.resolve()
