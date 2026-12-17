@@ -156,7 +156,7 @@ function musicZone(){
  }
  return window.__rcZone
 }
-let RCA=null;import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:fightNow,calm:fightCalm,zone:musicZone,elite:eliteFight,pursued:()=>!CB.dead&&tpHunted(true),spot:laiteSpot});window.RC_AUDIO=RCA;return RCA.init()}).then(()=>{/* 12-17 載入畫面期間先抓城內、梅朵原兩首（新玩家與多數存檔的出生區），進遊戲就有音樂 */RCA?.preloadMusic?.('艾柏城');RCA?.preloadMusic?.('梅朵原')}).catch(()=>{});
+let RCA=null;import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:fightNow,calm:fightCalm,zone:musicZone,elite:eliteFight,pursued:()=>!CB.dead&&tpHunted(true),spot:laiteSpot,pos:()=>[P.X,P.Y],riverDist});window.RC_AUDIO=RCA;return RCA.init()}).then(()=>{/* 12-17 載入畫面期間先抓城內、梅朵原兩首（新玩家與多數存檔的出生區），進遊戲就有音樂 */RCA?.preloadMusic?.('艾柏城');RCA?.preloadMusic?.('梅朵原')}).catch(()=>{});
 // 標題曲跟第一首區域／戰鬥曲同步淡出，音樂開關仍可隨時中止。
 function fadeTitleMusic(seconds){
  const b=document.getElementById('bgmA');
@@ -178,6 +178,22 @@ const CRY_T={};
 function mobCry(m,roar){const d=Math.hypot(P.X-m.X,P.Y-m.Y);if(d>40)return;const sp=(GMON[m.sp]||[m.sp])[0],now=performance.now();if(!roar&&now-(CRY_T[sp]||0)<3000)return;CRY_T[sp]=now;const v=Math.max(.3,1-d/45);if(!rca('growl/'+sp+(roar?'/roar':''),v))sfx('growl',.45*v)}
 // 出招預備：野豬、夜鉤猞用短的錄音；灰狼的錄音只有長嚎，預備時仍用合成的低吼
 function mobWind(m){const sp=(GMON[m.sp]||[m.sp])[0];if(sp==='wolf'&&rca('wolfBite',Math.max(.35,1-Math.hypot(P.X-m.X,P.Y-m.Y)/40)))return;if(sp==='boar'&&rca('growl/boar',.5))return;if(sp==='tiger'&&rca('growl/tiger',.55))return;sfx('growl',.45)}
+/* 12-18 製作人用 ElevenLabs 做的野獸叫聲：受傷（灰狼、野豬、野鹿、夜鉤猞）、倒下（野豬、夜鉤猞；灰狼等重做）、野鹿受驚逃跑。
+   cues 裡的 voice/種類/物種；沒有的組合 rca 回傳 false 就不出聲（不退回合成音）。同一隻受傷叫聲 0.65 秒內只叫一次，連砍才不會吵成一團；
+   野鹿受驚同一種 1.2 秒內只叫一次（整群一起跑時只聽到一兩聲）。距離 45 m 外不播，越遠越小聲。 */
+const VOICE_T=new WeakMap(),FLEE_T={};
+function mobVoice(m,kind){const d=Math.hypot(P.X-m.X,P.Y-m.Y);if(d>45)return;const sp=(GMON[m.sp]||[m.sp])[0],now=performance.now();
+ if(kind==='hurt'){if(now-(VOICE_T.get(m)||0)<650)return;VOICE_T.set(m,now)}
+ if(kind==='flee'){if(now-(FLEE_T[sp]||0)<1200)return;FLEE_T[sp]=now}
+ rca('voice/'+kind+'/'+sp,Math.max(.3,1-d/50))}
+// 12-18 河邊流水的距離：每 0.4 秒以主角為圓心、每 4 m 一圈往外找水面（水面比地面高 0.3 m 以上），找到就是距離，36 m 內都沒有就算很遠
+const RIVD={t:0,d:Infinity};
+function riverDist(){const now=performance.now();if(now-RIVD.t<400)return RIVD.d;RIVD.t=now;let best=Infinity;
+ for(let r=0;r<=36&&best===Infinity;r+=4){const n=r?Math.max(8,Math.round(r*1.2)):1;for(let i=0;i<n;i++){const a=i/n*6.2832,x=P.X+Math.cos(a)*r,y=P.Y+Math.sin(a)*r;if(waterAt(x,y)>gridH(x,y)+.3){best=r;break}}}
+ return RIVD.d=best}
+// 12-18 主角受傷的人聲：女角用製作人 ElevenLabs 第二版四段；男角暫用音效庫原本的男聲（之後再換 ElevenLabs 版）。0.8 秒內只叫一次
+let HERO_OUCH=0;
+function heroOuch(){const now=performance.now();if(now-HERO_OUCH<800)return;HERO_OUCH=now;rca(CCH?.api?.S?.sex==='f'?'voice/hurt/f':'ouch/m',.8)}
 const CAST_SFX={fire:'cast/fire',blink:'cast/blink',missile:'cast',nova:'boom/magic'};
 // 腳步：每走約 1.3 m 一步，依地面換聲音（城內石板、橋與碼頭木板、淺水、其他草地）；跳躍、游泳、瞬移時不響
 const STP={d:0,x:null,y:null};
@@ -192,9 +208,9 @@ function stepPlay(vol){const x=P.X,y=P.Y;
  const g=gridH(x,y),w=waterAt(x,y);let k='step/grass';const ds=deckSurf(x,y,P.y);if(ds)k='step/'+ds;else if(w>g&&w>P.y-.02)k='step/water';else if(P.y>g+.25)k='step/plank';else if((window.__rcZone||'')==='艾柏城')k='step/stone';else if(ROUTES.ring&&near(ROUTES.ring.P,x,y).d<=ROUTES.ring.w/2)k='step/gravel';   /* 12-16：只有艾柏城算石板；艾柏環道是路線（ROUTES.ring）不是區域，照路寬判斷碎石（Astra T114） */rca(k,vol)}
 // 面板實際切換才響。點按開關時用面板自己的起音，不再疊一次通用點擊。
 let panelSeq=0
-function panelSound(open){
+function panelSound(open,kind){
  if(CB.dead||document.body.classList.contains('ccm'))return
- panelSeq++;rca(open?'panelOpen':'panelClose')
+ panelSeq++;if(kind==='bag'&&rca(open?'bagOpen':'bagClose'))return;rca(open?'panelOpen':'panelClose')
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest?.('button');if(!b||b.disabled)return
@@ -957,6 +973,7 @@ function impact(m,G,x,y,res,crit,skill,ownSound=false){
  feelHit(m,OLD_FX&&crit&&!armor?FEEL.crush:OLD_FX?G:profile,x,y,armor);
  const l=Math.hypot(m.X-P.X,m.Y-P.Y),r=Math.min(l,Math.max(.25,l-1.18*bodyR(m),tgSurf(m,l)-.03));
  contactFX?.emit(_hp.set(P.X-600+x*r,m.y+(m.cb.h||.6)+.28,550-P.Y-y*r),.52+.68*profile.rc,armor,kill||crit,camera);
+ if(!armor&&!kill)mobVoice(m,'hurt')   /* 12-18 野獸受傷叫聲（製作人 ElevenLabs） */
  if(ownSound)return; // 突進斬整段只播一次專屬命中聲，逐隻保留停頓與接觸特效
  if(armor||!rca('beastHit',kill?1.05:strong||crit?1:.9,kill?.9:crit?1.08:skill?1.04:strong?.95:1))sfx(armor?'armor':strong||crit||kill?'hitH':'hit',armor?.55:1,kill?.8:crit?1.16:skill?1.06:strong?.92:1)   /* 12-17 野獸受擊改用製作人選的 ElevenLabs 斬擊（兩版輪流） */
 }
@@ -1007,7 +1024,7 @@ function hurtHero(raw,m,heavy){if(CB.dead||window.RC_MODAL)return'none';CB.fight
  const dx=P.X-m.X,dy=P.Y-m.Y,l=Math.hypot(dx,dy)||1;CB.kx+=dx/l*kb;CB.ky+=dy/l*kb;CB.shake=Math.max(CB.shake,(res==='blocked'?.25:.5)*.12);
  if(res!=='blocked'){cancelBlade();CB.hs=Math.max(CB.hs,res==='broken'?.09:.06);camKick(dx/l,dy/l,res==='broken'?.34:.26);CB.cwin=0;CB.atk=null;CB.cast=null;CB.trailOn=false;CB.visYaw=0;CB.hop=0;CB.queued=null;CB.charge=null;CB.dodge=null;CB.iframe=.45;
   if(res==='hit'){CB.hurt={t:0,lock:heavy?.62:.3};hPlay(heavy?'Hit_Heavy':'Hit_Light',.03,1,false)}else hPlay('Hit_Heavy',.03,1,false);
-  if(skillFX)skillFX.feedback('hurt',bp,1,hero.position);else{burst(headPos(1.2),12,0xff5a40,4,.45);vignette(res==='broken'||heavy?.9:.6,'200,30,20')}sfx('hurt')}else CB.iframe=.15;
+  if(skillFX)skillFX.feedback('hurt',bp,1,hero.position);else{burst(headPos(1.2),12,0xff5a40,4,.45);vignette(res==='broken'||heavy?.9:.6,'200,30,20')}sfx('hurt');heroOuch()}else CB.iframe=.15;
  dmgNum(headPos(1.9),'-'+dmg,res==='blocked'?'blk':'hurt');cbLog(['hurt',res,dmg]);
  if(CB.hp<=0)heroDie();return res}
 function perfectDodge(m){CB.dodgeI=Math.max(CB.dodgeI,.12);CB.counter=PERFECT.counter;CB.st=Math.min(D.maxSt,CB.st+PERFECT.st);CB.mp=Math.min(D.maxMp,CB.mp+PERFECT.mp);CB.stats.perfect++;CB.hs=Math.max(CB.hs,PERFECT.slow);
@@ -1096,7 +1113,7 @@ function alertDeer(m){
   o.cb.startled=true
 }
 function mobStagger(m,dur){const c=m.cb;if(c.st==='dead')return;if(c.timid&&c.st==='roam')alertDeer(m);c.lift=0;c.lp=0;m.v1=0;c.st='stag';c.t=0;c.stagD=dur;c.immune=dur+.9;hideTel(m);freePack(m);mobAnim(m,dur>=.35?c.hitH:c.hitL,.05,true,dur>=.35?Math.max(.8,1.8/(dur+.4)):1.4,dur>=.35?(c.hitHoff||0):0)}
-function mobDie(m,dir){const c=m.cb,k=m.net?m.net.credit():1;if(k===1)growKill(m);else if(k===2)growShare(m);c.lift=0;c.lp=0;m.v1=0;c.st='dead';c.t=0;c.hp=0;hideTel(m);freePack(m);mobAnim(m,c.death[Math.random()<.5?0:1],.06,true,1);if(!m.net||Math.hypot(m.X-P.X,m.Y-P.Y)<30)rca('beastDown',.9)||sfx('down',.6)}
+function mobDie(m,dir){mobVoice(m,'die');const c=m.cb,k=m.net?m.net.credit():1;if(k===1)growKill(m);else if(k===2)growShare(m);c.lift=0;c.lp=0;m.v1=0;c.st='dead';c.t=0;c.hp=0;hideTel(m);freePack(m);mobAnim(m,c.death[Math.random()<.5?0:1],.06,true,1);if(!m.net||Math.hypot(m.X-P.X,m.Y-P.Y)<30)rca('beastDown',.9)||sfx('down',.6)}
 const FTONE=[[.95,.9,.85],[.35,.45,.6],[1,.75,.35]];   // 12-14 Codex #12：色調常數不每格新建
 function mobFlash(m,dt){const c=m.cb;c.flash=Math.max(0,c.flash-dt*7);const k=c.flash,tone=FTONE[c.ftone===1?1:c.ftone===2?2:0];
  for(let i=0;i<c.mats.length;i++){const mt=c.mats[i],o=c.em0[i];mt.emissive.setRGB(o.r+tone[0]*k*.7,o.g+tone[1]*k*.7,o.b+tone[2]*k*.7)}}
@@ -1850,7 +1867,7 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
   if((c.agg||((startled||((focus?focus.mode:CB.mode)||c.hostile||c.timid)&&d<c.aggro)&&!absent&&(focus||!window.RC_SAFE)))&&d<45){
    c.agg=true;c.st='chase';c.t=0;c.returning=false;c.route=null;c.lockT=0
    if(!c.timid)mobCry(m)
-   else if(!startled)alertDeer(m)
+   else{mobVoice(m,'flee');if(!startled)alertDeer(m)}
   }
   // 被引出整個巡邏圈後，沿可走路線回到圈內。途中照常感知，使用原遊走速度。
   if(c.returning){

@@ -13,7 +13,7 @@ const BASE = new URL('../../../assets/audio/', import.meta.url).href
 const MAP = new URL('../../', import.meta.url).href
 const url = (file) => (file.startsWith('~/') ? MAP + file.slice(2) : BASE + file)
 
-export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => false, pursued = () => false, spot = () => null, calm = () => false }) {
+export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => false, pursued = () => false, spot = () => null, calm = () => false, pos = () => null, riverDist = () => Infinity }) {
   let idx = null
   const bufs = {}
   const last = {}
@@ -539,9 +539,83 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     ambNext(joining, a)
   }
 
+  // ---------- 定點環境音（12-18）----------
+  // 有位置的循環聲：走進半徑內才淡入，越近越大聲（距離比例的 1.6 次方，邊緣很淡、靠近才明顯）；離開半徑淡出後停掉、不佔解碼。
+  // 鐵匠鋪打鐵（製作人 ElevenLabs #1，艾柏城布洛克的鋪子）、界門光縫的嗡鳴（#3，製作人偏好；界門谷北端光縫正下方）。
+  // 音量跟環境音同一組設定（總音量 × ambient × AMB_LEVEL），交戰一樣壓低。座標是地圖座標（P.X、P.Y）。
+  const SPOTS = [
+    { name: 'smith', file: '~/sfx/amb_smith.mp3', x: 605.4, y: 285.7, r: 34, vol: 1.1 },
+    { name: 'rift', file: '~/sfx/amb_rift.mp3', x: 925, y: 1092, r: 250, vol: 1.4 },
+    // 12-18 艾柏河流水（製作人第二版提示詞四段；Claude 頻譜分析挑 #3、#4：低頻最多、汩汩起伏最明顯、高頻嘶聲最少，不像雨聲）。
+    // 沒有固定位置：距離改用「離最近的水面多遠」（combat.js riverDist，每 0.4 秒在主角周圍取樣），站在河邊最清楚，離開 32 m 淡出。兩段隨機接、不連續同一段
+    { name: 'river', files: [1, 2].map(i => `~/sfx/amb_river_${i}.mp3`), dist: () => riverDist(), r: 32, vol: 1.25 },
+  ]
+  const SPOT_XF = 1.5
+  async function spotNext(sp, a) {
+    if (sp.loading || sp.next > a.currentTime + 20) return
+    sp.loading = true
+    try {
+      while (sp.gain && sp.next <= a.currentTime + 20) {
+        const list = sp.files ? sp.files.filter(f => f !== sp.last) : [sp.file]
+        const file = list[Math.floor(Math.random() * list.length)]
+        const b = await buf(file)
+        if (!sp.gain) return
+        sp.last = file
+        const t = Math.max(sp.next, a.currentTime + .02)
+        const s = a.createBufferSource(), g = a.createGain()
+        s.buffer = b
+        g.gain.setValueAtTime(0, t)
+        g.gain.linearRampToValueAtTime(1, t + SPOT_XF)
+        g.gain.setValueAtTime(1, t + b.duration - SPOT_XF)
+        g.gain.linearRampToValueAtTime(0, t + b.duration)
+        s.connect(g).connect(sp.gain)
+        s.onended = () => sp.sources.delete(s)
+        s.start(t)
+        sp.sources.add(s)
+        sp.next = t + b.duration - SPOT_XF
+      }
+    } catch (err) {
+      sp.next = a.currentTime + 3
+      console.warn('定點環境音載入失敗，稍後重試', sp.name, err)
+    } finally { sp.loading = false }
+  }
+  function spotStop(sp, a, d) {
+    if (!sp.gain) return
+    sp.gain.gain.cancelScheduledValues(a.currentTime)
+    sp.gain.gain.setValueAtTime(sp.gain.gain.value, a.currentTime)
+    sp.gain.gain.linearRampToValueAtTime(0, a.currentTime + d)
+    for (const s of sp.sources) s.stop(a.currentTime + d + .02)
+    sp.sources = new Set()
+    sp.gain = null
+  }
+  function spotTick() {
+    const a = ctx()
+    if (!a) return
+    const p = started && sfxOn?.() ? pos() : null
+    const base = ambLevel() * (combat?.() ? AMB_DUCK : 1)
+    for (const sp of SPOTS) {
+      const d = !p ? Infinity : sp.dist ? sp.dist() : Math.hypot(p[0] - sp.x, p[1] - sp.y)
+      const k = d < sp.r ? Math.pow(1 - d / sp.r, 1.6) : 0
+      if (!k) {
+        if (sp.gain) spotStop(sp, a, p ? 1.2 : .08)
+        continue
+      }
+      if (!sp.gain) {
+        sp.gain = a.createGain()
+        sp.gain.gain.value = 0
+        sp.gain.connect(output(a))
+        sp.sources = new Set()
+        sp.next = 0
+      }
+      sp.gain.gain.setTargetAtTime(base * sp.vol * k, a.currentTime, .25)
+      spotNext(sp, a)
+    }
+  }
+
   function tick() {
-    if (!started || !idx) return
+    if (!started || !idx) { if (idx) spotTick(); return }
     ambTick()
+    spotTick()
     if (!musicOn()) {
       stopMusic()
       return
@@ -588,6 +662,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
 
   return {
     init,
+    // 測試用：定點環境音目前狀態
+    spots: () => SPOTS.map(sp => ({ name: sp.name, on: !!sp.gain, gain: sp.gain ? +sp.gain.gain.value.toFixed(4) : 0, sources: sp.sources?.size || 0 })),
     // 過場前預解碼單檔音效，不佔聲道、不觸發冷卻。失敗時由播放端重試。
     prepare(...events) {
       if (!ready || !sfxOn() || !ctx()) return

@@ -208,25 +208,54 @@ export function duskTower(T, scene, load, quality, sky, sunDir, lit) {
   const key = q===null ? 'c' : q
   const style = ['a','b','c'].indexOf(key)+1
   const defines = style ? {STYLE:style} : {}
-  // 界門沿用原本的半徑與高度。顯示色混合，避免加法混色在藍天上過曝成青色。
-  const seam = new T.Mesh(new T.CylinderGeometry(2.5,2.5,700,10,1,true),new T.ShaderMaterial({
-    toneMapped:false, fog:false, transparent:true, depthWrite:false,
+  const clock = {value:0}
+  // 界門光縫（12-18 製作人問「熄燈塔附近的黃色光柱是什麼」）：原本是一根均勻的黃色圓柱，看起來像除錯用的標記。
+  // 改成天空裂開的一道縫：面向鏡頭的長條（只繞 Y 軸轉），中間是會微微扭動、鋸齒狀的白金亮芯，
+  // 兩側是往外散的柔光，光沿著縫緩緩往上流；下段最亮、往天空淡出。位置、高度、遠近淡出沿用原本的設定。
+  // 用一般混色、不用加法，避免在藍天上過曝成青色。
+  const seam = new T.Mesh(new T.PlaneGeometry(1,1,1,48),new T.ShaderMaterial({
+    uniforms:{clock},
+    toneMapped:false, fog:false, transparent:true, depthWrite:false, side:T.DoubleSide,
     vertexShader:`
-      varying float h,dist;
+      varying vec2 vUv;
+      varying float dist;
       void main(){
-        h=uv.y;
-        vec4 w=modelMatrix*vec4(position,1.);
-        dist=length(cameraPosition.xz-w.xz);
-        gl_Position=projectionMatrix*viewMatrix*w;
+        vUv=uv;
+        vec3 c=(modelMatrix*vec4(0.,0.,0.,1.)).xyz;
+        vec3 toC=cameraPosition-c;toC.y=0.;
+        dist=length(toC);
+        vec3 right=normalize(vec3(toC.z,0.,-toC.x)+1e-5);
+        // 寬 90 m（大部分是外圍柔光）、高 700 m
+        vec3 w=c+right*position.x*90.+vec3(0.,position.y*700.,0.);
+        gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
       }`,
     fragmentShader:`
-      varying float h,dist;
+      uniform float clock;
+      varying vec2 vUv;
+      varying float dist;
       void main(){
-        float fade=mix(.26,.56,smoothstep(140.,900.,dist));
-        float a=1.-smoothstep(.06,fade,h);
-        gl_FragColor=vec4(mix(vec3(1.,.965,.79),vec3(1.,.81,.47),h/fade),.92*a);
+        float t=clock,h=vUv.y,x=(vUv.x-.5)*90.;
+        // 鋸齒狀、會慢慢扭動的縫線
+        float zig=sin(h*31.+t*.55)*1.1+sin(h*83.-t*1.1)*.55+sin(h*197.+t*.3)*.28+sin(h*7.+t*.2)*2.2*h;
+        float d=abs(x-zig);
+        float cw=mix(1.5,.45,h)*(.85+.15*sin(t*2.7+h*23.));
+        float core=exp(-d*d/(cw*cw));
+        // 光往上流的脈動
+        float flow=.72+.28*sin(h*26.-t*2.4)*sin(h*9.+t*.8);
+        float halo=exp(-d/(5.+14.*h))*.62*flow;
+        float glowWide=exp(-d/(18.+30.*h))*.16;
+        float fade=mix(.3,.62,smoothstep(140.,900.,dist));
+        float vf=(1.-smoothstep(.04,fade,h))*smoothstep(0.,.012,h);
+        float a=clamp(core*.96+halo+glowWide,0.,1.)*vf;
+        if(a<.004)discard;
+        vec3 hot=vec3(1.,.975,.9),gold=vec3(1.,.8,.46),edge=vec3(.98,.66,.52);
+        vec3 col=mix(mix(edge,gold,smoothstep(0.,.5,halo+core)),hot,clamp(core*1.2,0.,1.));
+        gl_FragColor=vec4(col,a*.94);
       }`
   }))
+  seam.name = '界門光縫'
+  seam.frustumCulled = false
+  seam.renderOrder = -7
   seam.position.set(325,360,-542)
   scene.add(seam)
   const base = new T.Vector3(944,120,-1988)
@@ -244,7 +273,6 @@ export function duskTower(T, scene, load, quality, sky, sunDir, lit) {
   noiseMap.magFilter = noiseMap.minFilter = T.LinearFilter
   noiseMap.wrapS = noiseMap.wrapT = T.RepeatWrapping
   noiseMap.needsUpdate = true
-  const clock = {value:0}
   const cap = new T.Mesh(new T.PlaneGeometry(2840,880), new T.ShaderMaterial({
     uniforms:{clock,lit,noiseMap:{value:noiseMap}}, defines,vertexShader:capVS,fragmentShader:style ? trialCloud : capFS,
     transparent:true,depthWrite:false,toneMapped:false,fog:false
