@@ -248,14 +248,17 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       return true
     },
     // 快速回復（本體 quickHeal）：戰鬥中喝藥水（沒有才吃肉）；沒在戰鬥先吃肉
-    quickId() {
-      // 戰鬥中先用速效藥水（不會被打斷）；冷卻中或沒有就用治療藥水，再沒有才吃肉
-      const qok = P.inv.qpot > 0 && api.qLeft() <= 0
-      const pot = P.inv.potion > 0 ? 'potion' : ''
-      return inCombat() && qok ? 'qpot' : pot && (inCombat() || !(P.inv.meat > 0)) ? pot : P.inv.meat > 0 ? 'meat' : qok ? 'qpot' : pot
+    quickId(includeCooling = false) {
+      // 提示和快捷鍵都只選能用的道具。獸肉與治療藥水共用冷卻，速效藥水獨立。
+      const fast = P.inv.qpot > 0 && (includeCooling || api.qLeft() <= 0) ? 'qpot' : ''
+      if (!includeCooling && api.potLeft() > 0) return fast
+      const slow = P.inv.potion > 0 ? 'potion' : ''
+      const food = P.inv.meat > 0 ? 'meat' : ''
+      return inCombat() ? fast || slow || food : food || slow || fast
     },
     quick(hp01 = 0) {
-      const id = api.quickId()
+      // 全在冷卻時仍由 use 顯示剩餘秒數，和背包真的沒有道具區分。
+      const id = api.quickId() || api.quickId(true)
       if (!id) {
         say('toast', '沒有可用的回復道具')
         return false

@@ -103,7 +103,9 @@ const glyph = (id) => {
 // 12-17 製作人否決過填色、Q 版的道具圖：劍圖示統一用能力值那套線條畫法，依款式換色（調淡）
 const paleTint = (t) => '#' + [16, 8, 0].map((k) => Math.round(((t >> k) & 255) + (255 - ((t >> k) & 255)) * 0.35).toString(16).padStart(2, '0')).join('')
 const swordIcon = (s) => weaponIcon('sword', s.tint === 0xffffff ? '#dfe6ee' : paleTint(s.tint))
-const swordNote = '所有單手劍共用整備階級與獸飾。'
+const swordNote = '單手劍款式只改變外觀，共用整備階級與獸飾。'
+const charmLocked = '試玩版只能製作，無法裝上。'
+const cloakLocked = '野鹿狩獵尚未開放，暫時無法訂做狼皮披肩。'
 const desc = (id) => CLOAKS[id] ? `受到的傷害 −${Math.round(CLOAKS[id].dr * 100)}%。一次穿一件。` : esc(npcText((ITEMS[id] && ITEMS[id].desc) || ''))
 const tierName = (t) => (t > 0 ? `${'一二三四五'[t - 1]}階「${TIERS[t].name}」` : '基礎款')
 
@@ -151,11 +153,15 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
     return `<header><strong>${esc(title)}</strong><span class="g"><i></i>${inv.P.gold} 金</span><button data-a="close" title="關閉（Esc）">✕</button></header>`
   }
 
+  const previewCharm = w => w.t < CHARM_TIER && inv.DEMO_TIER < CHARM_TIER
+  const cloakHint = () => Object.keys(CLOAKS).some(id => inv.count(id) > 0)
+    ? '在背包選擇披肩，再點「穿上」' : cloakLocked
+
   function renderBag() {
     const w = inv.weapon(),
       P = inv.P,
       G = inv.gear
-    const charm = w.c ? `${esc(ITEMS[w.c].name)}<small>${esc(npcText(CHARMS[w.c].text))}</small>` : `<small>${w.t >= CHARM_TIER ? '空著（找布洛克裝上）' : '二階「鑲牙」起才有獸飾格'}</small>`
+    const charm = w.c ? `${esc(ITEMS[w.c].name)}<small>${esc(npcText(CHARMS[w.c].text))}</small>` : `<small>${w.t >= CHARM_TIER ? '空著（找布洛克裝上）' : previewCharm(w) ? charmLocked : '二階「鑲牙」起才有獸飾格'}</small>`
     const ck = P.cloak ? `<b>${esc(ITEMS[P.cloak].name)}</b><small>受到的傷害 −${Math.round(CLOAKS[P.cloak].dr * 100)}%</small>` : '<small>未穿戴</small>'
     const ids = Object.keys(P.inv).filter((id) => ITEMS[id] && P.inv[id] > 0)
     ids.push(...P.swords)
@@ -178,7 +184,8 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       }
       if (it.tp && tp) acts.push(`<button class="go" data-a="tpPick">使用（選擇地點）</button>`)
       if (it.kind === 'cloak') acts.push(`<button class="go" data-a="use" data-id="${sel}">${P.cloak === sel ? '脫下' : '穿上'}</button>`)
-      det = `<b>${esc(it.name)}</b>　×${P.inv[sel]}${sellable(P).includes(sel) ? `<small>商會收購價 ${it.sell} 金</small>` : ''}<p>${desc(sel)}</p>${acts.join(' ')}`
+      const detail = CHARMS[sel] && previewCharm(w) ? `裝上後：${esc(npcText(CHARMS[sel].text))}。${charmLocked}` : desc(sel)
+      det = `<b>${esc(it.name)}</b>　×${P.inv[sel]}${sellable(P).includes(sel) ? `<small>商會收購價 ${it.sell} 金</small>` : ''}<p>${detail}</p>${acts.join(' ')}`
     }
     panel.innerHTML =
       head('背包') +
@@ -189,7 +196,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       `<div class="sum">造成的傷害 ×${G.dmg.toFixed(2)}<br>重擊 ×${G.heavy.toFixed(2)}　暴擊率 +${Math.round(G.crit * 100)}%<br>體力消耗 ×${G.act.toFixed(2)}　減傷 ${Math.round(G.dr * 100)}%</div>` +
       // 12-16 製作人：背包介面很不滿意 → 改成 MMORPG 常見的固定格子（至少 6×5 格），空格也畫出來，一眼看得出容量
       `</div><div><div class="grid slots">${cells}${'<i class="cell blank"></i>'.repeat(Math.max(0, 30 - ids.length))}</div>${ids.length ? '' : '<p class="empty">背包是空的。擊敗野獸有機會獲得毛皮、獠牙或獸肉。</p>'}<div class="det">${det}</div></div></div>` +
-      `<p class="note">${healKey() === '—' ? '在背包選擇回復道具，點「使用」。' : `按 ${esc(healKey())} 使用回復道具，交戰時優先喝藥水。`}到費瑞商會找卡斯帕賣素材，到鐵匠鋪找布洛克整備武器，到藥草屋找瑟琳買藥水。</p></div>`
+      `<p class="note">${healKey() === '—' ? '在背包選擇回復道具，點「使用」。' : `按 ${esc(healKey())} 使用回復道具，交戰時優先喝速效藥水，脫戰後優先吃獸肉。`}到費瑞商會找卡斯帕賣素材，到鐵匠鋪找布洛克整備武器，到藥草屋找瑟琳買藥水。</p></div>`
   }
 
   // 12-15 晚 當前裝備：武器（階級條）、獸飾、披肩（防具），下方是裝備加成總計；資料同背包左欄（inv.weapon()、inv.P.cloak、inv.gear）
@@ -207,7 +214,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       `<button data-a="equipSword" data-id="${s.id}" ${P.style === s.id ? 'disabled' : ''}>${s.name}${P.style === s.id ? ' ✓' : ''}</button>`).join(' ') : ''
     const ck = P.cloak
       ? `${glyph(P.cloak)}<div><h4>披肩（防具）</h4><b>${esc(ITEMS[P.cloak].name)}</b><small>受到的傷害 −${Math.round(CLOAKS[P.cloak].dr * 100)}%</small></div>`
-      : `${none('披')}<div><h4>披肩（防具）</h4><b>未穿戴</b><small>在背包選擇披肩，再點「穿上」</small></div>`
+      : `${none('披')}<div><h4>披肩（防具）</h4><b>未穿戴</b><small>${cloakHint()}</small></div>`
     panel.innerHTML =
       head('當前裝備') +
       `<div class="body"><div class="eqv">` +
@@ -295,10 +302,13 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
         const show = I.show.length ? `<div class="mats">要出示（不消耗）：${I.show.map(([, n, ok]) => `<span class="${ok ? 'ok' : 'no'}">${esc(n)}</span>`).join('')}</div>` : ''
         body += `<div class="det"><b>下一階：${tierName(I.tier)}</b>　傷害 +${Math.round(I.dmg * 100)}%${I.slot ? '，開獸飾格' : ''}<p>工錢 ${I.fee} 金${I.half ? '（這一階做過，素材減半）' : ''}</p>${matsHtml(I.mats)}${show}<p>${I.why ? `<span class="why">${esc(I.why)}</span>` : ''}</p><button class="go" data-a="upgrade" ${I.why ? 'disabled' : ''}>整備（${I.fee} 金）</button></div>`
       }
-      body += '<p class="note">整備必定成功。重複整備同一階時，素材用量減半（無條件進位），工錢不變。</p>'
+      if (w.t < inv.DEMO_TIER) body += `<p class="note">整備必定成功。${swordNote}</p>`
     } else {
       const slotOk = w.t >= CHARM_TIER
-      body = `<p class="note" style="margin-top:0">獸飾：製作 ${CHARM_FEE.make} 金、裝上免費、拆下 ${CHARM_FEE.move} 金。武器二階「鑲牙」起才有獸飾格。目前：${w.c ? esc(ITEMS[w.c].name) + `　<button data-a="unset">拆下（${CHARM_FEE.move} 金）</button>` : slotOk ? '空著' : '還沒有獸飾格'}</p>`
+      const terms = previewCharm(w)
+        ? `每件製作費 ${CHARM_FEE.make} 金。${charmLocked}`
+        : `獸飾：製作 ${CHARM_FEE.make} 金、裝上免費、拆下 ${CHARM_FEE.move} 金。`
+      body = `<p class="note" style="margin-top:0">${terms}武器二階「鑲牙」起才有獸飾格。目前：${w.c ? esc(ITEMS[w.c].name) + `　<button data-a="unset">拆下（${CHARM_FEE.move} 金）</button>` : slotOk ? '空著' : '還沒有獸飾格'}</p>`
       body += CHARM_IDS.map((id) => {
         const K = CHARMS[id],
           why = inv.charmCheck(id),
