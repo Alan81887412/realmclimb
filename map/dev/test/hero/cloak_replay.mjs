@@ -1,41 +1,43 @@
-// 直接跑遊戲使用的 WebAssembly 與 JS 蒙皮，供 cloak_distance.py 核對。
-import { readFileSync, writeFileSync } from 'node:fs'
 import { garment } from '../../game/cloak_fit.mjs'
+// 與遊戲共用骨架特徵、插值和壓縮表。輸出蒙皮後要加的修正量與蒙皮前身體內收量。
+import { readFileSync, writeFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { decode, shapes } from '../../game/cloak_shapes.mjs'
+const dir = process.argv[2],
+  sex = dir.split('/').at(-1)[0]
+const d = JSON.parse(readFileSync(dir + '/motion.json'))
+const buf = gunzipSync(readFileSync(new URL('../../../m/wolf_' + sex + '.dat', import.meta.url)))
+const table = decode(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength))
+if (d.body.p.length !== table.n * 3 || d.cloth.p.length !== table.v * 3) throw Error('網格版本不符')
 const { instance } = await WebAssembly.instantiate(
   readFileSync(new URL('../../game/cloak_fit.wasm', import.meta.url)),
 )
-const dir = process.argv[2],
-  d = JSON.parse(readFileSync(dir + '/motion.json'))
 function geo(g) {
-  const position = {
-    array: new Float32Array(g.p),
-    count: g.p.length / 3,
-    getX: (i) => g.p[3 * i],
-    getY: (i) => g.p[3 * i + 1],
-    getZ: (i) => g.p[3 * i + 2],
-  }
   return {
-    attributes: { position, skinIndex: { array: g.j }, skinWeight: { array: g.w } },
+    attributes: {
+      position: { array: new Float32Array(g.p) },
+      skinIndex: { array: g.j },
+      skinWeight: { array: g.w },
+    },
     index: { array: g.f, count: g.f.length },
   }
 }
-const run = garment(
-  instance.exports,
-  geo(d.body),
-  geo(d.cloth),
-  dir.split('/').at(-1)[0],
-  d.names.indexOf('mixamorigSpine1'),
-)
-const times = [],
+const relax = garment(instance.exports, geo(d.body), geo(d.cloth), sex, table)
+const run = shapes(table, d.names, relax),
   out = [],
-  dest = new Float32Array(d.cloth.p.length)
+  times = [],
+  dest = new Float32Array(table.v * 3)
 for (const poses of Object.values(d.frames))
   for (const pose of poses) {
     const m = new Float32Array(pose.flat()),
       t = performance.now()
-    if (!run(m, dest)) throw Error('披肩求解失敗')
+    if (!run(m, dest)) throw Error('姿勢修正失敗')
     times.push(performance.now() - t)
     out.push(Buffer.from(new Uint8Array(dest.buffer)))
   }
 writeFileSync(dir + '/final.bin', Buffer.concat(out))
+writeFileSync(
+  dir + '/inset.bin',
+  new Uint8Array(table.inset.buffer, table.inset.byteOffset, table.inset.byteLength),
+)
 writeFileSync(dir + '/timings.json', JSON.stringify(times))

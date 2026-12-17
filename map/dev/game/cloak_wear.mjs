@@ -1,4 +1,5 @@
 import { collision, garment } from './cloak_fit.mjs'
+import { loadShapes, shapes, cover } from './cloak_shapes.mjs'
 // 12-17 狼皮短肩披外觀（製作人 Meshy「Frostfang Mantle」）。
 // 素材 m/cloak_wolf.glb：男、女各一個蒙皮 mesh，共用一張 1024 顏色＋法線貼圖。
 //   綁定姿勢用鄰近 12 個身體頂點的權重插值，保留 16% 原始權重。
@@ -23,7 +24,7 @@ export function remapJoints(names, bones) {
   return names.map((n) => at.get(n) ?? spine)
 }
 
-export function createCloakWear(THREE, url, experimental = false) {
+export function createCloakWear(THREE, url, useShapes = true) {
   let gltf = null
   const load = () => gltf || (gltf = new Promise((ok, no) => new THREE.GLTFLoader().load(url, ok, null, no)).catch((e) => {
     console.log('cloak fail', e && e.message)
@@ -60,6 +61,7 @@ export function createCloakWear(THREE, url, experimental = false) {
     const old = root?.userData.cloak
     if (!old) return
     actors.delete(root)
+    old.restore?.()
     fitHair(old, null)
     old.mesh.parent?.remove(old.mesh)
     old.mesh.geometry.dispose()
@@ -97,7 +99,7 @@ export function createCloakWear(THREE, url, experimental = false) {
     clip ||= new THREE.Matrix4()
     sphere ||= new THREE.Sphere()
     frustum ||= new THREE.Frustum()
-    const attribute = new THREE.BufferAttribute(new Float32Array(mesh.geometry.attributes.position.array), 3)
+    const attribute = new THREE.BufferAttribute(new Float32Array(mesh.geometry.attributes.position.array.length), 3)
     mesh.geometry.setAttribute('mantle', attribute.setUsage(THREE.DynamicDrawUsage))
     const { bones, boneInverses } = sk.skeleton
     const m = new THREE.Matrix4(), inv = new THREE.Matrix4()
@@ -119,7 +121,7 @@ export function createCloakWear(THREE, url, experimental = false) {
   }
 
   // r128 的 GLTFLoader 把沒有獨立 skin 的模板當靜態材質。
-  // 顏色與陰影都要開蒙皮；每種骨序只編譯一次，沒有逐幀 JS 或額外的 uniform 更新。
+  // 顏色與陰影都要開蒙皮；每種骨序只編譯一次，姿勢修正共用同一個頂點緩衝。
   const materials = new Map()
   function surfaces(src, sex, bones, exact) {
     const at = name => bones.findIndex(b => b.name === 'mixamorig' + name)
@@ -144,7 +146,7 @@ export function createCloakWear(THREE, url, experimental = false) {
     const patch = shader => {
       if (exact) {
         shader.vertexShader = 'attribute vec3 mantle;\n' + shader.vertexShader.replace(
-          '#include <skinning_vertex>', 'transformed = mantle;')
+          '#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += mantle;')
         return
       }
       if (ids.includes(-1)) return
@@ -177,14 +179,16 @@ export function createCloakWear(THREE, url, experimental = false) {
   }
 
   async function wear(root, sex) {
-    const g = await load()
     const want = root.userData.cloakWant
-    if (!g || !want || want.sex !== sex || root.userData.cloak) return
-    const solver = experimental ? await collision() : null
+    const g = await load()
+    if (root.userData.cloakWant !== want) return
+    if (!g) { root.userData.cloakWant = null; return }
+    if (!want || want.sex !== sex || root.userData.cloak) return
+    const [solver,wasm] = useShapes ? await Promise.all([loadShapes(sex),collision()]) : [null,null]
     if (root.userData.cloakWant !== want) return
     const sk = bodyMesh(root)
     const src = g.scene.getObjectByName(CLOAK_NODE + '_' + sex)
-    if (!sk || !src) return
+    if (!sk || !src) { root.userData.cloakWant = null; return }
     const names = g.parser.json.extras?.bones?.[sex] || []
     const map = remapJoints(names, sk.skeleton.bones)
     const geo = src.geometry.clone()
@@ -192,8 +196,8 @@ export function createCloakWear(THREE, url, experimental = false) {
     const idx = new Uint16Array(J.count * 4)
     for (let i = 0; i < J.count; i++) for (let k = 0; k < 4; k++) idx[i * 4 + k] = map[J.array[i * 4 + k]] ?? 0
     geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4))
-    const run = garment(solver, sk.geometry, geo, sex,
-      sk.skeleton.bones.findIndex(b => b.name === 'mixamorigSpine1'))
+    const run = solver && solver.n === sk.geometry.attributes.position.count && solver.v === J.count &&
+      shapes(solver, sk.skeleton.bones.map(b => b.name), garment(wasm,sk.geometry,geo,sex,solver))
     const { material, depth } = surfaces(src, sex, sk.skeleton.bones, !!run)
     const mesh = new THREE.SkinnedMesh(geo, material)
     mesh.customDepthMaterial = depth
@@ -205,7 +209,7 @@ export function createCloakWear(THREE, url, experimental = false) {
     mesh.scale.copy(sk.scale)
     sk.parent.add(mesh)
     mesh.bind(sk.skeleton, sk.bindMatrix)
-    root.userData.cloak = { mesh, sex, fit: run && correction(sk, mesh, run) }
+    root.userData.cloak = { mesh, sex, fit: run && correction(sk, mesh, run), restore: run && cover(THREE, sk, solver) }
     if (run) actors.add(root)
     root.userData.cloakWant = null
     fitHair(root.userData.cloak, want.hair)
@@ -223,6 +227,8 @@ export function createCloakWear(THREE, url, experimental = false) {
         return
       }
       if (cur && cur.sex === sex && cur.mesh.parent) return fitHair(cur, hair)
+      const pending = root.userData.cloakWant
+      if (pending && pending.sex === sex) { pending.hair = hair; return }
       if (cur) remove(root)
       root.userData.cloakWant = { sex, hair }
       wear(root, sex)

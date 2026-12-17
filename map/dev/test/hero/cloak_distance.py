@@ -1,4 +1,4 @@
-"""重播遊戲求解器並與 T171 膠囊比較。披肩頂點及三角形中心都要測，避免兩端在體外卻橫穿手臂。"""
+"""重播遊戲使用的姿勢修正及身體遮蔽。披肩頂點及三角形中心都要測，避免兩端在體外卻橫穿手臂。"""
 
 import csv, json, sys
 from pathlib import Path
@@ -34,38 +34,6 @@ def skin(g, M):
     return np.ascontiguousarray(np.einsum("ijk,ik->ij", m[:, :, :3], g.p) + m[:, :, 3])
 
 
-def wrap(p, m, sex):
-    z = 0.022 if sex == "f" else -0.013
-
-    def at(k, x, y, z):
-        return m[k, :3] @ np.r_[x, y, z, 1]
-
-    def push(p, a, b, r):
-        u = b - a
-        v = p - a - np.clip((p - a) @ u / max(u @ u, 1e-8), 0, 1)[:, None] * u
-        d = np.sqrt((v * v).sum(1))[:, None]
-        p += v * (np.clip(r - d, 0, None) / np.maximum(0.034, d))
-
-    def side(s, base):
-        ua = at(base, 0.155 * s, 1.042, z)
-        ub = at(base, 0.25 * s, 0.88 if sex == "f" else 0.865, z)
-        fa = at(base + 1, 0.25 * s, 0.88 if sex == "f" else 0.865, z)
-        fb = at(base + 1, 0.35 * s, 0.75 if sex == "f" else 0.735, z + 0.014)
-        push(
-            p, fb, at(base + 2, 0.41 * s, 0.70 if sex == "f" else 0.66, z + 0.01), 0.059
-        )
-        push(p, fa, fb, 0.068)
-        push(p, ua, ub, 0.079)
-        push(p, at(base - 1, 0.066 * s, 1.045, z + 0.01), ua, 0.095)
-
-    head = at(5, 0, 1.376, 0.043)
-    push(p, head, head, 0.243)
-    side(1, 9)
-    side(-1, 33)
-    push(p, at(1, 0, 0.94, z + 0.04), at(2, 0, 1.04, z + 0.033), 0.127)
-    return p
-
-
 def report(path):
     import subprocess
 
@@ -84,25 +52,42 @@ def report(path):
         return np.linalg.norm(p[edges[:, 0]] - p[edges[:, 1]], axis=1)
 
     rest = lengths(c.p)
+    inset = np.fromfile(path / "inset.bin", dtype="<i2").reshape(-1, 3) * 1e-6
+    assert np.linalg.norm(inset, axis=1).max() < 0.020
+    b.p += inset
     failures = 0
     with open(path / "distance.csv", "w") as out:
         w = csv.writer(out, lineterminator="\n")
         w.writerow(
-            "look action step before_in before_lining depth lining outer old_edge99 edge99 edge_max face_depth face_count".split()
+            "look action step depth lining face_depth mid_depth edge99 edge_max edge_excess pass".split()
         )
         for key, poses in frames.items():
             for step, m in enumerate(poses):
-                old = wrap(skin(c, m), m, path.name[0])
-                p = next(it).astype(float)
+                p = skin(c, m) + next(it)
                 assert np.isfinite(p).all()
-                d = pc.signed_distance_to_mesh(
-                    np.vstack((p, old, p[c.f].mean(axis=1))), skin(b, m), b.f
-                )[0]
-                now, was, centers = np.split(d * 1000, [len(p), 2 * len(p)])
-                e = 1000 * (lengths(p) - rest)
-                failures += int(
-                    min(now.min(), centers.min()) < -2 or now[lining].max() > 25
+                # 與 T171b 相同的面重心，另加上所有邊中點。
+                d = (
+                    pc.signed_distance_to_mesh(
+                        np.vstack((p, p[c.f].mean(1), p[edges].mean(1))),
+                        skin(b, m),
+                        b.f,
+                    )[0]
+                    * 1000
                 )
+                assert np.isfinite(d).all()
+                verts, faces, mids = np.split(d, [len(p), len(p) + len(c.f)])
+                e = 1000 * (lengths(p) - rest)
+                gap = verts[lining].max()
+                excess = (e - 200 * rest).max()
+                p99 = np.percentile(e, 99)
+                passed = (
+                    d.min() >= -2
+                    and gap <= 25
+                    and excess <= 2
+                    and p99 <= 5
+                    and e.max() <= 10
+                )
+                failures += int(not passed)
                 w.writerow(
                     [
                         path.name,
@@ -110,23 +95,21 @@ def report(path):
                         step,
                         *np.round(
                             [
-                                max(0, -was.min()),
-                                was[lining].max(),
-                                max(0, -now.min()),
-                                now[lining].max(),
-                                now.max(),
-                                1000 * np.percentile(lengths(old) - rest, 99),
-                                np.percentile(e, 99),
+                                max(0.0, -verts.min()),
+                                gap,
+                                max(0.0, -faces.min()),
+                                max(0.0, -mids.min()),
+                                p99,
                                 e.max(),
-                                max(0, -centers.min()),
+                                excess,
                             ],
-                            3,
+                            4,
                         ),
-                        int((centers < -2).sum()),
+                        int(passed),
                     ]
                 )
     if failures:
-        raise SystemExit(f"{failures} 幀超過 2 / 25 mm")
+        raise SystemExit(f"{failures} 幀超過穿透、浮空或拉伸門檻")
 
 
 if __name__ == "__main__":

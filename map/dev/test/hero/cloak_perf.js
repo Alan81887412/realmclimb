@@ -1,4 +1,4 @@
-async ([names, poses, body]) => {
+;async ([names, poses, body]) => {
   const { createCloakWear } = await import('/cloak_wear.mjs')
   const T = THREE,
     r = new T.WebGLRenderer(),
@@ -28,11 +28,12 @@ async ([names, poses, body]) => {
   )
   sk.visible = false
   scene.add(sk)
-  let w = createCloakWear(T, '/wolf.glb', true)
+  const w = createCloakWear(T, '/wolf.glb', true)
   await w.load()
   w.apply(scene, 'm', true)
-  for (let n = 0; n < 500 && !scene.userData.cloak; n++) await new Promise(ok => setTimeout(ok, 10))
+  for (let n = 0; n < 500 && !scene.userData.cloak; n++) await new Promise((ok) => setTimeout(ok, 10))
   if (!scene.userData.cloak.fit) throw Error('求解器未啟用')
+  if (!scene.userData.cloak.mesh.geometry.attributes.mantle) throw Error('頂點修正未啟用')
   const skip = scene.onBeforeRender
   const c = scene.userData.cloak.mesh,
     m = c.material,
@@ -48,8 +49,8 @@ async ([names, poses, body]) => {
       scene.onBeforeRender = i === 2 ? w.render : skip
       let a = performance.now()
       for (let t = 0; t < 4; t++) {
-        const pose = poses[(4*n+t)%poses.length]
-        for (let b=0;b<bones.length;b++) bones[b].matrixWorld.fromArray(pose[b])
+        const pose = poses[(4 * n + t) % poses.length]
+        for (let b = 0; b < bones.length; b++) bones[b].matrixWorld.fromArray(pose[b])
         r.render(scene, cam)
       }
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pix)

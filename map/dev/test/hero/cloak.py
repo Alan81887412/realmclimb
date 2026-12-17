@@ -56,14 +56,14 @@ div{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}img{width:100%;disp
 
 TIMES = dict(idle=.5, walk=.2, run=.7, sprint=.4, roll=.5, rise=.5, jump=.7, land=.2,
              a1=.4, a2=.5, a3=.4, heavy=.4, dash=.4, quake=.5, flurry=.6, flurry2=.2,
-             pierce=.7, block=.5, draw=.5, sheathe=.5, mine=.5, hit=.5, hurt=.4, fall=1, seat=1)
+             pierce=.7, block=.5, draw=.5, sheathe=.5, mine=.5, hit=.5, hurt=.4, fall=1, spin=.5)
 
 
-def motion(page, path):
+def motion(page, path, steps):
     path.mkdir(parents=True, exist_ok=True)
     page.evaluate("cloakQA.equip('plain')")
     page.evaluate((HERE / 'cloak_motion.js').read_text())
-    (path / 'motion.json').write_text(page.evaluate('extract(10)'))
+    (path / 'motion.json').write_text(page.evaluate('s=>extract(s)', steps))
     for key, t in TIMES.items():
         if key == 'mine':
             continue
@@ -97,7 +97,7 @@ def capture(browser, url, args, look, width):
         }""", timeout=150000, polling=200)
         page.evaluate((HERE / 'cloak.js').read_text(), [sex, hair, width / 100, args.cloak_node])
         if args.motion:
-            motion(page, args.out / f'{look}-{width}-plain')
+            motion(page, args.out / f'{look}-{width}-plain', args.steps)
         for sword in args.swords:
             path = args.out / f'{look}-{width}-{sword}'
             path.mkdir(parents=True, exist_ok=True)
@@ -125,7 +125,9 @@ def main():
     parser.add_argument('--size', type=int, default=640)
     parser.add_argument('--cloak-node', help='接入後必須載入的披肩節點名稱')
     parser.add_argument('--motion', action='store_true', help='另取動畫關鍵幀與身體、披肩、骨架資料')
+    parser.add_argument('--steps',type=int,default=10,help='每個片段取 steps+1 幀')
     args = parser.parse_args()
+    if args.steps<1: parser.error('steps 要大於零')
     if args.motion:
         args.cloak_node = 'cloak_wolf'
         args.swords = ['plain']

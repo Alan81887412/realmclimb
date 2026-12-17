@@ -3,10 +3,10 @@ typedef struct {
   float x, y, z;
 } V;
 typedef unsigned short U;
-#define N 9592
+#define N 3469
 #define B 20000
 #define F 30000
-#define W 128
+#define W 100
 #define MAX 500000
 #define HIT 96
 #define API(name) __attribute__((export_name(#name)))
@@ -19,7 +19,7 @@ typedef struct {
 } Tri;
 static Tri proj[F];
 static int heads[W * W], next[MAX], which[MAX], start[W * W], end[W * W], list[MAX];
-static float ox, oy;
+static float ox, oy, minX, minY, maxX, maxY;
 static inline float sq(float x) { return x * x; }
 static inline float ab(float x) { return __builtin_fabsf(x); }
 static inline float len(V v) { return sq(v.x) + sq(v.y) + sq(v.z); }
@@ -37,6 +37,9 @@ static int build(int nf) {
   int n = 1;
   for (int i = 0; i < nf; i++) {
     V p = body[faces[3 * i]], q = body[faces[3 * i + 1]], r = body[faces[3 * i + 2]];
+    if (lo(p.y, lo(q.y, r.y)) > maxY || hi(p.y, hi(q.y, r.y)) < minY || lo(p.x, lo(q.x, r.x)) > maxX ||
+        hi(p.x, hi(q.x, r.x)) < minX)
+      continue;
     int x = col(lo(p.x, lo(q.x, r.x))), y = row(lo(p.y, lo(q.y, r.y))), u = col(hi(p.x, hi(q.x, r.x))),
         v = row(hi(p.y, hi(q.y, r.y)));
     if (x >= W || u < 0 || y >= W || v < 0)
@@ -95,31 +98,6 @@ static inline int ray(float x, float y, float h) {
   unbalanced = total;
   return inside || total;
 }
-static V candidate(V p, float dx, float dy, float *best, V win, int lining) {
-  float d0 = sq(dx) + sq(dy);
-  if (d0 >= *best)
-    return win;
-  int inside = ray(p.x + dx, p.y + dy, p.z);
-  if (!inside && !lining) {
-    *best = d0;
-    return (V){dx, dy, 0};
-  }
-  for (int i = 0; i < count; i++) {
-    float dz = z[i] - p.z + sign[i] * .0035f;
-    float d = d0 + sq(dz);
-    if (d >= *best)
-      continue;
-    int sum = 0;
-    for (int k = 0; k < count; k++)
-      if (z[k] > p.z + dz)
-        sum += sign[k];
-    if (!sum && !unbalanced) {
-      *best = d;
-      win = (V){dx, dy, dz};
-    }
-  }
-  return win;
-}
 // 以身體的實際三角面建立深度列，僅快取查過的列。
 #define G 160
 #define R .005f
@@ -129,7 +107,7 @@ static struct Column {
   float hit[K];
 } grid[G * G];
 // 當前幀的快取與前幀分離，不把上一名角色的表面帶到下一名。
-static int stamp[G * G], frame;
+static unsigned stamp[G * G], frame;
 static struct Column *column(int x, int y) {
   if ((unsigned)x >= G || (unsigned)y >= G)
     return 0;
@@ -179,171 +157,90 @@ static V nearby(V p, int lining) {
   }
   return win;
 }
-// 原始內緣維持貼合，毛尖只處理穿透。
-static V project(V p, int lining) {
+#define NF 3320
+static U clothFaces[NF * 3];
+static float limit[NF * 3];
+static unsigned char dirty[N];
+API(init) void init(void) {
+  for (int k = 0; k < NF * 3; k++) {
+    U i = clothFaces[k], j = clothFaces[k % 3 == 2 ? k - 2 : k + 1];
+    float r = __builtin_sqrtf(len(sub(cloak[i], cloak[j])));
+    limit[k] = sq(lo(r * 1.12f + .0008f, r + .00485f));
+  }
+}
+static V contact(V p, int lining) {
   int in = ray(p.x, p.y, p.z);
   if (!in && !lining)
     return (V){0, 0, 0};
   if (!in)
     for (int i = 0; i < count; i++)
-      if (ab(z[i] - p.z) < .021f)
+      if (ab(z[i] - p.z) < .023f)
         return (V){0, 0, 0};
-  V win = nearby(p, lining);
-  if (!in) {
-    float d = __builtin_sqrtf(len(win));
-    if (d < .017f)
-      return (V){0, 0, 0};
-    win = mul(win, 1 - .011f / d);
-  }
-  return win;
+  V f = nearby(p, lining);
+  float d = __builtin_sqrtf(len(f));
+  if (in)
+    return d < .0015f ? (V){0, 0, 0} : mul(f, lo(.94f, .023f / d));
+  return d < .018f ? (V){0, 0, 0} : mul(f, .96f * (1 - .014f / d));
 }
-#define S 44
-#define CELLS (S * S * S)
-static int ids[CELLS], idx[N][8], used[CELLS], ng;
-static V move[CELLS], sum[CELLS], ref[N];
-static float w[N][8], tot[CELLS];
-API(init) void init(void) {
-  for (int i = 0; i < CELLS; i++)
-    ids[i] = -1;
-  ng = 0;
+API(solve) int solve(int nf, float amount) {
+  minX = minY = 1e6f;
+  maxX = maxY = -1e6f;
   for (int i = 0; i < N; i++) {
-    V v = mul(sub(cloak[i], (V){-.4f, .62f, -.4f}), 50.f);
-    int x = v.x, y = v.y, z = v.z;
-    int start = x * S * S + y * S + z;
-    if ((unsigned)start >= CELLS - S * S - S - 1)
-      start = 0;
-    for (int k = 0; k < 8; k++) {
-      int cell = start + (k & 1) * S * S + ((k >> 1) & 1) * S + (k >> 2);
-      if (ids[cell] < 0) {
-        used[ng] = cell;
-        ids[cell] = ng++;
-      }
-      idx[i][k] = ids[cell];
-      w[i][k] = (k & 1 ? v.x - x : 1 + x - v.x) * (k & 2 ? v.y - y : 1 + y - v.y) *
-                (k & 4 ? v.z - z : 1 + z - v.z);
-    }
+    out[i] = cloak[i];
+    minX = lo(cloak[i].x, minX);
+    maxX = hi(cloak[i].x, maxX);
+    minY = lo(cloak[i].y, minY);
+    maxY = hi(cloak[i].y, maxY);
+    dirty[i] = 1;
   }
-}
-static inline V sample(int i) {
-  V q = {0, 0, 0};
-  for (int k = 0; k < 8; k++)
-    q = add(q, mul(move[idx[i][k]], w[i][k]));
-  return q;
-}
-// 2 cm 控制格以三線性插值平滑毛束位移，每輪交錯取樣。最後逐點處理殘餘碰撞。
-static void smooth(void) {
-  for (int i = 0; i < ng; i++)
-    move[i] = (V){0, 0, 0};
-  for (int iteration = 0; iteration < 12; iteration++) {
-    for (int i = 0; i < ng; i++) {
-      V q = move[i];
-      sum[i] = (V){0, 0, 0};
-      tot[i] = .02f;
-      int step[] = {1, S, S * S};
-      for (int j = 0; j < 3; j++)
-        for (int a = -1; a <= 1; a += 2) {
-          int other = ids[used[i] + step[j] * a];
-          if (other < 0)
-            continue;
-          V f = sub(move[other], q);
-          float weight = len(f) > sq(.008f) ? 1.f : .15f;
-          sum[i] = add(sum[i], mul(f, weight));
-          tot[i] += weight;
-        }
-    }
-    for (int i = iteration % 19; i < N; i += 19) {
-      V p = add(cloak[i], sample(i));
-      V f = project(p, inner[i]);
-      if (!len(f))
-        continue;
-      for (int k = 0; k < 8; k++) {
-        int g = idx[i][k];
-        float a = w[i][k] * (inner[i] ? 12 : 6);
-        sum[g] = add(sum[g], mul(f, a));
-        tot[g] += a;
-      }
-    }
-    for (int i = 0; i < ng; i++)
-      move[i] = add(move[i], mul(sum[i], .9f / tot[i]));
-  }
-}
-// 限制相鄰毛束的相對位移，按綁定姿勢焊合 UV 縫。
-static U edges[50000], clothFaces[30000], pairs[N];
-static int ne;
-static void stitch(void) {
-  ne = 0;
-  for (int i = 0; i < 30000; i += 3)
-    for (int j = 0; j < 3; j++) {
-      int a = clothFaces[i + j], b = clothFaces[i + (j + 1) % 3];
-      if (a >= b || a >= N || b >= N)
-        continue;
-      edges[ne++] = a;
-      edges[ne++] = b;
-    }
-  for (int i = 0; i < N && ne < 49998; i++)
-    if (pairs[i] < i) {
-      edges[ne++] = i;
-      edges[ne++] = pairs[i];
-    }
-}
-static void relax(void) {
-  for (int i = 0; i < N; i++)
-    ref[i] = sub(out[i], cloak[i]);
-  for (int k = 0; k < 7; k++)
-    for (int j = 0; j < ne; j += 2) {
-      int a = edges[j], b = edges[j + 1];
-      V v = sub(ref[a], ref[b]);
-      float d = len(v);
-      float max = .25f * len(sub(cloak[a], cloak[b])) + .0000001f;
-      if (d > max) {
-        v = mul(v, .48f * (1 - __builtin_sqrtf(max / d)));
-        ref[a] = sub(ref[a], v);
-        ref[b] = add(ref[b], v);
-      }
-    }
-  for (int i = 0; i < N; i++) {
-    V p = add(cloak[i], ref[i]);
-    V delta = project(p, inner[i]);
-    if (!len(delta))
-      out[i] = p;
-    else if (len(delta) < len(sub(out[i], p)) && !ray(p.x + delta.x, p.y + delta.y, p.z + delta.z))
-      out[i] = add(p, delta);
-  }
-}
-API(solve) int solve(int nf) {
-  ox = oy = 0;
-  for (int i = 0; i < N; i++) {
-    ox += cloak[i].x;
-    oy += cloak[i].y;
-  }
-  ox /= N;
-  oy /= N;
+  ox = (maxX + minX) * .5f;
+  oy = (maxY + minY) * .5f;
+  minX -= .047f;
+  minY -= .047f;
+  maxX += .047f;
+  maxY += .047f;
   if (!build(nf))
     return 0;
   frame++;
-  smooth();
-  for (int i = 0; i < N; i++) {
-    V p = add(cloak[i], sample(i));
-    V q = project(p, inner[i]);
-    V h = add(p, q);
-    if (len(q) > 0 && ray(h.x, h.y, h.z)) {
-      float best = 100;
-      V u = nearby(p, inner[i]);
-      h = add(p, u);
-      if (ray(h.x, h.y, h.z)) {
-        V v = candidate(p, u.x, u.y, &best, (V){0, 0, 0}, 1);
-        if (best >= 1)
-          v = candidate(p, 0, 0, &best, v, 1);
-        h = add(p, v);
+  // 對上輪有位移的區域再作投影，交錯限制邊長。
+  for (int iter = 0; iter < 4; iter++) {
+    for (int i = 0; i < N; i++)
+      if (dirty[i] > iter) {
+        V f = contact(out[i], inner[i]);
+        if (len(f) > 0) {
+          out[i] = add(out[i], mul(f, amount));
+          dirty[i] = iter + 2;
+        }
       }
+    for (int k = 0; k < NF * 3; k += 3) {
+      int a = clothFaces[k], b = clothFaces[k + 1], c = clothFaces[k + 2];
+      if (dirty[a] <= iter && dirty[b] <= iter && dirty[c] <= iter)
+        continue;
+      V p = mul(add(add(out[a], out[b]), out[c]), 1.f / 3);
+      V f = contact(p, 0);
+      if (len(f) > 0)
+        for (int j = k; j < k + 3; j++) {
+          int id = clothFaces[j];
+          out[id] = add(out[id], mul(f, amount * .85f));
+          dirty[id] = iter + 2;
+        }
     }
-    out[i] = h;
+    for (int r = 0; r < 3; r++)
+      for (int k = 0; k < NF * 3; k++) {
+        U a = clothFaces[k], b = clothFaces[k % 3 == 2 ? k - 2 : k + 1];
+        V d = sub(out[a], out[b]);
+        float l = len(d);
+        if (l > limit[k]) {
+          V adjust = mul(d, amount * .49f * (1 - __builtin_sqrtf(limit[k] / l)));
+          out[a] = sub(out[a], adjust);
+          out[b] = add(out[b], adjust);
+          dirty[a] = dirty[b] = iter + 2;
+        }
+      }
   }
-  stitch();
-  relax();
   return 1;
 }
 API(ptr) void *ptr(int k) {
-  void *list[] = {body, cloak, out, faces, inner, clothFaces, pairs};
+  void *list[] = {body, cloak, out, faces, inner, clothFaces};
   return list[k];
 }

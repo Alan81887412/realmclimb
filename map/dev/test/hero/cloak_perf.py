@@ -20,8 +20,12 @@ with sync_playwright() as pw:
             else (
                 r.fulfill(path="m/cloak_wolf.glb")
                 if r.request.url.endswith(".glb")
-                else r.fulfill(
-                    path="dev/game/" + r.request.url.split("/")[-1].split("?")[0]
+                else (
+                    r.fulfill(path="m/" + r.request.url.split("/")[-1].split("?")[0])
+                    if ".dat?" in r.request.url
+                    else r.fulfill(
+                        path="dev/game/" + r.request.url.split("/")[-1].split("?")[0]
+                    )
                 )
             )
         ),
@@ -33,6 +37,10 @@ with sync_playwright() as pw:
     print(
         p.evaluate(
             Path(__file__).with_suffix(".js").read_text(),
-            [d["names"], d["frames"]["idle"], d["body"]],
+            [
+                d["names"],
+                d["frames"][sys.argv[2] if len(sys.argv) > 2 else "idle"],
+                d["body"],
+            ],
         )
     )
