@@ -193,14 +193,76 @@ export function createVitalOrb(host) {
     }
     g.restore()
   }
-  function loop(now) {
+  let loop = function (now) {
     raf = requestAnimationFrame(loop)
     if (document.hidden || !cv.offsetParent) return
     if (now - last < 32 && !dirty) return
     dirty = false
     draw(now)
   }
+  // ---- 體力光環（12-18 製作人：金環外一圈細光，太低調看不到、太高調突兀都不行；比照血魔液體的風格）----
+  // 琥珀金「液態光帶」：沿著環有流動的明暗紋（和液體同樣慢慢流動）、柔和外光；體力滿時淡出；
+  // 低於 25% 或力竭時轉成橘紅熔岩色，做呼吸式明滅（和低血量球邊泛紅同一個節奏），不是硬閃。
+  const sc = document.createElement('canvas')
+  sc.className = 'stamina'
+  sc.setAttribute('aria-hidden', 'true')
+  host.appendChild(sc)
+  const sg = sc.getContext('2d')
+  let spx = 0, sf = 1, sshow = 1, sAlpha = 0, sTired = false, sLast = performance.now()
+  function setStamina(f, tired) { sf = Math.min(1, Math.max(0, f)); sTired = !!tired }
+  function drawStamina(now) {
+    const dt = Math.min(.1, (now - sLast) / 1000), t = (now - t0) / 1000
+    sLast = now
+    const w = sc.clientWidth || 156, d = Math.min(3, window.devicePixelRatio || 1)
+    if (Math.round(w * d) !== spx) { spx = Math.round(w * d); sc.width = sc.height = spx }
+    const target = sf > .995 ? 0 : 1
+    sAlpha += (target - sAlpha) * Math.min(1, dt * (target ? 6 : 2.5))
+    sshow += (sf - sshow) * Math.min(1, dt * 10)
+    sg.clearRect(0, 0, spx, spx)
+    if (sAlpha < .01) return
+    const C = spx / 2, kk = spx / 156, rr = C - 8 * kk, lw = 4 * kk
+    const low = sTired || sshow < .25
+    // 呼吸：低體力時 0.55～1 之間柔和起伏
+    const breath = low ? .78 + .22 * Math.sin(t * 5.5) : 1
+    sg.save(); sg.globalAlpha = sAlpha
+    // 底軌：很淡的深色細環，讓空的部分也看得出份量
+    sg.beginPath(); sg.arc(C, C, rr, 0, Math.PI * 2); sg.lineWidth = lw * .7; sg.strokeStyle = 'rgba(14,9,4,.28)'; sg.stroke()
+    // 光帶：分成小段畫，每段顏色隨角度與時間流動
+    const a0 = -Math.PI / 2, a1 = a0 + Math.PI * 2 * sshow, seg = Math.PI / 90
+    const hot = low ? Math.min(1, (.25 - Math.min(sshow, .25)) / .25 + (sTired ? .6 : .3)) : 0
+    sg.lineCap = 'butt'; sg.lineWidth = lw
+    // 外光：整段只畫一次模糊（每小段都加模糊太耗效能）
+    sg.shadowBlur = 7 * kk * breath; sg.shadowColor = low ? `rgba(255,96,40,${(.8 * breath).toFixed(3)})` : 'rgba(255,205,110,.6)'
+    sg.globalAlpha = sAlpha * .9 * breath; sg.strokeStyle = low ? '#c8441c' : '#c8902e'
+    sg.beginPath(); sg.arc(C, C, rr, a0, a1); sg.stroke()
+    sg.shadowBlur = 0
+    for (let a = a0; a < a1 - 1e-4; a += seg) {
+      const e = Math.min(a1, a + seg * 1.15)
+      const flow = .5 + .5 * Math.sin(a * 5 - t * 1.6) * Math.sin(a * 3.1 + t * .9)
+      // 金：深琥珀→亮金；熔岩：深紅→橘
+      const r = (1 - hot) * (190 + 60 * flow) + hot * (210 + 45 * flow)
+      const g = (1 - hot) * (128 + 82 * flow) + hot * (56 + 70 * flow)
+      const b = (1 - hot) * (40 + 70 * flow) + hot * (24 + 20 * flow)
+      sg.strokeStyle = `rgb(${r | 0},${g | 0},${b | 0})`
+      sg.globalAlpha = sAlpha * breath
+      sg.beginPath(); sg.arc(C, C, rr, a, e); sg.stroke()
+    }
+    // 光帶中線一條細亮線（液面亮線的同款手法）
+    sg.shadowBlur = 0; sg.globalAlpha = sAlpha * .55 * breath
+    sg.beginPath(); sg.arc(C, C, rr - lw * .15, a0, a1); sg.lineWidth = lw * .28
+    sg.strokeStyle = low ? 'rgba(255,200,150,.9)' : 'rgba(255,240,200,.9)'; sg.stroke()
+    // 前端一顆小亮點
+    if (sshow > .01 && sshow < .995) {
+      const x = C + Math.cos(a1) * rr, y = C + Math.sin(a1) * rr
+      const gr = sg.createRadialGradient(x, y, 0, x, y, lw * 1.6)
+      gr.addColorStop(0, low ? 'rgba(255,190,140,.95)' : 'rgba(255,246,214,.95)'); gr.addColorStop(1, 'rgba(255,200,120,0)')
+      sg.globalAlpha = sAlpha; sg.fillStyle = gr; sg.fillRect(x - lw * 2, y - lw * 2, lw * 4, lw * 4)
+    }
+    sg.restore()
+  }
+  const loop0 = loop
+  loop = function (now) { loop0(now); if (!document.hidden && sc.offsetParent && now - sLast >= 32) drawStamina(now) }
   raf = requestAnimationFrame(loop)
-  addEventListener('resize', () => { px = 0 })
-  return { set, canvas: cv, stop: () => cancelAnimationFrame(raf) }
+  addEventListener('resize', () => { px = 0; spx = 0 })
+  return { set, setStamina, canvas: cv, stop: () => cancelAnimationFrame(raf) }
 }

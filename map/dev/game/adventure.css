@@ -946,3 +946,7 @@ body.rc-grace:has(#cbHud.v2.liquid) #rcGold { top: 210px !important }
 body:has(#cbHud.v2.liquid) #rcGold { top: 158px !important }
 body:has(#cbHud.v2.liquid) .rc-tut { top: 202px !important }
 body.rc-grace:has(#cbHud.v2.liquid) .rc-tut { top: 254px !important }
+
+/* 12-18 體力光環改由 vital_orb.mjs 畫（液態琥珀金、低體力熔岩橘紅呼吸），原本的 SVG 圈在液體模式下不顯示 */
+#cbHud.v2.liquid .ring { display: none }
+#cbHud.v2.liquid .orb canvas.stamina { position: absolute; left: -10px; top: -10px; width: calc(100% + 20px); height: calc(100% + 20px); pointer-events: none; z-index: 0 }
