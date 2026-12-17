@@ -178,14 +178,25 @@ export function createCloakWear(THREE, url, useShapes = true) {
     return pair
   }
 
+  // 暫時斷線時仍顯示退回版。利用既有外觀同步重試，不為每個角色留計時器。
+  function retry(state) {
+    state.delay = Math.min(60000, (state.delay || 1000) * 2)
+    state.retryAt = performance.now() + state.delay
+  }
+
   async function wear(root, sex) {
     const want = root.userData.cloakWant
     const g = await load()
     if (root.userData.cloakWant !== want) return
     if (!g) { root.userData.cloakWant = null; return }
-    if (!want || want.sex !== sex || root.userData.cloak) return
+    if (!want || want.sex !== sex || root.userData.cloak !== want.previous) return
     const [solver,wasm] = useShapes ? await Promise.all([loadShapes(sex),collision()]) : [null,null]
     if (root.userData.cloakWant !== want) return
+    if (want.previous && (!solver || !wasm)) {
+      retry(want.previous)
+      root.userData.cloakWant = null
+      return
+    }
     const sk = bodyMesh(root)
     const src = g.scene.getObjectByName(CLOAK_NODE + '_' + sex)
     if (!sk || !src) { root.userData.cloakWant = null; return }
@@ -207,10 +218,14 @@ export function createCloakWear(THREE, url, useShapes = true) {
     mesh.position.copy(sk.position)
     mesh.quaternion.copy(sk.quaternion)
     mesh.scale.copy(sk.scale)
+    // 新資料已完整才換下舊披肩。套回身體遮蔽前先還原原材質。
+    if (want.previous) remove(root)
     sk.parent.add(mesh)
     mesh.bind(sk.skeleton, sk.bindMatrix)
     root.userData.cloak = { mesh, sex, fit: run && correction(sk, mesh, run), restore: run && cover(THREE, sk, solver) }
     if (run) actors.add(root)
+    if (useShapes && (!solver || !wasm) && globalThis.DecompressionStream && globalThis.WebAssembly)
+      retry(root.userData.cloak)
     root.userData.cloakWant = null
     fitHair(root.userData.cloak, want.hair)
   }
@@ -226,11 +241,18 @@ export function createCloakWear(THREE, url, useShapes = true) {
         remove(root)
         return
       }
-      if (cur && cur.sex === sex && cur.mesh.parent) return fitHair(cur, hair)
       const pending = root.userData.cloakWant
+      if (cur && cur.sex === sex && cur.mesh.parent) {
+        fitHair(cur, hair)
+        if (pending) { pending.hair = hair; return }
+        if (!cur.retryAt || performance.now() < cur.retryAt) return
+        root.userData.cloakWant = { sex, hair, previous: cur }
+        wear(root, sex)
+        return
+      }
       if (pending && pending.sex === sex) { pending.hair = hair; return }
       if (cur) remove(root)
-      root.userData.cloakWant = { sex, hair }
+      root.userData.cloakWant = { sex, hair, previous: root.userData.cloak }
       wear(root, sex)
     },
     worn: (root) => !!root?.userData.cloak,

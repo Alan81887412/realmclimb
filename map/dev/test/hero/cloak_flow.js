@@ -11,7 +11,11 @@
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 12)
   scene.add(new T.HemisphereLight(0xffffff, 0xffffff))
-  scene.onBeforeRender = __cloak.render
+  // 隔離繪製仍須經過主場景的掛鉤，避免直接呼叫求解器掩蓋光色模組覆寫。
+  const hooks = d.scene.userData.pre
+  if (hooks.filter(h => h === __cloak.render).length !== 1 || hooks.filter(h => h.name === 'sizeHook').length !== 1)
+    throw Error('主場景繪製前掛鉤異常')
+  scene.onBeforeRender = d.scene.onBeforeRender.bind(d.scene)
   const draw = window.flowDraw
   renderer.setSize(size, size, false)
   const inv = new T.Matrix4(),

@@ -193,8 +193,15 @@ export function createNear(T, load, track, changed, fallback) {
       started = true
       pump()
     },
-    select(level) {
-      if (level === selected) return
+    select(level, retryFailed = false) {
+      if (level === selected) {
+        // 同檔重選只排回失敗項。背景 attach 不主動重試，也不重裝已有的幾何。
+        if (level && retryFailed) {
+          for (const s of sources.values()) if (s.failed.has(level)) delete s.levels[level]
+          pump()
+        }
+        return
+      }
       selected = level
       fallback.select(level)
       for (const s of sources.values()) {

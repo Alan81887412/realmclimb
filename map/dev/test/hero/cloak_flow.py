@@ -33,7 +33,7 @@ def views(page, out, frames, close):
                 ).write_bytes(base64.b64decode(uri.split(",")[1]))
 
 
-def capture(out, sex, seconds, frames=None, close=False, geometry=False):
+def capture(out, sex, seconds, frames=None, close=False, geometry=False, quality="low"):
     out.mkdir(parents=True, exist_ok=True)
 
     class Record(Local):
@@ -96,7 +96,7 @@ def capture(out, sex, seconds, frames=None, close=False, geometry=False):
             f"localStorage.rc_name='披肩驗收';localStorage.rc_look='{encoded}'"
         )
         page.goto(
-            f"http://127.0.0.1:{server.server_port}/map/index.html?go&q=low&mp=0&nopos",
+            f"http://127.0.0.1:{server.server_port}/map/index.html?go&q={quality}&mp=0&nopos",
             wait_until="domcontentloaded",
         )
         page.wait_for_function(
@@ -104,6 +104,8 @@ def capture(out, sex, seconds, frames=None, close=False, geometry=False):
             timeout=150000,
             polling=200,
         )
+        if page.evaluate("__dbg.quality") != quality:
+            raise RuntimeError("實際檔位不符 " + quality)
         page.evaluate(
             """geometry => {
           const draw=__dbg.renderer.render.bind(__dbg.renderer)
@@ -143,6 +145,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("out", type=Path)
     p.add_argument("sex", choices=["m", "f"])
+    p.add_argument(
+        "--quality", choices=["low", "mid", "high", "ultra", "extreme"], default="low"
+    )
     p.add_argument("--seconds", type=int, default=180)
     p.add_argument(
         "--views", nargs="+", type=int, help="重播指定幀的正側背，不覆寫錄影"
@@ -156,4 +161,4 @@ if __name__ == "__main__":
         p.error("錄製秒數須為正，特寫需搭配 --views")
     if not a.views and (a.out / "live.bin").exists():
         p.error("目標已有錄影，請改用新目錄")
-    capture(a.out, a.sex, a.seconds, a.views, a.close, a.geometry)
+    capture(a.out, a.sex, a.seconds, a.views, a.close, a.geometry, a.quality)

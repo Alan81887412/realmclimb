@@ -219,8 +219,61 @@ def run(browser, port, start):
             assert sum(f.endswith('.jpg') for f in files) == 18
         print(start, i, q, metrics, data, errors, flush=True)
         samples.append((q, data, metrics))
+    if os.getenv('CLOAK') and start == 'high':
+        check_cloak(page)
     page.close()
     return samples, errors
+
+
+def check_cloak(page):
+    # 第一次姿勢檔損壞，先走膠囊備援。下一次同步應恢復修正，不能重穿或留下兩件。
+    page.route('**/m/wolf_*.dat?*', lambda r: r.fulfill(body=b'broken'), times=1)
+    page.evaluate("""()=>{const i=__inv.INV;i.gain(600,[['pelt_wolf',4],['pelt_deer',2]])
+        if(!i.makeCloak('cloak_wolf'))throw Error('披肩製作失敗')
+    }""")
+    page.wait_for_function('()=>!!__dbg.heroRoot?.userData.cloak?.retryAt', polling=100, timeout=120000)
+    page.wait_for_function('()=>!!__dbg.heroRoot?.userData.cloak?.fit', polling=250, timeout=120000)
+    assert page.evaluate("""()=>{
+      let n=0
+      __dbg.heroRoot.traverse(o=>{if(o.name==='cloak_wolf')n++})
+      return n
+    }""") == 1
+    for i, q in enumerate(['low', 'mid', 'high', 'ultra', 'extreme', 'low', 'high']):
+        page.set_viewport_size({'width': 465 + 9 * i, 'height': 268 + 3 * i})
+        page.evaluate("q=>document.querySelector('#qSel [data-q='+q+']').click()", q)
+        page.wait_for_function(READY, timeout=240000)
+        modes = ['A', 'D', 'C'] if i in [0, 4] else ['C']
+        for mode in modes:
+            v = page.evaluate(
+                """async mode=>{
+              const d=__dbg,r=d.renderer,g=r.getContext(),cl=d.heroRoot.userData.cloak
+              if(await d.lookSet(mode)!==mode)throw Error('光色切換失敗')
+              const hooks=d.scene.userData.pre
+              const attr=cl.mesh.geometry.attributes.mantle
+              const prev=attr.version
+              const getSize=r.getDrawingBufferSize, sizes=[]
+              r.getDrawingBufferSize=function(v){sizes.push(v);return getSize.call(r,v)}
+              try{d.frame(1,1/30)}finally{r.getDrawingBufferSize=getSize}
+              const w=g.drawingBufferWidth,h=g.drawingBufferHeight
+              const inv=sizes.filter(v=>Math.abs(v.x*w-1)<1e-5&&Math.abs(v.y*h-1)<1e-5)
+              const s=r.properties.get(cl.mesh.material).currentProgram?.program
+              const loc=s&&g.getUniformLocation(s,'lookInvSize')
+              const actual=loc&&Array.from(g.getUniform(s,loc))
+              return [d.quality,mode,hooks.map(h=>h.name),attr.version-prev,w,h,inv.length,actual,g.getError(),!!s&&g.getAttribLocation(s,'mantle')>=0]
+            }""",
+                mode,
+            )
+            print('hook', v, flush=True)
+            assert (
+                v[0] == q
+                and v[2].count('render') == 1
+                and v[2].count('sizeHook') == v[6] == int(mode != 'A')
+                and v[3] == 1
+                and not v[8]
+                and v[9]
+            ), v
+            if mode == 'D':
+                assert v[7] and all(abs(x * y - 1) < 1e-5 for x, y in zip(v[7], v[4:6])), v
 
 
 def software_gl():

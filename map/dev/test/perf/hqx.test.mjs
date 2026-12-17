@@ -195,8 +195,12 @@ test('單款失敗時保留高模，重新選檔只重試失敗工作，成功�
   await assert.rejects(work[0], /測試斷線/)
   assert.equal(mesh.geometry, high)
   assert.equal(materials.map, '原底色')
-  api.select(null)
+  // 植被陸續接入時不重試，使用者重選同檔時才重試。
   api.select('ultra')
+  assert.equal(work.length, 1)
+  api.select('ultra', true)
+  api.select('ultra', true)
+  assert.equal(work.length, 2)
   await work[1]
   assert.equal(mesh.geometry, fine)
   api.select(null)
@@ -204,4 +208,21 @@ test('單款失敗時保留高模，重新選檔只重試失敗工作，成功�
   api.select('ultra')
   assert.equal(mesh.geometry, fine)
   assert.deepEqual(retries, [false, true])
+})
+
+test('近景回應長度正確但版本內容錯誤時重新取檔，連錯兩次回退，不能混用舊索引', async (t) => {
+  const { modelCache } = await import('../../render/model_cache.mjs')
+  const path = 'm/hqx/SBc_u.json'
+  const data = read(path), stale = Buffer.from(data)
+  stale[3] ^= 1
+  const versions = json('dev/render/model_versions.json')
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    requests.push(opts.cache)
+    return new Response(requests.length === 2 ? data : stale)
+  })
+  const cache = await modelCache(versions)
+  assert.equal(await (await cache.request(path)).text(), data.toString())
+  await assert.rejects(cache.request(path), /版本不符/)
+  assert.deepEqual(requests, ['default', 'reload', 'default', 'reload'])
 })
