@@ -91,11 +91,11 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
         </section>
         <section class="near">
           <h3>附近玩家</h3>
-          ${!online ? '<p class="note">目前沒有連線，無法組隊。</p>' : near.length ? near.map((n) => `<div class="row"><b>${esc(n.name)}</b><small>${Math.round(n.dist)} m</small><button data-inv="${esc(n.peer)}" ${canInvite ? '' : 'disabled'}>邀請</button></div>`).join('') : '<p class="note">附近沒有其他玩家。</p>'}
+          ${!online ? '<p class="note">目前沒有連線，無法組隊。</p>' : near.length ? near.map((n) => `<div class="row"><b>${esc(n.name)}</b><small>${Math.round(n.dist)} m</small><button data-inv="${esc(n.peer)}" ${canInvite ? '' : 'disabled'}>邀請</button></div>`).join('') : `<p class="note">${st.id ? '附近沒有隊伍以外的玩家。' : '附近沒有其他玩家。'}</p>`}
         </section>
         ${msg ? `<p class="msg">${esc(msg)}</p>` : ''}
       </div>
-      <footer>${st.id ? `<button data-leave>${st.isLeader ? '解散隊伍' : '離開隊伍'}</button>` : '<span></span>'}<small>隊伍上限 6 人</small></footer>`
+      <footer>${st.id ? `<button data-leave>${st.isLeader ? '解散隊伍' : '離開隊伍'}</button>` : '<span></span>'}<small>隊伍上限 6 人。對野獸造成傷害的隊員各自結算經驗與掉落。</small></footer>`
     } else {
       const groups = Array.from({ length: RAID_GROUPS }, (_, g) => `<div class="grp"><em>${g + 1}</em>${Array.from({ length: RAID_SIZE }, () => '<i></i>').join('')}</div>`).join('')
       body = `<div class="body raid">

@@ -89,6 +89,47 @@ test('12-16 晚 速效藥水：立刻回、不會被打斷、冷卻和治療藥�
   assert.equal(inv.count('qpot'), 0)
 })
 
+test('脫戰先吃肉，共用冷卻時仍可用速效藥水，兩組都在冷卻時不提示可用', () => {
+  let t = 1e6, combat = false
+  const inv = createInventory({ store: mem(), now: () => t, inCombat: () => combat })
+  inv.gain(0, [['meat', 2], ['potion', 2], ['qpot', 2]])
+  assert.equal(inv.quickId(), 'meat')
+  assert.ok(inv.quick(0.2))
+  assert.equal(inv.quickId(), 'qpot')
+  assert.ok(inv.quick(0.4))
+  assert.equal(inv.count('meat'), 1)
+  assert.equal(inv.count('qpot'), 1)
+  assert.equal(inv.quickId(), '')
+  assert.equal(inv.quick(0.6), false)
+  assert.match(inv.msgs.at(-1).text, /冷卻中/)
+  t += 10000
+  combat = true
+  assert.equal(inv.quickId(), 'qpot')
+  assert.ok(inv.quick(0.2))
+  assert.equal(inv.quickId(), 'potion')
+  assert.ok(inv.quick(0.5))
+  assert.equal(inv.quickId(), '')
+})
+
+test('治療藥水冷卻時可改用速效，只有速效在冷卻時顯示剩餘時間', () => {
+  let t = 1e6
+  const inv = createInventory({ store: mem(), now: () => t })
+  inv.gain(0, [['potion', 2], ['qpot', 2]])
+  assert.equal(inv.quickId(), 'potion')
+  assert.ok(inv.quick(0.2))
+  assert.equal(inv.quickId(), 'qpot')
+  assert.ok(inv.quick(0.3))
+  t += 10000
+  assert.equal(inv.potLeft(), 5)
+  assert.equal(inv.quickId(), 'qpot')
+  const only = createInventory({ store: mem(), now: () => t })
+  only.gain(0, [['qpot', 2]])
+  assert.ok(only.quick(0.2))
+  t += 2000
+  assert.equal(only.quick(0.5), false)
+  assert.match(only.msgs.at(-1).text, /速效藥水冷卻中，還剩 8 秒/)
+})
+
 test('單手劍限購、換裝、存讀檔與共用整備獸飾', () => {
   const store = mem()
   store.d.rc_inv = JSON.stringify({ gold: 19, h6: { w: [[0, 2, 1, 0, 0]], td: 6 } })
