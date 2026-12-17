@@ -4,11 +4,11 @@
 // 存在 localStorage rc_inv（雲端存檔會帶走所有 rc_ 鍵）。不碰 DOM，可在 node 測試。
 import { ITEMS, POTION, MEAT, clamp } from '../../../js/core.js'
 import * as Ars from '../../../js/arsenal.js'
-import { ORIGINAL, SWORDS, swordStyle } from './sword_styles.mjs'
+import { ORIGINAL, SWORDS, ALL_SWORDS, swordStyle, MELT_MIN, MELT_MAX } from './sword_styles.mjs'
 import { DR_CAP } from '../../../js/data06.js'
 
 export const KEY = 'rc_inv'
-export const WP = 0 // 主角的武器：本體 WEAPONS[0]（單手劍；新地圖沒有盾，顯示名用「單手劍」）
+export const WP = 0 // 原劍：本體 WEAPONS[0]（單手劍；新地圖沒有盾，顯示名用「單手劍」）。青鋼、赤銅各占武器架一格（sword_styles.mjs wp）
 export const WP_NAME = '單手劍'
 // 本體 NPC 名字 → 新地圖 NPC（本體的鐵匠布蘿娜＝布洛克、獵人哈根做披肩）
 export const npcText = (t) => String(t || '').replace(/布蘿娜/g, '布洛克').replace(/重攻擊/g, '重擊').replace(/鍛造素材/g, '整備素材')
@@ -25,7 +25,10 @@ if (ITEMS.potion) ITEMS.potion = Object.assign({}, ITEMS.potion, { desc: `喝藥
 // 試玩版的獸肉回復生命，與治療藥水共用冷卻。背包和技能窗共用這份說明。
 if (ITEMS.meat) ITEMS.meat = { ...ITEMS.meat, desc: `進食需 ${POTION.use} 秒，吃完後 ${MEAT.dur} 秒內回復生命上限的 ${Math.round(MEAT.heal * 100)}%。受擊會中斷回復。冷卻 ${MEAT.cd} 秒，與治療藥水共用冷卻。` }
 // 商店：本體 data06.js SHOP.merchant 賣的東西裡，第一幕用得到的只有治療藥水（礦鎬、食譜沒有對應的採集與料理系統）；另加試玩版的傳送卷軸
-export const SHOPS = { selene: ['qpot', 'potion', 'tpscroll'] }
+// 12-17 製作人：試玩版開放二階整備，鐵匠布洛克直接賣鐵礦石（本體鐵礦只能用礦鎬敲）。有 buy 的道具商會不收，不會一買一賣套利
+export const ORE_PRICE = 15
+if (ITEMS.ore_iron) ITEMS.ore_iron = { ...ITEMS.ore_iron, buy: ORE_PRICE, desc: '整備二階「鑲牙」要用。布洛克的鐵匠鋪有賣。' }
+export const SHOPS = { selene: ['qpot', 'potion', 'tpscroll'], brock: ['ore_iron'] }
 // 本體 game.js room：有 max 的道具有攜帶上限
 export const room = (P, id) => Math.max(0, ((ITEMS[id] && ITEMS[id].max) || 9999) - (P.inv[id] || 0))
 // 本體 ui.js renderShop：可賣＝有 sell、背包裡有、不是商店賣的東西
@@ -33,7 +36,7 @@ export const sellable = (P) => Object.keys(P.inv).filter((id) => ITEMS[id] && IT
 
 const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d)
 
-export function createInventory({ store = globalThis.localStorage, key = KEY, now = () => Date.now(), heal = null, inCombat = () => false, gear = null, onStyle = () => {}, sfx = () => {} } = {}) {
+export function createInventory({ store = globalThis.localStorage, key = KEY, now = () => Date.now(), rand = Math.random, heal = null, inCombat = () => false, gear = null, onStyle = () => {}, sfx = () => {} } = {}) {
   const P = { gold: 0, inv: {}, wps: {}, td: 0, cloak: '', lastDeath: 0, bag: null, potCd: 0, qCd: 0 }
   const subs = new Set()
   const msgs = [] // 最近的訊息（toast／loot），介面拿去顯示
@@ -74,19 +77,22 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
     save: () => changed(),
     refresh: () => applyGear(),
     quest: () => {},
-    lookWp: () => WP,
+    lookWp: () => swordStyle(P.style).wp,
     setWp: () => {},
     busy: (k, t, txt, fn) => fn(),
     applyLook: () => {},
   }
-  Ars.init(ctx, [{ name: WP_NAME }], [0, 0])
+  Ars.init(ctx, ALL_SWORDS.map(s => ({ name: s.wp ? WP_NAME + '・' + s.name : WP_NAME })), [0, 0])
+  const cur = () => swordStyle(P.style).wp
+  // 擁有的劍＝武器架上有的那幾格（原劍以外，背包顯示用）
+  const syncSwords = () => { P.swords = SWORDS.filter(s => Ars.has(s.wp)).map(s => s.id) }
 
   // 本體 game.js recalc6 的匯總（這裡只有 arsenal 的來源：武器階級、獸飾、披肩）
   const G = gear || { dmg: 1, heavy: 1, crit: 0, act: 1, dr: 0 }
   function applyGear() {
     const m = { hp: 0, st: 0, mp: 0, mpRegen: 0, stRegen: 0, dmg: 1, heavy: 0, act: 0, crit: 0, dr: 0, guard: 0, loot: 0, ooc: 0, steady: 0, enCost: 1 }
     Ars.mods(m)
-    G.dmg = m.dmg
+    G.dmg = m.dmg * (1 + swordStyle(P.style).base)
     G.heavy = 1 + m.heavy
     G.act = Math.max(0.5, 1 + m.act)
     G.crit = m.crit
@@ -96,7 +102,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
   function save() {
     if (!store) return
     try {
-      store.setItem(key, JSON.stringify({ v: 1, gold: P.gold, inv: P.inv, h6: Ars.save(), swords: P.swords, style: P.style, ld: P.lastDeath, bag: P.bag }))
+      store.setItem(key, JSON.stringify({ v: 2, gold: P.gold, inv: P.inv, h6: Ars.save(), swords: P.swords, style: P.style, ld: P.lastDeath, bag: P.bag }))
     } catch (e) {}
   }
   function load() {
@@ -113,11 +119,22 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       const b = d.bag
       P.bag = b && typeof b === 'object' && num(b.until, 0) > now() ? { x: num(b.x, 0), y: num(b.y, 0), gold: Math.max(0, num(b.gold, 0) | 0), until: b.until } : null
     }
-    // 款式就是背包的所有權清單，不重複寫入素材欄。整備、獸飾仍只讀寫 wps[0]。
-    P.swords = SWORDS.filter(s => Array.isArray(d?.swords) && d.swords.includes(s.id)).map(s => s.id)
-    P.style = P.swords.includes(d?.style) ? d.style : ORIGINAL.id
+    // v1（12-17 凌晨版）：三把劍共用 wps[0] 的階級與獸飾，swords 是買過的款式。
+    // 轉成 v2：共用的階級與獸飾歸給當時拿在手上的那把，其他買過的劍零階、原劍零階。
+    let h6 = d && d.h6
+    const owned = SWORDS.filter(s => Array.isArray(d?.swords) && d.swords.includes(s.id))
+    const style = owned.some(s => s.id === d?.style) ? d.style : ORIGINAL.id
+    if (d && d.v !== 2 && h6 && Array.isArray(h6.w)) {
+      const w = h6.w.filter(a => Array.isArray(a) && a[0] !== 0), base = h6.w.find(a => Array.isArray(a) && a[0] === 0) || [0, 0, 0, 0, 0]
+      const held = swordStyle(style).wp
+      w.push([held, ...base.slice(1)])
+      for (const s of [ORIGINAL, ...owned]) if (s.wp !== held) w.push([s.wp, 0, 0, 0, 0])
+      h6 = { ...h6, w }
+    }
+    Ars.load(h6, swordStyle(style).wp) // 沒有存檔＝手上這把，零階
+    P.style = Ars.has(swordStyle(style).wp) ? style : ORIGINAL.id
+    syncSwords()
     onStyle(swordStyle(P.style).tint)
-    Ars.load(d && d.h6, WP) // 沒有存檔＝手上這把，零階
     applyGear()
   }
   load()
@@ -266,46 +283,102 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       }
       return api.use(id, hp01)
     },
-    // 單手劍款式共用本體 arsenal.js 的整備與獸飾
+    // 12-17 製作人：每把劍各自整備、各自的獸飾格（本體 arsenal.js 的武器架），劍本身也有傷害加成
     buySword(id) {
       const s = SWORDS.find(s => s.id === id)
-      if (!s || P.swords.includes(id) || P.gold < s.price) return false
+      if (!s || Ars.has(s.wp) || P.gold < s.price) return false
       P.gold -= s.price
-      P.swords.push(id)
+      P.wps[s.wp] = { t: 0, c: '', hm: 0, d1: 0 }
+      syncSwords()
       sfx('buy')
       changed()
-      say('sword', s.name + '已放入背包，可在「當前裝備」換上')
+      say('sword', '單手劍・' + s.name + '已放入背包，可在「當前裝備」換上（新劍要重新整備）')
       return true
     },
+    owns: (id) => swordStyle(id).id === id && Ars.has(swordStyle(id).wp),
     equipSword(id) {
-      if (id === P.style || (id !== ORIGINAL.id && !P.swords.includes(id))) return false
+      const s = swordStyle(id)
+      if (s.id !== id || id === P.style || !Ars.has(s.wp)) return false
       if (inCombat()) {
         say('toast', '脫離交戰後才能換劍')
         return false
       }
       P.style = id
       changed()
-      onStyle(swordStyle(id).tint)
+      onStyle(s.tint)
       return true
     },
     weaponTint: () => swordStyle(P.style).tint,
-    weapon: () => ({ wp: WP, name: P.style === ORIGINAL.id ? WP_NAME : WP_NAME + '・' + swordStyle(P.style).name, t: Ars.tierOf(WP), c: Ars.charmOf(WP), dmg: Ars.tierDmg(Ars.tierOf(WP)) }),
-    upgradeInfo: () => Ars.upgradeInfo(WP),
+    // 某一把劍的狀態（不給 id＝手上那把）。dmg＝整備階級加成；base＝劍本身；total＝兩者相乘後的總加成
+    weapon: (id = P.style) => {
+      const s = swordStyle(id), t = Ars.tierOf(s.wp), dmg = Ars.tierDmg(t)
+      return { wp: s.wp, id: s.id, name: s.wp ? WP_NAME + '・' + s.name : WP_NAME, t, c: Ars.charmOf(s.wp), dmg, base: s.base, total: (1 + s.base) * (1 + dmg) - 1 }
+    },
+    upgradeInfo: () => Ars.upgradeInfo(cur()),
     // 本體 arsenal.js 有些動作（例如做獸飾）只改記憶體不呼叫存檔，成功後一律存一次
-    // 試玩版（製作人 12-15 選 C）：第一幕只開放到一階整備；二階要鐵礦、第一幕沒有來源
-    DEMO_TIER: 1,
+    // 試玩版：12-15 只開到一階（第一幕沒有鐵礦）；12-17 10:58 製作人改開到二階「鑲牙」（含獸飾格），
+    // 鐵礦來源 A：鐵匠布洛克賣鐵礦石（ORE_PRICE）；B：野外礦點＋礦鎬（另一個任務做）。三階以上要熊、虎，正式版開放
+    DEMO_TIER: 2,
     upgrade: () => {
-      if (Ars.tierOf(WP) >= 1) {
-        say('toast', '試玩版只開放到一階，二階以上在正式版開放')
+      if (Ars.tierOf(cur()) >= api.DEMO_TIER) {
+        say('toast', '試玩版開放到二階「鑲牙」，三階以上在正式版開放')
         return false
       }
-      return done(Ars.upgrade(WP))
+      return done(Ars.upgrade(cur()))
     },
     charmCheck: (id) => Ars.charmCheck(id),
     makeCharm: (id) => done(Ars.makeCharm(id)),
-    setCharmCheck: (id) => Ars.setCharmCheck(WP, id),
-    setCharm: (id) => done(Ars.setCharm(WP, id)),
-    removeCharm: () => done(Ars.removeCharm(WP)),
+    setCharmCheck: (id) => Ars.setCharmCheck(cur(), id),
+    setCharm: (id) => done(Ars.setCharm(cur(), id)),
+    removeCharm() {
+      const id = Ars.charmOf(cur())
+      if (id && !room(P, id)) { say('toast', '背包已滿，請先騰出獸飾空間'); return false }
+      return done(Ars.removeCharm(cur()))
+    },
+    // 熔掉不用的劍：每種素材各自隨機返還 10%～50%（無條件捨去、每種至少 1 個；工錢不退）；裝著的獸飾拆下放回背包
+    // meltBack＝預覽可能拿回的範圍 { 素材: [最少, 最多] }
+    meltBack(id) {
+      const u = Ars.usedMats(swordStyle(id).wp), out = {}
+      for (const k in u) out[k] = [Math.max(1, Math.floor(u[k] * MELT_MIN)), Math.max(1, Math.floor(u[k] * MELT_MAX))]
+      return out
+    },
+    meltCheck(id) {
+      const s = swordStyle(id)
+      if (s.id !== id || !Ars.has(s.wp)) return '沒有這把劍'
+      if (id === P.style) return '拿在手上的不能熔，先換成別把'
+      if (ALL_SWORDS.filter(x => Ars.has(x.wp)).length <= 1) return '這是你唯一的劍'
+      const charm = Ars.charmOf(s.wp)
+      if (charm && !room(P, charm)) return '背包已滿，請先騰出獸飾空間'
+      for (const [k, [, max]] of Object.entries(api.meltBack(id)))
+        if (room(P, k) < max) return '請先騰出空間放回' + ITEMS[k].name
+      return ''
+    },
+    melt(id) {
+      const why = api.meltCheck(id)
+      if (why) {
+        say('toast', why)
+        sfx('deny')
+        return false
+      }
+      const s = swordStyle(id), o = P.wps[s.wp], used = Ars.usedMats(s.wp), got = []
+      if (o.c) {
+        addItem(o.c, 1)
+        got.push(ITEMS[o.c].name + '（拆下）')
+      }
+      for (const k in used) {
+        // 用整數百分點抽取，讓四張狼皮也有機會拿回預覽上限的兩張。
+        const lo = Math.round(MELT_MIN * 100), hi = Math.round(MELT_MAX * 100)
+        const r = Math.min(hi, lo + Math.floor(rand() * (hi - lo + 1))) / 100
+        const n = addItem(k, Math.max(1, Math.floor(used[k] * r)))
+        if (n) got.push(ITEMS[k].name + ' ×' + n)
+      }
+      delete P.wps[s.wp]
+      syncSwords()
+      sfx('forge')
+      say('loot', `布洛克把單手劍・${s.name}熔掉了` + (got.length ? '，還給你：' + got.join('、') : '（沒有整備過，沒有素材可以還）') + '。')
+      changed()
+      return true
+    },
     matRows: (m) => Ars.matRows(m),
     wearCloak: (id) => done(Ars.wearCloak(id)),
     // 倒下（本體 game.js die）：5 分鐘內再倒不重複扣；扣 3% 金幣，留在倒下的地方 15 分鐘（只留最新的一袋）

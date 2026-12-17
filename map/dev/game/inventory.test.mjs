@@ -130,21 +130,23 @@ test('治療藥水冷卻時可改用速效，只有速效在冷卻時顯示剩�
   assert.match(only.msgs.at(-1).text, /速效藥水冷卻中，還剩 8 秒/)
 })
 
-test('單手劍限購、換裝、存讀檔與共用整備獸飾', () => {
+test('單手劍各自整備與獸飾、劍有基礎傷害、限購、換裝、存讀檔', () => {
   const store = mem()
-  store.d.rc_inv = JSON.stringify({ gold: 19, h6: { w: [[0, 2, 1, 0, 0]], td: 6 } })
+  store.d.rc_inv = JSON.stringify({ v: 2, gold: 59, h6: { w: [[0, 2, 1, 0, 0]], td: 6 } })
   let combat = false, tint
   const inv = createInventory({ store, inCombat: () => combat, onStyle: v => { tint = v } })
   assert.equal(tint, 0xffffff)
-  const before = inv.weapon(), original = inv.P.wps[0]
+  const before = inv.weapon()
   assert.ok(before.c)
+  assert.equal(before.t, 2)
+  assert.equal(before.base, 0)
   assert.equal(inv.buySword('steel'), false)
   assert.equal(inv.buySword('plain'), false)
   assert.equal(inv.equipSword('steel'), false)
-  inv.gain(36)
+  inv.gain(121)
   assert.ok(inv.buySword('steel'))
   assert.equal(inv.buySword('steel'), false)
-  assert.equal(inv.P.gold, 35)
+  assert.equal(inv.P.gold, 120)
   assert.ok(inv.buySword('copper'))
   assert.equal(inv.P.gold, 0)
   assert.equal(inv.P.style, 'plain')
@@ -153,22 +155,71 @@ test('單手劍限購、換裝、存讀檔與共用整備獸飾', () => {
   combat = false
   assert.ok(inv.equipSword('steel'))
   assert.equal(tint, 0x65c3e8)
+  // 新劍零階、沒有獸飾，原劍的階級與獸飾留在原劍上
+  assert.equal(inv.weapon().t, 0)
+  assert.equal(inv.weapon().c, '')
+  assert.equal(inv.weapon('plain').t, 2)
+  assert.ok(Math.abs(inv.gear.dmg - 1.10) < 1e-9)
   assert.ok(inv.equipSword('copper'))
   assert.equal(tint, 0xff8154)
-  assert.equal(inv.P.wps[0], original)
+  assert.ok(Math.abs(inv.gear.dmg - 1.18) < 1e-9)
   const again = createInventory({ store })
   assert.equal(again.P.style, 'copper')
-  assert.equal(again.weapon().c, before.c)
-  assert.equal(again.weapon().t, 2)
+  assert.deepEqual(again.P.swords, ['steel', 'copper'])
+  assert.equal(again.weapon().t, 0)
   assert.equal(again.P.td, 6)
   assert.ok(again.equipSword('plain'))
   assert.deepEqual(again.weapon(), before)
   for (const style of ['copper', 'unknown', ['steel'], null]) {
-    store.d.rc_inv = JSON.stringify({ swords: ['unknown', 'steel', 'steel'], style })
+    store.d.rc_inv = JSON.stringify({ v: 2, h6: { w: [[0, 0, 0, 0, 0], [1, 0, 0, 0, 0]] }, style })
     const loaded = createInventory({ store })
     assert.deepEqual(loaded.P.swords, ['steel'])
     assert.equal(loaded.P.style, 'plain')
   }
+})
+
+test('舊存檔（三把共用階級）轉成每把各自：共用的階級與獸飾歸手上那把', () => {
+  const store = mem()
+  store.d.rc_inv = JSON.stringify({ v: 1, gold: 5, h6: { w: [[0, 2, 1, 0, 0]], td: 6 }, swords: ['steel', 'copper'], style: 'steel' })
+  const inv = createInventory({ store })
+  assert.equal(inv.P.style, 'steel')
+  assert.equal(inv.weapon().t, 2)
+  assert.ok(inv.weapon().c)
+  assert.equal(inv.weapon('plain').t, 0)
+  assert.equal(inv.weapon('copper').t, 0)
+  assert.deepEqual(inv.P.swords, ['steel', 'copper'])
+  // 沒買過別把劍的舊存檔：原劍照舊
+  store.d.rc_inv = JSON.stringify({ gold: 5, h6: { w: [[0, 1, 0, 0, 0]], td: 2 } })
+  const plain = createInventory({ store })
+  assert.equal(plain.P.style, 'plain')
+  assert.equal(plain.weapon().t, 1)
+  assert.deepEqual(plain.P.swords, [])
+})
+
+test('熔掉不用的劍：每種素材隨機返還 10%～50%、獸飾放回背包，拿在手上與唯一的劍不能熔', () => {
+  const store = mem()
+  store.d.rc_inv = JSON.stringify({ v: 2, gold: 0, h6: { w: [[0, 2, 3, 0, 0], [1, 0, 0, 0, 0]], td: 6 } })
+  const inv = createInventory({ store, rand: () => 0.5 })  // 返還比例 10% + 40% × 0.5 = 30%
+  assert.equal(inv.meltCheck('plain'), '拿在手上的不能熔，先換成別把')
+  assert.equal(inv.meltCheck('copper'), '沒有這把劍')
+  assert.ok(inv.equipSword('steel'))
+  // 原劍一階（鹿皮或狼皮×3、獠牙×1）＋二階（狼皮×2、獠牙×2、鐵礦×3）→ 狼皮 5、獠牙 3、鐵礦 3
+  // 預覽是可能拿回的範圍（10%～50%，捨去、至少 1）；實際按 30% 返還：狼皮 1、獠牙 1、鐵礦 1
+  assert.deepEqual(inv.meltBack('plain'), { pelt_wolf: [1, 2], tusk: [1, 1], ore_iron: [1, 1] })
+  const charm = inv.weapon('plain').c
+  assert.ok(inv.melt('plain'))
+  assert.equal(inv.count('pelt_wolf'), 1)
+  assert.equal(inv.count('tusk'), 1)
+  assert.equal(inv.count('ore_iron'), 1)
+  assert.equal(inv.count(charm), 1)
+  assert.equal(inv.owns('plain'), false)
+  assert.equal(inv.meltCheck('steel'), '拿在手上的不能熔，先換成別把')
+  assert.equal(inv.equipSword('plain'), false)
+  // 做過的階在別把再做，素材減半的規則照舊（td 不因熔掉而清掉）
+  assert.equal(inv.P.td, 6)
+  const again = createInventory({ store })
+  assert.equal(again.owns('plain'), false)
+  assert.equal(again.P.style, 'steel')
 })
 
 test('鹿皮照本體 45% 邊界，披肩不能從一般商店買到', () => {
@@ -180,4 +231,19 @@ test('鹿皮照本體 45% 邊界，披肩不能從一般商店買到', () => {
   assert.equal(inv.buy('cloak_wolf'), false)
   assert.equal(inv.P.gold, 100)
   assert.equal(inv.gear.dr, 0)
+})
+
+test('四張狼皮能抽到預覽上限，背包放不下時不熔劍、不吞獸飾', () => {
+  const store = mem()
+  store.d.rc_inv = JSON.stringify({ v: 2, gold: 10, inv: { charm_tusk: 9999 }, h6: { w: [[0, 2, 1, 0, 1], [1, 2, 0, 0, 0]] } })
+  const inv = createInventory({ store, rand: () => .999999 })
+  assert.equal(inv.removeCharm(), false)
+  assert.equal(inv.P.gold, 10)
+  assert.ok(inv.equipSword('steel'))
+  assert.equal(inv.melt('plain'), false)
+  assert.ok(inv.setCharm('charm_tusk'))
+  assert.deepEqual(inv.meltBack('plain').pelt_wolf, [1, 2])
+  assert.ok(inv.melt('plain'))
+  assert.equal(inv.count('pelt_wolf'), 2)
+  assert.equal(inv.count('charm_tusk'), 9999)
 })

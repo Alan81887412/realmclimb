@@ -83,5 +83,6 @@ test('T147 完成消耗、整備和拾回才響，中斷及失敗不報成功', 
   inv.bagCheck(14, 20)
   inv.bagCheck(10, 20)
   inv.bagCheck(10, 20)
-  assert.deepEqual(events, ['potion', 'qpot', 'scroll', 'forge', 'bagReturn'])
+  // 試玩版開到二階後，第二次整備缺鐵礦而失敗，只響拒絕音、不響打鐵
+  assert.deepEqual(events, ['potion', 'qpot', 'scroll', 'forge', 'deny', 'bagReturn'])
 })
