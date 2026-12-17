@@ -105,7 +105,6 @@ const paleTint = (t) => '#' + [16, 8, 0].map((k) => Math.round(((t >> k) & 255) 
 const swordIcon = (s) => weaponIcon('sword', s.tint === 0xffffff ? '#dfe6ee' : paleTint(s.tint))
 const swordNote = '單手劍款式只改變外觀，共用整備階級與獸飾。'
 const charmLocked = '試玩版只能製作，無法裝上。'
-const cloakLocked = '野鹿狩獵尚未開放，暫時無法訂做狼皮披肩。'
 const desc = (id) => CLOAKS[id] ? `受到的傷害 −${Math.round(CLOAKS[id].dr * 100)}%。一次穿一件。` : esc(npcText((ITEMS[id] && ITEMS[id].desc) || ''))
 const tierName = (t) => (t > 0 ? `${'一二三四五'[t - 1]}階「${TIERS[t].name}」` : '基礎款')
 
@@ -155,7 +154,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
 
   const previewCharm = w => w.t < CHARM_TIER && inv.DEMO_TIER < CHARM_TIER
   const cloakHint = () => Object.keys(CLOAKS).some(id => inv.count(id) > 0)
-    ? '在背包選擇披肩，再點「穿上」' : cloakLocked
+    ? '在背包選擇披肩，再點「穿上」' : '帶狼皮與鹿皮到布洛克的鐵匠鋪訂做'
 
   function renderBag() {
     const w = inv.weapon(),
@@ -278,12 +277,10 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
         <div><b>單手劍・${s.name}</b><small>限購一把</small></div>
         <div class="bt"><button class="go" data-a="buySword" data-id="${s.id}" ${own || inv.P.gold < s.price ? 'disabled' : ''}>${own ? '已擁有' : '購買　' + s.price + ' 金'}</button></div></div>`
     }).join('')
-    // 野鹿尚未開放狩獵，只預覽配方。沒有訂做事件，即使材料齊全也不能扣款。
-    const id = 'cloak_wolf', K = CLOAKS[id]
-    const mats = inv.matRows(K.mats).map(row => matsHtml([row]) +
-      (row[0] === 'pelt_deer' ? '<small>野鹿狩獵即將開放</small>' : '')).join('')
-    const wolf = `<div class="row">${glyph(id)}<div><b>${ITEMS[id].name}</b>　建議 Lv.${K.lv}<small>減傷 ${Math.round(K.dr * 100)}%</small>${mats}</div>
-      <div class="bt"><button disabled>訂做　${K.fee} 金</button></div></div>`
+    const id = 'cloak_wolf', K = CLOAKS[id], why = inv.cloakCheck(id)
+    const mats = matsHtml(inv.matRows(K.mats))
+    const wolf = `<div class="row">${glyph(id)}<div><b>${ITEMS[id].name}</b>　建議 Lv.${K.lv}<small>減傷 ${Math.round(K.dr * 100)}%</small>${mats}<small>${why || '訂做後自動穿上'}</small></div>
+      <div class="bt"><button class="go" data-a="makeCloak" data-id="${id}" ${why ? 'disabled' : ''}>訂做　${K.fee} 金</button></div></div>`
     const later = ['cloak_bear', 'cloak_tiger'].map(k =>
       `<div class="row">${glyph(k)}<div><b>${ITEMS[k].name}</b><small>${k === 'cloak_bear' ? '需要熊皮與狼皮' : '需要虎皮與熊皮'}（第二幕開放）</small></div><button disabled>未開放</button></div>`).join('')
     return `<p class="note">${swordNote}購買後在「當前裝備」${keyHint(equipKey())}換上。</p>${swords}${wolf}${later}`
@@ -441,6 +438,7 @@ export function mountShopUI({ inv, root = document.body, onModal = () => {}, bag
       return
     }
     if (a === 'use') inv.use(id, hp01())
+    else if (a === 'makeCloak') inv.makeCloak(id)
     else if (a === 'buySword') inv.buySword(id)
     else if (a === 'equipSword') inv.equipSword(id)
     else if (a === 'buy') inv.buy(id)

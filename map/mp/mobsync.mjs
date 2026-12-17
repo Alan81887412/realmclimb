@@ -3,12 +3,13 @@ import { createMobView } from './mobview.mjs'
 // T44。房間只搬運 presence。主控送世界快照，其他人只送自己每一世的累計傷害。
 // 切主控時連同各 peer 已入帳的高水位接手，漏包、重送與傷害先於快照都不會重扣。
 // 野獸協定獨立於玩家外觀。舊端不檢查版本，只看 b44，所以連心跳也換欄位。
-const MOB_VERSION = 2
+// v3 才有野鹿 150～154，避免選到不會傳鹿的舊主控。
+const MOB_VERSION = 3
 const round = (x) => Math.round((x || 0) * 100) / 100
 const states = ['roam', 'chase', 'wind', 'strike', 'recover', 'stag', 'dead']
 const valid = (v, max) => Number.isSafeInteger(v) && v >= 0 && v <= max
 const coord = (v) => Number.isFinite(v) && Math.abs(v) < 2000
-const shared = (m) => m.sp === 'wolf' || m.sp === 'boar'
+const shared = (m) => m.sp === 'wolf' || m.sp === 'boar' || m.sp === 'deer'
 
 export function createMobSync(room, world) {
   const fx = createMobView(world)
@@ -50,7 +51,7 @@ export function createMobSync(room, world) {
       const m = MOBS[size]
       if (!shared(m) || !m.cb) continue
       // 物種內出生順序固定，載入其他物種失敗也不會錯位。
-      let id = m.extraId ?? (m.sp === 'wolf' ? 100 : 0)
+      let id = m.extraId ?? (m.sp === 'wolf' ? 100 : m.sp === 'deer' ? 150 : 0)
       while (mobs[id]) id++
       mobs[id] = m
       lastFrame = null
@@ -129,7 +130,7 @@ export function createMobSync(room, world) {
       dist = Infinity
     for (let i = 0; i < players.length; i++) {
       const a = players[i]
-      if (a.safe || (c.st === 'roam' && !c.agg && !c.hostile && !a.mode)) continue
+      if (a.safe || (c.st === 'roam' && !c.agg && !c.hostile && !c.timid && !a.mode)) continue
       const d = Math.hypot(m.X - a.X, m.Y - a.Y)
       if (a === this.focus && (c.st === 'wind' || c.st === 'strike') && d < 45) return a
       if (d < dist) {
@@ -201,7 +202,7 @@ export function createMobSync(room, world) {
       if (host === me && m.cb.st !== 'dead') {
         m.cb.vx += e[7]
         m.cb.vy += e[8]
-        if (e[6] < 0 || (e[6] > 0 && m.cb.immune <= 0 && m.cb.st !== 'wind' && m.cb.st !== 'strike'))
+        if (e[6] < 0 || (e[6] > 0 && !(m.cb.timid && m.cb.st === 'chase' && e[6] < 0.4) && m.cb.immune <= 0 && m.cb.st !== 'wind' && m.cb.st !== 'strike'))
           world.stagger(m, Math.abs(e[6]))
       }
     }
@@ -245,7 +246,8 @@ export function createMobSync(room, world) {
       round(c.rec),
       round(c.stagD),
       round(c.immune),
-      +!!c.agg,
+      // 原本的仇恨旗標高位只給鹿用，主控換手也不能重複角頂。
+      +!!c.agg | (c.timid && c.rammed ? 2 : 0),
       // 死亡後不再使用衝刺起點，兩欄改放掉落基準點。
       n.deathX ?? round(c.sx),
       n.deathY ?? round(c.sy),
@@ -321,7 +323,8 @@ export function createMobSync(room, world) {
     c.rec = r[15]
     c.stagD = r[16]
     c.immune = r[17]
-    c.agg = !!r[18]
+    c.agg = !!(r[18] & 1)
+    if (c.timid) c.rammed = !!(r[18] & 2)
     if (st === 'dead') {
       n.deathX = r[19]
       n.deathY = r[20]

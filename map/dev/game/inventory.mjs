@@ -11,7 +11,7 @@ export const KEY = 'rc_inv'
 export const WP = 0 // 主角的武器：本體 WEAPONS[0]（單手劍；新地圖沒有盾，顯示名用「單手劍」）
 export const WP_NAME = '單手劍'
 // 本體 NPC 名字 → 新地圖 NPC（本體的鐵匠布蘿娜＝布洛克、獵人哈根做披肩）
-export const npcText = (t) => String(t || '').replace(/布蘿娜/g, '布洛克').replace(/重攻擊/g, '重擊').replace(/鍛造素材/g, '整備素材')
+export const npcText = (t) => String(t || '').replace(/布蘿娜|哈根/g, '布洛克').replace(/重攻擊/g, '重擊').replace(/鍛造素材/g, '整備素材')
 // 12-15 試玩版新道具：傳送卷軸（製作人 12-15 決定；本體沒有這個道具，只加在地圖試玩版，不改 js/core.js）。
 // 瑟琳的藥草屋賣，30 金、可堆疊；在背包裡使用 → 選一個走到過的傳送點（dev/game/waypoints.mjs）→ 施放 1.5 秒後傳送、扣一張。商會不收（沒有 sell）。
 if (!ITEMS.tpscroll) ITEMS.tpscroll = { name: '傳送卷軸', glyph: '傳', color: '#8fb3d9', desc: '點選大地圖亮區，施放 1.5 秒後傳送到附近的安全陸地。交戰中無法使用。移動、閃避、出招、受擊或進入交戰都會中斷傳送，不消耗卷軸。', buy: 30, tp: 1 }
@@ -307,6 +307,9 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
     setCharm: (id) => done(Ars.setCharm(WP, id)),
     removeCharm: () => done(Ars.removeCharm(WP)),
     matRows: (m) => Ars.matRows(m),
+    // 只開放第一幕的配方。由本體統一扣款、扣素材、發放並穿上。
+    cloakCheck: (id) => id === 'cloak_wolf' ? Ars.cloakCheck(id) : '第二幕開放',
+    makeCloak: (id) => id === 'cloak_wolf' && Ars.makeCloak(id),
     wearCloak: (id) => done(Ars.wearCloak(id)),
     // 倒下（本體 game.js die）：5 分鐘內再倒不重複扣；扣 3% 金幣，留在倒下的地方 15 分鐘（只留最新的一袋）
     // 是否在倒下保護期（復活後 5 分鐘內）：戰鬥那邊在扣經驗前先問，經驗與金幣用同一個判定

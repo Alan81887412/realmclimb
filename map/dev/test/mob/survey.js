@@ -10,7 +10,8 @@ window.survey=async (seed,wolfCase)=>{
  const stand=(x,y)=>!blocked(x,y,gridH(x,y),true)&&slopeAt(x,y)<.65&&waterAt(x,y)<=gridH(x,y)
  function sample(m,hx,hy,rad,extra){
   const pool=[],trees=TREES.filter(t=>Math.hypot(t.x-hx,t.y-hy)<rad+30)
-  for(let i=0;i<1800;i++){
+  const attempts=m.sp==='deer'&&extra==='bank'?12000:1800
+  for(let i=0;i<attempts;i++){
    const a=rand()*Math.PI*2,d=5+rand()*(m.cb.aggro-5.1),u=Math.sin(a),v=Math.cos(a)
    const x=hx+(rand()-.5)*rad-(extra?u*d:0),y=hy+(rand()-.5)*rad-(extra?v*d:0)
    const tx=x+u*d,ty=y+v*d,h=rand()*6.28
@@ -66,6 +67,31 @@ window.survey=async (seed,wolfCase)=>{
    }
    tick()
    if(!m.cb.agg)throw Error('未感知 '+id)
+  }
+  // 野鹿只反擊。原有 348 個樣本先跑，維持各自亂數與編號。
+  if(m.sp==='deer'){
+   reset()
+   // 額外樣本把玩家放在橋口或岸邊，鹿可能在對岸。回到鹿自身的起點附近。
+   const homeX=p.extra?x:hx,homeY=p.extra?y:hy
+   m.hx=homeX;m.hy=homeY
+   const c=m.cb,trace=[]
+   let clip=0,overlap=0,stall=0,still=0,sx=x,sy=y,guard=0,furthest=Math.hypot(tx-x,ty-y)
+   for(let i=0;i<300&&c.agg;i++){
+    tick()
+    if(i%3===0)trace.push([m.X,m.Y,m.head])
+    if(mobClipN(m.X,m.Y,m,m.head))clip++
+    if(heroGapAt(m,P.X,P.Y)<-.05)overlap++
+    if(c.st==='wind')throw Error('健康野鹿主動攻擊 '+id)
+    if(c.guard)guard++
+    furthest=Math.max(furthest,Math.hypot(m.X-tx,m.Y-ty))
+    if(Math.hypot(m.X-sx,m.Y-sy)>.2){sx=m.X;sy=m.Y;still=0}
+    else stall=Math.max(stall,++still)
+   }
+   const resetOK=!c.agg&&c.st==='roam'
+   P.X=hx+100;P.Y=hy+100
+   let home=0
+   while(Math.hypot(m.X-homeX,m.Y-homeY)>.8*(5+rad)&&home<900){tick();home++}
+   return {...p,id,trace,clip,overlap,stall,guard,resetOK,home,furthest}
   }
   // 靜止 12 秒，從感知進入 chase 算到首次實際命中，另記起手。
   reset()
@@ -208,7 +234,8 @@ window.survey=async (seed,wolfCase)=>{
    for(const p of picks){
     const r=trial(m,base,p,rows.length)
     rows.push(r)
-    if(!r.hit||r.stall>45||r.home===900||r.kiteClip||r.clip)console.log('T143',r.id,r.tags.join(','),r.wind,r.hit,r.stall,r.clip,r.kiteClip,r.home)
+    if(sp==='deer'){if(r.stall>45||r.home===900||r.clip||r.overlap)console.log('T143 deer',r.id,r.stall,r.guard,r.home)}
+    else if(!r.hit||r.stall>45||r.home===900||r.kiteClip||r.clip)console.log('T143',r.id,r.tags.join(','),r.wind,r.hit,r.stall,r.clip,r.kiteClip,r.home)
     Math.random=original
     await scheduler.yield()
    }

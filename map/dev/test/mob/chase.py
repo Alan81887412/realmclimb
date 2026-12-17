@@ -79,16 +79,20 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
             report = []
             for sp in sorted({r['sp'] for r in data}):
                 group = [r for r in data if r['sp'] == sp and not r['extra']]
-                worst = max(group, key=lambda r: (r['stall'], r['hit'] or 361))
+                worst = max(group, key=lambda r: (r['stall'], r.get('hit') or 361))
                 jpg = page.evaluate('surveyShot', worst['id'])
                 (dest / f'{sp}.jpg').write_bytes(base64.b64decode(jpg))
+                if sp == 'deer':
+                    report.append(f"deer  出生區 {len(group)}  逃離至 26 m 外 {sum(r['furthest'] > 26 for r in group)}  "
+                                  f"守候 {sum(bool(r['guard']) for r in group)}  最差 #{worst['id']}")
+                    continue
                 hits = [r['hit'] / 30 for r in group if r['hit']]
                 stalls = sum(r['stall'] > 45 for r in group)
                 report.append(f"{sp}  停滯 {stalls}/{len(group)} ({stalls / len(group):.1%})  "
                               f"命中 {len(hits)}  命中中位秒數 {statistics.median(hits) if hits else '-'}  "
                               f"最差 #{worst['id']}  {worst['stall']/30:.2f} 秒")
             for key in ('clip', 'kiteClip', 'overlap', 'circle', 'jitter', 'pinned'):
-                report.append(f"{key}  {[r['id'] for r in data if r[key]]}")
+                report.append(f"{key}  {[r['id'] for r in data if r.get(key)]}")
             report.append(f"未回巢  {[r['id'] for r in data if r['home'] == 900]}")
             summary = '\n'.join(report)
             print(label, args.quality, args.seed, summary, sep='\n', flush=True)
@@ -110,9 +114,14 @@ if args.wolf_seeds:
     sys.exit(0)
 if args.survey:
     # 有掩蔽的樣本可能根本沒有合法攻擊角度，保留在分母並列出明細。
+    deer = [r for r in data if r['sp'] == 'deer']
+    assert len(deer) == 66
+    data = [r for r in data if r['sp'] != 'deer']
     issues = [r['id'] for r in data if r['clip'] or r['kiteClip'] or r['overlap']
               or not r['kite'] or not r['resetOK'] or r['home'] == 900
               or ('有阻擋' not in r['tags'] and (not r['hit'] or r['stall'] > 45))]
+    issues.extend(r['id'] for r in deer if r['clip'] or r['overlap'] or not r['resetOK'] or r['home'] == 900
+                  or (r['furthest'] < 10 and not r['guard']))
     if args.seed == 143:
         # #210 的 56 次原生區與 6 次岸邊未命中。另防止把坡道或灌木外露面誤判成封死。
         guard = {127, 135, 164, 186, 190, 194, 198, 216, 226, 246, 254, 281, 287, 290, 319, 327}

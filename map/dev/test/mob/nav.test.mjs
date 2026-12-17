@@ -139,3 +139,24 @@ test('水邊坡度格交界不因野獸起點的小數偏移而斷路',()=>{
   assert.ok(path.at(-2)>0&&path.at(-1)>0)
  }
 })
+
+test('長距離回巢超出 48 m 搜尋窗口，分段接回而不越界',()=>{
+ for(const [x,y] of [[50,-121],[-124,80],[0,90],[110,0]]){
+  const {m,world,api,drain}=fixture()
+  m.rad=3
+  Object.assign(m.cb,{st:'roam',returning:true})
+  world.blocked=()=>false
+  let d=Math.hypot(x,y)
+  for(let i=0;d>=6.4&&i<6;i++){
+   api.navFollow(m,x,y,.03,true)
+   const path=drain()
+   assert.ok(path.length>=2)
+   m.X=path.at(-2);m.Y=path.at(-1)
+   m.cb.route=null
+   const next=Math.hypot(x-m.X,y-m.Y)
+   assert.ok(next<d)
+   d=next
+  }
+  assert.ok(d<6.4)
+ }
+})
