@@ -28,17 +28,17 @@ export function createSignalFx(T, scene, { renderer, fire = null }) {
 
   // 光暈：面向鏡頭的方片，半徑用世界公尺，但不小於 minPx 像素（遠岸的燈）
   const haloMat = (color) => new T.ShaderMaterial(Object.assign({
-    uniforms: { uI: { value: 0 }, uR: { value: 1 }, uMin: { value: 14 }, uC: { value: new T.Color(color) }, uT: { value: 0 }, fD: fogU(), uVH: { value: 800 } },
-    vertexShader: 'uniform float uR,uMin,uVH;varying vec2 vP;' + FOG +
+    uniforms: { uI: { value: 0 }, uR: { value: 1 }, uMin: { value: 14 }, uMax: { value: 160 }, uPush: { value: 0 }, uC: { value: new T.Color(color) }, uT: { value: 0 }, fD: fogU(), uVH: { value: 800 } },
+    vertexShader: 'uniform float uR,uMin,uMax,uVH,uPush;varying vec2 vP;' + FOG +
       'void main(){vP=position.xy;vec4 mv=modelViewMatrix*vec4(0.,0.,0.,1.);vFd=-mv.z;' +
-      'float px=uR*projectionMatrix[1][1]*uVH*.5/max(.1,-mv.z);float r=uR*max(1.,uMin/max(px,.001));' +
+      'float px=uR*projectionMatrix[1][1]*uVH*.5/max(.1,-mv.z);float r=uR*clamp(px,uMin,uMax*uVH/720.)/max(px,.001);mv.z+=uPush;' +
       'mv.xy+=position.xy*r*2.;gl_Position=projectionMatrix*mv;}',
     fragmentShader: NOISE + 'uniform float uI,uT;uniform vec3 uC;varying vec2 vP;' + FOG +
       'void main(){float r=length(vP)*2.;if(r>1.)discard;' +
       'float core=exp(-r*r*60.);float glow=pow(max(0.,1.-r),2.6)*.42+exp(-r*r*12.)*.5;' +
-      'float streak=exp(-abs(vP.y)*90.)*pow(max(0.,1.-abs(vP.x)*2.),1.5)*.85;' +
+      'float streak=exp(-abs(vP.y)*90.)*pow(max(0.,1.-abs(vP.x)*2.),1.5)*.85;float th=atan(vP.y,vP.x)+uT*.15;float star=pow(abs(cos(th*2.)),48.)*exp(-r*3.2)*.9+pow(abs(cos(th*2.+.785)),90.)*exp(-r*5.)*.5;' +
       'float fl=.9+.1*fn(vec2(uT*7.,3.1));' +
-      'vec3 col=uC*glow+mix(uC,vec3(1.,.97,.9),.7)*streak*smoothstep(.35,1.,uI)+vec3(1.,.98,.92)*core*1.6;' +
+      'vec3 col=uC*glow+mix(uC,vec3(1.,.97,.9),.7)*(streak+star)*smoothstep(.35,1.,uI)+vec3(1.,.98,.92)*core*1.6;' +
       'gl_FragColor=vec4(col*uI*fl*' + fogK + ',1.);}',
   }, additive))
 
@@ -50,7 +50,7 @@ export function createSignalFx(T, scene, { renderer, fire = null }) {
       'float px=uR*projectionMatrix[1][1]*uVH*.5/max(.1,-mv.z);float r=uR*max(1.,uMin/max(px,.001));' +
       'mv.xy+=position.xy*r*2.;gl_Position=projectionMatrix*mv;}',
     fragmentShader: 'uniform float uK;uniform vec3 uC;varying vec2 vP;' + FOG +
-      'void main(){if(uK>=1.)discard;float r=length(vP)*2.;float w=.05+.1*uK;float a=exp(-pow((r-mix(.15,.95,uK))/w,2.))*(1.-uK)*(1.-uK)*.7;' +
+      'void main(){if(uK>=1.)discard;float r=length(vP)*2.;float w=.22+.25*uK;float a=exp(-pow((r-mix(.1,.9,uK))/w,2.))*smoothstep(1.,.7,r)*(1.-uK)*(1.-uK)*.22;' +
       'gl_FragColor=vec4(uC*a*' + fogK + ',1.);}',
   }, additive))
 
@@ -86,6 +86,15 @@ export function createSignalFx(T, scene, { renderer, fire = null }) {
   }, additive))
 
   const quad = new T.PlaneGeometry(1, 1)
+  // 燈球本體發亮：比燈球大一點的球殼，加法混色。邊緣（掠射角）最亮、中心透出暖光，看起來像玻璃球裡亮著燈
+  const globeMat = (color) => new T.ShaderMaterial(Object.assign({
+    uniforms: { uI: { value: 0 }, uC: { value: new T.Color(color) }, uT: { value: 0 }, fD: fogU() },
+    vertexShader: 'varying vec3 vN,vE;' + FOG + 'void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vFd=-mv.z;vE=-mv.xyz;vN=normalMatrix*normal;gl_Position=projectionMatrix*mv;}',
+    fragmentShader: NOISE + 'uniform float uI,uT;uniform vec3 uC;varying vec3 vN,vE;' + FOG +
+      'void main(){float f=abs(dot(normalize(vN),normalize(vE)));float rim=pow(1.-f,2.);float body=pow(f,1.5);' +
+      'float fl=.88+.12*fn(vec2(uT*6.,.7));vec3 col=uC*(rim*.9+body*.75)+vec3(1.,.95,.8)*pow(f,6.)*.9*smoothstep(.4,1.2,uI);' +
+      'gl_FragColor=vec4(col*uI*fl*' + fogK + ',1.);}',
+  }, additive))
   const sparkGeo = (n, seed) => {
     const g = new T.BufferGeometry(), D = new Float32Array(n * 4)
     let s = seed
@@ -105,7 +114,7 @@ export function createSignalFx(T, scene, { renderer, fire = null }) {
    * pos：燈芯世界座標；ground：地面暖光的世界座標（y 為地面高）；dir：光束朝向（世界單位向量，會微微上仰）
    * size：整體大小倍率；beamLen：光束長度（公尺）；minPx：光暈最小螢幕半徑（像素）
    */
-  function lamp({ pos, ground, dir, size = 1, beamLen = 46, minPx = 10, color = 0xffc46a, flame = true }) {
+  function lamp({ pos, ground, dir, size = 1, beamLen = 46, minPx = 10, color = 0xffc46a, flame = true, globe = null }) {
     const L = { lvl: 0, want: 0, t: 99, flashes: [], k: 0, size }
     const root = new T.Group()
     root.position.copy(pos)
@@ -138,6 +147,14 @@ export function createSignalFx(T, scene, { renderer, fire = null }) {
       L.fire = parts
       parts[2].visible = false
     }
+    if (globe) {
+      L.globe = new T.Mesh(new T.SphereGeometry(globe.r * 1.06, 24, 16), globeMat(color)); L.globe.renderOrder = 4
+      L.globe.position.y = globe.y
+      root.add(L.globe)
+      // 光暈、火星、光環中心移到燈球；光暈往鏡頭推過球面，中心不被球擋住
+      for (const o of [L.halo, L.ring, L.spark, L.beam]) o.position.y = globe.y
+      L.halo.material.uniforms.uPush.value = globe.r * 1.1
+    }
     L.root = root
     L.set = (v, now = false) => { L.want = v; if (now) L.lvl = v }
     L.flash = (strength = 1) => { L.t = 0; L.k = strength; L.lvl = Math.max(L.lvl, L.want) }
@@ -156,8 +173,8 @@ export function createSignalFx(T, scene, { renderer, fire = null }) {
       const p = pulse(L.t) * L.k
       const steady = L.lvl * (0.9 + 0.1 * Math.sin(time * 9.1 + L.size) * Math.sin(time * 5.3))
       const H = L.halo.material.uniforms
-      H.uI.value = Math.min(1.8, steady * 0.9 + p * 1.5)
-      H.uR.value = L.size * (1.4 + p * 3.0)
+      H.uI.value = Math.min(1.45, steady * 0.9 + p * 1.1)
+      H.uR.value = L.size * (1.2 + p * 2.2)
       H.uT.value = time; H.uVH.value = vh.value
       const R = L.ring.material.uniforms
       R.uK.value = Math.min(1, L.t / 1.1); R.uR.value = L.size * (1.5 + L.t * 16); R.uVH.value = vh.value
@@ -171,7 +188,8 @@ export function createSignalFx(T, scene, { renderer, fire = null }) {
       L.halo.visible = H.uI.value > 0.003
       L.pool.visible = P.uI.value > 0.003
       if (L.fire) { const on = L.lvl > 0.05; L.fire[0].visible = on; L.fire[1].visible = on }
-      if (fogDensity != null) for (const m of [L.halo, L.ring, L.spark, L.beam, L.pool]) m.material.uniforms.fD.value = fogDensity
+      if (L.globe) { const G = L.globe.material.uniforms; G.uI.value = Math.min(1.6, steady * 0.75 + p * 1.2); G.uT.value = time; L.globe.visible = G.uI.value > 0.003 }
+      if (fogDensity != null) for (const m of [L.halo, L.ring, L.spark, L.beam, L.pool, L.globe]) if (m) m.material.uniforms.fD.value = fogDensity
     }
   }
   return { lamp, update, lamps }
