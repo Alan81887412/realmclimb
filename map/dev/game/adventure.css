@@ -926,3 +926,23 @@ body #rcChat, body[data-ui] #rcChat { width: min(400px, calc(50vw - 4.5 * var(--
 #cbHud.v2.liquid .ring circle { stroke-width: 3.2 }
 #cbHud.v2.liquid .ring .rb { stroke: rgba(10,8,4,.7) }
 #cbHud.v2.liquid .ring .rf { stroke: #e2bf6a; filter: drop-shadow(0 0 2px rgba(240,200,110,.55)) }
+
+/* ----- 12-18 製作人：GPT 金環外框（ui/orb_frame.png，1254→512，中間洞中心 49.4%／50.7%、半徑 35.5%）。液體畫布對齊洞、外框疊在上面；
+   等級寫在下方銘牌；體力改成外框外圍一圈細光環，體力滿時淡出，用到（衝刺、翻滾、格擋）才出現。 ----- */
+#cbHud.v2.liquid .orb { width: 136px; height: 136px }
+#cbHud.v2.liquid .orb::before { display: none }
+#cbHud.v2.liquid .orb canvas.liquid { inset: auto; left: 13.6%; top: 14.9%; width: 71.6%; height: 71.6%; box-shadow: none }
+#cbHud.v2.liquid .orb img.frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,.55)) }
+#cbHud.v2.liquid .lvb { z-index: 2; left: 50%; bottom: auto; top: 85.6%; transform: translate(-50%, 0); min-width: 0; height: auto; padding: 0;
+  background: none; border: 0; box-shadow: none; font: 700 14px/1 var(--pm-serif, serif); color: #3a2408;
+  text-shadow: 0 1px 0 rgba(255, 236, 190, .65), 0 -1px 0 rgba(60, 36, 8, .35) }
+#cbHud.v2.liquid .ring { inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px); z-index: 0; transition: opacity .5s }
+#cbHud.v2.liquid .ring circle { stroke-width: 2.6 }
+#cbHud.v2.liquid .ring .rb { stroke: rgba(10,8,4,.45) }
+#cbHud.v2.liquid .ring .rf { stroke: #f2d27a; filter: drop-shadow(0 0 3px rgba(255,214,120,.8)) }
+#cbHud.v2.liquid .orb.stfull .ring { opacity: 0 }
+body.rc-grace:has(#cbHud.v2.liquid) #rcGold { top: 210px !important }
+body:has(#cbHud.v2.liquid) #rcGold { top: 158px !important }
+body:has(#cbHud.v2.liquid) .rc-tut { top: 202px !important }
+body.rc-grace:has(#cbHud.v2.liquid) .rc-tut { top: 254px !important }
