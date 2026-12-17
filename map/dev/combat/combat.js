@@ -243,7 +243,7 @@ function sw1Apply(g,style=swStyle()){
 }
 // T82：獨立取樣上半身，保留原本走跑、轉向和混合器時間。遠端也用同一套掛點。
 const DRAW_GRIP=24/54,DRAW_TIME=.46,SHEATHE_TIME=.69,STOW_DELAY=4;
-// 12-17 穿狼皮肩披時背劍整把往外移（Spine2 本地 −z＝背後），劍身不穿進毛皮。冠編長髮的掛點本來就在頭髮外，不動。
+// 12-17 穿狼皮肩披時背劍整把往外移（Spine2 本地 −z＝背後），劍身不穿進毛皮。精靈長直髮的掛點本來就在頭髮外，不動。
 const CLOAK_OUT=.045;
 function swordRig(root,sw,draw,sheathe,look){
  const hand=sw.parent,back=root.getObjectByName('mixamorigSpine2');

@@ -31,9 +31,35 @@ export function createCloakWear(THREE, url) {
     return null
   }))
 
+  // 精靈長直髮 h14 是整片掛在頭骨上的硬髮束。直劈轉頭時肩毛會穿出，
+  // 只把肩線附近的後髮往外彎，不動瀏海、共用底模或 h201 的擺動骨架。
+  function fitHair(cur, hair) {
+    if (cur.hair === hair) return
+    if (cur.hair) {
+      cur.hair.geometry = cur.original
+      cur.bent.dispose()
+      cur.original = cur.bent = null
+    }
+    cur.hair = hair
+    if (!hair) return
+    cur.original = hair.geometry
+    const bent = cur.bent = hair.geometry.clone()
+    const p = bent.attributes.position
+    const { smoothstep } = THREE.MathUtils
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i), z = p.getZ(i)
+      // h14 綁定姿勢。肩線附近讓出 10 cm，髮尾收回以免碰到背劍。
+      const w = smoothstep(1.36 - y, 0, .20) * smoothstep(.10 - z, 0, .15)
+      p.setZ(i, z - .10 * w * (1 - .78 * smoothstep(1.08 - y, 0, .26)))
+    }
+    bent.computeBoundingSphere()
+    hair.geometry = bent
+  }
+
   function remove(root) {
     const old = root?.userData.cloak
     if (!old) return
+    fitHair(old, null)
     old.mesh.parent?.remove(old.mesh)
     old.mesh.geometry.dispose()
     root.userData.cloak = null
@@ -63,12 +89,14 @@ export function createCloakWear(THREE, url) {
     sk.parent.add(mesh)
     mesh.bind(sk.skeleton, sk.bindMatrix)
     root.userData.cloak = { mesh, sex }
+    root.userData.cloakWant = null
+    fitHair(root.userData.cloak, want.hair)
   }
 
   return {
     load,
-    // on：要不要穿；sex：'m' | 'f'。換性別（重建角色）會換新的 root，舊 root 跟著丟掉。
-    apply(root, sex, on) {
+    // 換 root 前對舊的呼叫 apply(root, sex, false)，也會取消未完成的載入。
+    apply(root, sex, on, hair = null) {
       if (!root) return
       const cur = root.userData.cloak
       if (!on) {
@@ -76,9 +104,9 @@ export function createCloakWear(THREE, url) {
         remove(root)
         return
       }
-      if (cur && cur.sex === sex && cur.mesh.parent) return
+      if (cur && cur.sex === sex && cur.mesh.parent) return fitHair(cur, hair)
       if (cur) remove(root)
-      root.userData.cloakWant = { sex }
+      root.userData.cloakWant = { sex, hair }
       wear(root, sex)
     },
     worn: (root) => !!root?.userData.cloak,

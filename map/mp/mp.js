@@ -583,7 +583,7 @@ function onPeers(list) {
     if (style !== r.style) { r.style = style; styleSword(r); }
     // 披肩：角色重建（換外觀）後 root 會換新，apply 會自己判斷要不要重掛；重複呼叫無害。
     r.cloak = typeof pr.cloak === 'string' ? pr.cloak : '';
-    if (r.root && r.sex) window.__cloak?.apply(r.root, r.sex, r.cloak === 'cloak_wolf');
+    if (r.root && r.sex) syncCloak(r);
     if (pr.s !== r.lastS) { r.lastS = pr.s; ingest(r, pr.s); }
     r.pty = pr.pty; r.pinv = pr.pinv;
     receiveChat(r, p.sayBase, pr.say, showChat)
@@ -701,6 +701,7 @@ async function pump() {
       if (gen !== r.gen || !r.vis) { runtime.dispose(cc); return; }
       disposeCC(r);
       r.cc = cc; r.root = cc.root; r.sex = cc.look.sex; r.ccLook = code;
+      syncCloak(r);
       r.g.add(r.root);
       buildActs(r); setupGrip(r); attachSword(r);
       playAnim(r, true);
@@ -726,7 +727,14 @@ function syncHair(r, dt) {
   window.F1.update(c, h, dt || 1 / 60);
 }
 
+function syncCloak(r) {
+  const hair = r.sex === 'f' && r.cc.look.hair === 8 ? r.cc.hairObj : null;
+  window.__cloak?.apply(r.root, r.sex, r.cloak === 'cloak_wolf', hair);
+}
+
 function disposeCC(r) {
+  // 先取消尚在載入的披肩並釋放角色專屬幾何，材質與貼圖留給其他玩家共用。
+  if (r.root) window.__cloak?.apply(r.root, r.sex, false);
   if (r.sword && r.sword.parent) r.sword.parent.remove(r.sword);
   if (r.mix) r.mix.stopAllAction();
   if (r.cc) { r.g.remove(r.root); runtime.dispose(r.cc); }
