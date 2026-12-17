@@ -15,6 +15,7 @@ MAP = Path(__file__).resolve().parents[2]
 def cases(out, quick, slow=False):
     py = sys.executable
     yield 'inject', [py, 'dev/combat/inject.py', '--check']
+    yield 'pages', ['node', 'dev/test/pages.mjs']
     yield 'stamp', [py, 'dev/build/stamp.py', '--check']
     for name, folder in [('game', 'dev/game'), ('mp', 'mp'), ('mob', 'dev/test/mob'), ('perf', 'dev/test/perf')]:
         files = sorted(str(p.relative_to(MAP)) for p in (MAP / folder).glob('*.test.mjs'))

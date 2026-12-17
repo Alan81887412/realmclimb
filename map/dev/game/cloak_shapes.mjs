@@ -1,7 +1,7 @@
 // T171c 姿勢空間修正。只看實際蒙皮矩陣，包含換裝、遠端與動作混合。
 // 每個性別只解壓一次，資料與模型同步更新。沒有動作代號、時間或角色 ID。
 const pending = {}
-const version = { m: 't171c4', f: 't171c4' }
+const version = { m: '9d5a2e7702', f: '95cfad71c8' }
 const axes = [
   'Spine',
   'Spine2',

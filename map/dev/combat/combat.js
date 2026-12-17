@@ -2660,7 +2660,7 @@ hud.innerHTML='<div class="vit"><div class="orb"><div class="fill hp"><i></i></d
  '<div class="plate"><div class="row hp"><em>生命</em><b></b></div><div class="row mp"><em>魔力</em><b></b></div><div class="row st"><em>體力</em><span class="sbar"><i></i></span><b></b></div></div></div>'+
  '<div class="hpb xp" title="經驗（點一下開啟能力值面板）"><i id="xpI"></i><b id="xpT"></b></div><div class="cbtip"></div>';document.body.appendChild(hud);
 // 12-17 23:10 製作人：血魔球改成真的液體（dev/game/vital_orb.mjs），數字寫在球上，右邊的數值板拿掉；球下方顯示倒下保護期倒數
-let VORB=null;import('./dev/game/vital_orb.mjs').then(m=>{const o=hud.querySelector('.orb');VORB=m.createVitalOrb(o);const fr=new Image();fr.className='frame';fr.alt='';fr.decoding='async';fr.src='ui/orb_frame.png?v=9e6f241f51';o.appendChild(fr);hud.classList.add('liquid');HUDV.fill(-1)})   /* 12-18 製作人：外框改用 GPT 畫的金環（中間鏤空、上方紅寶石、下方空白銘牌放等級） */.catch(e=>console.log('血魔球載入失敗，沿用舊樣式',e&&e.message));
+let VORB=null;import('./dev/game/vital_orb.mjs').then(m=>{const o=hud.querySelector('.orb');VORB=m.createVitalOrb(o);const fr=new Image();fr.className='frame';fr.alt='';fr.decoding='async';fr.src='ui/orb_frame.png?v=28a3f06cba';o.appendChild(fr);hud.classList.add('liquid');HUDV.fill(-1)})   /* 12-18 製作人：外框改用 GPT 畫的金環（中間鏤空、上方紅寶石、下方空白銘牌放等級） */.catch(e=>console.log('血魔球載入失敗，沿用舊樣式',e&&e.message));
 {const gE=document.createElement('div');gE.className='grace';gE.hidden=true;gE.title='保護期內再倒下，不會扣經驗、也不會掉金幣';hud.querySelector('.vit').appendChild(gE)}
 // 12-15 能力值面板（C、rc:open-char 事件或點經驗條）：版面照本體萬獸原野的角色視窗（可分配點數、六項能力列、重設／確認配點、戰鬥數值兩欄），外框用羊皮紙主題。
 // 製作人 22:04：先分配、再確認。＋／－只改暫存 chPend（－只能退回這次暫存的點數），能力與戰鬥數值即時預覽「原值 → 新值」；按「確認配點」才寫進 GROW 並存檔（growSave('alloc') → rc:grow）。
