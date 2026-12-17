@@ -89,9 +89,9 @@ export async function install(T, renderer, loader, report, request = fetch) {
       )
     },
   })
-  return (doc, path) => {
+  const pack = (doc, path) => {
     if (path !== 'm/' && path !== 'm/hq/') return JSON.stringify(doc)
-    const j = typeof doc === 'string' ? JSON.parse(doc) : doc
+    const j = typeof doc === 'string' ? JSON.parse(doc) : { ...doc, images: doc.images?.map(im => ({ ...im })) }
     for (const image of j.images || []) {
       const key = files[path.slice(2) + image.uri]
       if (!key) continue
@@ -100,4 +100,9 @@ export async function install(T, renderer, loader, report, request = fetch) {
     }
     return JSON.stringify(j)
   }
+  pack.url = (path, uri) => {
+    const key = files[path.slice(2) + uri]
+    return path + uri + (key ? '?rc83=' + key : '')
+  }
+  return pack
 }
