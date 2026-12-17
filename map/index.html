@@ -421,8 +421,22 @@ function H(X,Y){
 function gridGuess(x,y){return 9}
 const tf=s=>CL((5-s)/3.5,0,1);
 const TIDE={low:-1,mid:0,high:.8};let tide='mid';
+// 逃跑與回巢的 A* 每展開一格都要驗水深。每段用兩端較大的半寬加岸邊容差，
+// 只剔除整條河都碰不到的格子。轉彎處仍以完整折線求最近段與插值水位。
+const riverCells=new Map(),dryRivers=[],riverCell=16
+for(const r of RIV)for(let k=1;k<r.P.length;k++){
+ const a=r.P[k-1],b=r.P[k],pad=Math.max(a[3],b[3])/2+1.5
+ const x1=Math.floor((Math.max(a[0],b[0])+pad)/riverCell),y1=Math.floor((Math.max(a[1],b[1])+pad)/riverCell)
+ for(let x=Math.floor((Math.min(a[0],b[0])-pad)/riverCell);x<=x1;x++)
+  for(let y=Math.floor((Math.min(a[1],b[1])-pad)/riverCell);y<=y1;y++){
+   const key=x*1000+y,list=riverCells.get(key)
+   if(!list)riverCells.set(key,[r])
+   else if(!list.includes(r))list.push(r)
+  }
+}
 function waterAt(X,Y){let s=-1e9;const o=TIDE[tide];
- for(const r of RIV){const n=near(r.P,X,Y),a=r.P[n.i],b=r.P[n.i+1];const w=L(a[3],b[3],n.t);if(n.d<w/2+1.5){const sv=L(a[2],b[2],n.t);s=Math.max(s,sv+o*tf(sv))}}
+ const rivers=riverCells.get(Math.floor(X/riverCell)*1000+Math.floor(Y/riverCell))||dryRivers
+ for(const r of rivers){const n=near(r.P,X,Y),a=r.P[n.i],b=r.P[n.i+1];const w=L(a[3],b[3],n.t);if(n.d<w/2+1.5){const sv=L(a[2],b[2],n.t);s=Math.max(s,sv+o*tf(sv))}}
  if(Math.hypot(X-BELO.x,Y-BELO.y)<58)s=Math.max(s,4+o*.4);
  if(inPoly(REED,X,Y))s=Math.max(s,.6+o);
  if(Y<170)s=Math.max(s,o);
