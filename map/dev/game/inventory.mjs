@@ -203,7 +203,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
           if (!(P.inv.qpot > 0)) return false
           take('qpot', 1)
           P.qCd = now() + QUICK.cd * 1000
-          sfx('heal')
+          sfx('qpot')
           changed()
           return true
         }
@@ -229,7 +229,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
         }
         take(id, 1)
         P.potCd = now() + K.cd * 1000
-        sfx('heal')
+        sfx(id === 'potion' ? 'potion' : 'heal')
         changed()
         return true
       }
@@ -244,6 +244,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
         return false
       }
       take('tpscroll', 1)
+      sfx('scroll')
       changed()
       return true
     },
@@ -332,6 +333,7 @@ export function createInventory({ store = globalThis.localStorage, key = KEY, no
       }
       if (Math.hypot(b.x - x, b.y - y) >= 1.8) return 0
       P.gold += b.gold
+      sfx('bagReturn')
       P.bag = null
       changed()
       return b.gold

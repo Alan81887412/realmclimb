@@ -6,6 +6,8 @@
 //   標題與載入畫面維持原本的 ui/bgm.mp3，進入遊戲後才換成區域音樂。
 // - 開關：沿用右下 ♪（rcMus）與設定裡的音效開關（sfxOn）。
 
+import { cues } from './cues.mjs'
+
 const BASE = new URL('../../../assets/audio/', import.meta.url).href
 
 export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
@@ -62,6 +64,48 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
     return segs[(Math.random() * segs.length) | 0]
   }
 
+  // 同一次觸發的所有片段共用音訊時鐘，冷快取也等全組就緒才排程。
+  function playCue(key, cue, vol, rate) {
+    const now = performance.now() / 1000
+    if (now - last[key] < cue.gap) return true
+    const a = ctx()
+    if (!a) return false
+    last[key] = now
+    const parts = [cue, ...(cue.layers || [])]
+    const files = parts.map(part => part.file || idx.sprites[idx.sounds[part.g]?.sp]?.file)
+    if (files.some(file => !file)) return false
+    Promise.all(files.map(buf))
+      .then(buffers => {
+        if (!sfxOn() || voices + parts.length > 12 || last[key] !== now) return
+        const start = a.currentTime
+        parts.forEach((part, i) => {
+          const g = part.file ? null : idx.sounds[part.g]
+          const [off, dur, gain] = g ? g.segs[part.n ?? 0] :
+            [part.offset ?? 0, part.duration ?? buffers[i].duration, 1]
+          const t = start + (part.delay || 0)
+          const src = a.createBufferSource(), gn = a.createGain()
+          src.buffer = buffers[i]
+          src.playbackRate.value = rate * (part.rate ?? 1)
+          const level = (idx.volumes?.master ?? .8) * (idx.volumes?.sfx ?? .9) *
+            (g?.vol ?? 1) * gain * vol * (part.vol ?? 1)
+          gn.gain.value = level
+          if (part.fade) {
+            const end = t + dur / src.playbackRate.value
+            gn.gain.setValueAtTime(0, t)
+            gn.gain.linearRampToValueAtTime(level, t + part.fade)
+            gn.gain.setValueAtTime(level, end - part.fade)
+            gn.gain.linearRampToValueAtTime(0, end)
+          }
+          src.connect(gn).connect(output(a))
+          src.onended = () => { voices-- }
+          src.start(t, off, dur)
+          voices++
+        })
+      })
+      .catch(e => console.warn('音效播放失敗', key, e))
+    return true
+  }
+
   function playGroup(name, vol = 1, rate = 1) {
     const g = idx.sounds[name]
     if (!g) return false
@@ -110,6 +154,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone }) {
 
   function play(ev, vol = 1, rate = 1) {
     if (!ready || !sfxOn()) return false
+    if (Object.hasOwn(cues, ev)) return playCue(ev, cues[ev], vol, rate)
     const e = resolve(ev)
     if (!e) return false
     if (typeof e === 'string') return playGroup(e, vol, rate)

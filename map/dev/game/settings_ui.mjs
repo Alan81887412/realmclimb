@@ -1,13 +1,14 @@
 import { mouse, saveMouse } from './mouse_view.mjs'
 import { actions, input, keyName, valid } from './input.mjs'
 
-export function settingsUI({ account, quality, setQuality, refresh, clearDrag, qualityInfo = null }) {
+export function settingsUI({ account, quality, setQuality, refresh, clearDrag, onPanel = () => {}, qualityInfo = null }) {
   const sheet = document.createElement('link')
   sheet.rel = 'stylesheet'
   sheet.href = new URL('./settings.css?v=1217a', import.meta.url).href
   document.head.append(sheet)
   const dialog = document.createElement('dialog')
   dialog.id = 'rcSettings'
+  new MutationObserver(() => onPanel(dialog.open)).observe(dialog, { attributes: true, attributeFilter: ['open'] })
   dialog.setAttribute('aria-labelledby', 'rcHeading')
   dialog.innerHTML = `
  <header><div><small>登界　／　REALMCLIMB</small><h2 id="rcHeading">遊戲選單</h2></div><button id="rcBack">關閉</button></header>
