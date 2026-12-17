@@ -77,7 +77,7 @@ export function terrainHeight(G, nx, ny, step) {
 }
 
 // 碰撞資料取自常駐植被格網，與視錐裁切、畫質或模型載入進度無關。
-export function brushBlocked(grid, cell, x, y, fx, fy, half, width, biteX, biteY) {
+export function brushBlocked(grid, cell, x, y, fx, fy, half, width) {
   const span = half + width + 1.6
   const i1 = Math.floor((x + span) / cell),
     j1 = Math.floor((y + span) / cell)
@@ -95,11 +95,6 @@ export function brushBlocked(grid, cell, x, y, fx, fy, half, width, biteX, biteY
         const body = e.radius ?? e.s * (e.t === 'sb' ? 0.82 : 1.02)
         const r = width + body
         if (a * a + b * b >= r * r) continue
-        // 僅限灰狼短咬。可以探入玩家所在的植被，擦到玩家的鄰叢仍擋實體。
-        if (biteX !== undefined) {
-          const end = (e.x - biteX) ** 2 + (e.y - biteY) ** 2
-          if (end < body * body || (end < r * r && a * a + b * b >= body * body)) continue
-        }
         return true
       }
     }

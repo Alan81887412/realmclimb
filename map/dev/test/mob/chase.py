@@ -75,7 +75,17 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
             dest = args.out / label
             dest.mkdir(parents=True, exist_ok=True)
             page.on('console', lambda msg: print(msg.text, flush=True) if msg.text.startswith('T143') else None)
-            data = page.evaluate('survey', args.seed)
+            # 通行範圍改變會使隨機抽樣換號。固定回歸重播 T143 的原始站位，其他種子照常抽樣。
+            fixed = []
+            if args.seed == 143:
+                with (HERE.parents[1] / 'docs/t143/cases.csv').open() as stream:
+                    for r in csv.DictReader(stream):
+                        if r['q'] == args.quality:
+                            assert int(r['id']) == len(fixed)
+                            point = {k: float(r[k]) for k in ('x', 'y', 'h', 'hx', 'hy', 'rad', 'tx', 'ty')}
+                            fixed.append(dict(point, sp=r['sp'], tags=r['tags'].split(), extra=False if r['extra'] == 'False' else r['extra']))
+                assert len(fixed) == 348
+            data = page.evaluate('([seed, fixed]) => survey(seed, null, fixed)', [args.seed, fixed])
             report = []
             for sp in sorted({r['sp'] for r in data}):
                 group = [r for r in data if r['sp'] == sp and not r['extra']]
@@ -123,8 +133,8 @@ if args.survey:
     issues.extend(r['id'] for r in deer if r['clip'] or r['overlap'] or not r['resetOK'] or r['home'] == 900
                   or (r['furthest'] < 10 and not r['guard']))
     if args.seed == 143:
-        # #210 的 56 次原生區與 6 次岸邊未命中。另防止把坡道或灌木外露面誤判成封死。
-        guard = {127, 135, 164, 186, 190, 194, 198, 216, 226, 246, 254, 281, 287, 290, 319, 327}
+        # T168：原先 14 個灌木守候點必須命中，只剩岩石與城牆需要守候。
+        guard = {281, 319}
         assert len(data) == 348
         for r in data:
             i = r['id']
@@ -133,6 +143,8 @@ if args.survey:
                     issues.append(i)
                 elif i == 319 and (not 322 <= r['guardY'] <= 325 or r['circle'] or r['jitter']):
                     issues.append(i)
+            elif i == 249 and r['jitter']:
+                issues.append(i)
             elif not r['hit'] or r['guard'] or i in (65, 69, 70, 318) and r['activeStall'] > 45:
                 issues.append(i)
     assert not issues, issues
