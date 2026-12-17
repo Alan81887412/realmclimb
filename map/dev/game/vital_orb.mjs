@@ -1,23 +1,51 @@
-// 12-17 23:10 製作人：血／魔圓環「現在的很醜，可不可以做成真的是有血的感覺，不是低品質的顏色放在那」，
-// 而且「數值直接寫在儀表上，右邊就不用再寫出來」。
-// 做法：圓球裡畫一張小畫布（約 84 px，依螢幕倍率放大），每秒 30 張：
-//   左半血、右半魔，液面是兩道正弦波疊出來的晃動水面；被打掉血時液面會晃（越大口晃越大、慢慢平息），
-//   剛扣掉的那段先留一層淡色「殘影」再退下去；液體裡有慢慢翻動的暗紋與往上冒的小氣泡；
-//   外層是玻璃球的明暗（邊緣暗、左上高光、右下反光）；數字寫在兩半中間。
-// 每幀不新建物件（氣泡、暗紋都是預先配好的陣列）；分頁在背景或血魔球被藏起來時不畫。
+// 12-17 23:10 製作人：血／魔圓環「現在的很醜，可不可以做成真的是有血的感覺，不是低品質的顏色放在那」，數值直接寫在儀表上。
+// 23:43 第一版被退：「數字字體很醜」「顏色很假、沒品質的感覺」（平塗漸層＋白色塑膠高光＋粗黑描邊數字）。第二版：
+//   1. 液體本身：開場先用程式產生兩張 256×256 的「流紋貼圖」（多層雜訊＋區域扭曲，再套血液／魔力色階），
+//      球裡用兩層不同角度、不同速度慢慢轉動、平移的流紋疊出濃稠液體翻攪的感覺；越往下越暗，靠近液面略亮。
+//   2. 液面：兩道正弦波疊出的晃動水面，被打掉血時晃得比較大、慢慢平息；液面一條細亮線＋下方一條暗帶（表面張力感）。
+//      剛扣掉的那段先留一層暗紅／暗藍殘影再退下去。
+//   3. 玻璃：邊緣內側暗、左上弧形反光、右下淡淡的環境反光，沒有白色塑膠圓斑。
+//   4. 數字：無描邊的乾淨字體＋柔和陰影，左血右魔。
+// 每幀不新建陣列；分頁在背景或血魔球被藏起來時不畫；約每秒 30 張。
 
 const SIDES = [
-  { // 生命：鮮紅 → 深血紅
-    top: '#ff7a5c', mid: '#d4231f', deep: '#83090f', bottom: '#2c0205',
-    glass: ['#22090b', '#060203'], line: 'rgba(255,196,170,.85)', ghost: 'rgba(255,226,200,.42)', blob: 'rgba(255,120,90,.16)',
-    bubble: 'rgba(255,210,190,.38)',
+  { // 生命：深血紅
+    ramp: [[0, [46, 2, 8]], [.3, [112, 8, 18]], [.55, [172, 18, 28]], [.8, [218, 42, 42]], [1, [250, 120, 100]]],
+    glass: ['#3a1217', '#0c0405'], line: 'rgba(255,170,150,.75)', ghost: 'rgba(120,20,24,.55)', top: 'rgba(255,120,100,.22)',
   },
-  { // 魔力：亮藍 → 深海藍
-    top: '#8fd0ff', mid: '#2f78e6', deep: '#123a9e', bottom: '#040d2e',
-    glass: ['#0a1022', '#020309'], line: 'rgba(190,226,255,.85)', ghost: 'rgba(210,236,255,.4)', blob: 'rgba(120,190,255,.16)',
-    bubble: 'rgba(200,230,255,.4)',
+  { // 魔力：深海藍
+    ramp: [[0, [4, 12, 44]], [.3, [14, 46, 134]], [.55, [30, 98, 212]], [.8, [74, 152, 246]], [1, [176, 218, 255]]],
+    glass: ['#111a3a', '#03060f'], line: 'rgba(170,215,255,.75)', ghost: 'rgba(24,52,120,.55)', top: 'rgba(130,190,255,.22)',
   },
 ]
+
+// ---- 流紋貼圖（只在開場做一次）----
+function hash(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295 }
+function vnoise(x, y, period) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy)
+  const w = (i) => ((i % period) + period) % period
+  const a = hash(w(xi), w(yi)), b = hash(w(xi + 1), w(yi)), c = hash(w(xi), w(yi + 1)), d = hash(w(xi + 1), w(yi + 1))
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
+}
+function fbm(x, y, period) { let s = 0, a = .5, f = 1; for (let o = 0; o < 5; o++) { s += a * vnoise(x * f, y * f, period * f); a *= .5; f *= 2 } return s }
+function swirlTexture(ramp) {
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N
+  const x = c.getContext('2d'), img = x.createImageData(N, N), P = 6
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const u = i / N * P, v = j / N * P
+    // 區域扭曲：讓紋路像被攪動過的濃稠液體
+    const wx = fbm(u + 1.7, v + 9.2, P), wy = fbm(u + 8.3, v + 2.8, P)
+    let t = fbm(u + 3.2 * wx, v + 3.2 * wy, P)
+    t = Math.min(1, Math.max(0, (t - .3) / .4))
+    let k = 0; while (k < ramp.length - 2 && t > ramp[k + 1][0]) k++
+    const [t0, c0] = ramp[k], [t1, c1] = ramp[k + 1], f = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)))
+    const o = (j * N + i) * 4
+    img.data[o] = c0[0] + (c1[0] - c0[0]) * f; img.data[o + 1] = c0[1] + (c1[1] - c0[1]) * f; img.data[o + 2] = c0[2] + (c1[2] - c0[2]) * f; img.data[o + 3] = 255
+  }
+  x.putImageData(img, 0, 0)
+  return c
+}
 
 export function createVitalOrb(host) {
   const cv = document.createElement('canvas')
@@ -25,27 +53,27 @@ export function createVitalOrb(host) {
   cv.setAttribute('aria-hidden', 'true')
   host.appendChild(cv)
   const g = cv.getContext('2d')
-  let px = 0, size = 0, R = 0
-  const st = SIDES.map((c, i) => ({
-    c, f: 1, show: 1, ghost: 1, slosh: 0, cur: 0, max: 1, txt: '',
-    phase: i * 2.1,
-    bubbles: Array.from({ length: 7 }, () => ({ x: Math.random(), y: Math.random(), r: .5 + Math.random(), v: .05 + Math.random() * .07 })),
-    blobs: Array.from({ length: 3 }, (_, k) => ({ a: k * 2.1 + i, s: .25 + .12 * k })),
-  }))
-  let low = false, t0 = performance.now(), last = t0, raf = 0, dirty = true
+  let px = 0, size = 0, R = 0, k = 1
+  const st = SIDES.map((c, i) => ({ c, tex: null, pat: null, f: 1, show: 1, ghost: 1, slosh: 0, cur: 0, max: 1, txt: '', phase: i * 2.1 }))
+  let low = false, t0 = performance.now(), last = t0, raf = 0, dirty = true, built = false
 
+  function build() {
+    if (built) return
+    built = true
+    for (const s of st) { s.tex = swirlTexture(s.c.ramp); s.pat = g.createPattern(s.tex, 'repeat') }
+  }
   function fit() {
-    const w = cv.clientWidth || 84, d = Math.min(3, window.devicePixelRatio || 1)
-    if (w * d === px) return
+    const w = cv.clientWidth || 90, d = Math.min(3, window.devicePixelRatio || 1)
+    if (Math.round(w * d) === px) return
     px = Math.round(w * d); cv.width = cv.height = px
-    size = px; R = px / 2; dirty = true
+    size = px; R = px / 2; k = px / 90; dirty = true
+    if (built) for (const s of st) s.pat = g.createPattern(s.tex, 'repeat')
   }
   function set(hp, maxHp, mp, maxMp, isLow) {
     const v = [[hp, maxHp], [mp, maxMp]]
     for (let i = 0; i < 2; i++) {
       const s = st[i], [cur, max] = v[i], f = max > 0 ? Math.min(1, Math.max(0, cur / max)) : 0
       if (Math.abs(f - s.f) > .002) {
-        // 掉血／扣魔：殘影從原本的高度慢慢退；回復則液面直接上升（不留殘影）
         if (f < s.f) s.ghost = Math.max(s.ghost, s.show)
         s.slosh = Math.min(1, s.slosh + Math.abs(f - s.f) * 5)
         s.f = f
@@ -56,116 +84,118 @@ export function createVitalOrb(host) {
   }
 
   function wave(s, x, t, A) {
-    return A * (Math.sin(x * 0.09 / (px / 84) + t * 2.2 + s.phase) * .65 + Math.sin(x * 0.21 / (px / 84) - t * 3.1 + s.phase * 1.7) * .35)
+    const q = x / k
+    return A * (Math.sin(q * .09 + t * 1.9 + s.phase) * .65 + Math.sin(q * .21 - t * 2.7 + s.phase * 1.7) * .35)
+  }
+  function surface(s, x0, x1, y, t, A) {
+    g.beginPath(); g.moveTo(x0, size)
+    for (let x = x0; x <= x1 + 1; x += 2 * k) g.lineTo(x, y + wave(s, x, t, A))
+    g.lineTo(x1, size); g.closePath()
   }
   function drawSide(i, t, dt) {
     const s = st[i], c = s.c, left = i === 0
-    s.show += (s.f - s.show) * Math.min(1, dt * 9)
-    s.ghost = Math.max(s.show, s.ghost - dt * .55)
-    s.slosh *= Math.exp(-dt * 1.4)
-    const k = px / 84, A = (0.9 + s.slosh * 4.2) * k
+    s.show += (s.f - s.show) * Math.min(1, dt * 8)
+    s.ghost = Math.max(s.show, s.ghost - dt * .5)
+    s.slosh *= Math.exp(-dt * 1.3)
+    const A = (.8 + s.slosh * 4) * k
     g.save()
     g.beginPath(); g.arc(R, R, R, 0, Math.PI * 2); g.clip()
     g.beginPath(); g.rect(left ? 0 : R, 0, R, size); g.clip()
-    // 空的玻璃
-    let gr = g.createRadialGradient(R, R * .8, R * .1, R, R, R)
+    let gr = g.createRadialGradient(R, R * .75, R * .1, R, R, R)
     gr.addColorStop(0, c.glass[0]); gr.addColorStop(1, c.glass[1])
     g.fillStyle = gr; g.fillRect(0, 0, size, size)
     const x0 = left ? 0 : R, x1 = left ? R : size
-    // 殘影（剛扣掉的那段）
     if (s.ghost > s.show + .004) {
-      const yg = size * (1 - s.ghost)
-      g.beginPath(); g.moveTo(x0, size)
-      for (let x = x0; x <= x1; x += 2 * k) g.lineTo(x, yg + wave(s, x, t, A * .6))
-      g.lineTo(x1, size); g.closePath(); g.fillStyle = c.ghost; g.fill()
+      surface(s, x0, x1, size * (1 - s.ghost), t, A * .5)
+      g.fillStyle = c.ghost; g.fill()
     }
-    // 液體
     const ys = size * (1 - s.show)
     if (s.show > .001) {
-      g.beginPath(); g.moveTo(x0, size)
-      for (let x = x0; x <= x1; x += 2 * k) g.lineTo(x, ys + wave(s, x, t, A))
-      g.lineTo(x1, size); g.closePath()
-      gr = g.createLinearGradient(0, Math.max(0, ys - 2 * k), 0, size)
-      gr.addColorStop(0, c.top); gr.addColorStop(.22, c.mid); gr.addColorStop(.7, c.deep); gr.addColorStop(1, c.bottom)
-      g.fillStyle = gr; g.fill()
+      surface(s, x0, x1, ys, t, A)
       g.save(); g.clip()
-      // 液體裡慢慢翻動的暗紋／亮紋
-      g.globalCompositeOperation = 'lighter'
-      for (const b of s.blobs) {
-        const bx = R + Math.cos(t * b.s + b.a) * R * .45 * (left ? -1 : 1) * .6 + (left ? -R * .35 : R * .35)
-        const by = ys + (size - ys) * (.45 + .3 * Math.sin(t * b.s * 1.3 + b.a))
-        const rr = R * (.35 + .1 * Math.sin(t * .7 + b.a))
-        const bg = g.createRadialGradient(bx, by, 0, bx, by, rr)
-        bg.addColorStop(0, c.blob); bg.addColorStop(1, 'rgba(0,0,0,0)')
-        g.fillStyle = bg; g.fillRect(bx - rr, by - rr, rr * 2, rr * 2)
+      // 兩層流紋：不同角度、速度慢慢轉動與平移
+      for (let L = 0; L < 2; L++) {
+        g.save()
+        g.translate(R, R)
+        g.rotate((L ? -1 : 1) * t * (L ? .05 : .035) + L * 1.9 + i)
+        const sc = (L ? .55 : .36) * k
+        g.scale(sc, sc)
+        // 平移量取 256 的餘數，四張拼貼一定蓋滿（不用 createPattern：部分顯示卡上圖樣填色會失效、整顆變暗）
+        g.translate(((Math.sin(t * .23 + L) * 30) % 256), ((-t * (L ? 6 : 4)) % 256))
+        g.globalAlpha = L ? .38 : 1
+        g.globalCompositeOperation = 'source-over'
+        for (let ix = -2; ix < 2; ix++) for (let iy = -2; iy < 2; iy++) g.drawImage(s.tex, ix * 256, iy * 256)
+        g.restore()
       }
-      g.globalCompositeOperation = 'source-over'
-      // 氣泡：從底部慢慢往上冒，碰到液面就重新從底部出來
-      g.fillStyle = c.bubble
-      for (const b of s.bubbles) {
-        b.y -= b.v * dt
-        if (b.y < 0) { b.y = 1; b.x = Math.random(); b.r = .5 + Math.random() }
-        const by = ys + (size - ys) * b.y, bx = x0 + 3 * k + (x1 - x0 - 6 * k) * b.x + Math.sin(t * 2 + b.x * 9) * 1.2 * k
-        if (by < ys + 3 * k) continue
-        g.beginPath(); g.arc(bx, by, b.r * 1.3 * k, 0, Math.PI * 2); g.fill()
-      }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'
+      // 越往下越暗、靠近液面略亮
+      gr = g.createLinearGradient(0, ys, 0, size)
+      gr.addColorStop(0, c.top); gr.addColorStop(.2, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.36)')
+      g.fillStyle = gr; g.fillRect(0, ys - 6 * k, size, size)
+      // 液面下方的暗帶
+      gr = g.createLinearGradient(0, ys, 0, ys + 7 * k)
+      gr.addColorStop(0, 'rgba(0,0,0,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)')
+      g.fillStyle = gr; g.fillRect(0, ys - 4 * k, size, 12 * k)
       g.restore()
-      // 液面亮線
+      // 液面細亮線
       g.beginPath()
-      for (let x = x0; x <= x1; x += 2 * k) { const y = ys + wave(s, x, t, A); x === x0 ? g.moveTo(x, y) : g.lineTo(x, y) }
-      g.lineWidth = 1.6 * k; g.strokeStyle = c.line; g.stroke()
+      for (let x = x0; x <= x1 + 1; x += 2 * k) { const y = ys + wave(s, x, t, A); x === x0 ? g.moveTo(x, y) : g.lineTo(x, y) }
+      g.lineWidth = 1.1 * k; g.strokeStyle = c.line; g.stroke()
     }
     g.restore()
   }
   function draw(now) {
     const dt = Math.min(.1, (now - last) / 1000), t = (now - t0) / 1000
     last = now
-    fit()
+    fit(); build()
     if (!size) return
     g.clearRect(0, 0, size, size)
     drawSide(0, t, dt)
     drawSide(1, t, dt)
     g.save()
     g.beginPath(); g.arc(R, R, R, 0, Math.PI * 2); g.clip()
-    // 玻璃球明暗：邊緣暗
-    let gr = g.createRadialGradient(R * .92, R * .82, R * .35, R, R, R)
-    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.78, 'rgba(0,0,0,.18)'); gr.addColorStop(1, 'rgba(0,0,0,.62)')
+    // 球體：內側邊緣變暗（厚玻璃）
+    let gr = g.createRadialGradient(R * .95, R * .85, R * .45, R, R, R)
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.8, 'rgba(0,0,0,.2)'); gr.addColorStop(1, 'rgba(0,0,0,.7)')
     g.fillStyle = gr; g.fillRect(0, 0, size, size)
-    // 低血量：邊緣一陣一陣泛紅
     if (low) {
-      const a = .28 + .22 * Math.sin(t * 6)
-      gr = g.createRadialGradient(R, R, R * .55, R, R, R)
-      gr.addColorStop(0, 'rgba(255,0,0,0)'); gr.addColorStop(1, `rgba(255,40,30,${a.toFixed(3)})`)
+      const a = .22 + .18 * Math.sin(t * 5.5)
+      gr = g.createRadialGradient(R, R, R * .6, R, R, R)
+      gr.addColorStop(0, 'rgba(160,0,0,0)'); gr.addColorStop(1, `rgba(200,20,20,${a.toFixed(3)})`)
       g.fillStyle = gr; g.fillRect(0, 0, size, size)
     }
-    // 左上高光、右下反光
-    gr = g.createRadialGradient(R * .62, R * .42, 0, R * .62, R * .42, R * .62)
-    gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(.35, 'rgba(255,255,255,.16)'); gr.addColorStop(1, 'rgba(255,255,255,0)')
-    g.fillStyle = gr; g.beginPath(); g.ellipse(R * .66, R * .46, R * .5, R * .3, -.5, 0, Math.PI * 2); g.fill()
-    gr = g.createRadialGradient(R * 1.42, R * 1.55, 0, R * 1.42, R * 1.55, R * .4)
-    gr.addColorStop(0, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)')
-    g.fillStyle = gr; g.fillRect(0, 0, size, size)
-    // 中線：細金線
-    gr = g.createLinearGradient(0, 0, 0, size)
-    gr.addColorStop(0, 'rgba(201,163,90,0)'); gr.addColorStop(.15, 'rgba(232,200,130,.95)'); gr.addColorStop(.85, 'rgba(232,200,130,.95)'); gr.addColorStop(1, 'rgba(201,163,90,0)')
-    g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(R - 1.6 * (px / 84), 0, 3.2 * (px / 84), size)
-    g.fillStyle = gr; g.fillRect(R - .8 * (px / 84), 0, 1.6 * (px / 84), size)
+    // 左上弧形反光（玻璃球面）：細長月牙，不是白色圓斑
+    g.save()
+    g.beginPath(); g.arc(R, R, R * .86, Math.PI * 1.05, Math.PI * 1.62); g.arc(R * 1.06, R * 1.08, R * .86, Math.PI * 1.58, Math.PI * 1.1, true); g.closePath()
+    gr = g.createLinearGradient(R * .3, R * .3, R * .9, R * .9)
+    gr.addColorStop(0, 'rgba(255,255,255,.42)'); gr.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = gr; g.fill()
     g.restore()
-    // 數字：寫在兩半中間（製作人的示意圖：左半 220、右半 92）
-    const fs = Math.round(size * .2)
-    g.font = `700 ${fs}px "Cinzel","Noto Serif TC",serif`
+    // 右下環境反光
+    g.beginPath(); g.arc(R, R, R * .9, Math.PI * .12, Math.PI * .45)
+    g.lineWidth = 2 * k; g.strokeStyle = 'rgba(255,240,220,.16)'; g.lineCap = 'round'; g.stroke()
+    // 中線：細金線＋暗邊
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(R - 1.5 * k, 0, 3 * k, size)
+    gr = g.createLinearGradient(0, 0, 0, size)
+    gr.addColorStop(0, 'rgba(214,178,108,0)'); gr.addColorStop(.18, 'rgba(236,206,140,.9)'); gr.addColorStop(.82, 'rgba(236,206,140,.9)'); gr.addColorStop(1, 'rgba(214,178,108,0)')
+    g.fillStyle = gr; g.fillRect(R - .6 * k, 0, 1.2 * k, size)
+    g.restore()
+    // 數字：無描邊，乾淨字體＋柔和陰影
+    const fs = Math.round(size * .17)
+    g.font = `600 ${fs}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif`
     g.textAlign = 'center'; g.textBaseline = 'middle'
-    g.lineJoin = 'round'; g.lineWidth = fs * .24; g.strokeStyle = 'rgba(10,4,4,.85)'
+    g.save()
+    g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 4 * k; g.shadowOffsetY = 1 * k
     for (let i = 0; i < 2; i++) {
-      const s = st[i], x = i ? R * 1.5 : R * .5, y = R * 1.02
-      g.strokeText(s.txt, x, y)
-      g.fillStyle = i ? '#eaf5ff' : '#fff1ec'; g.fillText(s.txt, x, y)
+      const s = st[i]
+      g.fillStyle = i ? '#eef6ff' : '#fff4f1'
+      g.fillText(s.txt, i ? R * 1.47 : R * .53, R * 1.04)
     }
+    g.restore()
   }
   function loop(now) {
     raf = requestAnimationFrame(loop)
     if (document.hidden || !cv.offsetParent) return
-    // 約每秒 30 張就夠，液面才會順
     if (now - last < 32 && !dirty) return
     dirty = false
     draw(now)

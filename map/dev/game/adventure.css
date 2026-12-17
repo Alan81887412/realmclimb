@@ -921,3 +921,8 @@ body.rc-grace:has(#cbHud.v2) #rcGold { top: 186px !important }
 body.rc-grace:has(#cbHud.v2) .rc-tut { top: 230px !important }
 /* 聊天視窗不要蓋到下方正中的技能列：寬度最多到技能列左邊 */
 body #rcChat, body[data-ui] #rcChat { width: min(400px, calc(50vw - 4.5 * var(--hud-cell, 58px) - 44px)) }
+
+/* 體力外圈：原本亮黃粗線很搶眼、廉價 → 細一點、偏金褐、底軌更暗，配液體球 */
+#cbHud.v2.liquid .ring circle { stroke-width: 3.2 }
+#cbHud.v2.liquid .ring .rb { stroke: rgba(10,8,4,.7) }
+#cbHud.v2.liquid .ring .rf { stroke: #e2bf6a; filter: drop-shadow(0 0 2px rgba(240,200,110,.55)) }
