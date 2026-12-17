@@ -27,6 +27,8 @@ def check(p, url, dev=False):
     key("t")
     assert not get("document.querySelector('#bSw').classList.contains('on')")
     if dev:
+        # 重載時角色可能先於背包初始化。款式與背上的實體也要相符。
+        p.wait_for_function("window.__inv?.INV.P.style==='steel' && d.CB.sword?.children[0]?.name==='SW2'")
         assert get("pad.label('skill1')==='J'")
         key("3")
         assert get("document.querySelector('#tide .on').dataset.t==='high'&&!d.CB.cast")
@@ -260,6 +262,9 @@ def check(p, url, dev=False):
     p.wait_for_function('rcPanel.hidden && !!document.pointerLockElement')
     get('d.frame(2)')
     assert p.is_visible('#prompt')
+    get("d.CB.mode=false;d.CB.engagedT=0")  # 結束前段手動技能測試的交戰狀態
+    assert get("__inv.INV.equipSword('steel')")
+    p.wait_for_function("d.CB.sword.children[0].name==='SW2'")
     get("d.teleport(584,226);d.frame(3)")
     key("f")
     p.wait_for_function("window.RC_MODAL && !document.pointerLockElement",timeout=5000)

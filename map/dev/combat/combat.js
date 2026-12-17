@@ -76,9 +76,17 @@ function growNeed(){return GROW.core?needOf(GROW.lv):1}
 function growExp(n,why){const C=GROW.core;if(!C||!(n>0))return;if(GROW.lv>=C.LV_CAP)return;GROW.exp+=Math.round(n);let up=0;
  while(GROW.lv<C.LV_CAP&&GROW.exp>=needOf(GROW.lv)){GROW.exp-=needOf(GROW.lv);GROW.lv++;GROW.pts+=10;up++}
  if(up){growApply();CB.hp=D.maxHp;CB.st=D.maxSt;CB.mp=D.maxMp;rca('levelup',1)||sfx('perfect',.8);toast('升級！Lv.'+GROW.lv+'（能力點數 +'+(10*up)+'，'+(gameInput?.label('char')==='—'||'ontouchstart' in window?'點經驗條':('按 '+(gameInput?.label('char')||'Alt+S')))+' 分配）');window.dispatchEvent(new CustomEvent('rc:level',{detail:{lv:GROW.lv}}));GROW.orb+=up;setTimeout(()=>toast('獲得天賦球 ×'+up+'，'+skillOpenHint()+'學習技能'),1400);skPageSet(CB.skPage||0)}
- dmgNum(headPos(2.4),'+'+Math.round(n)+' 經驗','heal');growSave(up?'level':'exp');growHud()}
+ dmgNum(headPos(2.4),(why==='share'?'隊友擊倒　':'')+'+'+Math.round(n)+' 經驗','heal');growSave(up?'level':'exp');growHud()}
 function growKill(m){const c=m.cb,C=GROW.core;window.dispatchEvent(new CustomEvent('rc:kill',{detail:{sp:m.sp,lv:c.lv,elite:!!c.elite,x:m.net?.deathX??m.X,y:m.net?.deathY??m.Y}}));if(!C)return;
  const g=GMON[m.sp];if(!g)return;try{const k=m.sp,n=GROW.kc[k]||0;GROW.kc[k]=n+1;const x=C.killExp(C.monStats(g[0],c.lv||1,!!g[1]).exp,c.lv||1,GROW.lv,n,!!g[1]);if(x>0)growExp(x,'kill');else growSave('kill')}catch(e){}}
+// 12-17 製作人選 C3-B：同隊隊友擊倒、自己沒出傷但在 40 m 內 → 只分全額經驗（不發 rc:kill，所以沒有掉落、不算任務擊殺、不佔首殺加成）
+function growShare(m){
+ const C=GROW.core,g=GMON[m.sp],lv=m.cb.lv||1
+ if(!C||!g)return
+ // 普通野獸的首殺加成屬於個人。未出傷不增加擊殺數，也不能反覆領首殺。
+ const x=C.killExp(C.monStats(g[0],lv,!!g[1]).exp,lv,GROW.lv,Math.max(1,GROW.kc[m.sp]||0),!!g[1])
+ if(x>0)growExp(x,'share')
+}
 function growLvDeal(c){const C=GROW.core;return C&&C.lvDeal?C.lvDeal((c.lv||1)-GROW.lv):1}
 function growLvHurt(c){const C=GROW.core;return C&&C.lvHurt&&c?C.lvHurt((c.lv||1)-GROW.lv):1}
 function growDeath(){const C=GROW.core;if(!C||GROW.lv>=C.LV_CAP)return 0;const l=Math.min(GROW.exp,C.deathExp(GROW.lv));GROW.exp-=l;growSave('death');growHud();return l}
@@ -183,12 +191,35 @@ function makeSword(){const g=new THREE.Group();
 // 12-13 單手劍換成建模（m/SW1.json，美術第一件）：先放程式示意劍，模型載好就換掉，以後換主角也直接套用
 //   模型座標：劍長沿 y（劍首 -0.951、護手 -0.408～-0.308、握把 -0.75～-0.41、劍尖 0.951），寬沿 x、厚沿 z，跟示意劍同方向
 //   縮放 0.497 → 全長約 0.95 m（同示意劍）；握把中心對到掌心（示意劍的 y=0）
-const SW1K=.497,SW1GRIP=-.58;let SW1P=null;
-function sw1Load(){return SW1P||(SW1P=loadGLB('m/SW1.json').then(gl=>{let m=null;gl.scene.traverse(o=>{if(o.isMesh&&!m)m=o});if(!m)throw new Error('SW1 no mesh');
- m.material.roughness=.5;m.material.metalness=0;return m}).catch(e=>{console.log('SW1 fail',e.message);return null}))}
-function sw1Apply(g){sw1Load().then(m=>{if(!m||!g.parent)return;const c=m.clone();/* 模型的位置是整數壓縮過的，解壓用的縮放、位移在節點上：要乘上去，不能蓋掉 */c.scale.copy(m.scale).multiplyScalar(SW1K);c.position.copy(m.position).multiplyScalar(SW1K);c.position.y-=SW1GRIP*SW1K;c.castShadow=true;c.frustumCulled=false;
- c.material=m.material.clone();c.material.color.setHex(window.__inv?.INV?.weaponTint()??0xffffff);c.rotateY(Math.PI/2);   /* 12-15 製作人：劍鋒要朝前。實測揮砍最快的幾格，刃的寬向和劍尖速度夾角約 80°（劍面在前），繞劍身轉 90° */
- while(g.children.length)g.remove(g.children[0]);g.add(c);g.userData.tipY=(.951-SW1GRIP)*SW1K;g.userData.baseY=(-.308-SW1GRIP)*SW1K+.02;CB.bem0=null})}
+// 12-17 青鋼劍改用自己的模型（m/SW2.json，製作人 Meshy 12-17）：款式有 model 就換整把模型、不染色；沒有就用 SW1 依款式染色
+//   SW2 量測：劍首 -0.958、握把 -0.82～-0.42、護手 -0.42～-0.30、劍尖 0.951，寬沿 x、厚沿 z，和 SW1 同方向、同長
+//   SW3（赤銅）量測：劍首 -0.951、握把 -0.78～-0.43、護手 -0.43～-0.28、劍尖 0.951
+const SWDEF={SW1:{f:'m/SW1.json',K:.497,G:-.58,tip:.951,base:-.308},SW2:{f:'m/SW2.json',K:.497,G:-.62,tip:.951,base:-.30},SW3:{f:'m/SW3.json',K:.497,G:-.60,tip:.951,base:-.28}};const SWP={};
+function swLoad(n){const D=SWDEF[n]||SWDEF.SW1;return SWP[n]||(SWP[n]=loadGLB(D.f).then(gl=>{let m=null;gl.scene.traverse(o=>{if(o.isMesh&&!m)m=o});if(!m)throw new Error(n+' no mesh');
+ m.name=n;m.material.roughness=.5;m.material.metalness=0;m.material.metalnessMap=null;return m}).catch(e=>{console.log(n+' fail',e.message);return null}))}
+function sw1Load(){return swLoad('SW1')}
+// 款式模型都很小（約 0.5 MB），開場幾秒後先載好，買劍、換劍時才不用排在其他模型後面
+setTimeout(()=>{for(const n in SWDEF)swLoad(n)},4000);
+const swStyle=()=>window.__inv?.INV?.weaponStyle?.()||{tint:window.__inv?.INV?.weaponTint?.()??0xffffff};
+// 依款式做一把掛在握點群組裡的劍（模型的位置是整數壓縮過的，解壓用的縮放、位移在節點上：要乘上去，不能蓋掉）
+function swMake(m,st){const D=SWDEF[m.name]||SWDEF.SW1,c=m.clone();c.scale.copy(m.scale).multiplyScalar(D.K);c.position.copy(m.position).multiplyScalar(D.K);c.position.y-=D.G*D.K;c.castShadow=true;c.frustumCulled=false;
+ c.material=m.material.clone();c.material.color.setHex(m.name==='SW1'?(st.tint??0xffffff):0xffffff);c.rotateY(Math.PI/2);   /* 12-15 製作人：劍鋒要朝前。實測揮砍最快的幾格，刃的寬向和劍尖速度夾角約 80°（劍面在前），繞劍身轉 90° */
+ c.userData.tipY=(D.tip-D.G)*D.K;c.userData.baseY=(D.base-D.G)*D.K+.02;return c}
+// 遠端與自己共用載入中的 Promise。沒有新封包時也要在載好後換劍。
+async function swordMeshFor(st){
+ const m=await swLoad(st?.model||'SW1')||await sw1Load()
+ return m?swMake(m,st||{}):null
+}
+function sw1Apply(g,style=swStyle()){
+ const gen=g.userData.swGen=(g.userData.swGen||0)+1
+ swordMeshFor(style).then(c=>{
+  if(!c||!g.parent||gen!==g.userData.swGen)return
+  // 真劍由 swMake 複製獨立材質，換下時釋放，不動共用的貼圖與幾何。
+  for(const old of g.children)if(old.userData.tipY)old.material.dispose()
+  while(g.children.length)g.remove(g.children[0])
+  g.add(c);g.userData.tipY=c.userData.tipY;g.userData.baseY=c.userData.baseY;CB.bem0=null
+ })
+}
 // T82：獨立取樣上半身，保留原本走跑、轉向和混合器時間。遠端也用同一套掛點。
 const DRAW_GRIP=24/54,DRAW_TIME=.46,SHEATHE_TIME=.69,STOW_DELAY=4;
 function swordRig(root,sw,draw,sheathe,look){
@@ -992,7 +1023,7 @@ function alertDeer(m){
   o.cb.startled=true
 }
 function mobStagger(m,dur){const c=m.cb;if(c.st==='dead')return;if(c.timid&&c.st==='roam')alertDeer(m);c.lift=0;c.lp=0;m.v1=0;c.st='stag';c.t=0;c.stagD=dur;c.immune=dur+.9;hideTel(m);freePack(m);mobAnim(m,dur>=.35?c.hitH:c.hitL,.05,true,dur>=.35?Math.max(.8,1.8/(dur+.4)):1.4,dur>=.35?(c.hitHoff||0):0)}
-function mobDie(m,dir){const c=m.cb;if(!m.net||m.net.credit())growKill(m);c.lift=0;c.lp=0;m.v1=0;c.st='dead';c.t=0;c.hp=0;hideTel(m);freePack(m);mobAnim(m,c.death[Math.random()<.5?0:1],.06,true,1);if(!m.net||Math.hypot(m.X-P.X,m.Y-P.Y)<30)sfx('down',.6)}
+function mobDie(m,dir){const c=m.cb,k=m.net?m.net.credit():1;if(k===1)growKill(m);else if(k===2)growShare(m);c.lift=0;c.lp=0;m.v1=0;c.st='dead';c.t=0;c.hp=0;hideTel(m);freePack(m);mobAnim(m,c.death[Math.random()<.5?0:1],.06,true,1);if(!m.net||Math.hypot(m.X-P.X,m.Y-P.Y)<30)sfx('down',.6)}
 const FTONE=[[.95,.9,.85],[.35,.45,.6],[1,.75,.35]];   // 12-14 Codex #12：色調常數不每格新建
 function mobFlash(m,dt){const c=m.cb;c.flash=Math.max(0,c.flash-dt*7);const k=c.flash,tone=FTONE[c.ftone===1?1:c.ftone===2?2:0];
  for(let i=0;i<c.mats.length;i++){const mt=c.mats[i],o=c.em0[i];mt.emissive.setRGB(o.r+tone[0]*k*.7,o.g+tone[1]*k*.7,o.b+tone[2]*k*.7)}}
@@ -1843,7 +1874,7 @@ function sharedAdopt(m){
 }
 window.__mobWorld={MOBS,toast,get P(){return P},CB,get SK(){return SK},get skillFX(){return skillFX},
  ang,CL,gridH,E,bodyR,hitPoint,burst,dmgNum,_hp,capMeasure,placeTel,sharedStrike,locoAnim,hideTel,
- freePack,mobDie,mobAnim,sfx,ringFx,pillar,crack,spear,cresc,adopt:sharedAdopt,stagger:mobStagger,reward:growKill,
+ freePack,mobDie,mobAnim,sfx,ringFx,pillar,crack,spear,cresc,adopt:sharedAdopt,stagger:mobStagger,reward:growKill,share:m=>growShare(m),
  taunt(x,y){for(const m of MOBS)if(m.net&&m.cb.st!=='dead'&&Math.hypot(m.X-x,m.Y-y)<SK.wall.r)m.cb.agg=true}}
 function cbHeroFx(dt){// 主角閃紅（被打）、蓄滿／反擊窗口發金光、劍上的蓄力光
  if(!CB.hmats){if(!hero)return;const s=new Set();hero.traverse(o=>{if(o.isMesh&&o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(x=>{if(x.emissive)s.add(x)})}});CB.hmats=[...s];CB.hem0=CB.hmats.map(x=>x.emissive.clone())}

@@ -9,7 +9,7 @@ const code=source.slice(source.indexOf('function chaseClear('),source.indexOf('f
 function fixture(){
  let t=0,calls=0
  const world={
-  L:(a,b,u)=>a+(b-a)*u,STEP:.6,walkNear(){},mobSupport:()=>0,gridH:()=>0,
+  CL:(x,a,b)=>Math.max(a,Math.min(b,x)),L:(a,b,u)=>a+(b-a)*u,STEP:.6,walkNear(){},mobSupport:()=>0,gridH:()=>0,
   blocked:(x,y)=>Math.abs(x-4)<.3,slopeAt:()=>0,waterAt:()=>-2,
   mobFree(x,y){calls++;return !world.blocked(x,y)},
   performance:{now(){return t+=.02}}
@@ -158,5 +158,20 @@ test('長距離回巢超出 48 m 搜尋窗口，分段接回而不越界',()=>{
    d=next
   }
   assert.ok(d<6.4)
+ }
+})
+
+test('換手前遠離出生點超過 48 m，回巢搜尋保留起點並分段前進',()=>{
+ for(const [tx,ty] of [[50,-121],[-50,121]]){
+  const {m,world,api,drain}=fixture()
+  world.blocked=()=>false
+  m.rad=10
+  Object.assign(m.cb,{st:'roam',returning:true})
+  // 先驗起點在窗口內，避免舊版沿越界的父索引無限回溯。
+  world.walkNear=(x,y)=>assert.ok(Math.abs(x-m.X)<=24&&Math.abs(y-m.Y)<=24)
+  api.navFollow(m,tx,ty,.03,true)
+  const path=drain()
+  assert.ok(path.length>=2&&path.every(Number.isFinite))
+  assert.ok(Math.hypot(path.at(-2)-tx,path.at(-1)-ty)<Math.hypot(tx,ty))
  }
 })
