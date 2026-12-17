@@ -872,7 +872,7 @@ body #rcChat header .fold { all: unset; cursor: pointer; width: 22px; height: 18
   color: rgba(255, 230, 190, .85); font-size: 13px }
 body #rcChat header .fold:hover { background: rgba(255, 255, 255, .12) }
 body #rcChat .log, body[data-ui] #rcChat .log {
-  opacity: 1 !important; height: 150px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; gap: 1px; padding: 2px 6px 4px;
+  opacity: 1 !important; height: max(60px, min(150px, calc(100vh - 470px))); overflow-y: auto;   /* 12-18 視窗較矮時聊天框跟著變矮，不壓到左上的教學卡（實測 960×420 時兩者重疊，教學卡文字被聊天框的毛玻璃模糊） */ overflow-anchor: none; overscroll-behavior: contain; gap: 1px; padding: 2px 6px 4px;
   scrollbar-width: thin; scrollbar-color: rgba(255, 230, 190, .35) transparent;
 }
 body #rcChat .log p, body[data-ui] #rcChat .log p {
