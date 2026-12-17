@@ -2,6 +2,7 @@
 // 換成單檔時整列改為 { file: 'talent.ogg', vol: 0.8, gap: 0.4 }，路徑相對 assets/audio/；'~/' 開頭相對 map/。
 // pick：同一事件的幾個版本，依 w 權重隨機挑一個。
 // gap、delay、offset、duration、fade 均為秒。主音和疊音共用事件間隔。
+const knock = { file: '~/sfx/mail_knock.mp3', vol: .55, rj: .03 }
 export const cues = {
   // 12-17 製作人 ElevenLabs 生成、選定（map/sfx/，Claude 後製：高通 80 Hz、2:1 壓縮、峰值 −2 dB）：
   // 突進斬：起步播破風（第 4 版），砍中才播斬擊（第 2 版為主 7 成、第 4 版 3 成，連續衝刺不會每下同一聲）
@@ -44,7 +45,7 @@ export const cues = {
   'step/stone': { gap: .08, pick: [1, 2, 3, 4, 5].map(i => ({ file: `~/sfx/step_stone_${i}.mp3`, vol: .42, rj: .05, vj: .12 })) },
   'step/plank': { gap: .08, pick: [1, 2, 3, 4, 5].map(i => ({ file: `~/sfx/step_plank_${i}.mp3`, vol: .45, rj: .05, vj: .12 })) },
   // 敲舊郵筒＝#2（空心鐵皮的悶響；原檔很小聲，已拉到和其他音效一致），主線敲三下、每下間隔 0.45 秒
-  mailKnock: { file: '~/sfx/mail_knock.mp3', vol: .55, gap: .3, rj: .03 },
+  mailKnock: { ...knock, gap: .3, layers: [.45, .9].map(delay => ({ ...knock, delay })) },
   // 觀測台被夜鉤猞撞斷＝#4（木頭斷裂＋倒塌，1.4 秒）
   obsBreak: { file: '~/sfx/obs_break.mp3', vol: .95, gap: 2 },
   // 12-17 製作人選的介面音（ElevenLabs 做不準音高的，改用 Claude 程式合成）：

@@ -60,7 +60,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
         }
       }
       return b
-    })()
+    })().catch(err => { delete bufs[file]; throw err })
     return bufs[file]
   }
 
@@ -357,7 +357,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   // 聽得到風和人聲當空間感，但不搶旋律；配樂曲間 1.5 秒空白、劇情停頓時由環境音補上，不會整個安靜。
   // 交戰時環境音再壓一半（約 −6 dB，1.5 秒滑過去），讓戰鬥曲和打擊聲在前面；脫戰後慢慢回來。
   const AMB_LEVEL = .6, AMB_XF = 2.5, AMB_DUCK = .5
-  let amb = null, ambWant, ambSince = 0 // amb：{ name, gain, timer, lastFile }
+  let amb = null, fading = null, ambWant, ambSince = 0
   function ambLevel() {
     const V = idx.volumes || {}
     return (V.master ?? .8) * (V.ambient ?? .6) * AMB_LEVEL
@@ -367,60 +367,78 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     g.gain.setValueAtTime(g.gain.value, t)
     g.gain.linearRampToValueAtTime(to, t + d)
   }
-  function ambStop(fade = AMB_XF) {
-    const o = amb
+  function ambStop(fade) {
+    const a = ctx()
+    if (a && amb) {
+      // 換區淡化的 2.5 秒內關音效，也要收掉上一區及其預排段落。
+      function stopGroup(group, duration) {
+        ambFade(a, group.gain, 0, a.currentTime, duration)
+        for (const s of group.sources) s.stop(a.currentTime + duration)
+      }
+      if (fading) stopGroup(fading, .08)
+      stopGroup(amb, fade)
+      fading = amb
+    }
     amb = null
-    if (!o) return
-    clearTimeout(o.timer)
-    const a = ctx()
-    if (a) ambFade(a, o.gain, 0, a.currentTime, fade)
-    setTimeout(() => { try { o.gain.disconnect() } catch (e) {} }, fade * 1000 + 300)
   }
-  // 在音訊時鐘 at 秒播下一段；at 省略＝現在，淡入 AMB_XF
-  async function ambNext(me, at) {
-    const list = AMB[me.name]
-    const choices = list.length > 1 ? list.filter(f => f !== me.lastFile) : list
-    const file = choices[(Math.random() * choices.length) | 0]
-    let b
-    try { b = await buf(file) } catch { return }
-    const a = ctx()
-    if (!a || amb !== me) return
-    const t = Math.max(at ?? a.currentTime, a.currentTime + .02)
-    const s = a.createBufferSource(), g = a.createGain()
-    s.buffer = b
-    g.gain.setValueAtTime(0, t)
-    g.gain.linearRampToValueAtTime(1, t + AMB_XF)
-    g.gain.setValueAtTime(1, t + b.duration - AMB_XF)
-    g.gain.linearRampToValueAtTime(0, t + b.duration)
-    s.connect(g).connect(me.gain)
-    s.start(t)
-    me.lastFile = file
-    // 提早 3 秒排下一段（先解碼），接點仍照音訊時鐘
-    const next = t + b.duration - AMB_XF
-    me.timer = setTimeout(() => ambNext(me, next), Math.max(0, (next - a.currentTime - 3) * 1000))
+  // 背景分頁計時器可能一分鐘才醒一次。用音訊時鐘預排超過一分鐘，
+  // 同一條佇列只准一個解碼工作；分頁凍結太久時從現在淡入，不追播。
+  async function ambNext(me, a) {
+    if (me.loading || me.next > a.currentTime + 75 || me.retry > a.currentTime) return
+    me.loading = true
+    try {
+      while (amb === me && me.next <= a.currentTime + 75) {
+        const choices = AMB[me.name].filter(f => f !== me.lastFile)
+        const file = choices[Math.floor(Math.random() * choices.length)]
+        const b = await buf(file)
+        if (amb !== me) return
+        if (b.duration <= 2 * AMB_XF) throw new Error(file)
+        const t = Math.max(me.next, a.currentTime + .02)
+        const s = a.createBufferSource(), g = a.createGain()
+        s.buffer = b
+        g.gain.setValueAtTime(0, t)
+        g.gain.linearRampToValueAtTime(1, t + AMB_XF)
+        g.gain.setValueAtTime(1, t + b.duration - AMB_XF)
+        g.gain.linearRampToValueAtTime(0, t + b.duration)
+        s.connect(g).connect(me.gain)
+        s.onended = () => {
+          me.sources.delete(s)
+          if (!me.sources.size && fading === me) fading = null
+        }
+        s.start(t)
+        me.sources.add(s)
+        me.lastFile = file
+        me.next = t + b.duration - AMB_XF
+      }
+    } catch (err) {
+      me.retry = a.currentTime + 3
+      console.warn('環境音載入失敗，稍後重試', err)
+    } finally { me.loading = false }
   }
   function ambTick() {
     const want = started && sfxOn?.() ? (zoneTrack(zone()) === 'town' ? 'market' : 'wind') : null
     if ((amb?.name ?? null) === want) {
       ambWant = want
+      if (!amb) return
       // 交戰壓低環境音
       const a = ctx(), lv = ambLevel() * (combat?.() ? AMB_DUCK : 1)
-      if (amb && a && amb.level !== lv) { amb.level = lv; ambFade(a, amb.gain, lv, a.currentTime, 1.5) }
+      if (a) ambNext(amb, a)
+      if (a && amb.level !== lv) { amb.level = lv; ambFade(a, amb.gain, lv, a.currentTime, 1.5) }
       return
     }
     // 城門邊來回走不要一直換：同一個目標維持 2 秒才換（開關音效立即生效）
     const now = performance.now() / 1000
     if (want !== ambWant) { ambWant = want; ambSince = now }
     if (want && amb && now - ambSince < 2) return
-    ambStop()
+    ambStop(want ? AMB_XF : .08)
     const a = ctx()
     if (!want || !a) return
     const gain = a.createGain()
     const level = ambLevel() * (combat?.() ? AMB_DUCK : 1)
     gain.gain.value = level
     gain.connect(output(a))
-    amb = { name: want, gain, level, timer: null, lastFile: null }
-    ambNext(amb)
+    amb = { name: want, gain, level, next: 0, retry: 0, sources: new Set(), lastFile: null }
+    ambNext(amb, a)
   }
 
   function tick() {

@@ -191,9 +191,9 @@ async function musicFixture(t, options, onFirstTrack) {
     currentTime: 0,
     createWaveShaper: node,
     createGain: () => ({ ...node(), gain: { cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} } }),
-    createBufferSource: () => ({ ...node(), playbackRate: {}, start() { starts.push(this) } }),
+    createBufferSource: () => ({ ...node(), playbackRate: {}, start(t) { this.at = t; starts.push(this) }, stop(t) { this.stopAt = t } }),
     decodeAudioData(file) {
-      const pcm = new Float32Array(90000).fill(.5)
+      const pcm = new Float32Array(file.includes('amb_') ? 20000 : 90000).fill(.5)
       return { file, sampleRate: 1000, numberOfChannels: 1, length: pcm.length, duration: pcm.length / 1000, getChannelData: () => pcm }
     },
   }
@@ -206,6 +206,7 @@ async function musicFixture(t, options, onFirstTrack) {
   audio.startMusic(onFirstTrack)
   async function at(ms) {
     now = ms
+    ctx.currentTime = ms / 1000
     tick()
     await new Promise(setImmediate)
   }
@@ -382,14 +383,14 @@ test('環境音：城內市集人聲、城外原野風，跨區維持 2 秒才�
   await at(4500)
   assert.equal(audio.ambience, 'wind')
   assert.match(amb().at(-1), /^amb_wind_[34]\.mp3$/)
+  assert.ok(starts.filter(s => s.buffer.file.includes('amb_market')).every(s => s.stopAt === 7))
   on = false
   await at(5000)
+  assert.ok(starts.every(s => Math.abs(s.stopAt - 5.08) < .001))
   assert.equal(audio.ambience, null)
   on = true
   await at(5500)
   assert.equal(audio.ambience, 'wind')
-  const src = readFileSync(new URL('./audio.mjs', import.meta.url), 'utf8')
-  assert.match(src, /filter\(f => f !== me\.lastFile\)/)
 })
 
 test('一般戰鬥曲兩首輪流：每場新戰鬥換另一首，脫戰換回區域曲前又開打就沿用原曲', async t => {
@@ -481,4 +482,27 @@ test('同場關開音樂沿用原戰曲', async t => {
   await at(2500); await at(4000)
   assert.equal(starts.length, 2)
   assert.equal(starts[0].buffer.file, starts[1].buffer.file)
+})
+
+test('環境音背景一分鐘才輪詢仍保留淡化接點，凍結後不追播', async t => {
+  const { starts, at } = await musicFixture(t, { zone: () => '艾柏城', sfxOn: () => true, musicOn: () => false })
+  await at(500)
+  assert.ok(starts.at(-1).at > 60)
+  await at(60500)
+  assert.ok(starts.at(-1).at > 120)
+  for (let i = 1; i < starts.length; i++) {
+    assert.notEqual(starts[i].buffer.file, starts[i - 1].buffer.file)
+    assert.ok(Math.abs(starts[i].at - starts[i - 1].at - 17.5) < .001)
+  }
+  const n = starts.length
+  await at(300000)
+  assert.equal(starts[n].at, 300.02)
+  assert.equal(starts.length - n, 5)
+})
+
+test('郵筒敲三下共用音訊時鐘，間隔 450 ms', async t => {
+  const { starts, audio } = await musicFixture(t, { zone: () => '艾柏城', sfxOn: () => true })
+  audio.play('mailKnock')
+  await new Promise(setImmediate)
+  assert.deepEqual(starts.filter(s => s.buffer.file.includes('mail_knock')).map(s => s.at), [0, .45, .9])
 })
