@@ -213,18 +213,19 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   }
 
   // ---------- 音樂 ----------
-  // 12-17 製作人用 Suno 生成的原野曲（map/bgm/，Claude 找循環點、1.5 秒交叉淡化、響度對齊既有曲目 −18.5 LUFS）。
-  // 與 Astra 討論後採「依區域分」：梅朵原＝Grassland Air（製作人最喜歡），薩洛坡（含萊特岬一帶）＝Open Grassland。
-  // 同區不輪播：換曲只發生在跨區，沿用既有 zoneHold 與脫戰 7 秒，不會來回切。
+  // 12-17 製作人用 Suno 生成的配樂（map/bgm/）。與 Astra 討論後採「依區域分」：梅朵原＝Grassland Air（製作人最喜歡），
+  // 薩洛坡（含萊特岬一帶）＝Open Grassland。同區不輪播：換曲只發生在跨區，沿用既有 zoneHold 與脫戰 7 秒，不會來回切。
+  // 12-17 17:15 製作人：整首播放，不再只取中段循環。檔案是原曲全長，只統一響度（約 −19 LUFS）、開頭 30 ms 淡入、
+  // 結尾 0.6 s 收尾，曲末留 1.5 秒靜音再從頭播；換區或進出戰鬥時新曲從頭開始。
   const MAP_TRACKS = {
-    meadow: { file: '~/bgm/meadow_grassland_air.mp3', loopAt: 84.57, gain: 1 },
-    salo: { file: '~/bgm/salo_open_grassland.mp3', loopAt: 79.78, gain: 1 },
-    // 12-17 16:14 艾柏城（白天）＝Ember Harbor Market（製作人 Suno 生成）：約 108 BPM、比兩首原野曲明亮（頻譜重心約 2000 Hz），響度對齊後再壓 1 dB 免得城裡聽起來比較吵
-    town: { file: '~/bgm/town_ember_harbor.mp3', loopAt: 74.30, gain: 0.89 },
-    // 12-17 16:21 戰鬥曲（一般野獸）＝Fangs in the Grass（製作人 Suno v6.1）：約 144 BPM、起伏平穩（LRA 3.0）、沒有刺耳的鈸，循環 78.30 秒、接縫 1 秒交叉淡化
-    battle: { file: '~/bgm/battle_fangs_in_the_grass.mp3', loopAt: 78.30, gain: 1 },
-    // 12-17 16:41 菁英戰（夜鉤猞）＝Night Hook（製作人 Suno v6.1）：約 152 BPM，循環 82.11 秒、1 秒交叉淡化
-    elite: { file: '~/bgm/elite_night_hook.mp3', loopAt: 82.11, gain: 1 },
+    meadow: { file: '~/bgm/meadow_grassland_air_full.mp3', gain: 1 },
+    salo: { file: '~/bgm/salo_open_grassland_full.mp3', gain: 1 },
+    // 艾柏城（白天）＝Ember Harbor Market：比兩首原野曲明亮，響度對齊後再壓 1 dB 免得城裡聽起來比較吵
+    town: { file: '~/bgm/town_ember_harbor_full.mp3', gain: 0.89 },
+    // 戰鬥曲（一般野獸）＝Fangs in the Grass
+    battle: { file: '~/bgm/battle_fangs_in_the_grass_full.mp3', gain: 1 },
+    // 菁英戰（夜鉤猞）＝Night Hook
+    elite: { file: '~/bgm/elite_night_hook_full.mp3', gain: 1 },
   }
   function zoneTrack(name) {
     if (!name) return 'meadow'
