@@ -224,7 +224,7 @@ export function duskTower(T, scene, load, quality, sky, sunDir, lit) {
         vec3 c=(modelMatrix*vec4(0.,0.,0.,1.)).xyz;
         vec3 toC=cameraPosition-c;toC.y=0.;
         dist=length(toC);
-        vec3 right=normalize(vec3(toC.z,0.,-toC.x)+1e-5);
+        vec3 right=dist>.001?vec3(toC.z,0.,-toC.x)/dist:vec3(1.,0.,0.);
         // 寬 90 m（大部分是外圍柔光）、高 700 m
         vec3 w=c+right*position.x*90.+vec3(0.,position.y*700.,0.);
         gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
@@ -246,7 +246,8 @@ export function duskTower(T, scene, load, quality, sky, sunDir, lit) {
         float glowWide=exp(-d/(18.+30.*h))*.16;
         float fade=mix(.3,.62,smoothstep(140.,900.,dist));
         float vf=(1.-smoothstep(.04,fade,h))*smoothstep(0.,.012,h);
-        float a=clamp(core*.96+halo+glowWide,0.,1.)*vf;
+        // 兩側收至透明，近看時不露出整片平面的直邊。
+        float a=clamp(core*.96+halo+glowWide,0.,1.)*vf*(1.-smoothstep(32.,45.,abs(x)));
         if(a<.004)discard;
         vec3 hot=vec3(1.,.975,.9),gold=vec3(1.,.8,.46),edge=vec3(.98,.66,.52);
         vec3 col=mix(mix(edge,gold,smoothstep(0.,.5,halo+core)),hot,clamp(core*1.2,0.,1.));

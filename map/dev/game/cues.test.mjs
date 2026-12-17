@@ -190,8 +190,8 @@ async function musicFixture(t, options, onFirstTrack, beforeDecode) {
   const ctx = {
     currentTime: 0,
     createWaveShaper: node,
-    createGain: () => ({ ...node(), gain: { cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} } }),
-    createBufferSource: () => ({ ...node(), playbackRate: {}, start(t) { this.at = t; starts.push(this) }, stop(t) { this.stopAt = t } }),
+    createGain: () => ({ ...node(), gain: { value: 1, cancelScheduledValues() {}, setValueAtTime() {}, setTargetAtTime(v) { this.value = v }, linearRampToValueAtTime(v, t) { this.end = t } } }),
+    createBufferSource: () => ({ ...node(), connect(g) { this.g = g; return g }, playbackRate: {}, start(t) { this.at = t; starts.push(this) }, stop(t) { this.stopAt = t } }),
     async decodeAudioData(file) {
       await beforeDecode?.(file)
       const pcm = new Float32Array(file.includes('amb_') ? 20000 : 90000).fill(.5)
@@ -698,4 +698,137 @@ test('揮空、受驚的鹿和回巢都不觸發配樂，追擊與命中會觸�
   assert.equal(calm(), true)
   CB.blade.dir = 1
   assert.equal(calm(), false)
+})
+
+test('T173 定點聲折返不重排，靜音收掉預排、解碼中與播放中的聲音', async t => {
+  let x = 605.4, on = true, release
+  const pending = new Promise(resolve => { release = resolve })
+  const { starts, at, audio } = await musicFixture(t, {
+    zone: () => '艾柏城', pos: () => [x, 285.7], sfxOn: () => on, musicOn: () => false,
+  }, null, file => file.includes('wolf_die') ? pending : null)
+  await at(100)
+  const smith = () => starts.filter(s => s.buffer.file.includes('amb_smith'))
+  const n = smith().length
+  assert.ok(n > 1)
+  x += 35
+  await at(200)
+  x -= 35
+  await at(400)
+  assert.equal(smith().length, n)
+  audio.play('voice/die/wolf')
+  audio.play('ui-confirm')
+  audio.play('step/grass')
+  await at(500)
+  assert.equal(starts.length, 5 + n + 2)
+  on = false
+  audio.syncEffects()
+  assert.ok(starts.every(s => Math.abs(s.stopAt - .58) < 1e-6))
+  for (const s of starts) s.onended()
+  assert.ok(starts.every(s => s.disconnected && s.g.disconnected))
+  assert.ok(audio.spots().every(s => !s.on && !s.sources))
+  on = true
+  release()
+  await at(900)
+  assert.ok(!starts.some(s => s.buffer.file.includes('wolf_die')))
+  assert.equal(smith().length, 2 * n)
+})
+
+test('T173 同種叫聲、背包、左右腳各自收尾，隱藏時不補播', async t => {
+  let change
+  globalThis.document = { hidden: false, addEventListener(type, cb) { if (type === 'visibilitychange') change = cb } }
+  t.after(() => { delete globalThis.document })
+  const { starts, at, audio } = await musicFixture(t, {
+    zone: () => '梅朵原', sfxOn: () => true, musicOn: () => false, pos: () => [925, 1092], riverDist: () => 0,
+  })
+  await at(100)
+  assert.deepEqual(audio.spots().map(s => s.on), [false, true, true])
+  for (const key of ['voice/hurt/boar', 'bagOpen', 'step/stone']) audio.play(key)
+  await at(217)
+  const earlier = starts.slice(-3)
+  for (const key of ['voice/die/boar', 'bagClose', 'step/grass']) audio.play(key)
+  await at(220)
+  assert.ok(earlier.every(s => s.stopAt < .24))
+  assert.ok(starts.slice(-3).every(s => s.stopAt === undefined))
+  document.hidden = true
+  change()
+  assert.equal(audio.play('loot'), false)
+  assert.ok(starts.every(s => s.stopAt <= .31))
+  assert.equal(audio.ambience, null)
+  assert.ok(audio.spots().every(s => !s.on))
+  document.hidden = false
+  change()
+  await at(750)
+  assert.equal(audio.ambience, 'wind')
+})
+
+test('T173 進戰等待與淡入分開，脫戰跨區不重算兩秒，未開播的菁英曲不延續', async t => {
+  let zone = '梅朵原', fight = false, elite = false, pursued = false
+  const { starts, at, audio } = await musicFixture(t, {
+    zone: () => zone, combat: () => fight, elite: () => elite, pursued: () => pursued,
+  })
+  await at(0)
+  elite = true
+  await at(100)
+  elite = false
+  pursued = true
+  await at(200)
+  assert.equal(audio.music.want, 'meadow')
+  fight = true
+  await at(300)
+  await at(599)
+  assert.equal(audio.music.cur, 'meadow')
+  await at(600)
+  assert.equal(audio.music.cur, 'battle')
+  assert.equal(starts.at(-1).g.gain.end, 1.2)
+  fight = false
+  await at(700)
+  zone = '薩洛坡'
+  await at(2600)
+  assert.equal(audio.music.cur, 'battle')
+  await at(2700)
+  assert.equal(audio.music.cur, 'salo')
+  audio.story('ending')
+  await at(3200)
+  fight = true
+  await at(3500)
+  fight = false
+  await at(3600)
+  assert.equal(audio.music.cur, 'salo')
+})
+
+test('T173 第一聲不被吞，受傷與驚逃分別限頻，流水 400 毫秒才重算', () => {
+  const src = readFileSync(new URL('../combat/combat.js', import.meta.url), 'utf8')
+  let now = 0, samples = 0
+  const calls = [], S = { sex: 'f' }, P = { X: 0, Y: 0 }
+  const [voice, ouch, river] = runInNewContext(src.slice(src.indexOf('const VOICE_T='), src.indexOf('const CAST_SFX=')) +
+    ';[mobVoice,heroOuch,riverDist]', {
+    P, CCH: { api: { S } }, GMON: { lynx: ['tiger'] }, performance: { now: () => now },
+    rca: (...args) => calls.push(args), gridH: () => 0, waterAt: () => { samples++; return 1 },
+  })
+  const lynx = { sp: 'lynx', X: 22.5, Y: 0 }, deer = { sp: 'deer', X: 0, Y: 0 }
+  voice(lynx, 'hurt')
+  voice({ ...lynx, X: 45 }, 'die')
+  voice(deer, 'flee')
+  voice({ ...deer }, 'flee')
+  ouch()
+  assert.deepEqual(calls, [['voice/hurt/tiger', .5], ['voice/flee/deer', 1], ['voice/hurt/f', .8]])
+  assert.equal(river(), 0)
+  now = 399
+  river()
+  assert.equal(samples, 1)
+  now = 400
+  river()
+  assert.equal(samples, 2)
+  now = 649
+  voice(lynx, 'hurt')
+  now = 650
+  voice(lynx, 'hurt')
+  S.sex = 'm'
+  now = 799
+  ouch()
+  now = 800
+  ouch()
+  now = 1200
+  voice(deer, 'flee')
+  assert.deepEqual(calls.slice(3), [['voice/hurt/tiger', .5], ['ouch/m', .8], ['voice/flee/deer', 1]])
 })
