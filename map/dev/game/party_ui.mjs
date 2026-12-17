@@ -95,7 +95,7 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
         </section>
         ${msg ? `<p class="msg">${esc(msg)}</p>` : ''}
       </div>
-      <footer>${st.id ? `<button data-leave>${st.isLeader ? '解散隊伍' : '離開隊伍'}</button>` : '<span></span>'}<small>隊伍上限 6 人。隊友擊倒灰狼或野豬時，40 公尺內共享全額一般經驗。首殺加成與掉落需自己出傷。</small></footer>`
+      <footer>${st.id ? `<button data-leave>${st.isLeader ? '解散隊伍' : '離開隊伍'}</button>` : '<span></span>'}<small>隊伍上限 6 人。隊友擊倒灰狼、野豬或野鹿時，40 公尺內共享全額一般經驗。首殺加成與掉落需自己出傷。</small></footer>`
     } else {
       const groups = Array.from({ length: RAID_GROUPS }, (_, g) => `<div class="grp"><em>${g + 1}</em>${Array.from({ length: RAID_SIZE }, () => '<i></i>').join('')}</div>`).join('')
       body = `<div class="body raid">
