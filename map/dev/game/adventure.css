@@ -908,10 +908,16 @@ body.rc-touch #rcChat .log { height: 90px }
 #cbHud.v2.liquid .lvb { z-index: 2 }
 /* 倒下保護期倒數（製作人：血條儀表下方秀幾分鐘內再次死亡不會再掉落／扣除） */
 #cbHud.v2 .vit { position: relative }
-#cbHud.v2 .grace { position: absolute; left: 0; top: calc(100% + 12px); width: max-content; max-width: 220px;
+#cbHud.v2 .grace { position: absolute; left: 0; top: calc(100% + 14px); width: max-content; max-width: 220px;
   padding: 4px 10px; border-radius: 10px; font: 600 13px/1.35 var(--pm-sans, system-ui); color: #eaf6e4;
   background: rgba(16, 40, 28, .78); border: 1px solid rgba(140, 220, 160, .45); box-shadow: 0 2px 8px rgba(0,0,0,.35);
   font-variant-numeric: tabular-nums }
 #cbHud.v2 .grace b { color: #9fe8b0; margin-right: 6px }
 #cbHud.v2 .grace small { display: block; font-size: 11.5px; color: rgba(234, 246, 228, .75) }
 #cbHud.v2 .grace[hidden] { display: none }
+
+/* 保護期倒數出現時，金幣框與教學卡往下讓位（不重疊） */
+body.rc-grace:has(#cbHud.v2) #rcGold { top: 186px !important }
+body.rc-grace:has(#cbHud.v2) .rc-tut { top: 230px !important }
+/* 聊天視窗不要蓋到下方正中的技能列：寬度最多到技能列左邊 */
+body #rcChat, body[data-ui] #rcChat { width: min(400px, calc(50vw - 4.5 * var(--hud-cell, 58px) - 44px)) }

@@ -4492,7 +4492,7 @@ const hpI=hud.querySelector('.fill.hp i'),hpB=hud.querySelector('.row.hp b'),stI
 // 數字有變才改文字（不每格新建字串寫 DOM）
 const HUDV=[-1,-1,-1,-1,-1,-1];function hudNum(el,i,v,m){if(HUDV[i]===v&&HUDV[i+1]===m)return;HUDV[i]=v;HUDV[i+1]=m;el.textContent=v+' / '+m}
 const graceE=hud.querySelector('.grace');let graceS=-1;
-function stepGrace(){const inv=window.__inv?.INV,ld=inv?.P?.lastDeath||0,left=ld>0?300000-(Date.now()-ld):0,sec=left>0?Math.ceil(left/1000):0;if(sec===graceS)return;graceS=sec;if(!graceE)return;graceE.hidden=!sec;if(sec)graceE.innerHTML='<b>倒下保護</b>'+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+'<small>再倒下不扣經驗、金幣</small>'}
+function stepGrace(){const inv=window.__inv?.INV,ld=inv?.P?.lastDeath||0,left=ld>0?300000-(Date.now()-ld):0,sec=left>0?Math.ceil(left/1000):0;if(sec===graceS)return;graceS=sec;document.body.classList.toggle('rc-grace',!!sec);if(!graceE)return;graceE.hidden=!sec;if(sec)graceE.innerHTML='<b>倒下保護</b>'+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+'<small>再倒下不扣經驗、金幣</small>'}
 function stepHud(){const fh=CL(CB.hp/D.maxHp,0,1),fs=CL(Math.max(0,CB.st)/D.maxSt,0,1);if(VORB)VORB.set(Math.ceil(Math.max(0,CB.hp)),D.maxHp,Math.floor(Math.max(0,CB.mp)),D.maxMp,fh<.25&&!CB.dead);stepGrace();hpI.style.height=(100*fh)+'%';hudNum(hpB,0,Math.ceil(CB.hp),D.maxHp);stI.style.width=(100*fs)+'%';stR.style.strokeDashoffset=(289*(1-fs)).toFixed(1);orbE.classList.toggle('low',fh<.25);orbE.classList.toggle('tired',!!CB.tired);hudNum(stB,2,Math.ceil(Math.max(0,CB.st)),D.maxSt);mpI.style.height=(100*CL(CB.mp/D.maxMp,0,1))+'%';hudNum(mpB,4,Math.floor(Math.max(0,CB.mp)),D.maxMp);
  const t=CB.target;if(t&&t.cb&&t.cb.st!=='dead'&&Math.hypot(t.X-P.X,t.Y-P.Y)<25){tgE.style.display='block';tgN.textContent=t.cb.name+' Lv.'+t.cb.lv;tgI.style.width=(100*Math.max(0,t.cb.hp)/t.cb.max)+'%'}else tgE.style.display='none';
  hud.classList.toggle('on',!window.RC_DEV||inCombat()||CB.hp<D.maxHp||CB.st<D.maxSt)}
@@ -6145,6 +6145,8 @@ function buildMinimap(){const W=480*MMK,H=440*MMK,c=document.createElement('canv
  /* 道路：墨水虛線 */
  Object.values(ROUTES).forEach(r=>{x.strokeStyle=r===ROUTES.water?'rgba(60,90,100,.8)':'rgba(92,58,28,.85)';x.lineWidth=r===ROUTES.ring?1.6:1.1;x.setLineDash(r===ROUTES.ring?[]:r===ROUTES.water?[3,3]:[4,2.5]);x.beginPath();r.P.forEach((p,i)=>x[i?'lineTo':'moveTo'](...toMM(p[0],p[1])));x.stroke()});x.setLineDash([]);
  x.fillStyle='#a86d12';LAMPS.forEach(p=>{x.beginPath();x.arc(...toMM(p[0],p[1]),1.6,0,7);x.fill()});
+ /* 12-17 製作人：「城鎮往波默園走明明有橋，但地圖上看起來像沒有」→ 所有橋（BRSEG）畫成木橋：深色外框＋木色橋面＋橫向板紋 */
+ mmBridges(x,toMM,MS,1);
  /* 圓形小地圖用沒有地名的底圖（地名另外照固定字級畫，放大不變形）；放大地圖用有地名的 */
  mmBaseNL=document.createElement('canvas');mmBaseNL.width=W;mmBaseNL.height=H;mmBaseNL.getContext('2d').drawImage(c,0,0);
  /* 地名：襯線深褐字＋紙色描邊 */
@@ -6276,6 +6278,7 @@ function buildBigMap(){
  for(let q=0;q<16;q++){const a=q*Math.PI/8;x.beginPath();x.moveTo(Math.sin(a)*36,-Math.cos(a)*36);x.lineTo(Math.sin(a)*(q%2?39:42),-Math.cos(a)*(q%2?39:42));x.stroke()}
  for(let q=0;q<8;q++){const a=q*Math.PI/4,L=q%2?24:48,wd=q%2?5:8;x.save();x.rotate(a);x.beginPath();x.moveTo(0,-L);x.lineTo(wd,0);x.lineTo(0,0);x.closePath();x.fillStyle=ink(.95);x.fill();x.beginPath();x.moveTo(0,-L);x.lineTo(-wd,0);x.lineTo(0,0);x.closePath();x.fillStyle='rgb(232,214,174)';x.fill();x.stroke();x.restore()}
  x.fillStyle='#2e1c0d';x.font='700 24px '+MAPF;x.textAlign='center';x.fillText('N',0,-58);x.restore();
+ mmBridges(x,(X,Y)=>[X,1100-Y],1,2.2);   /* 12-17：大地圖也畫橋 */
  // 11. 外框：雙墨線
  x.strokeStyle=ink(.9);x.lineWidth=2.6;x.strokeRect(8,8,W-16,H-16);x.lineWidth=.9;x.strokeRect(14,14,W-28,H-28);
  mmBig2=c}
@@ -6284,16 +6287,63 @@ function mmSize(big){mmBig=big;if(big&&!mmBig2)try{buildBigMap()}catch(e){consol
  // 改尺寸會重設畫布。小地圖的其他字型都在 save/restore 內，地名字型只需在此設定。
  if(!big)mx.font='700 40px '+MAPF
 }
+
+/* ---------- 12-17 23:10 製作人：小地圖不要放 NPC 臉部截圖（看不懂），改成重點 NPC 的圖示（例如鐵匠鋪＝鐵砧） ----------
+   只標有功能的 NPC：鐵匠鋪、藥草屋、商會收購、郵管站、繩燈工坊、碼頭、三種攤販；其他人物由任務「！」標示。大地圖另附圖例。 */
+const KEYNPC={brock:['anvil','鐵匠鋪'],selene:['herb','藥草屋'],caspar:['coin','商會收購'],elaine:['mail','郵管站'],bort:['lantern','繩燈工坊'],
+ sid:['anchor','碼頭'],fishv:['fish','魚販'],ropev:['rope','繩具燈油'],vegv:['bread','蔬果麵包']};
+function mmIcon(kind,x,y,r){const c=mx;c.save();c.translate(x,y);
+ // 底章：紙色圓＋金邊＋深色外圈
+ c.beginPath();c.arc(0,0,r,0,7);c.fillStyle='#f3e6c4';c.fill();c.lineWidth=Math.max(1.2,r*.16);c.strokeStyle='#b88a3c';c.stroke();
+ c.beginPath();c.arc(0,0,r+c.lineWidth*.9,0,7);c.lineWidth=Math.max(.8,r*.07);c.strokeStyle='#3b2614';c.stroke();
+ c.scale(r,r);c.lineWidth=.13;c.lineJoin='round';c.lineCap='round';const ink='#3b2614';c.fillStyle=ink;c.strokeStyle=ink;
+ if(kind==='anvil'){c.beginPath();c.moveTo(-.66,-.34);c.lineTo(.5,-.34);c.quadraticCurveTo(.82,-.32,.84,-.14);c.lineTo(.3,-.08);c.lineTo(.2,.16);c.lineTo(.4,.42);c.lineTo(-.42,.42);c.lineTo(-.22,.16);c.lineTo(-.32,-.08);c.lineTo(-.66,-.08);c.closePath();c.fill()}
+ else if(kind==='mail'){c.strokeRect(-.62,-.4,1.24,.8);c.beginPath();c.moveTo(-.62,-.4);c.lineTo(0,.08);c.lineTo(.62,-.4);c.stroke()}
+ else if(kind==='coin'){c.fillStyle='#d9a93a';c.beginPath();c.arc(-.16,.12,.42,0,7);c.fill();c.stroke();c.beginPath();c.arc(.2,-.14,.42,0,7);c.fill();c.stroke();c.beginPath();c.arc(.2,-.14,.22,0,7);c.stroke()}
+ else if(kind==='herb'){c.fillStyle='#4f7f34';c.beginPath();c.moveTo(-.5,.55);c.quadraticCurveTo(-.62,-.38,.55,-.58);c.quadraticCurveTo(.4,.42,-.5,.55);c.fill();c.strokeStyle='#e9dcc0';c.lineWidth=.08;c.beginPath();c.moveTo(-.42,.46);c.quadraticCurveTo(0,0,.44,-.46);c.stroke()}
+ else if(kind==='lantern'){c.beginPath();c.arc(0,-.62,.12,0,7);c.stroke();c.fillRect(-.3,-.5,.6,.12);c.fillStyle='#f0b93c';c.beginPath();c.moveTo(-.34,-.36);c.lineTo(.34,-.36);c.lineTo(.26,.34);c.lineTo(-.26,.34);c.closePath();c.fill();c.stroke();c.fillStyle=ink;c.fillRect(-.36,.34,.72,.14)}
+ else if(kind==='anchor'){c.beginPath();c.arc(0,-.56,.14,0,7);c.stroke();c.beginPath();c.moveTo(0,-.42);c.lineTo(0,.56);c.moveTo(-.3,-.24);c.lineTo(.3,-.24);c.stroke();c.beginPath();c.arc(0,.12,.48,.25,Math.PI-.25);c.stroke();c.beginPath();c.moveTo(-.56,.2);c.lineTo(-.44,.34);c.moveTo(.56,.2);c.lineTo(.44,.34);c.stroke()}
+ else if(kind==='fish'){c.fillStyle='#4f7aa0';c.beginPath();c.ellipse(-.12,0,.5,.28,0,0,7);c.fill();c.beginPath();c.moveTo(.32,0);c.lineTo(.7,-.3);c.lineTo(.7,.3);c.closePath();c.fill();c.fillStyle='#f3e6c4';c.beginPath();c.arc(-.38,-.06,.07,0,7);c.fill()}
+ else if(kind==='rope'){c.lineWidth=.12;c.beginPath();c.arc(0,0,.52,0,7);c.stroke();c.beginPath();c.arc(0,0,.3,0,7);c.stroke();c.beginPath();c.moveTo(.52,0);c.quadraticCurveTo(.66,.4,.36,.62);c.stroke()}
+ else if(kind==='bread'){c.fillStyle='#c98a3d';c.beginPath();c.moveTo(-.66,.3);c.quadraticCurveTo(-.7,-.44,0,-.46);c.quadraticCurveTo(.7,-.44,.66,.3);c.closePath();c.fill();c.stroke();c.strokeStyle='#f3e6c4';c.lineWidth=.08;for(const q of[-.3,0,.3]){c.beginPath();c.moveTo(q-.1,-.22);c.lineTo(q+.1,.02);c.stroke()}}
+ c.restore()}
+function mmKeyNpcs(map,r){const seen=new Set();for(const n of NPCS){const id=n[0],K=KEYNPC[id];if(!K)continue;let X=n[1],Y=n[2];if(mmCounts.get(id)===1){for(const w of WALKERS)if(w.n===id){X=w.X;Y=w.Y;break}}
+  const pt=map(X,Y);if(!pt)continue;const key=id+Math.round(X/4)+','+Math.round(Y/4);if(seen.has(key))continue;seen.add(key);mmIcon(K[0],pt[0],pt[1],r)}}
+/* 大地圖圖例（左上，原本固定的城內放大框拿掉了） */
+function mmLegend(){const items=[['anvil','鐵匠鋪'],['herb','藥草屋'],['coin','商會收購'],['mail','郵管站'],['lantern','繩燈工坊'],['anchor','碼頭'],['fish','魚販'],['rope','繩具燈油'],['bread','蔬果麵包']];
+ const x0=40,y0=40,w=196,h=28+items.length*30;mx.save();mx.fillStyle='rgba(240,226,190,.93)';mx.strokeStyle='#3b2614';mx.lineWidth=1.6;mx.fillRect(x0,y0,w,h);mx.strokeRect(x0,y0,w,h);mx.strokeRect(x0+4,y0+4,w-8,h-8);
+ mx.fillStyle='#2e1c0d';mx.font='700 20px '+MAPF;mx.textAlign='left';mx.textBaseline='middle';mx.fillText('圖例',x0+14,y0+20);mx.restore();
+ items.forEach(([k,t],i)=>{const y=y0+48+i*30;mmIcon(k,x0+26,y,10);mx.save();mx.fillStyle='#3b2614';mx.font='600 18px '+MAPF;mx.textAlign='left';mx.textBaseline='middle';mx.fillText(t,x0+46,y+1);mx.restore()})}
+/* 12-17 製作人：大地圖要寫「哪些生物在哪區」，像地名一樣寫在那一區（字比區域名小）。依出生表把同種、相近（70 m 內）的出生點併成一個標示，寫在中心 */
+let BEASTL=null;
+function mmBeasts(){if(!BEASTL){const NM={wolf:'灰狼',boar:'野豬',deer:'野鹿',lynx:'夜鉤猞'};const cl=[];
+  // 同一區、同一種只寫一次（寫在該區出生點的加權中心），標示才不會擠成一團
+  for(const s of SPAWN){const nm=NM[s[0]];if(!nm||!MOBCB[s[0]])continue;const rg=regionAt(s[1],s[2]).n;let c=cl.find(c=>c.sp===s[0]&&c.rg===rg);
+   if(!c){c={sp:s[0],nm,rg,x:s[1],y:s[2],n:0};cl.push(c)}const n=c.n+s[3];c.x=(c.x*c.n+s[1]*s[3])/n;c.y=(c.y*c.n+s[2]*s[3])/n;c.n=n}
+  // 互相重疊的往下讓，避開卷軸標題框與圖例
+  mx.save();mx.font='italic 700 17px '+MAPF;const box=[];for(const r of REG){const rx=r.cx,ry=1100-r.cy;box.push([rx,ry,150],[rx,ry+28,110])}   /* 區名與等級字也當成障礙，不重疊 */
+  for(const c of cl){c.t=c.nm+(c.sp==='lynx'?'出沒（主線）':'出沒');const w=mx.measureText(c.t).width+8;c.lx=c.x;c.ly=1100-c.y-14;
+   for(let k=0;k<12;k++){const hit=box.some(b=>Math.abs(b[0]-c.lx)<(b[2]+w)/2&&Math.abs(b[1]-c.ly)<20)||(c.lx>MAPTB[0]-w/2&&c.lx<MAPTB[0]+MAPTB[2]+w/2&&c.ly>MAPTB[1]-12&&c.ly<MAPTB[1]+MAPTB[3]+12);if(!hit)break;c.ly+=k%2?-22*(k+1):22*(k+1)}
+   box.push([c.lx,c.ly,w])}mx.restore();
+  BEASTL=cl}
+ mx.save();mx.textAlign='center';mx.textBaseline='middle';mx.font='italic 700 17px '+MAPF;mx.lineWidth=4;mx.strokeStyle='rgba(240,226,190,.95)';
+ for(const c of BEASTL){mx.strokeText(c.t,c.lx,c.ly);mx.fillStyle='#7a2414';mx.fillText(c.t,c.lx,c.ly)}
+ mx.restore()}
+function mmBridges(x,map,sc,lw){for(const b of BRSEG){const[ax,ay,bx,by,wd]=b;const[a0,a1]=map(ax,ay),[b0,b1]=map(bx,by);
+  x.save();x.lineCap='butt';x.strokeStyle='rgba(46,28,13,.92)';x.lineWidth=Math.max(lw*2.2,wd*sc+lw*1.6);x.beginPath();x.moveTo(a0,a1);x.lineTo(b0,b1);x.stroke();
+  x.strokeStyle='#c4955a';x.lineWidth=Math.max(lw*1.2,wd*sc);x.beginPath();x.moveTo(a0,a1);x.lineTo(b0,b1);x.stroke();
+  const L=Math.hypot(b0-a0,b1-a1),ux=(b0-a0)/L,uy=(b1-a1)/L,hw=Math.max(lw*.6,wd*sc/2);x.strokeStyle='rgba(70,42,18,.7)';x.lineWidth=Math.max(.4,lw*.35);
+  for(let d=lw*1.8;d<L;d+=lw*1.8){const cx=a0+ux*d,cy=a1+uy*d;x.beginPath();x.moveTo(cx-uy*hw,cy+ux*hw);x.lineTo(cx+uy*hw,cy-ux*hw);x.stroke()}x.restore()}}
 /* 12-17 23:10 製作人：「怪物死了還沒復活，小地圖卻一直顯示紅點，會誤判有怪能打」。原本只看 m.dead（沒有地方設過），
    改成看戰鬥狀態：死亡（倒地、等重生）就不畫，重生後才出現。多人模式由同步把 st 設成 dead，一樣適用。 */
 function mobOnMap(m){return !m.hide&&!m.dead&&!(m.cb&&(m.cb.st==='dead'||m.cb.hp<=0))}
 function drawMinimap(){
  if(mmBig&&mmBig2){mx.setTransform(1,0,0,1,0,0);mx.drawImage(mmBig2,0,0);
-  mx.fillStyle='#8e2a1a';for(const m of MOBS){if(!mobOnMap(m))continue;const qx=m.X,qy=1100-m.Y;if(qx>MAPTB[0]&&qx<MAPTB[0]+MAPTB[2]&&qy>MAPTB[1]&&qy<MAPTB[1]+MAPTB[3])continue;mx.beginPath();mx.arc(qx,qy,3,0,7);mx.fill()}   /* 標題框內不畫野獸紅點 */
-  if(TPMAP)tpFog(1);else{mmNpcs((X,Y)=>[X,1100-Y],6,0);mmTownInset();mmOres((X,Y)=>[X,1100-Y],2.8)}{const b=mmBagGet();if(b)mmBag(b.x,1100-b.y,2.4,b)}if(qMX===qMX)mmQuest(qMX,1100-qMY,2.4);mmArrow(P.X,1100-P.Y,2.4);return}
+  mx.fillStyle='#8e2a1a';for(const m of MOBS){if(!mobOnMap(m))continue;const qx=m.X,qy=1100-m.Y;if(qx>MAPTB[0]&&qx<MAPTB[0]+MAPTB[2]&&qy>MAPTB[1]&&qy<MAPTB[1]+MAPTB[3]||qx<240&&qy<340)continue;mx.beginPath();mx.arc(qx,qy,3,0,7);mx.fill()}   /* 標題框內不畫野獸紅點 */
+  if(TPMAP)tpFog(1);else{mmBeasts();mmKeyNpcs((X,Y)=>[X,1100-Y],7.5);mmOres((X,Y)=>[X,1100-Y],2.8);mmLegend()}{const b=mmBagGet();if(b)mmBag(b.x,1100-b.y,2.4,b)}if(qMX===qMX)mmQuest(qMX,1100-qMY,2.4);mmArrow(P.X,1100-P.Y,2.4);return}
  if(mmBig){mx.setTransform(1,0,0,1,0,0);mx.drawImage(mmBase,0,0,480,440);
   mx.fillStyle='#8e2a1a';for(const m of MOBS){if(!mobOnMap(m))continue;mx.fillRect(m.X*MS-1,(1100-m.Y)*MS-1,2,2)}
-  if(TPMAP)tpFog(MS);else{mmNpcs((X,Y)=>[X*MS,(1100-Y)*MS],6,0);mmOres((X,Y)=>[X*MS,(1100-Y)*MS],1.5)}{const b=mmBagGet();if(b)mmBag(b.x*MS,(1100-b.y)*MS,1,b)}if(qMX===qMX)mmQuest(qMX*MS,(1100-qMY)*MS,1);mmArrow(P.X*MS,(1100-P.Y)*MS,1);return}
+  if(TPMAP)tpFog(MS);else{mmKeyNpcs((X,Y)=>[X*MS,(1100-Y)*MS],6);mmOres((X,Y)=>[X*MS,(1100-Y)*MS],1.5)}{const b=mmBagGet();if(b)mmBag(b.x*MS,(1100-b.y)*MS,1,b)}if(qMX===qMX)mmQuest(qMX*MS,(1100-qMY)*MS,1);mmArrow(P.X*MS,(1100-P.Y)*MS,1);return}
  const px=P.X*MS,py=(1100-P.Y)*MS,k=212/(MMR*MS);   /* 480 座標 → 畫布（424 寬、顯示 212 px） */
  mx.setTransform(1,0,0,1,0,0);mx.fillStyle='#d9c393';mx.fillRect(0,0,424,424);
  mx.setTransform(k,0,0,k,212-px*k,212-py*k);mx.drawImage(mmBaseNL||mmBase,0,0,480,440);
@@ -6302,7 +6352,7 @@ function drawMinimap(){
  /* 地名：固定字級，只畫圓內的 */
  mx.textAlign='center';mx.lineWidth=7;mx.strokeStyle='rgba(240,226,190,.92)';mx.fillStyle='#3b2614';
  for(const r of REG){const sx=212+(r.cx*MS-px)*k,sy=212+((1100-r.cy)*MS-py)*k,dx=sx-212,dy=sy-212;if(dx*dx+dy*dy>180*180)continue;const t=r.mmN||(r.mmN=r.n.split('・')[0]);let tx=sx,ty=sy;const hw=mx.measureText(t).width/2+6,ox=tx-212,oy=ty-212,far=Math.max(Math.hypot(ox-hw,oy),Math.hypot(ox+hw,oy)),RR=192;if(far>RR){const sc=Math.max(0,(RR-hw)/Math.max(1,Math.hypot(ox,oy)));if(Math.hypot(ox,oy)+hw>RR){tx=212+ox*sc;ty=212+oy*sc}}mx.strokeText(t,tx,ty);mx.fillText(t,tx,ty)   /* Astra 審 #128：圓框邊的地名往內挪，整個字留在圓內 */}
- mmNpcs((X,Y)=>{const sx=212+(X*MS-px)*k,sy=212+((1100-Y)*MS-py)*k;return (sx-212)**2+(sy-212)**2<176*176?[sx,sy]:null},17,0);
+ mmKeyNpcs((X,Y)=>{const sx=212+(X*MS-px)*k,sy=212+((1100-Y)*MS-py)*k;return (sx-212)**2+(sy-212)**2<176*176?[sx,sy]:null},15);
  mmOres((X,Y)=>{const sx=212+(X*MS-px)*k,sy=212+((1100-Y)*MS-py)*k;return (sx-212)**2+(sy-212)**2<176*176?[sx,sy]:null},1.7);
  {const ms=window.RC_PARTY?window.RC_PARTY.mates(MATES):MATES;if(ms.length){mx.lineWidth=3;mx.strokeStyle='#123';for(const r of ms){let sx=(r.x*MS-px)*k,sy=((1100-r.y)*MS-py)*k;const d=Math.hypot(sx,sy);if(d>186){sx*=186/d;sy*=186/d}mx.beginPath();mx.arc(212+sx,212+sy,9,0,7);mx.fillStyle='#5ec8ff';mx.fill();mx.stroke()}}}   /* 12-17 組隊：隊友藍點（圓外貼邊指方向） */
  {const b=mmBagGet();if(b){let sx=(b.x*MS-px)*k,sy=((1100-b.y)*MS-py)*k;const d=Math.hypot(sx,sy);if(d>186){sx*=186/d;sy*=186/d}if(qMX===qMX){let qx=(qMX*MS-px)*k,qy=((1100-qMY)*MS-py)*k;const qd=Math.hypot(qx,qy);if(qd>186){qx*=186/qd;qy*=186/qd}
