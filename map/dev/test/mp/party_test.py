@@ -134,6 +134,15 @@ try:
         saved = players[uid]['data']['map1']
         check(pid and pid not in json.dumps(saved) and pid not in A.evaluate("JSON.stringify(localStorage)")
               and not any(k.startswith('rc_party') for k in saved['ls']), '組隊時存檔，隊伍 ID 只留在 presence')
+        if not width and not perf:
+            x, y = A.evaluate('[__mpHost.P.X,__mpHost.P.Y]')
+            for dist in (39, 41, 40, 5):
+                bsend({'s': [x + dist, y, round(h0, 2), -1.57, 'Idle', 0, 1, 0, 0]})
+                A.wait_for_function("""([peer,d]) => Math.abs(RC_PARTY.distance(peer)-d)<.01 &&
+                  (document.querySelector('#rcPartyFrame small')?.textContent || '') ===
+                  (d>40 ? '較遠・約 41 m' : '')""", arg=[bp, dist], polling=150, timeout=15000)
+                print('隊伍框距離', dist, flush=True)
+                if dist == 41: shot('1_far.png')
         if width: A.tap('#rcPartyOpen')
         else: A.keyboard.press('KeyP')
         A.wait_for_timeout(700)

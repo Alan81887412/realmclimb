@@ -475,6 +475,14 @@ window.RC_PARTY = {
     members: PT.m.map(peer => ({ peer, name: ptName(peer), lv: peer === me ? myLv() : remotes.get(peer)?.lv ?? null, leader: peer === PT.ld, me: peer === me })),
     invited: PT.inv.map(v => ({ peer: v.to, name: ptName(v.to), left: Math.max(0, Math.ceil((INV_MS - (Date.now() - v.t)) / 1000)) })),
     incoming: [...PT.incoming.values()].map(v => ({ peer: v.from, name: v.name, size: v.size })) } },
+  // 位置只在變動時廣播。站著不動並不代表斷線，依連線與有效座標判斷。
+  distance(peer) {
+    const r = remotes.get(peer)
+    if (!connected || !H?.P || !r?.ns || !PT.m.includes(peer)) return null
+    const [x, y] = r.lastS
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+    return Math.hypot(x - H.P.X, y - H.P.Y)
+  },
   /* 隊友位置（小地圖畫藍點）；不在線上的隊友略過 */
   mates(out) { out.length = 0; if (!PT.id) return out; const me = myPeer(); for (const peer of PT.m) { if (peer === me) continue; const r = remotes.get(peer); if (r) out.push(r) } return out },
   nearby() { const out = []; if (!H) return out; for (const [peer, r] of remotes) out.push({ peer, name: r.name || '旅人', dist: Math.hypot(r.x - H.P.X, r.y - H.P.Y), inParty: PT.m.includes(peer) }); out.sort((a, b) => a.dist - b.dist); return out },

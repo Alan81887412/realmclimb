@@ -61,6 +61,15 @@ export async function decodeNear(T, doc, bytes, basis) {
 }
 
 export function nearAssets(T, asset, gate, bounded, anisotropy) {
+  // 同款的其他檔案可能還在 model_cache 退避重試。整批結束才開放手動補件。
+  async function batch(jobs) {
+    try {
+      return await Promise.all(jobs)
+    } catch (e) {
+      await Promise.allSettled(jobs)
+      throw e
+    }
+  }
   async function read(path, type) {
     const url = 'm/hqx/' + path
     return gate(async () => {
@@ -106,11 +115,11 @@ export function nearAssets(T, asset, gate, bounded, anisotropy) {
         delete source.images[path]
         throw e
       }))
-    source.textures ??= Promise.all([cached(color.uri), cached(normal.uri)]).catch((e) => {
+    source.textures ??= batch([cached(color.uri), cached(normal.uri)]).catch((e) => {
       source.textures = null
       throw e
     })
-    const [bytes, maps] = await Promise.all([read(key + '.bin', 'arrayBuffer'), source.textures])
+    const [bytes, maps] = await batch([read(key + '.bin', 'arrayBuffer'), source.textures])
     const geometry = await decodeNear(T, doc, bytes, source.basis)
     return { geometry, maps, double: doc.materials[0].doubleSided }
   }
@@ -189,6 +198,11 @@ export function createNear(T, load, track, changed, fallback) {
     }
   }
   return {
+    get failed() {
+      let count = fallback.failed || 0
+      if (selected) for (const s of sources.values()) if (s.failed.has(selected)) count++
+      return count
+    },
     start() {
       started = true
       pump()
@@ -197,6 +211,7 @@ export function createNear(T, load, track, changed, fallback) {
       if (level === selected) {
         // 同檔重選只排回失敗項。背景 attach 不主動重試，也不重裝已有的幾何。
         if (level && retryFailed) {
+          if (fallback.failed) fallback.select(level, true)
           for (const s of sources.values()) if (s.failed.has(level)) delete s.levels[level]
           pump()
         }

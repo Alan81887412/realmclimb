@@ -195,3 +195,35 @@ test('延遲完成只安裝最後選定的層級，千次換檔共用兩份結�
     else delete globalThis.Worker
   }
 })
+
+test('細分失敗按畫質及共用索引計數，手動重試不重複派工', async () => {
+  const tasks = []
+  const api = createRefiner({}, (p, retry) => {
+    tasks.push({ p, retry })
+    return p
+  }, () => {})
+  const old = globalThis.Worker
+  globalThis.Worker = class {
+    constructor() { throw Error('測試拒絕建立背景工作者') }
+  }
+  try {
+    const geometry = { index: {} }
+    api.select('extreme')
+    api.attach({ geometry })
+    api.attach({ geometry })
+    await assert.rejects(tasks[0].p)
+    assert.equal(api.failed, 1)
+    api.select('extreme')
+    assert.equal(tasks.length, 1)
+    api.select('extreme', true)
+    api.select('extreme', true)
+    await assert.rejects(tasks[1].p)
+    assert.equal(api.failed, 1)
+    assert.deepEqual(tasks.map(t => t.retry), [false, true])
+    api.select(null)
+    assert.equal(api.failed, 0)
+  } finally {
+    if (old) globalThis.Worker = old
+    else delete globalThis.Worker
+  }
+})

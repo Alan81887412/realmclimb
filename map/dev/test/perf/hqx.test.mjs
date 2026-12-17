@@ -195,12 +195,14 @@ test('單款失敗時保留高模，重新選檔只重試失敗工作，成功�
   await assert.rejects(work[0], /測試斷線/)
   assert.equal(mesh.geometry, high)
   assert.equal(materials.map, '原底色')
+  assert.equal(api.failed, 1)
   // 植被陸續接入時不重試，使用者重選同檔時才重試。
   api.select('ultra')
   assert.equal(work.length, 1)
   api.select('ultra', true)
   api.select('ultra', true)
   assert.equal(work.length, 2)
+  assert.equal(api.failed, 0)
   await work[1]
   assert.equal(mesh.geometry, fine)
   api.select(null)

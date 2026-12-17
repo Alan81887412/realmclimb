@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=6f0ba31344","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./mp/progress.mjs":"./mp/progress.mjs?v=d18b416271","./dev/render/refine.mjs":"./dev/render/refine.mjs?v=4df35e3b7d","./dev/render/finish.mjs":"./dev/render/finish.mjs?v=07c96487e5","./dev/render/river_mirror.mjs":"./dev/render/river_mirror.mjs?v=dfe895882f","./dev/render/hqx.mjs":"./dev/render/hqx.mjs?v=846dbbc8ff","./dev/render/detail.mjs":"./dev/render/detail.mjs?v=b638370c12","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=c1b3dfb106","./dev/render/packed.mjs":"./dev/render/packed.mjs?v=56561f0216","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=af917f37ef","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=4721795304","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=1474fea99f","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/mob_surface.mjs":"./dev/animation/mob_surface.mjs?v=2a02c53964","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=c994f98942","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","./dev/animation/deer.mjs":"./dev/animation/deer.mjs?v=122758b9cc","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/game/chat_ui.mjs":"./dev/game/chat_ui.mjs?v=fc802255a8","./dev/game/audio.mjs":"./dev/game/audio.mjs?v=d26b263452","./dev/game/cues.mjs":"./dev/game/cues.mjs?v=18fa55fce8","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=d173045d9f","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/game/item_icons.mjs":"./dev/game/item_icons.mjs?v=ba606f1c48","./dev/game/vital_orb.mjs":"./dev/game/vital_orb.mjs?v=424f5ff5f6","./dev/render/fx_signal.mjs":"./dev/render/fx_signal.mjs?v=ac6612474c","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=588b01eba6","./dev/animation/hero_arms.mjs":"./dev/animation/hero_arms.mjs?v=339c78f0bd","./dev/animation/hero_stride.mjs":"./dev/animation/hero_stride.mjs?v=303021e422","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/mouse_view.mjs":"./dev/game/mouse_view.mjs?v=41c76d6b79","./dev/game/first_person.mjs":"./dev/game/first_person.mjs?v=dddf8958dc","./dev/game/input.mjs":"./dev/game/input.mjs?v=093010801b","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=4b81eb8382","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=974a877b22","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/sword_styles.mjs":"./dev/game/sword_styles.mjs?v=d9514b4de4","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=11009769d8","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=4e34fa1b79","./dev/game/waypoints.mjs":"./dev/game/waypoints.mjs?v=d82cf4fcd8","./dev/game/party_ui.mjs":"./dev/game/party_ui.mjs?v=a08e34b28c","./dev/game/cloak_wear.mjs":"./dev/game/cloak_wear.mjs?v=5d35fada61","./dev/game/cloak_fit.mjs":"./dev/game/cloak_fit.mjs?v=127934f90e","./dev/game/cloak_shapes.mjs":"./dev/game/cloak_shapes.mjs?v=e4eb5f5fcd","./dev/game/mining.mjs":"./dev/game/mining.mjs?v=d51f6146f8","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=01d2f3980a","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=da10431888","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=d919105159","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=f50f3e896f","./dev/render/model_cache.mjs":"./dev/render/model_cache.mjs?v=870c91c580","./dev/render/mesh_workers.mjs":"./dev/render/mesh_workers.mjs?v=ab41db4424","./mp/mp.js":"./mp/mp.js?v=05e34a4eef","./mp/chat.mjs":"./mp/chat.mjs?v=f2f477b28b","./mp/save.js":"./mp/save.js?v=02f7af4c6f","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=f0d3d15fde","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/mobsync.mjs":"./mp/mobsync.mjs?v=ed6b61fc04","./mp/mobview.mjs":"./mp/mobview.mjs?v=a901b4f1e6","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=dc8ab5700f","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=e94825d9f2","./dev/render/dusk_tower.mjs":"./dev/render/dusk_tower.mjs?v=db80088d9a","./dev/render/cloud_banks.mjs":"./dev/render/cloud_banks.mjs?v=f05a9f44cd","./dev/render/look.mjs":"./dev/render/look.mjs?v=e46de76f8b","./dev/render/surfaces.mjs":"./dev/render/surfaces.mjs?v=8cbd75fecf","./dev/render/landscape.mjs":"./dev/render/landscape.mjs?v=429d489167","./dev/render/quality_textures.mjs":"./dev/render/quality_textures.mjs?v=4eab5baf60"}}</script>
+<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=6f0ba31344","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./mp/progress.mjs":"./mp/progress.mjs?v=d18b416271","./dev/render/refine.mjs":"./dev/render/refine.mjs?v=22d010e5a0","./dev/render/finish.mjs":"./dev/render/finish.mjs?v=07c96487e5","./dev/render/river_mirror.mjs":"./dev/render/river_mirror.mjs?v=dfe895882f","./dev/render/hqx.mjs":"./dev/render/hqx.mjs?v=5d837b7504","./dev/render/detail.mjs":"./dev/render/detail.mjs?v=b638370c12","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=c1b3dfb106","./dev/render/packed.mjs":"./dev/render/packed.mjs?v=56561f0216","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=af917f37ef","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=4721795304","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=1474fea99f","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/mob_surface.mjs":"./dev/animation/mob_surface.mjs?v=2a02c53964","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=c994f98942","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","./dev/animation/deer.mjs":"./dev/animation/deer.mjs?v=122758b9cc","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/game/chat_ui.mjs":"./dev/game/chat_ui.mjs?v=fc802255a8","./dev/game/audio.mjs":"./dev/game/audio.mjs?v=d26b263452","./dev/game/cues.mjs":"./dev/game/cues.mjs?v=18fa55fce8","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=d173045d9f","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/game/item_icons.mjs":"./dev/game/item_icons.mjs?v=ba606f1c48","./dev/game/vital_orb.mjs":"./dev/game/vital_orb.mjs?v=424f5ff5f6","./dev/render/fx_signal.mjs":"./dev/render/fx_signal.mjs?v=ac6612474c","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=588b01eba6","./dev/animation/hero_arms.mjs":"./dev/animation/hero_arms.mjs?v=339c78f0bd","./dev/animation/hero_stride.mjs":"./dev/animation/hero_stride.mjs?v=303021e422","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/mouse_view.mjs":"./dev/game/mouse_view.mjs?v=41c76d6b79","./dev/game/first_person.mjs":"./dev/game/first_person.mjs?v=dddf8958dc","./dev/game/input.mjs":"./dev/game/input.mjs?v=093010801b","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=bd67f1d03c","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=974a877b22","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/sword_styles.mjs":"./dev/game/sword_styles.mjs?v=d9514b4de4","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=11009769d8","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=4e34fa1b79","./dev/game/waypoints.mjs":"./dev/game/waypoints.mjs?v=d82cf4fcd8","./dev/game/party_ui.mjs":"./dev/game/party_ui.mjs?v=92df87221a","./dev/game/cloak_wear.mjs":"./dev/game/cloak_wear.mjs?v=5d35fada61","./dev/game/cloak_fit.mjs":"./dev/game/cloak_fit.mjs?v=127934f90e","./dev/game/cloak_shapes.mjs":"./dev/game/cloak_shapes.mjs?v=e4eb5f5fcd","./dev/game/mining.mjs":"./dev/game/mining.mjs?v=d51f6146f8","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=01d2f3980a","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=da10431888","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=d919105159","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=f50f3e896f","./dev/render/model_cache.mjs":"./dev/render/model_cache.mjs?v=870c91c580","./dev/render/mesh_workers.mjs":"./dev/render/mesh_workers.mjs?v=ab41db4424","./mp/mp.js":"./mp/mp.js?v=91a9a05939","./mp/chat.mjs":"./mp/chat.mjs?v=f2f477b28b","./mp/save.js":"./mp/save.js?v=02f7af4c6f","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=f0d3d15fde","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/mobsync.mjs":"./mp/mobsync.mjs?v=ed6b61fc04","./mp/mobview.mjs":"./mp/mobview.mjs?v=a901b4f1e6","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=dc8ab5700f","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=e94825d9f2","./dev/render/dusk_tower.mjs":"./dev/render/dusk_tower.mjs?v=db80088d9a","./dev/render/cloud_banks.mjs":"./dev/render/cloud_banks.mjs?v=f05a9f44cd","./dev/render/look.mjs":"./dev/render/look.mjs?v=e46de76f8b","./dev/render/surfaces.mjs":"./dev/render/surfaces.mjs?v=8cbd75fecf","./dev/render/landscape.mjs":"./dev/render/landscape.mjs?v=429d489167","./dev/render/quality_textures.mjs":"./dev/render/quality_textures.mjs?v=4eab5baf60"}}</script>
 
 
 <meta charset="utf-8">
@@ -211,7 +211,7 @@ body.ccm #toast{opacity:0!important;visibility:hidden}
 body.dev #tideNow{display:none}.lb.qmk{border-left-color:#ffd24a!important;color:#ffe9a8;font-weight:700;font-size:14px}</style>
 <link rel="stylesheet" href="./dev/game/theme_parchment.css?v=f95da1ef69"><!-- 12-15 製作人選定：奇幻羊皮紙＋木框介面（放在各模組 CSS 之後覆蓋外觀） -->
 <link rel="stylesheet" href="./dev/game/hud2.css?v=94e0f0a6f0"><!-- 12-16 介面改版：三種風格 ?ui=a/b/c，新 HUD（血魔球、經驗條） -->
-<link rel="stylesheet" href="./dev/game/adventure.css?v=753526e237">
+<link rel="stylesheet" href="./dev/game/adventure.css?v=27e00bb68f">
 </head>
 <body>
 <script>/* 12-15 試玩版：測試工具（潮汐、叫出生物、傳送、座標面板）只在網址加 ?dev 才出現 */window.RC_DEV=/[?&]dev\b/.test(location.search);if(RC_DEV)document.body.classList.add('dev')</script>
@@ -1385,21 +1385,38 @@ function applyQuality(n){
  sun.shadow.mapSize.set(Q.sm,Q.sm);if(sun.shadow.map&&sun.shadow.map.width!==Q.sm){sun.shadow.map.dispose();sun.shadow.map=null}lastTreeUpd=null;lastGrass=null;if(typeof lastCover!=='undefined')lastCover=null;
  if(leaving)releaseHigh();paintQualityButtons();if(typeof resize==='function')resize()}
 function textureTier(){return Q.hq?'high':QN}
-let refiner=null,post=null,premiumLoad=null;
+let refiner=null,post=null,premiumLoad=null,premiumFailed=false;
+// 同一 URL 的失敗 import 也可能被瀏覽器記住。只替失敗的模組換重試鍵，保留版本章。
+const premiumModules=new Map()
+function premiumModule(path,first){
+ const cached=premiumModules.get(path)
+ if(cached)return cached
+ const url=cached===false?new URL(JSON.parse(document.querySelector('script[type=importmap]').textContent).imports[path]||path,document.baseURI):null
+ if(url)url.searchParams.set('retry',Date.now())
+ const job=url?import(url.href):first()
+ premiumModules.set(path,job)
+ job.catch(()=>premiumModules.set(path,false))
+ return job
+}
 function premiumQuality(retryFailed=false){
  if(!Q.plus){
   refiner?.select(null);post?.release();return
  }
  if(!refiner){
-  if(!premiumLoad)premiumLoad=hqTrack(Promise.all([import('./dev/render/refine.mjs'),import('./dev/render/finish.mjs'),import('./dev/render/hqx.mjs')]).then(([mesh,fx,near])=>{
+  if(!premiumLoad)premiumLoad=hqTrack(Promise.all([
+   premiumModule('./dev/render/refine.mjs',()=>import('./dev/render/refine.mjs')),
+   premiumModule('./dev/render/finish.mjs',()=>import('./dev/render/finish.mjs')),
+   premiumModule('./dev/render/hqx.mjs',()=>import('./dev/render/hqx.mjs'))
+  ]).then(([mesh,fx,near])=>{
    const changed=lod=>{if(lod)detail?.changed(lod);else lastTreeUpd=lastCover=null};
    const load=near.nearAssets(THREE,asset,gate,bounded,Math.min(4,renderer.capabilities.getMaxAnisotropy()));
+   premiumFailed=false;
    refiner=near.createNear(THREE,load,hqTrack,changed,mesh.createRefiner(THREE,hqTrack,changed));
    if(entered)refiner.start();
    post=fx.finishPass(THREE,renderer,waterMat,waters);
    mirrorShader=fx.mirrorShader;waterQuality();
    premiumQuality()
-  })).catch(e=>{premiumLoad=null;console.warn('進階畫質模組未就緒',e)});
+  }),premiumFailed).catch(e=>{premiumLoad=null;premiumFailed=true;console.warn('進階畫質模組未就緒',e)});
   return
  }
  refiner.select(QN,retryFailed);
@@ -1797,7 +1814,7 @@ const LFLY=new Set();window.__gate=()=>({LN,LQ:LQ.length,fly:[...LFLY]});
 function gate(fn,lab){return new Promise((ok,no)=>{const run=()=>{LN++;LFLY.add(lab);let p;try{p=Promise.resolve(fn())}catch(e){p=Promise.reject(e)}bounded(p,lab).then(ok,no).finally(()=>{LN--;LFLY.delete(lab);if(LQ.length)LQ.shift()()})};LN<LMAX?run():/SW\d|hero/.test(lab||'')?LQ.unshift(run):LQ.push(run)})}
 // 模型只解析一次。低檔半尺寸、一般 JPEG、高檔 KTX2 依實際來源共用。
 let textureLevels=null;
-let detailAPI=null,detail=null,hqStarted=false;
+let detailAPI=null,detail=null;
 // TA 無尾碼的新檔有葉色沾到樹幹，120 m 後保留原烘焙版；FR 採用新檔。
 let models=null;
 const asset=(url,opts)=>models?models.request(url,opts):fetch(url,opts);
@@ -1825,12 +1842,13 @@ const hqLoad={packed:0,fallback:0,phase:'models',done:0,total:0,failed:0,ready:f
 window.RC_HQ=hqLoad;
 function hqNotify(){hqLoad.phase=hqLoad.ready?'ready':hqLoad.total?'preload':'models';window.dispatchEvent(new CustomEvent('rc:hq-progress',{detail:{...hqLoad}}))}
 // 高模獨立於 m/ 快取。沿用原樹根、世界矩陣和色差，逐類回退。
-const highPlant={},plantBase={};
+const highPlant={},plantBase={},plantParts=new Map();
 function attachPlant(K){
- const b=plantBase[K],raw=highPlant[K];if(!b||!raw||b.installed)return;
- b.installed=true;
+ const b=plantBase[K],raw=highPlant[K];if(!b||!raw)return;
+ b.installed??=new Set();
  for(const level of ['h','q','r']){
-  if(!raw[level])continue;
+  if(!raw[level]||b.installed.has(level))continue;
+  b.installed.add(level);
   const o=s1Geo(raw[level],b.X);detailAPI.fillMissingNormals(THREE,o.g);
   if(b.type)cvMat(o.m,b.type!=='sb');
   detailAPI.dissolve(o.m,true);
@@ -1869,6 +1887,14 @@ function syncHouse(h){
  detail?.changed(h.lod)
 }
 let hqManifest
+// 只計算目前檔位會用到的失敗項。低檔不載入高模，中檔只用部分民居。
+function missingModels(){
+ if(QN==='low')return 0;
+ let n=0;
+ for(const [key,value] of houseModels)if(value===false&&(Q.hq||houseSlots.some(h=>!h.landmark&&h.name===key)))n++;
+ if(Q.hq)for(const part of plantParts.values())if(part===false)n++;
+ return n+(Q.plus?(refiner?.failed||0)+Number(premiumFailed):0)
+}
 function startHigh(){
  if(!detailAPI||QN==='low')return;
  const get=(n,retry)=>hqTrack((hqManifest??=loadJSON('m/hq/index.json?v=0bb845a93d')
@@ -1891,13 +1917,22 @@ function startHigh(){
   requestHouse(h.name,h.name)
   if(Q.hq)requestHouse(h.name,h.name+'n')
  }
- if(hqStarted||!Q.hq)return;
- hqStarted=true;
+ if(!Q.hq)return;
+ // 同一款有多層幾何。只補失敗的層，已安裝的實例和貼圖仍可用。
+ function part(name){
+  const prev=plantParts.get(name)
+  if(prev)return prev
+  const job=get(name,prev===false)
+  plantParts.set(name,job)
+  job.catch(()=>plantParts.set(name,false))
+  return job
+ }
  for(const K of ['TA','FR','SB','HT']){
   const tree=K==='TA'||K==='FR';
-  Promise.allSettled([get(K+'c'),tree?get(K+'n'):null,K==='FR'?get(K):null]).then(([a,b,c])=>{
+  if(plantParts.get(K+'c')&&(!tree||plantParts.get(K+'n'))&&(K!=='FR'||plantParts.get(K)))continue;
+  Promise.allSettled([part(K+'c'),tree?part(K+'n'):null,K==='FR'?part(K):null]).then(([a,b,c])=>{
    if(!a.value)return;
-   if(tree&&b.value){
+   if(tree&&b.value&&!highPlant[K]?.q){
     // 0499707 的 TA、FR 各自的 c/n 底色與法線完全相同，GPU 共用。
     let mat;a.value.traverse(o=>{if(o.isMesh)mat=o.material});
     b.value.traverse(o=>{if(o.isMesh)for(const k of ['map','normalMap'])if(o.material[k]&&mat[k]){o.material[k].dispose();o.material[k]=mat[k]}})
@@ -6130,7 +6165,9 @@ async function setupControls(){
   return true
  }
  const clearDrag=()=>{drag=null;jv.x=jv.y=0;knob.style.transform=''}
- const menu=settingsUI({onPanel:panelSound,qualityInfo:()=>{const nm={extreme:'極限',ultra:'超高',high:'高',mid:'中',low:'低'},d=n=>nm[n]+'　草地 '+(n==='high'?54:QUAL[n].grass)+' m、植被 '+QUAL[n].cover+' m、樹影約 '+(QUAL[n].treeShadow||(n==='high'?HIGH_TREE_SHADOW:QUAL[n].near))+' m';return '目前生效：'+nm[QN]+(qualityChoice()==='auto'?'（自動依裝置選擇）':'')+'。切換立即生效，不用重新載入。\n'+['extreme','ultra','high','mid','low'].map(d).join('\n')+'\n卡頓時降一級：遠處的草、植被和樹影會減少，畫面較空，但更順。'},account,quality:qualityChoice,setQuality:setQual,clearDrag,refresh(){
+ const menu=settingsUI({modelStatus:()=>({failed:missingModels(),busy:!hqLoad.ready}),retryModels:()=>{
+  startHigh();premiumQuality(true);hqNotify()
+ },onPanel:panelSound,qualityInfo:()=>{const nm={extreme:'極限',ultra:'超高',high:'高',mid:'中',low:'低'},d=n=>nm[n]+'　草地 '+(n==='high'?54:QUAL[n].grass)+' m、植被 '+QUAL[n].cover+' m、樹影約 '+(QUAL[n].treeShadow||(n==='high'?HIGH_TREE_SHADOW:QUAL[n].near))+' m';return '目前生效：'+nm[QN]+(qualityChoice()==='auto'?'（自動依裝置選擇）':'')+'。切換立即生效，不用重新載入。\n'+['extreme','ultra','high','mid','low'].map(d).join('\n')+'\n卡頓時降一級：遠處的草、植被和樹影會減少，畫面較空，但更順。'},account,quality:qualityChoice,setQuality:setQual,clearDrag,refresh(){
   refreshSkillKeys()
   window.__inv?.SHOP.render()
   const k=input.label
