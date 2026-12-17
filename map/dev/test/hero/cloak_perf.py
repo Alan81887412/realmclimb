@@ -17,19 +17,22 @@ with sync_playwright() as pw:
         lambda r: (
             r.fulfill(body="<!doctype html>", content_type="text/html")
             if r.request.url.endswith("/")
-            else r.fulfill(path="m/cloak_wolf.glb")
+            else (
+                r.fulfill(path="m/cloak_wolf.glb")
+                if r.request.url.endswith(".glb")
+                else r.fulfill(
+                    path="dev/game/" + r.request.url.split("/")[-1].split("?")[0]
+                )
+            )
         ),
     )
     p.goto("http://localhost/")
     for path in [T / "build/three.min.js", T / "examples/js/loaders/GLTFLoader.js"]:
         p.add_script_tag(path=path)
-    p.add_script_tag(
-        content=Path("dev/game/cloak_wear.mjs").read_text().replace("export ", "")
-    )
     d = json.loads((Path(sys.argv[1])).read_text())
     print(
         p.evaluate(
             Path(__file__).with_suffix(".js").read_text(),
-            [d["names"], d["frames"]["idle"][0]],
+            [d["names"], d["frames"]["idle"], d["body"]],
         )
     )

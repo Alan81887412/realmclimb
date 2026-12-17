@@ -133,6 +133,8 @@ def main():
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(executable_path=which('chromium'), args=['--enable-unsafe-swiftshader'])
         url = f'http://127.0.0.1:{server.server_port}/map/index.html?go&q=low&mp=0&nopos'
+        if args.motion:
+            url += "&cloakFit=1"
         for look in args.looks:
             for width in args.widths:
                 capture(browser, url, args, look, width)

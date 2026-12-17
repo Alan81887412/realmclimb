@@ -1,3 +1,4 @@
+import { collision, garment } from './cloak_fit.mjs'
 // 12-17 狼皮短肩披外觀（製作人 Meshy「Frostfang Mantle」）。
 // 素材 m/cloak_wolf.glb：男、女各一個蒙皮 mesh，共用一張 1024 顏色＋法線貼圖。
 //   綁定姿勢用鄰近 12 個身體頂點的權重插值，保留 16% 原始權重。
@@ -22,7 +23,7 @@ export function remapJoints(names, bones) {
   return names.map((n) => at.get(n) ?? spine)
 }
 
-export function createCloakWear(THREE, url) {
+export function createCloakWear(THREE, url, experimental = false) {
   let gltf = null
   const load = () => gltf || (gltf = new Promise((ok, no) => new THREE.GLTFLoader().load(url, ok, null, no)).catch((e) => {
     console.log('cloak fail', e && e.message)
@@ -58,19 +59,72 @@ export function createCloakWear(THREE, url) {
   function remove(root) {
     const old = root?.userData.cloak
     if (!old) return
+    actors.delete(root)
     fitHair(old, null)
     old.mesh.parent?.remove(old.mesh)
     old.mesh.geometry.dispose()
     root.userData.cloak = null
   }
 
+  // r128 在 scene.onBeforeRender 之前更新骨架世界矩陣，之後才上傳頂點。
+  // 只處理可見且姿勢已變的角色，主角和遠端共用同一條路徑。
+  const actors = new Set()
+  let clip, sphere, frustum
+  function update(root) {
+    const state = root.userData.cloak
+    if (!state?.fit) return
+    const mesh = state.mesh
+    let top = mesh
+    while (top.parent) {
+      if (!top.visible) return
+      top = top.parent
+    }
+    if (top !== current) return
+    sphere.center.setFromMatrixPosition(mesh.matrixWorld)
+    sphere.radius = 2.5
+    if (frustum.intersectsSphere(sphere)) state.fit()
+  }
+  let current
+  function render(renderer, scene, camera) {
+    if (!actors.size) return
+    current = scene
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    actors.forEach(update)
+    current = null
+  }
+
+  function correction(sk, mesh, run) {
+    clip ||= new THREE.Matrix4()
+    sphere ||= new THREE.Sphere()
+    frustum ||= new THREE.Frustum()
+    const attribute = new THREE.BufferAttribute(new Float32Array(mesh.geometry.attributes.position.array), 3)
+    mesh.geometry.setAttribute('mantle', attribute.setUsage(THREE.DynamicDrawUsage))
+    const { bones, boneInverses } = sk.skeleton
+    const m = new THREE.Matrix4(), inv = new THREE.Matrix4()
+    const data = new Float32Array(bones.length * 16), previous = data.slice()
+    return () => {
+      inv.copy(sk.matrixWorld).invert()
+      let changed = false
+      for (let i = 0; i < bones.length; i++) {
+        m.multiplyMatrices(inv, bones[i].matrixWorld).multiply(boneInverses[i]).multiply(sk.bindMatrix)
+        m.toArray(data, i * 16)
+      }
+      for (let i = 0; i < data.length; i++) {
+        if (Math.abs(data[i] - previous[i]) > 1e-6) { changed = true; break }
+      }
+      if (!changed || !run(data, attribute.array)) return
+      previous.set(data)
+      attribute.needsUpdate = true
+    }
+  }
+
   // r128 的 GLTFLoader 把沒有獨立 skin 的模板當靜態材質。
   // 顏色與陰影都要開蒙皮；每種骨序只編譯一次，沒有逐幀 JS 或額外的 uniform 更新。
   const materials = new Map()
-  function surfaces(src, sex, bones) {
+  function surfaces(src, sex, bones, exact) {
     const at = name => bones.findIndex(b => b.name === 'mixamorig' + name)
     const ids = ['Spine', 'Spine1', 'Head', 'LeftShoulder', 'LeftArm', 'RightShoulder', 'RightArm', 'LeftForeArm', 'LeftHand', 'RightForeArm', 'RightHand'].map(at)
-    const key = 'wolf-' + sex + '-' + ids.join('-')
+    const key = 'wolf-' + exact + '-' + sex + '-' + ids.join('-')
     if (materials.has(key)) return materials.get(key)
     // 綁定空間的胸、肩、臂膠囊。跟著同一份骨矩陣，在混合後沿碰撞面法線補回折角體積。
     const z = sex === 'f' ? .022 : -.013
@@ -88,6 +142,11 @@ export function createCloakWear(THREE, url) {
       cloakPush(transformed, shoulder, upper, .095);
     }`
     const patch = shader => {
+      if (exact) {
+        shader.vertexShader = 'attribute vec3 mantle;\n' + shader.vertexShader.replace(
+          '#include <skinning_vertex>', 'transformed = mantle;')
+        return
+      }
       if (ids.includes(-1)) return
       shader.vertexShader = `
         void cloakPush(inout vec3 p, vec3 a, vec3 b, float r) {
@@ -121,6 +180,8 @@ export function createCloakWear(THREE, url) {
     const g = await load()
     const want = root.userData.cloakWant
     if (!g || !want || want.sex !== sex || root.userData.cloak) return
+    const solver = experimental ? await collision() : null
+    if (root.userData.cloakWant !== want) return
     const sk = bodyMesh(root)
     const src = g.scene.getObjectByName(CLOAK_NODE + '_' + sex)
     if (!sk || !src) return
@@ -131,7 +192,9 @@ export function createCloakWear(THREE, url) {
     const idx = new Uint16Array(J.count * 4)
     for (let i = 0; i < J.count; i++) for (let k = 0; k < 4; k++) idx[i * 4 + k] = map[J.array[i * 4 + k]] ?? 0
     geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4))
-    const { material, depth } = surfaces(src, sex, sk.skeleton.bones)
+    const run = garment(solver, sk.geometry, geo, sex,
+      sk.skeleton.bones.findIndex(b => b.name === 'mixamorigSpine1'))
+    const { material, depth } = surfaces(src, sex, sk.skeleton.bones, !!run)
     const mesh = new THREE.SkinnedMesh(geo, material)
     mesh.customDepthMaterial = depth
     mesh.name = CLOAK_NODE
@@ -142,13 +205,14 @@ export function createCloakWear(THREE, url) {
     mesh.scale.copy(sk.scale)
     sk.parent.add(mesh)
     mesh.bind(sk.skeleton, sk.bindMatrix)
-    root.userData.cloak = { mesh, sex }
+    root.userData.cloak = { mesh, sex, fit: run && correction(sk, mesh, run) }
+    if (run) actors.add(root)
     root.userData.cloakWant = null
     fitHair(root.userData.cloak, want.hair)
   }
 
   return {
-    load,
+    load, render,
     // 換 root 前對舊的呼叫 apply(root, sex, false)，也會取消未完成的載入。
     apply(root, sex, on, hair = null) {
       if (!root) return

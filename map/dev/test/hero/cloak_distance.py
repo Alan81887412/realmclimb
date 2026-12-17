@@ -1,6 +1,6 @@
-"""用實際匯出的骨矩陣重播 r128 蒙皮、膠囊外推，量披肩頂點到身體三角面的有號距離。"""
+"""重播遊戲求解器並與 T171 膠囊比較。披肩頂點及三角形中心都要測，避免兩端在體外卻橫穿手臂。"""
 
-import csv, json, sys, struct
+import csv, json, sys
 from pathlib import Path
 import numpy as np
 import point_cloud_utils as pc
@@ -66,56 +66,43 @@ def wrap(p, m, sex):
     return p
 
 
-def original(file, sex):
-    raw = Path(file).read_bytes()
-    n = struct.unpack_from("<I", raw, 12)[0]
-    j = json.loads(raw[20 : 20 + n])
-    mesh = next(g for g in j["meshes"] if g["name"] == "cloak_wolf_" + sex)
-    a = j["accessors"][mesh["primitives"][0]["attributes"]["POSITION"]]
-    offset = j["bufferViews"][a["bufferView"]]["byteOffset"]
-    return (
-        np.frombuffer(raw, "<f4", count=a["count"] * 3, offset=28 + n + offset)
-        .reshape(-1, 3)
-        .astype(float)
-    )
+def report(path):
+    import subprocess
 
-
-def report(path, old):
-    sex = path.name[0]
+    path = path.resolve()
     b, c, n, frames = read(str(path / "motion"))
-    assert [
-        n[i].removeprefix("mixamorig") for i in [1, 2, 5, 8, 9, 10, 11, 32, 33, 34, 35]
-    ] == [
-        "Spine",
-        "Spine1",
-        "Head",
-        "LeftShoulder",
-        "LeftArm",
-        "LeftForeArm",
-        "LeftHand",
-        "RightShoulder",
-        "RightArm",
-        "RightForeArm",
-        "RightHand",
-    ]
-    assert np.allclose(c.w.sum(1), 1)
-    base = original(old, sex)
+    subprocess.run(
+        ["node", Path(__file__).with_name("cloak_replay.mjs"), path], check=True
+    )
+    results = np.fromfile(path / "final.bin", dtype="<f4").reshape(-1, len(c.p), 3)
+    assert len(results) == sum(map(len, frames.values()))
+    it = iter(results)
     lining = pc.closest_points_on_mesh(c.p, b.p, b.f)[0] < 0.025
+    edges = np.concatenate([c.f[:, [i, (i + 1) % 3]] for i in range(3)])
+
+    def lengths(p):
+        return np.linalg.norm(p[edges[:, 0]] - p[edges[:, 1]], axis=1)
+
+    rest = lengths(c.p)
+    failures = 0
     with open(path / "distance.csv", "w") as out:
-        w = csv.writer(out)
+        w = csv.writer(out, lineterminator="\n")
         w.writerow(
-            "look action step before_in before_out depth gap lining vertices nearest".split()
+            "look action step before_in before_lining depth lining outer old_edge99 edge99 edge_max face_depth face_count".split()
         )
         for key, poses in frames.items():
             for step, m in enumerate(poses):
-                p = wrap(skin(c, m), m, sex)
-                d, fi, bc = pc.signed_distance_to_mesh(
-                    np.vstack((p, base)), skin(b, m), b.f
+                old = wrap(skin(c, m), m, path.name[0])
+                p = next(it).astype(float)
+                assert np.isfinite(p).all()
+                d = pc.signed_distance_to_mesh(
+                    np.vstack((p, old, p[c.f].mean(axis=1))), skin(b, m), b.f
+                )[0]
+                now, was, centers = np.split(d * 1000, [len(p), 2 * len(p)])
+                e = 1000 * (lengths(p) - rest)
+                failures += int(
+                    min(now.min(), centers.min()) < -2 or now[lining].max() > 25
                 )
-                now, was = np.split(d * 1000, 2)
-                i = now.argmin()
-                v = b.f[fi[i], bc[i].argmax()]
-                bone = n[b.j[v, b.w[v].argmax()]].removeprefix("mixamorig")
                 w.writerow(
                     [
                         path.name,
@@ -124,18 +111,23 @@ def report(path, old):
                         *np.round(
                             [
                                 max(0, -was.min()),
-                                was.max(),
+                                was[lining].max(),
                                 max(0, -now.min()),
-                                now.max(),
                                 now[lining].max(),
+                                now.max(),
+                                1000 * np.percentile(lengths(old) - rest, 99),
+                                np.percentile(e, 99),
+                                e.max(),
+                                max(0, -centers.min()),
                             ],
                             3,
                         ),
-                        int((now < 0).sum()),
-                        bone,
+                        int((centers < -2).sum()),
                     ]
                 )
+    if failures:
+        raise SystemExit(f"{failures} 幀超過 2 / 25 mm")
 
 
 if __name__ == "__main__":
-    report(Path(sys.argv[1]), sys.argv[2])
+    report(Path(sys.argv[1]))

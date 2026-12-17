@@ -39,6 +39,7 @@ async ([sex, hair, shoulder, node]) => {
   }
   if (node) await loaded(cloakVisible, node)
   const scene = new T.Scene(), camera = new T.OrthographicCamera(-.72, .72, .72, -.72, .01, 12)
+  if (node) scene.onBeforeRender = window.__cloak.render
   scene.background = new T.Color(0x738393)
   scene.add(new T.HemisphereLight(0xffffff, 0xdad6cc, 1.05))
   const light = new T.DirectionalLight(0xfff5e8, .95)

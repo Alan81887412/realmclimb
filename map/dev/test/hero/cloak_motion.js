@@ -1,4 +1,4 @@
-() => {
+async () => {
   const d = __dbg,
     T = __mpHost.THREE,
     root = d.heroRoot,
@@ -34,6 +34,63 @@
     seat: 'MH_IDLE0',
   }
   const bone = (n) => root.getObjectByName('mixamorig' + n)
+  // map 目前沒有坐下入口。載入萬獸原野 js/game.js 營火實際的四秒動畫，
+  // 用世界空間骨段方向轉接 KayKit → Mixamo，沒有手填姿勢角度。
+  const library = await (await fetch('/assets/chars.json')).json()
+  const bytes = Uint8Array.from(atob(library.Knight), (c) => c.charCodeAt(0))
+  const gltf = await new Promise((ok, no) => new T.GLTFLoader().parse(bytes.buffer, '', ok, no))
+  const source = gltf.scene,
+    sitting = new T.AnimationMixer(source)
+  const clip = gltf.animations.find((a) => a.name === 'Sit_Floor_Idle')
+  sitting.clipAction(clip).play()
+  const world = (o) => o.getWorldPosition(new T.Vector3())
+  const rotation = (o) => o.getWorldQuaternion(new T.Quaternion())
+  const from = (n) => source.getObjectByName(n)
+  source.updateMatrixWorld(true)
+  const hipRest = world(from('hips'))
+  const rest = {}
+  source.traverse((o) => {
+    if (o.isBone) rest[o.name] = rotation(o)
+  })
+  function seat(t) {
+    sitting.setTime(t * clip.duration)
+    body.skeleton.pose()
+    d.hero.updateMatrixWorld(true)
+    const basis = rotation(bone('Hips').parent)
+    function align(n, src, tip, child) {
+      const b = bone(n),
+        parent = rotation(b.parent).invert()
+      const q = tip
+        ? new T.Quaternion().setFromUnitVectors(
+            world(bone(child)).sub(world(b)).normalize(),
+            world(from(tip))
+              .sub(world(from(src)))
+              .normalize()
+              .applyQuaternion(basis),
+          )
+        : basis
+            .clone()
+            .multiply(rotation(from(src)))
+            .multiply(rest[src].clone().invert())
+            .multiply(basis.clone().invert())
+      b.quaternion.copy(parent.multiply(q).multiply(rotation(b)))
+      b.updateMatrixWorld(true)
+    }
+    bone('Hips').position.add(world(from('hips')).sub(hipRest))
+    align('Hips', 'hips')
+    align('Spine', 'spine', 'chest', 'Spine2')
+    align('Spine2', 'chest', 'head', 'Neck')
+    for (const [s, a] of [
+      ['Left', 'l'],
+      ['Right', 'r'],
+    ]) {
+      align(s + 'Arm', 'upperarm' + a, 'lowerarm' + a, s + 'ForeArm')
+      align(s + 'ForeArm', 'lowerarm' + a, 'wrist' + a, s + 'Hand')
+      align(s + 'UpLeg', 'upperleg' + a, 'lowerleg' + a, s + 'Leg')
+      align(s + 'Leg', 'lowerleg' + a, 'foot' + a, s + 'Foot')
+      align(s + 'Foot', 'foot' + a, 'toes' + a, s + 'ToeBase')
+    }
+  }
   const pose = (key, t) => {
     rig?.restore?.()
     mixer.stopAllAction()
@@ -41,13 +98,7 @@
     act.reset().play()
     act.time = Math.min(t * act.getClip().duration, act.getClip().duration - 0.0001)
     mixer.update(0)
-    if (key === 'seat') {
-      for (const side of ['Left', 'Right']) {
-        bone(side + 'UpLeg').rotateX(-1.4 * t)
-        bone(side + 'Leg').rotateX(1.5 * t)
-      }
-      bone('Spine').rotateX(0.35 * t)
-    }
+    if (key === 'seat') seat(t)
     d.hero.updateMatrixWorld(true)
     if (key === 'draw' || key === 'sheathe') rig?.pose(key === 'draw' ? t : 1 - t, key === 'sheathe')
     else rig?.pose(['idle', 'walk', 'run', 'sprint', 'seat'].includes(key) ? 0 : 1, false)
@@ -94,6 +145,6 @@
     }
     return JSON.stringify(data)
   }
-  if (!cloth.material.skinning || !cloth.customDepthMaterial.skinning || cloth.skeleton !== body.skeleton)
+  if (!root.userData.cloak.fit || !cloth.material.skinning || !cloth.customDepthMaterial.skinning || cloth.skeleton !== body.skeleton)
     throw Error('披肩未啟用共用蒙皮')
 }
