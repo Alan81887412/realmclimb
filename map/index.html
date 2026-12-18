@@ -3855,6 +3855,15 @@ function detour(m,A,d,dt){
   const waiting=d>=NAV_NEAR&&r?.job&&!r.flank&&!r.points.length
   if(!waiting)c.lockT+=dt
  }
+ // T197：側移路點即使中點可通，前半步也可能擦進玩家膠囊。已確認停滯且能用近招時，
+ // 不再讓受阻路線搶先返回。仍須通過原本的名額、冷卻、接觸面、朝向與預備動作。
+ if(c.lockT>.55&&c.cd<=0&&!c.force?.length&&c.moves.tiger_swipe&&
+    (c.aimKey==='tiger_swipe'||r?.flank&&r.escape&&c.capBlk)&&
+    Math.abs(ang(Math.atan2(A.X-x,A.Y-y)-m.head))<c.moves.tiger_swipe.arc+.12&&
+    d<=c.moves.tiger_swipe.max&&d>=c.moves.tiger_swipe.min&&!(c.mcd?.tiger_swipe>0)&&
+    contactClear(m,x,y,A.X,A.Y,d)){
+  c.route=null;c.jam=0;c.aimKey='tiger_swipe';return false
+ }
  if(r?.flank&&r.escape&&(r.job||r.i<r.points.length)&&Math.hypot(A.X-r.tx,A.Y-r.ty)<.35)
   return navFollow(m,A.X,A.Y,dt)
  if(r?.flank&&r.escape&&!r.job&&r.i===r.points.length){c.route=null;c.lockT=0}
@@ -4022,6 +4031,25 @@ function* navFlank(m,r){
  }
  // 狹道裡整段都無法轉身時，先保持原朝向沿路點挪出狹道。
  if(escape<0)escape=slide
+ // T197：長身體卡在斜縫，八方向鄰格可能全都不能走。沿身體長軸找能朝前預警的落腳點，
+ // 和回巢一樣逐步查地形；只交給 navMove 原速掃掠，不穿過玩家、岩壁或隔著障礙出招。
+ if(escape<0&&!r.orbit&&r.escape&&M.tiger_swipe&&dist<=reach){
+  const u=Math.sin(head),v=Math.cos(head)
+  const e=Math.sign((tx-sx)*v-(ty-sy)*u)*Number.EPSILON*(Math.abs(sx)+Math.abs(sy))
+  let z=navFloor[start],gap=capDistance(m,tx-sx,ty-sy,head)
+  for(let i=1;i<=60;i++){
+   if(i%8===0)yield
+   const x=sx-u*i*.05-v*e*i,y=sy-v*i*.05+u*e*i,d=Math.hypot(tx-x,ty-y)
+   const g=capDistance(m,tx-x,ty-y,head)
+   if(g<Math.min(0,gap)||d>reach||slopeAt(x,y)>=.75||waterAt(x,y)-gridH(x,y)>=.5||!mobFree(x,y,m,head,z+.05))break
+   const floor=mobSupport(x,y,m,z+.05)
+   if(floor-z>STEP)break
+   z=floor;gap=g
+   if(g>=0&&Math.abs(ang(Math.atan2(tx-x,ty-y)-head))<M.tiger_swipe.arc*.48&&contactClear(m,x,y,tx,ty,d)){
+    r.points.push(x,y);return true
+   }
+  }
+ }
  // 回巢時斜向窄縫可能容不下轉身或半格側移。沿身體原軸往巢區試探最多 3 m，實際移動仍逐步掃掠。
  if(escape<0&&r.orbit&&m.cb.returning){
   const u=Math.sin(head),v=Math.cos(head),sign=Math.sign((tx-sx)*u+(ty-sy)*v)
@@ -4288,11 +4316,20 @@ function aimMove(m,M,face,dt){
  if(M.shape==='cone'&&Math.abs(delta)>=M.arc*.5&&Math.abs(delta)-Math.abs(turn)<M.arc*.48&&
     tryAimTurn(m,m.head+delta-Math.sign(delta)*M.arc*.48)){m.v1=0;return true}
  if(M.shape==='circle'||M.shape==='cone'&&Math.abs(delta)<M.arc*.5){m.v1=0;return true}
+ // 牆角連轉向都受阻時，只有已在原爪擊預警扇形內的目標才可用當前朝向起手。
+ if(m.cb.lockT>.55&&M===m.cb.moves.tiger_swipe&&!m.cb.force?.length&&Math.abs(delta)<M.arc+.12){m.v1=0;return true}
  // 正後方若被灌木擋住，沿兩側試退。只走第一條通過身體與地形掃掠的路。
  const a=face+Math.PI,s=dt*2
  for(let i=0;i<=12;i++){
   const b=a+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/12
-  if(mobSweep(m,m.X+Math.sin(b)*s,m.Y+Math.cos(b)*s)>0)break
+  if(mobSweep(m,m.X+Math.sin(b)*s,m.Y+Math.cos(b)*s)>0){m.v1=0;locoAnim(m);return false}
+ }
+ // 貼牆時能走的方向可能只剩身體長軸。朝遠離玩家的一端滑行，另一端也必須通過原碰撞掃掠。
+ // 沿切線移動時朝外偏一點浮點誤差，避免相切被誤判成更深重疊。
+ if(M===m.cb.moves.tiger_swipe){
+  const x=Math.sin(m.head),y=Math.cos(m.head),a=Math.cos(delta)<0?s:-s
+  const e=Math.sign(delta)*Number.EPSILON*(Math.abs(m.X)+Math.abs(m.Y))
+  if(!mobSweep(m,m.X+x*a-y*e,m.Y+y*a+x*e))mobSweep(m,m.X-x*a-y*e,m.Y-y*a+x*e)
  }
  m.v1=0;locoAnim(m);return false
 }
