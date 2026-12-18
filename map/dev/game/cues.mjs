@@ -93,6 +93,8 @@ export const cues = {
   potion: { g: 'drink-a', n: 1, rate: .86, vol: .75, gap: .6 },
   forge: { g: 'forge-z', n: 0, vol: .72, gap: .55 },
   bagReturn: { file: '~/sfx/coin_pickup.mp3', vol: .66, gap: .3 },   // 12-18 撿回錢袋改用製作人挑的新金幣聲
+  // 12-18 17:04 雷聲（製作人 ElevenLabs 四段，去掉前段靜音、−20 LUFS）：暴雨閃電後依距離延遲播放（weather.mjs → index.html onBolt）
+  thunder: { gap: 1.5, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/thunder_${i}.mp3`, vol: .9 })) },
   panelOpen: { g: 'ui-open', vol: .68, gap: .12, layers: [{ g: 'ui-click', vol: .21 }] },
   panelClose: { g: 'ui-close', vol: .68, gap: .12, layers: [{ g: 'ui-click', vol: .18 }] },
   heroDown: { g: 'jingle-fall', vol: .84, gap: 2 },
