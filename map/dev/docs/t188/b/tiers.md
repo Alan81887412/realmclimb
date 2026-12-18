@@ -36,3 +36,28 @@
 |光影|[林地](0-grove.jpg)、[碼頭](0-river.jpg)|[林地](1-grove.jpg)、[碼頭](1-river.jpg)|有陰影時補回樹幹顏色，光束取決於視角和遮擋。|
 
 **正式驗收仍需實卡**。螢幕反射只知道眼前可見的物件，遮擋及畫面邊緣會退回地形與天色。倒影、纖細葉片與透明材質在低於單像素時仍可能閃動。截圖只能比較清晰度，無法證明連續播放完全沒有閃爍。
+
+## 突進斬與動態清晰度
+
+本機獨立訪客，測試存檔只在分頁初始化 Lv.5 與突進斬。用遊戲的 `cbSpawnWolves`、`trySkill('dash')` 與正式渲染管線，取樣施放約 0.2 秒、再過 7 個 1/60 秒步，以及每步向右轉 3° 的連續三幀。第二張標的是招式的命中時間窗，不據此判定扣血。後面的轉鏡圖檢查劍尖、花叢、牆緣有沒有上一鏡殘影。刀刃的招式軌跡由遊戲主動繪製。
+
+|極致|T188|T188b|
+|---|---|---|
+|出招|![舊](old-skill.jpg)|![新](extreme-skill.jpg)|
+|命中時間窗|![舊](old-impact.jpg)|![新](extreme-impact.jpg)|
+|右轉 3°|![舊](old-pan1.jpg)|![新](extreme-pan1.jpg)|
+|右轉 6°|![舊](old-pan2.jpg)|![新](extreme-pan2.jpg)|
+|右轉 9°|![舊](old-pan3.jpg)|![新](extreme-pan3.jpg)|
+
+### 重跑方式
+
+在 `map/` 執行，依賴與 [T188 原始實景](../README.md) 相同。`--action` 使用固定步長，並非即時 FPS。舊版比較取 `c5058d9` 的入口及渲染模組。兩版定位、載入與出招前置都可跳過繪製。舊版在取樣間略過中間畫面，新版從出招圖起保留中間的 3D 繪製。每一張輸出皆為當下正式畫布。雲層飄移、串流和生成時間不保證完全相同。
+
+```sh
+python3 dev/test/perf/t188b.py /tmp/look extreme ultra high
+python3 dev/test/perf/t188b.py /tmp/action extreme --action
+python3 dev/test/perf/weather_live.py /tmp/storm
+python3 dev/test/run_all.py --quick
+```
+
+五個取樣點逐一核對，兩版的相機 XYZ、雲步數完全相同。兩版 WebGL 錯誤、頁面錯誤與高模失敗數皆 0。取樣圖沒有看到上一格樹幹或屋頂留下的雙影。同步 claude-wx 至 3007e82 後，run_all --quick 15/15，含 Node 221 項。測速環境仍須用製作人實卡驗證。
