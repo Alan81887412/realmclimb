@@ -9,7 +9,7 @@ uniform sampler2D image;
 // 斜面相鄰像素的深度差小，低精度取樣會把石板量化成一排排暗紋。
 uniform highp sampler2D depth;
 uniform vec2 pixel,clipRange;
-uniform float extra, solar, hasLight, rain188;
+uniform float extra, glowEnabled, solar, hasLight, rain188;
 uniform vec3 rainTint;
 uniform sampler2D lightField, glowNear, glowFar;
 varying vec2 coord;
@@ -70,10 +70,12 @@ void main(){
    // 漫反射由接收面調制，避免背光葉片和樹幹被同一層藍光填平。
    float receive=smoothstep(.012,.34,dot(c,vec3(.2126,.7152,.0722)));
    c+=(1.-c)*(.25+shadow*.75)*nearby*receive*(sky*.31+bounce*.036);
-   vec2 t=12.*pixel;
-   vec3 halo=.25*(texture2D(glowFar,coord+t).rgb+texture2D(glowFar,coord-t).rgb+
-     texture2D(glowFar,coord+vec2(t.x,-t.y)).rgb+texture2D(glowFar,coord+vec2(-t.x,t.y)).rgb);
-   bloom=.12*texture2D(glowNear,coord).rgb+.19*halo;
+   if(glowEnabled>.5){
+     vec2 t=12.*pixel;
+     vec3 halo=.25*(texture2D(glowFar,coord+t).rgb+texture2D(glowFar,coord-t).rgb+
+       texture2D(glowFar,coord+vec2(t.x,-t.y)).rgb+texture2D(glowFar,coord+vec2(-t.x,t.y)).rgb);
+     bloom=.12*texture2D(glowNear,coord).rgb+.19*halo;
+   }
  }
  // 保護輪廓與細葉，不在深色剪影周圍疊白邊。只調整場景，保留天空色。
  float geometry=1.-smoothstep(180.,480.,z);
@@ -106,7 +108,7 @@ export function finishPass(T, renderer, water, waters, trim = '') {
     depth: { value: null },
     pixel: { value: new T.Vector2() },
     clipRange: { value: new T.Vector2() },
-    extra: { value: 0 },
+    extra: { value: 0 }, glowEnabled: { value:0 },
     solar: { value:0 }, rain188:{value:0}, rainTint:{value:new T.Vector3()},
     hasLight: { value:0 },
     lightField: { value:null },
@@ -135,7 +137,7 @@ export function finishPass(T, renderer, water, waters, trim = '') {
     target.dispose()
     uniforms.image.value = uniforms.depth.value = target = null
   }
-  function draw(scene, view, q, sun, cloud, wx) {
+  function draw(scene, view, q, sun, cloud, wx, guard) {
     renderer.getDrawingBufferSize(size)
     const w = size.x,
       h = size.y,
@@ -162,7 +164,9 @@ export function finishPass(T, renderer, water, waters, trim = '') {
     }
     uniforms.clipRange.value.set(view.near, view.far)
     uniforms.extra.value = q === 'extreme' && trim !== 'light' ? 1 : 0
-    mirror.begin(trim === 'water' ? null : target, view, q === 'extreme' ? 1 : 0)
+    uniforms.glowEnabled.value = guard?.glow===false ? 0 : uniforms.extra.value
+    if (trim === 'water' || guard?.mirror===false) mirror.release()
+    else mirror.begin(target, view, q === 'extreme' ? 1 : 0)
     const reset = renderer.info.autoReset
     renderer.setRenderTarget(target)
     try {
@@ -173,7 +177,7 @@ export function finishPass(T, renderer, water, waters, trim = '') {
     renderer.info.autoReset = false
     try {
       uniforms.hasLight.value=sun?.shadow.map?1:0
-      if(uniforms.hasLight.value)air.draw(view,sun,cloud?.lighting,wx,w,h,uniforms.extra.value)
+      if(uniforms.hasLight.value)air.draw(view,sun,cloud?.lighting,wx,w,h,uniforms.glowEnabled.value)
       renderer.render(stage, camera)
     } finally {
       renderer.info.autoReset = reset
