@@ -8184,9 +8184,13 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
   {const k=scene.fog?Math.min(.9,.42+.48*SS(60,600,cam.dist)):0;for(const m of ringMats)m.uniforms.fogK.value=k*(m.k??1)}   // 霧開著時鏡頭拉越遠，遠山越淡（不能比前景清楚）
   if(first)fp.warn(MOBS,P,cam.yaw)
   cbShake(dt);if(dusk)dusk.clock.value+=dt;camera.updateMatrixWorld();updateGround();updateScenery();if(art)art.update();if(WX){WX.tick(dt,P);WXL.apply(WX.W);windPush(dt)}
+  const profile=window.__dbg?.stage188h;profile?.('cloud');
   CLOUDB?.update(camera,guard?.current?.cloud??QN,window.RC_WEATHER,trim188==='cloud');
+  profile?.('update');
   if(weatherFX){weatherFX.setQuality(QN);weatherFX.update(dt,camera,P,window.RC_WEATHER)}
-  detail?.update(camera,QN);fogCull(dt);if(window.__mpTick)window.__mpTick(dt);questFocus(dt);updLabels();heroTagTick();drawMinimap();if(Q.plus&&post)post.draw(scene,camera,QN,sun,CLOUDB,window.RC_WEATHER,guard?.current);else renderer.render(scene,camera);fpsTick(t);gameInput.endFrame()}
+  detail?.update(camera,QN);fogCull(dt);if(window.__mpTick)window.__mpTick(dt);
+  profile?.('ui');questFocus(dt);updLabels();heroTagTick();drawMinimap();
+  profile?.('post');if(Q.plus&&post)post.draw(scene,camera,QN,sun,CLOUDB,window.RC_WEATHER,guard?.current);else renderer.render(scene,camera);fpsTick(t);gameInput.endFrame()}
  // 遮罩完全不透明時只繪製首幀預熱。讓出事件迴圈給揭幕計時器、模型與輸入，淡出起即恢復更新。
  let preview=false,running=false;
  (function loop(t){

@@ -80,10 +80,8 @@ BOUNDS="""()=>{
 
 def instrument(src):
     src=src.replace('window.__dbg={solidAt','window.__dbg={houseSlots,get grass(){return grass},solidAt')
-    points=['for(const n of NPCMIX){const d=', 'stepMobs(gdt);','cbUpdate(dt,gdt);','UVT.value=t/1000;', 'WU.uT.value=t/1000;', 'detail?.update(camera,QN);','fogCull(dt);', 'if(window.__mpTick)window.__mpTick(dt);','drawMinimap();if(Q.plus','if(Q.plus&&post)post.draw']
+    points=['for(const n of NPCMIX){const d=', 'stepMobs(gdt);','cbUpdate(dt,gdt);','UVT.value=t/1000;', 'WU.uT.value=t/1000;', 'detail?.update(camera,QN);','fogCull(dt);', 'if(window.__mpTick)window.__mpTick(dt);','drawMinimap();','if(Q.plus&&post)post.draw']
     for n,s in reversed(list(enumerate(points))):
-        if n==8:
-            s='drawMinimap();if(window.__gMarks)'
         assert src.count(s)==1,s
         src=src.replace(s,f'if(window.__gMarks)__gMarks[{1 if not n else n+2}]=performance.now();'+s)
     return src.replace('n.lod[1].visible=far}}','n.lod[1].visible=far}}if(window.__gMarks)__gMarks[2]=performance.now();')
