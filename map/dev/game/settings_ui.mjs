@@ -1,10 +1,12 @@
+// 非正式站和離線測試保留原本的查詢版本章。
+const assetPath = globalThis.rcVersioned ?? (path => path)
 import { mouse, saveMouse } from './mouse_view.mjs'
 import { actions, input, keyName, touchControls, valid } from './input.mjs'
 
 export function settingsUI({ account, quality, setQuality, refresh, clearDrag, onPanel = () => {}, qualityInfo = null, modelStatus, retryModels }) {
   const sheet = document.createElement('link')
   sheet.rel = 'stylesheet'
-  sheet.href = new URL('./settings.css?v=a5dc62162b', import.meta.url).href
+  sheet.href = new URL(assetPath('./settings.css?v=a5dc62162b'), import.meta.url).href
   document.head.append(sheet)
   const dialog = document.createElement('dialog')
   dialog.id = 'rcSettings'
