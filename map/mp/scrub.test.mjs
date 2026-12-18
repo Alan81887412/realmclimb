@@ -152,3 +152,30 @@ test('收招後唯一的待機更新即使遺失，安靜時仍補一次且不�
   )
   assert.equal(sent[2][5], 0.3)
 })
+
+test('重連的第一份姿勢採用目前位置，角色未就緒時也不沿用舊座標', () => {
+  const state = {}
+  const H = { P:{X:578.3,Y:349,y:0},hero:{rotation:{y:0}},heroCur:'Idle',heroActs:{} }
+  const ctx = {
+    H, SEND_MS:100, connected:false, hudUpd(){}, idSync(){}, ptOffline(){}, outbox:new Map(),
+    room:{presence:p=>Object.assign(state,structuredClone(p))},
+  }
+  const {syncConnection,sendTick}=runInNewContext(
+    src.slice(src.indexOf('const SVEC ='),src.indexOf('/* ============================== 其他玩家'))+
+      ';({syncConnection,sendTick})',ctx)
+  syncConnection(true)
+  assert.equal(state.s[0],578.3)
+  syncConnection(false)
+  assert.equal(state.s,null)
+  H.P.X=581.22
+  syncConnection(true)
+  assert.equal(state.s[0],581.22)
+  syncConnection(false)
+  const hero=H.hero
+  H.hero=null
+  syncConnection(true)
+  assert.equal(state.s,null)
+  H.hero=hero
+  sendTick(.1)
+  assert.equal(state.s[0],581.22)
+})
