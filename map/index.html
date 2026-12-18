@@ -1302,7 +1302,7 @@ function showShift(){
 //   中檔（顯示卡名稱推測為內顯）若完全沒掉幀，就試一次高檔。超高、極限要下載約 70 MB 高模，不自動切，只在高檔很順時提示。
 const QPROBE={t0:-1,ms:[],tried:{},room:false};
 const QSTEP={high:'mid',mid:'low'};
-const probing=()=>CCMODE&&entered&&!qFinished&&!preference&&!qLost;
+const probing=()=>CCMODE&&entered&&!qFinished&&qualityChoice()==='auto'&&!qLost;   // 沒選過或明確選「自動」都會測；選了固定檔位就不測（Codex #256 審查）
 function probeFinish(){qFinished=true;settleFirst()}
 function probeTick(t,raw){
  if(qFinished)return;
