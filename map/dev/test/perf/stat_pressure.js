@@ -2,7 +2,7 @@ async () => {
   const d = window.__dbg
   let seed = 184
   Math.random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
-  const { CB } = d
+  const { CB, P } = d
   d.renderer.render = () => {}
   d.teleport(250, 385)
   d.frame(8, 1 / 30)
