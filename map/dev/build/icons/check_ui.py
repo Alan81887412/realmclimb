@@ -94,9 +94,45 @@ def check():
         for row in rows:
             if row["id"] != "plain":
                 verify(page.locator(f'[data-sel="{row["id"]}"]'), row)
+        # 同圖、近色均須有不重複的文字提示。保留原圖集的格位與解析度。
+        marks = page.locator("[data-sel][data-mark]").evaluate_all(
+            "els => els.map(e => [e.dataset.sel, e.dataset.mark])"
+        )
+        assert {k for k, _ in marks} == {
+            k for k in lookup if k.startswith(("orb_", "trophy_"))
+        }
+        assert len({v for _, v in marks}) == len(marks)
+
+        def preview(slot, name):
+            slot.hover()
+            tip = page.locator("#rcItemTip")
+            tip.wait_for(state="visible", timeout=2500)
+            assert tip.locator("b").inner_text() == name
+            art = tip.locator("svg")
+            assert art.get_attribute("viewBox") == slot.locator("svg").get_attribute("viewBox")
+            assert art.bounding_box()["width"] == art.bounding_box()["height"] == 96
+            assert tip.evaluate("""(t, el) => {
+                const a=t.getBoundingClientRect(), b=el.getBoundingClientRect()
+                return a.left>=0 && a.right<=innerWidth && a.top>=0 && a.bottom<=innerHeight
+                    && (a.right<=b.left || a.left>=b.right)
+            }""", slot.element_handle())
+
+        if "i:pelt_ape" in slots:
+            preview(page.locator("[data-sel=pelt_ape]"), lookup["pelt_ape"]["name"])
+            page.locator("#rcPanel .body").evaluate("el => el.dispatchEvent(new Event('scroll'))")
+            page.locator("#rcItemTip").wait_for(state="hidden", timeout=2500)
+        if "i:orb_gather" in slots:
+            preview(page.locator("[data-sel=orb_gather]"), lookup["orb_gather"]["name"])
         page.evaluate("shop.toggleEquip()")
         for i, ident in enumerate(["plain", "charm_tusk", "cloak_wolf"]):
             verify(page.locator(".eqv .slot .gl").nth(i), lookup[ident])
+        if "w:sword" in slots:
+            preview(page.locator(".eqv .slot .gl").first, lookup["plain"]["name"])
+        page.evaluate("shop.open('shop','selene')")
+        if "i:qpot" in slots:
+            preview(page.locator("[data-preview=qpot]"), lookup["qpot"]["name"])
+        page.evaluate("shop.close()")
+        assert page.locator("#rcItemTip").is_hidden()
         assert not errors, errors
         print(f"通過：背包 {len(rows)-1} 格、裝備 3 欄，圖集登記 {len(slots)} 項")
         browser.close()
