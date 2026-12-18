@@ -1,0 +1,446 @@
+[
+ {
+  "name": "Space",
+  "t": 10593.199999999255,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 4.780408163265306,
+    "file": "sfx-kenney.mp3",
+    "duration": 35.44990929705215,
+    "request": 10.100000001490116,
+    "loop": false,
+    "pcm": 29.047619047618767,
+    "notify": 19.900000002235174
+   }
+  ],
+  "trigger": true
+ },
+ {
+  "name": "impact",
+  "t": 11403.800000000745,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 5.540861678004535,
+    "file": "wolf_hurt_2.mp3",
+    "duration": 0.47,
+    "request": 74.39999999850988,
+    "loop": false,
+    "pcm": 58.049886621315494,
+    "notify": 79.19999999925494
+   },
+   {
+    "scheduled": 5.581496598639456,
+    "file": "beast_hit_a.mp3",
+    "duration": 0.4865079365079365,
+    "request": 111.5,
+    "loop": false,
+    "pcm": 95.78231292517003,
+    "notify": 119.19999999925494
+   }
+  ]
+ },
+ {
+  "name": "hurt",
+  "t": 12215.800000000745,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 6.191020408163265,
+    "file": "sfx-kenney.mp3",
+    "duration": 35.44990929705215,
+    "request": 7.899999998509884,
+    "loop": false,
+    "pcm": 17.41496598639536,
+    "notify": 16.300000000745058
+   },
+   {
+    "scheduled": 6.202630385487528,
+    "file": "sfx-kenney.mp3",
+    "duration": 35.44990929705215,
+    "request": 8.699999999254942,
+    "loop": false,
+    "pcm": 17.41496598639536,
+    "notify": 16.300000000745058
+   }
+  ],
+  "trigger": "hit"
+ },
+ {
+  "name": "wolf",
+  "t": 13265.300000000745,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 6.910839002267574,
+    "file": "sfx-beast-nps.mp3",
+    "duration": 43.36,
+    "request": 322.69999999925494,
+    "loop": false,
+    "pcm": 296.05442176870775,
+    "notify": 350.69999999925494
+   },
+   {
+    "scheduled": 7.061768707482993,
+    "file": "sfx-rec2.mp3",
+    "duration": 136.1404761904762,
+    "request": 505.3999999985099,
+    "loop": false,
+    "pcm": 447.07482993197266,
+    "notify": 516.6999999992549
+   }
+  ],
+  "trigger": "chase"
+ },
+ {
+  "name": "boar",
+  "t": 14533.800000000745,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 7.772879818594104,
+    "file": "boar_alert_1.mp3",
+    "duration": 1.2228571428571429,
+    "request": 31.5,
+    "loop": false,
+    "pcm": 17.41496598639536,
+    "notify": 33.099999997764826
+   }
+  ],
+  "trigger": "chase"
+ },
+ {
+  "name": "Space",
+  "t": 15787,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 8.861315192743763,
+    "file": "sfx-kenney.mp3",
+    "duration": 35.44990929705215,
+    "request": 5.399999998509884,
+    "loop": false,
+    "pcm": 14.512471655329762,
+    "notify": 18.899999998509884
+   }
+  ],
+  "trigger": true
+ },
+ {
+  "name": "impact",
+  "t": 16597.300000000745,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 9.630476190476191,
+    "file": "wolf_hurt_1.mp3",
+    "duration": 0.42,
+    "request": 22,
+    "loop": false,
+    "pcm": 29.024943310657747,
+    "notify": 31.599999997764826
+   },
+   {
+    "scheduled": 9.65079365079365,
+    "file": "beast_hit_b.mp3",
+    "duration": 0.4365079365079365,
+    "request": 35.30000000074506,
+    "loop": false,
+    "pcm": 49.3424036281187,
+    "notify": 67.59999999776483
+   }
+  ]
+ },
+ {
+  "name": "hurt",
+  "t": 17398.699999999255,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 10.231292517006803,
+    "file": "sfx-kenney.mp3",
+    "duration": 35.44990929705215,
+    "request": 7.699999999254942,
+    "loop": false,
+    "pcm": 14.512471655329762,
+    "notify": 13.800000000745058
+   },
+   {
+    "scheduled": 10.231292517006803,
+    "file": "sfx-kenney.mp3",
+    "duration": 35.44990929705215,
+    "request": 7.900000002235174,
+    "loop": false,
+    "pcm": 14.512471655329762,
+    "notify": 13.699999999254942
+   },
+   {
+    "scheduled": 10.231292517006803,
+    "file": "sfx-rec2.mp3",
+    "duration": 136.1404761904762,
+    "request": 8.199999999254942,
+    "loop": false,
+    "pcm": 26.12244897959215,
+    "notify": 23.100000001490116
+   }
+  ],
+  "trigger": "hit"
+ },
+ {
+  "name": "wolf",
+  "t": 18208.199999999255,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 10.750839002267574,
+    "file": "sfx-beast-nps.mp3",
+    "duration": 43.36,
+    "request": 0.5,
+    "loop": false,
+    "pcm": 8.707482993196791,
+    "notify": 7.100000001490116
+   }
+  ],
+  "trigger": "chase"
+ },
+ {
+  "name": "boar",
+  "t": 19464.800000000745,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 11.830566893424036,
+    "file": "boar_alert_1.mp3",
+    "duration": 1.2228571428571429,
+    "request": 0.3999999985098839,
+    "loop": false,
+    "pcm": 8.707482993196791,
+    "notify": 7.399999998509884
+   }
+  ],
+  "trigger": "chase"
+ },
+ {
+  "name": "Space",
+  "t": 20715.199999999255,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 12.950929705215419,
+    "file": "sfx-kenney.mp3",
+    "duration": 35.44990929705215,
+    "request": 0.6000000014901161,
+    "loop": false,
+    "pcm": 8.707482993198568,
+    "notify": 10.400000002235174
+   }
+  ],
+  "trigger": true
+ },
+ {
+  "name": "impact",
+  "t": 21515.800000000745,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 13.662040816326531,
+    "file": "beast_hit_a.mp3",
+    "duration": 0.4865079365079365,
+    "request": 0.8000000007450581,
+    "loop": false,
+    "pcm": 5.804988662131194,
+    "notify": 6
+   },
+   {
+    "scheduled": 13.670748299319728,
+    "file": "wolf_hurt_3.mp3",
+    "duration": 0.52,
+    "request": 14.699999999254942,
+    "loop": false,
+    "pcm": 17.414965986393582,
+    "notify": 16.099999997764826
+   }
+  ]
+ },
+ {
+  "name": "hurt",
+  "t": 22317.300000000745,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 14.300589569160998,
+    "file": "sfx-kenney.mp3",
+    "duration": 35.44990929705215,
+    "request": 0.5,
+    "loop": false,
+    "pcm": 8.707482993196791,
+    "notify": 8.199999999254942
+   },
+   {
+    "scheduled": 14.300589569160998,
+    "file": "sfx-kenney.mp3",
+    "duration": 35.44990929705215,
+    "request": 0.5999999977648258,
+    "loop": false,
+    "pcm": 8.707482993196791,
+    "notify": 8.199999999254942
+   },
+   {
+    "scheduled": 14.300589569160998,
+    "file": "sfx-rec2.mp3",
+    "duration": 136.1404761904762,
+    "request": 0.5999999977648258,
+    "loop": false,
+    "pcm": 9.682539682540181,
+    "notify": 8.099999997764826
+   }
+  ],
+  "trigger": "hit"
+ },
+ {
+  "name": "wolf",
+  "t": 23117.800000000745,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 15.061043083900227,
+    "file": "sfx-beast-nps.mp3",
+    "duration": 43.36,
+    "request": 0.30000000074505806,
+    "loop": false,
+    "pcm": 8.707482993196791,
+    "notify": 4
+   }
+  ],
+  "trigger": "chase"
+ },
+ {
+  "name": "boar",
+  "t": 24383.5,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 16.31201814058957,
+    "file": "boar_alert_3.mp3",
+    "duration": 1.3208616780045352,
+    "request": 37,
+    "loop": false,
+    "pcm": 37.73242630385454,
+    "notify": 39.30000000074506
+   }
+  ],
+  "trigger": "chase"
+ },
+ {
+  "name": "Space",
+  "t": 25645.300000000745,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 16.70095238095238,
+    "file": "sfx-kenney.mp3",
+    "duration": 35.44990929705215,
+    "request": 0.6999999992549419,
+    "loop": false,
+    "pcm": 29.024943310659523,
+    "notify": 35
+   }
+  ],
+  "trigger": true
+ },
+ {
+  "name": "impact",
+  "t": 26446.39999999851,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 17.46140589569161,
+    "file": "wolf_hurt_1.mp3",
+    "duration": 0.42,
+    "request": 0.6000000014901161,
+    "loop": false,
+    "pcm": 5.804988662131194,
+    "notify": 19.900000002235174
+   },
+   {
+    "scheduled": 17.46140589569161,
+    "file": "beast_hit_b.mp3",
+    "duration": 0.4365079365079365,
+    "request": 0.9000000022351742,
+    "loop": false,
+    "pcm": 5.804988662131194,
+    "notify": 19.900000002235174
+   }
+  ]
+ },
+ {
+  "name": "hurt",
+  "t": 27247.10000000149,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 18.221859410430838,
+    "file": "sfx-kenney.mp3",
+    "duration": 35.44990929705215,
+    "request": 0.7999999970197678,
+    "loop": false,
+    "pcm": 5.804988662131194,
+    "notify": 6.599999997764826
+   },
+   {
+    "scheduled": 18.221859410430838,
+    "file": "sfx-kenney.mp3",
+    "duration": 35.44990929705215,
+    "request": 2,
+    "loop": false,
+    "pcm": 5.804988662131194,
+    "notify": 6.599999997764826
+   },
+   {
+    "scheduled": 18.221859410430838,
+    "file": "sfx-rec2.mp3",
+    "duration": 136.1404761904762,
+    "request": 2.099999997764826,
+    "loop": false,
+    "pcm": 17.414965986397135,
+    "notify": 16.899999998509884
+   }
+  ],
+  "trigger": "hit"
+ },
+ {
+  "name": "wolf",
+  "t": 28537.300000000745,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 18.880725623582766,
+    "file": "sfx-beast-nps.mp3",
+    "duration": 43.36,
+    "request": 1.3999999985098839,
+    "loop": false,
+    "pcm": 17.414965986393582,
+    "notify": 34.80000000074506
+   }
+  ],
+  "trigger": "chase"
+ },
+ {
+  "name": "boar",
+  "t": 29789.199999999255,
+  "state": "running",
+  "sources": [
+   {
+    "scheduled": 20.06204081632653,
+    "file": "boar_alert_4.mp3",
+    "duration": 1.3135827664399093,
+    "request": 18.5,
+    "loop": false,
+    "pcm": 26.12244897959215,
+    "notify": 23.800000000745058
+   }
+  ],
+  "trigger": "chase"
+ }
+]

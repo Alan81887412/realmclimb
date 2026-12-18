@@ -59,4 +59,5 @@ with (D / "frames.md").open("w") as f:
                     )
                     + "|"
                 )
-            line("")
+            if phase != "final" or key != "out":
+                line("")
