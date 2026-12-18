@@ -657,6 +657,7 @@ function animTick(r, now) {
     const continuous = !restart && a.ts === 0 && q.ts[i] === 0 && a.n === q.n[i];
     if (!continuous) a.drawAt = undefined;
     const same = continuous && q.at[i] > a.at;
+    a.first = !continuous;
     a.rate = same ? Math.max(0, Math.min(3, (q.t[i] - a.t) / ((q.at[i] - a.at) / 1000))) : 0;
     a.blade = q.blade[i]; a.at = q.at[i]; a.n = q.n[i]; a.t = q.t[i]; a.ts = q.ts[i]; a.once = q.once[i]; a.rs = q.rs[i];
     q.h = (q.h + 1) % AQ; q.cnt--;
@@ -668,24 +669,46 @@ function animTick(r, now) {
    主角的攻擊片段是程式逐格對時（timeScale 0、每格設 time，讓劍掃過正前方的時間對準判定），
    對方只送得出每秒最多 10 筆片段時間；原本收到一筆才跳一格，看起來像每秒 10 格的定格。
    改成在相鄰兩筆之間依畫面時間內插片段時間（同一片段、同一次重播）；下一筆還沒到時用前兩筆的速度往前補，最多補 0.15 秒。 */
+function qNext(q, a, rt) {
+  if (!q.cnt || (q.n[q.h] === a.n && q.rs[q.h] === a.rs)) return 0;
+  return Math.max(.001, (q.at[q.h] - rt) / 1000);
+}
 function scrub(r, rt) {
   const a = r.anim, act = r.cur;
-  if (a.ts !== 0 || !act || !a.at) return;
+  if (!act || !a.at) return;
+  if (a.ts !== 0) {
+    // 翻滾落地後，若尚未收到收招，分攤最後 200 ms 的動作。收到換招仍在原本的幀切換。
+    if (a.once && a.ts > 0 && a.n.startsWith('Dodge_')) {
+      const left = Math.max(0, act.getClip().duration - act.time) / a.ts;
+      const until = left < .2 ? qNext(r.aq, a, rt) : 0;
+      act.timeScale = a.ts * (until > 0 ? Math.min(1, left / until) : Math.min(1, Math.max(.1, left / .2)));
+    }
+    return;
+  }
   const q = r.aq, dur = act.getClip().duration;
   const j = q.h;
   let t = a.t;
+  const age = Math.max(0, (rt - a.at) / 1000);
   if (q.cnt && q.n[j] === a.n && q.rs[j] === a.rs && q.ts[j] === 0 && q.at[j] > a.at) {
     // 相同時間值代表刻意停住。不能因為兩筆相等就改用外推。
     const u = Math.max(0, Math.min(1, (rt - a.at) / (q.at[j] - a.at)));
     t += (q.t[j] - a.t) * u;
   } else if (a.rate) {
-    t += a.rate * Math.min(.15, Math.max(0, (rt - a.at) / 1000));
+    // 前 50 ms 按原速，餘下的預測額度慢慢用，避免瞬間衝到片尾。
+    t += a.rate * (a.once && age > .05 ? Math.min(.15, .05 + (age - .05) / 3) : Math.min(.15, age));
+  } else if (a.once && !q.cnt && a.first) {
+    t += Math.min(.08, age * .35);
   }
   // 遲到的樣本可能落在已補出的姿勢後方。保留上次顯示值（playAnim 會寫入原始時間），
   // 同一刀只向前追，連續到包也不超過每秒三秒片段。換招、重播或離開對時都重新起算。
   if (a.drawAt !== undefined) {
     const step = Math.max(0, rt - a.drawAt) * .003;
-    t = Math.max(a.shown, Math.min(t, a.shown + step));
+    const dt = step / 3;
+    // 真正同值的停頓、蓄力不猜測。單次揮刀預測超前時，短暫降到四分之一速讓樣本追上。
+    const moving = a.once && age < .4 && (a.rate || a.first) && !(q.cnt && q.n[j] === a.n && q.rs[j] === a.rs && q.t[j] === a.t);
+    const floor = moving && dt < .1 && t <= a.shown ? Math.min(.25 * dt, Math.max(0, a.t + .15 - a.shown)) : 0;
+    const tail = moving && dt < .1 ? Math.max(0, dur - a.shown) * (1 - Math.exp(-dt / .085)) : step;
+    t = a.shown + Math.min(step, tail, Math.max(floor, t - a.shown));
   }
   a.drawAt = rt;
   a.shown = act.time = Math.max(0, Math.min(t, dur - 1e-3));

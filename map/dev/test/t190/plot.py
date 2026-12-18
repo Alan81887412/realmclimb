@@ -13,8 +13,8 @@ fontManager.addfont("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc")
 mpl.rcParams.update({"font.family": "Noto Sans CJK JP", "axes.unicode_minus": False})
 base = Path(sys.argv[1])
 out = Path("dev/docs/t190")
-colors = ["#8d6572", "#ce7308", "#007a71"]
-names = ["原版", "3007e82", "T190"]
+colors = ["#8d6572", "#ce7308", "#4567ae", "#007a71"]
+names = ["原版", "3007e82", "T190", "T190c"]
 for case in ["normal", "weak"]:
     d = json.loads((base / (case + ".json")).read_text())
     runs = json.loads((base / (case + "-replay.json")).read_text())
@@ -41,7 +41,7 @@ for case in ["normal", "weak"]:
                 "動畫名稱",
                 "原版秒",
                 "3007e82秒",
-                "T190秒",
+                "T190秒", "T190c秒",
             ]
         )
         for i, f in enumerate(frames):
@@ -55,7 +55,7 @@ for case in ["normal", "weak"]:
                     *[round(r[i][3], 6) if r[i][3] != None else "" for r in runs],
                 ]
             )
-    fig, axes = plt.subplots(3, 1, figsize=(14, 7.8), sharex=True, layout="constrained")
+    fig, axes = plt.subplots(4, 1, figsize=(14, 10), sharex=True, layout="constrained")
     windows = []
     for k, r in enumerate(runs):
         ds = []
@@ -125,8 +125,8 @@ for case in ["normal", "weak"]:
     fig.savefig(out / (case + ".png"), dpi=135)
     plt.close(fig)
 
-    # 自走片段畫回放曲線，統計直接讀現場。橫線包含單次播放到終點、仍在等下一個狀態的時間。
-    fig, axes = plt.subplots(3, 1, figsize=(14, 7), sharex=True, layout="constrained")
+    # 自走片段畫回放曲線，統計讀取本次回放。橫線包含單次播放到終點、仍在等下一個狀態的時間。
+    fig, axes = plt.subplots(4, 1, figsize=(14, 10), sharex=True, layout="constrained")
     for ax, r, label, color in zip(axes, runs, names, colors):
         for clip, marker in [("Sword_Block", "o"), ("Dodge_Forward", "x")]:
             y = [
@@ -142,8 +142,8 @@ for case in ["normal", "weak"]:
                 color=color,
                 label="格擋" if marker == "o" else "翻滾",
             )
-            if label == "T190":
-                a = np.array([1000 * f[5] if f[2] == clip else np.nan for f in frames])
+            if label == "T190c":
+                a = np.array([1000 * v[3] if v[0] == clip else np.nan for v in r])
                 v = np.diff(a)
                 v = v[np.isfinite(v)]
                 print(

@@ -1,10 +1,10 @@
-// 把雙窗收到的封包餵給三版原始接收函式，沿用觀察端每一幀的時間與 Three.js 動畫時鐘。
+// 把雙窗收到的封包餵給四版原始接收函式，沿用觀察端每一幀的時間與 Three.js 動畫時鐘。
 import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 const THREE = createRequire(import.meta.url)(process.env.THREE || 'three')
 const [, , dir] = process.argv
-const sources = ['0c3371c', '3007e82', 'current'].map((ref) =>
+const sources = ['0c3371c', '3007e82', '769a423', 'current'].map((ref) =>
   ref === 'current'
     ? readFileSync('mp/mp.js', 'utf8')
     : execFileSync('git', ['show', ref + ':map/mp/mp.js'], { encoding: 'utf8' }),
@@ -58,6 +58,20 @@ for (const name of ['normal', 'weak']) {
   }
   if (data.frames.at(-1)[2] !== 'Sword_Idle') throw Error(name+' 未收招')
   const runs = sources.map((s) => replay(s, data))
+  const before = runs[2], after = runs[3]
+  let stopped = 0
+  for (let i = 0; i < after.length; i++) {
+    const [clip, seq, rate, t, once] = after[i]
+    const old = before[i]
+    if (clip !== old[0] || seq !== old[1] || rate !== old[2] || once !== old[4])
+      throw Error(name + ' 換招幀改變 ' + i)
+    if (!i || !once || clip !== after[i-1][0] || seq !== after[i-1][1] || !after[i-1][4]) continue
+    const delta = t - after[i-1][3]
+    if (clip === 'Dodge_Forward' && delta < .00001) throw Error(name + ' 翻滾停住或倒退')
+    if (!rate && Math.abs(delta) < .00001) stopped++
+  }
+  console.log(name, '單次攻擊停格', stopped)
+  if (stopped >= (name === 'normal' ? 57 : 46)) throw Error('停格未改善')
   writeFileSync(dir + '/' + name + '-replay.json', JSON.stringify(runs))
   for (const r of runs) {
     let same = 0,

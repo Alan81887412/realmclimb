@@ -96,7 +96,7 @@ test('外推後的慢封包不倒帶，同值封包停住，同幀連到的封�
   add(1100, 0.25)
   assert.ok(Math.abs(frame(1130) - 0.31) < 1e-6)
   add(1300, 0.32)
-  assert.equal(frame(1140), 0.31)
+  assert.equal(frame(1140), 0.3125)
   assert.equal(frame(1300), 0.32)
   add(1400, 0.38)
   add(1500, 0.38)
