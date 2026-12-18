@@ -15,8 +15,9 @@ SITES = [
     ('high', 675, 262, -90, 'deck'),
     ('high', 675, 262, -90, 'under'),
     ('ultra', 635, 224, 70, 'river'),
-    ('ultra', 635, 224, 70, 'arc'),
+    ('ultra', 655, 262, 0, 'arc'),
     ('extreme', 470, 243, -22, 'city'),
+    ('high', 470, 243, -22, 'rain'),
     ('low', 470, 243, -22, 'clear'),
 ]
 START = """()=>{
@@ -42,20 +43,21 @@ INIT = """()=>{
 SITE = """([q,x,y,yaw,shot])=>{
  if(q!==d.quality)document.querySelector('#qSel [data-q='+q+']').click()
  if(shot==='eaves')return
- if(shot==='clear')__wx.force('clear')
+ if(shot==='clear'||shot==='rain')__wx.force(shot)
  d.teleport(x,y)
  if(shot==='under')d.P.y=d.gridH(x,y)
  d.cam.dist=shot==='under'?2.6:shot==='forge'?4:7
  d.cam.yaw=d.P.head=yaw*Math.PI/180;d.cam.pitch=shot==='under'?.06:.19
  advance(15)
  if(shot==='arc'){
-   const id=w.lightning.id
-   advance(700,.05,()=>w.lightning.id>id)
-   if(w.lightning.id===id)throw Error('核心未派發閃電')
+   advance(100,.05,()=>!w.storyStorm)
+   // 前兩道在五百公尺外，容易被城牆與山稜擋住。第三道落在橋北方。
+   advance(1400,.05,()=>w.lightning.id>=3)
+   if(w.lightning.id!==3)throw Error('核心未派發閃電')
    d.cam.yaw=Math.atan2(w.lightning.x-d.P.X,w.lightning.y-d.P.Y)
-   d.cam.pitch=-.07
+   d.cam.pitch=-.16
    advance(2,.01)
- }
+ }else if(shot==='city')advance(30)
 }"""
 DRAW = """shot=>{
  // 模擬遊戲實際更新直到分幀製作的局部圖可用，閃電期間只推進極小時間。
@@ -68,6 +70,7 @@ DRAW = """shot=>{
  const r=d.renderer,gl=r.getContext(),u=rain.material.uniforms
  if(w!==RC_WEATHER||w!==__wx.W||fx!==RC_WEATHERFX||u.wxRain.value!==w.rain||u.wxWet.value!==w.wet)
    throw Error('共用狀態未同步')
+ if(shot==='rain'&&w.kind!=='rain')throw Error('小雨切換失敗')
  if(shot==='arc'&&(!arc.visible||arc.material.uniforms.power.value!==w.flash))throw Error('電弧與照明不同幀')
  if(shot==='river'||shot==='deck'){
    const m=d.scene.children.find(o=>o.material?.uniforms?.tW).material
@@ -117,15 +120,16 @@ def run(browser, port, out):
             assert trace[0] == 0 and trace[-1] == 1 and len(trace) >= 3
             page.evaluate('__wx.story(true)')
             page.wait_for_timeout(2200)
-        if shot == 'deck':
-            page.evaluate('__wx.story(false)')
+
         page.wait_for_timeout(1600)
         visible, count, tier, error, bolt, state = page.evaluate(DRAW, shot)
         print(q, shot, visible, count, error, bolt, state, flush=True)
         assert tier == q and visible == (shot != 'clear') and not error and not errors, errors
         assert (count > 0) == visible
-        if shot == 'eaves':
+        if shot in ('eaves', 'under'):
             assert state[-1] == '遮雨', state
+        if shot == 'under':
+            page.evaluate('__wx.story(false)')
         if shot in ('arc', 'clear'):
             assert bolt == (shot == 'arc')
         page.screenshot(path=str(out / (shot + '.jpg')), quality=94)
