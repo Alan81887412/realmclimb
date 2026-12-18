@@ -172,3 +172,26 @@ test('近景按位置追加，換檔不遺漏已下載的檔案，也不再等�
   l.record('d', 40)
   assert.equal(l.snapshot().percent, 100)
 })
+
+test('低中檔首批涵蓋創角轉向後的前方預取，離開出生點仍依鏡頭方向篩選', () => {
+  const html = read('index.html')
+  const body = html.slice(html.indexOf('function updLazy('), html.indexOf('let MODEL_PROPS='))
+  const run = new Function(
+    'QN', 'spawn', 'distance', 'yaw',
+    `const Q={hq:QN==='high'},P={X:0,Y:0,y:0},cam={yaw},camW={x:-600,y:0,z:550},
+      camera={getWorldPosition(){}},lazyQueue=[],nearDist=()=>0,lazyBusy=0,
+      trimNear=()=>{},nearOrder=()=>0,requestNear=()=>{hit=true},
+      LAZY={a:{st:0,slots:[{X:0,Y:distance,y:0}]}}
+    let lazyT=0,warming,hit=false
+    ${body}
+    updLazy(1,spawn)
+    return hit`,
+  )
+  for (const [q, lead] of [['low', 30], ['mid', 40]]) {
+    assert.equal(run(q, true, lead + 15, Math.PI), true)
+    assert.equal(run(q, true, lead + 21, 0), false)
+    assert.equal(run(q, false, lead + 15, Math.PI), false)
+    assert.equal(run(q, false, lead + 15, 0), true)
+  }
+  assert.equal(run('high', true, 55, 0), false)
+})

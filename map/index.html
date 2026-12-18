@@ -5521,7 +5521,9 @@ function updLazy(dt,spawn=false){
    }
   }
   if(z.st===0){
-   if((spawn?dm:rank)<lead&&!(z.retry>performance.now())){z.rank=rank;z.margin=dm;lazyQueue.push(z)}
+   // 低、中檔首批距離較短。創角鏡頭會轉向任務目標，先涵蓋前方加權的 20 m，
+   // 讓轉場期間不用再一件件排入近景。遊戲中仍按原本的方向與距離判定。
+   if((spawn?dm:rank)<lead+(spawn&&!Q.hq?20:0)&&!(z.retry>performance.now())){z.rank=rank;z.margin=dm;lazyQueue.push(z)}
   }else if(dm>(Q.hq?100:90)&&highMargin>=74){
    if(!lazyCold.has(z)){lazyCold.add(z);lazyBytes+=z.bytes}
   }else if(lazyCold.delete(z))lazyBytes-=z.bytes
@@ -7897,8 +7899,9 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  qualityRanges();teleport(P.X,P.Y);
  if(QN!=='low'){
    for(const k of ['TA','FR','SB','HT','FE'])for(const suffix of ['c','n','','f'])hqTrack(mdl(k+suffix));
-   startHigh();updLazy(1,true);lazyT=0;
+   startHigh()
  }else hqLoad.ready=true;
+ updLazy(1,true);lazyT=0;
  hqNotify();setTide(window.RC_DEV?'mid':tideNow(),true);if(!CCMODE)questStart();updTrees();updGrass();{const SC=staticCands();setTimeout(()=>{try{mergeStatic(SC)}catch(e){console.log('merge fail',e.message)}},3000)}
 
  window.__v6={H,gridH,waterAt,FOOT,get TOWERM(){return TOWERM},get WALLM(){return WALLM},WSEG,WALKERS,NPC_ROUTES,get TOWNS(){return TOWNS},get PLANTS(){return PLANTS},FOOT,TREES,LAZY,NPCMIX,checkRoute,PLACE,TOWN,COLS,get mb(){return mBytes},get props(){return MODEL_PROPS},walkTop,blocked,gridH};
