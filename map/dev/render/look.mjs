@@ -15,7 +15,7 @@ const grade = `
 }
 `
 
-function compile(T, m, sh, graded, inv) {
+function compile(T, m, sh, graded, inv, rain) {
   let s = sh.fragmentShader
   let horizon = ''
   const terrain = !!sh.uniforms.tGr
@@ -72,12 +72,48 @@ function compile(T, m, sh, graded, inv) {
     s = s.replace(fog, '').replace(edge, '')
   }
   // 霧色和天空共用一條線性混合、ACES、輸出管線，調色在色調映射之後。
-  const linearFog = m.fog
+  let linearFog = m.fog
     ? T.ShaderChunk.fog_fragment
         .replace('fogColor,', 'sRGBToLinear(vec4(fogColor,1.)).rgb,')
         // 原本直接混顯示色。改為線性後降低中距白霧，保留遠端遮蔽。
         .replace('fogFactor );', 'fogFactor*mix(.42,1.,fogFactor) );')
     : ''
+  // 暴雨時近山的指數霧已飽和，遠山模型卻只吃固定淡色。兩邊沿同一視線
+  // 混合谷底散射，山脊上方逐漸顯出原色；保留地形自身的受光起伏。
+  const ring = sh.uniforms.fogK && !m.isShaderMaterial
+  if (rain && (ring || linearFog)) {
+    sh.uniforms.rainDepth188 = rain
+    s = 'uniform float rainDepth188;\n' + s
+    const slope = terrain || horizon || ring
+    if (slope && !terrain) {
+      sh.vertexShader = 'varying vec3 rainRay188;\n' + sh.vertexShader.replace(
+        '#include <project_vertex>',
+        '#include <project_vertex>\nrainRay188=(modelMatrix*vec4(transformed,1.)).xyz-cameraPosition;',
+      )
+      s = 'varying vec3 rainRay188;\n' + s
+    }
+    const valley = slope ? `
+      vec3 ray188=normalize(${terrain ? "vWp-cameraPosition" : "rainRay188"});
+      float valley188=1.-smoothstep(-.025,.305,ray188.y);
+      vec3 air188=mix(vec3(.114,.139,.163),vec3(.195,.229,.254),valley188);
+    ` : 'vec3 air188=vec3(.153,.184,.21);'
+    if (ring) {
+      linearFog = `if(rainDepth188>0. && fogK>0.){
+        ${valley}
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,air188,rainDepth188*(.31+.54*valley188));
+      }`
+    } else {
+      linearFog = '#ifdef USE_FOG\nvec3 lit188=gl_FragColor.rgb;\n#endif\n' + linearFog + `
+#ifdef USE_FOG
+      if(rainDepth188>0. && fogFactor>.01){
+        ${valley}
+        float mist188=smoothstep(.01,1.,fogFactor);
+        vec3 wet188=mix(min(lit188,vec3(.62)),air188,.78+.16*smoothstep(210.,750.,fogDepth));
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,wet188,rainDepth188*mist188);
+      }
+#endif`
+    }
+  }
   if (graded) {
     sh.uniforms.lookInvSize = inv
     s = 'uniform vec2 lookInvSize;\n' + s
@@ -276,6 +312,7 @@ export function createLook(
     right = new T.Vector3(),
     up = new T.Vector3(),
     light = new T.Vector3()
+  const rain = { get value() { return globalThis.RC_WEATHER?.rain || 0 } }
   function update() {
     if (!level) return
     if (level === 2) {
@@ -356,7 +393,7 @@ export function createLook(
           if (level === 2) filter(t)
         }
       rec.levels[level] = sh.uniforms
-      compile(T, this, sh, mode === 'D', inv)
+      compile(T, this, sh, mode === 'D', inv, rain)
       if (level) finish(sh, this, land, level, style, hero, world, sun, kind)
       else if (mode === 'C') applyColor(sh, sh.fragmentShader, style)
     }

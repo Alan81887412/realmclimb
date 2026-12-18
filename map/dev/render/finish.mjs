@@ -67,7 +67,9 @@ void main(){
      }
    }
    vec3 sky=vec3(.078,.136,.21);
-   c+=(1.-c)*(.25+shadow*.75 )*nearby*(sky*.78+bounce*.064);
+   // 漫反射由接收面調制，避免背光葉片和樹幹被同一層藍光填平。
+   float receive=smoothstep(.012,.34,dot(c,vec3(.2126,.7152,.0722)));
+   c+=(1.-c)*(.25+shadow*.75)*nearby*receive*(sky*.31+bounce*.036);
    vec2 t=12.*pixel;
    vec3 halo=.25*(texture2D(glowFar,coord+t).rgb+texture2D(glowFar,coord-t).rgb+
      texture2D(glowFar,coord+vec2(t.x,-t.y)).rgb+texture2D(glowFar,coord+vec2(-t.x,t.y)).rgb);
@@ -86,10 +88,10 @@ void main(){
  if(extra>.5){
    // 分色曲線，保留暗部藍光。高飽和草地稍降綠，火光和夕照往琥珀偏。
    vec3 grade=scene*(vec3(1.105,1.005,.94)+vec3(-.15,-.02,.19)*(1.-y));
-   grade+=vec3(.025,.051,.075)*(1.-y)*(1.-y);
+   grade+=vec3(.016,.035,.055)*y*(1.-y);
    scene=mix(scene,grade+.42*grade*(1.-grade)*(grade-.51),geometry);
  }
- vec3 shafts=vec3(1.,.826,.51)*light.r*(.74+.13*extra)*smoothstep(1.,9.,z);
+ vec3 shafts=vec3(1.,.826,.51)*light.r*(.74+.13*extra)*smoothstep(7.,34.,z);
  scene+=(1.-scene)*(bloom+shafts);
  if(rain188>.001)scene=mix(scene,rainTint,light.b*smoothstep(8.,45.,z)*(.86+.14*extra));
  gl_FragColor=vec4(clamp(scene,0.,1.),1.);
