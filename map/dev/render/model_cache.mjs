@@ -53,7 +53,7 @@ export async function modelCache(versions) {
   async function read(path, opts) {
     const url = key(path)
     // 分離的近景描述、量化緩衝與貼圖必須同版。長度相同也可能是舊索引。
-    const strict = path.startsWith('g/') || path.startsWith('m/hqx/')
+    const strict = path.startsWith('g/') || path.startsWith('m/hq/') || path.startsWith('m/hqx/')
     if (cache)
       try {
         const hit = await cache.match(url)

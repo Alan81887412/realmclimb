@@ -1,3 +1,4 @@
+import { decodeView } from './mesh_workers.mjs'
 import { fillMissingNormals } from './detail.mjs'
 
 // web_model 的近景檔只含一個等比縮放的量化節點。沿用既有的樹根定位、
@@ -27,14 +28,42 @@ export async function decodeNear(T, doc, bytes, basis) {
     !node.scale.every((v) => v === node.scale[0])
   )
     throw Error('近景模型格式不符')
+  // 四個區塊各自解碼。保留法線、UV 和索引時不會連帶保留已展開的位置原始資料。
+  const compressed = !!vp.extensions?.EXT_meshopt_compression
+  let views
+  if (compressed) {
+    const decoder = globalThis.MeshoptDecoder
+    if (!decoder?.supported) throw Error('近景缺少 meshopt 解碼器')
+    await decoder.ready
+    views = await Promise.all(
+      doc.bufferViews.map((v, i) => {
+        const ext = v.extensions?.EXT_meshopt_compression
+        const stride = i === 0 ? 8 : 4
+        if (
+          !ext ||
+          ext.buffer !== 0 ||
+          ext.mode !== (i === 3 ? 'INDICES' : 'ATTRIBUTES') ||
+          ext.byteStride !== stride ||
+          ext.count !== doc.accessors[i].count ||
+          v.byteLength !== stride * ext.count ||
+          v.byteLength > 32 * 1024 * 1024 ||
+          ext.byteOffset < 0 ||
+          ext.byteLength <= 0 ||
+          ext.byteOffset + ext.byteLength > bytes.byteLength
+        )
+          throw Error('近景壓縮區塊不符')
+        return decodeView(decoder, bytes, ext)
+      }),
+    )
+  }
   const matrix = new T.Matrix4()
     .makeScale(...node.scale)
     .setPosition(...node.translation)
     .premultiply(basis)
   const v = new T.Vector3(),
     pos = new Float32Array(p.count * 3)
-  const raw = new Int16Array(bytes, vp.byteOffset, p.count * 4)
-  const normals = new Int8Array(bytes, vn.byteOffset, n.count * 4)
+  const raw = new Int16Array(views?.[0] ?? bytes, compressed ? 0 : vp.byteOffset, p.count * 4)
+  const normals = new Int8Array(views?.[1] ?? bytes, compressed ? 0 : vn.byteOffset, n.count * 4)
   let missing = false
   // 分段讓出主執行緒。法線、UV 與索引直接使用原量化緩衝，不展成浮點複本。
   for (let i = 0; i < p.count; i++) {
@@ -50,9 +79,15 @@ export async function decodeNear(T, doc, bytes, basis) {
   geometry.setAttribute('normal', new T.InterleavedBufferAttribute(packed, 3, 0, true))
   geometry.setAttribute(
     'uv',
-    new T.BufferAttribute(new Uint16Array(bytes, vt.byteOffset, uv.count * 2), 2, true),
+    new T.BufferAttribute(
+      new Uint16Array(views?.[2] ?? bytes, compressed ? 0 : vt.byteOffset, uv.count * 2),
+      2,
+      true,
+    ),
   )
-  geometry.setIndex(new T.BufferAttribute(new Uint32Array(bytes, vi.byteOffset, idx.count), 1))
+  geometry.setIndex(
+    new T.BufferAttribute(new Uint32Array(views?.[3] ?? bytes, compressed ? 0 : vi.byteOffset, idx.count), 1),
+  )
   geometry.boundingBox = new T.Box3(new T.Vector3(...p.min), new T.Vector3(...p.max)).applyMatrix4(matrix)
   geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new T.Sphere())
   if (missing) fillMissingNormals(T, geometry)

@@ -154,6 +154,13 @@ def run(ctx, url, q, speed, name):
    __npc.mix.length===__npc.list.length && !__gate().LN && !__gate().LQ""",
         polling=100,
     )
+    if os.getenv("GUEST"):
+        # 只略過創角鏡頭轉場，進場後實際繪製一次，讓懶載與區域音樂走正式路徑。
+        p.fill("#ccName", "艾柏旅人")
+        p.click("#ccGo")
+        p.evaluate("window.finishCreation();__dbg.frame(1,1/30)")
+        p.wait_for_function("window.RC_INGAME_MUSIC && !document.body.classList.contains('ccm')", polling=100)
+        p.wait_for_timeout(4000)
     ready = p.evaluate("performance.now()")
     for i in range(24):
         n = len(rows)
@@ -265,6 +272,8 @@ with (
     sync_playwright() as pw,
 ):
     configure(srv, root / "map/index.html")
+    if os.getenv("GUEST"):
+        srv.html = srv.html.replace(b"function ccmTick(dt)", b"window.finishCreation=()=>ccmTick(1.2);function ccmTick(dt)")
     if VIS:
         h = srv.html.decode().replace(
             "first.sort((a,b)=>a.dist-b.dist);",

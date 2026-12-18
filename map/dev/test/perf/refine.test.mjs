@@ -1,3 +1,4 @@
+import { unpack } from '../t183/unpack.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -61,7 +62,7 @@ test('細長薄片限制共邊的位移', () => {
 function read(name) {
   const file = (ext) => readFileSync(new URL('../../../m/hq/' + name + '.' + ext, import.meta.url))
   const doc = JSON.parse(file('json')),
-    bytes = file('bin')
+    bytes = unpack(doc,file('bin'))
   const prim = doc.meshes[0].primitives[0]
   function data(id) {
     const a = doc.accessors[id],

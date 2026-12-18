@@ -1,3 +1,4 @@
+import { unpack } from '../t183/unpack.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -31,7 +32,8 @@ test('九款原稿的兩個層級都有獨立索引、相同貼圖與正確的�
       const [a, , , index] = doc.accessors
       assert.ok(Math.abs(index.count / count - ratio) < 0.001)
       assert.equal(index.count % 3, 0)
-      const idx = new Uint32Array(data.buffer, data.byteOffset + doc.bufferViews[3].byteOffset, index.count)
+      const raw = unpack(doc,data)
+      const idx = new Uint32Array(raw.buffer, raw.byteOffset + doc.bufferViews[3].byteOffset, index.count)
       for (let i = 0; i < idx.length; i++) if (idx[i] >= a.count) assert.fail(key + ' 索引越界')
       const n = doc.nodes[0],
         h = high.nodes[0]
@@ -244,9 +246,9 @@ test('同批優先處理可見近景小檔，空位依新視野補上，最多�
   assert.deepEqual(names, ['SBc', 'HTc', 'FRc', 'TAc'])
 })
 
-test('近景回應長度正確但版本內容錯誤時重新取檔，連錯兩次回退，不能混用舊索引', async (t) => {
+for (const path of ['m/hqx/SBc_u.json', 'm/hq/SBc.json', 'm/hq/SBc.bin'])
+test(path + ' 長度正確但版本錯誤時重新取檔，連錯兩次回退，不能混用舊索引', async (t) => {
   const { modelCache } = await import('../../render/model_cache.mjs')
-  const path = 'm/hqx/SBc_u.json'
   const data = read(path), stale = Buffer.from(data)
   stale[3] ^= 1
   const versions = json('dev/render/model_versions.json')
@@ -256,7 +258,7 @@ test('近景回應長度正確但版本內容錯誤時重新取檔，連錯兩�
     return new Response(requests.length === 2 ? data : stale)
   })
   const cache = await modelCache(versions)
-  assert.equal(await (await cache.request(path)).text(), data.toString())
+  assert(Buffer.from(await (await cache.request(path)).arrayBuffer()).equals(data))
   await assert.rejects(cache.request(path), /版本不符/)
   assert.deepEqual(requests, ['default', 'reload', 'default', 'reload'])
 })
@@ -274,7 +276,7 @@ test('近景暫時性錯誤（503）稍等重抓，確定錯誤（404）不重�
     return new Response(data)
   })
   const cache = await modelCache(versions)
-  assert.equal(await (await cache.request(path)).text(), data.toString())
+  assert(Buffer.from(await (await cache.request(path)).arrayBuffer()).equals(data))
   assert.equal(seen.length, 2)
   await assert.rejects(cache.request('m/hqx/TAc_u.json'), /404/)
   assert.equal(seen.length, 3)
