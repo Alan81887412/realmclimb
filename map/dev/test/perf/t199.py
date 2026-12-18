@@ -86,6 +86,9 @@ def run(ctx, port, case, out):
     required = ['elaine','lumi','gavin','kyle','mira','selene']+['fishv','vegv','ropev']*2
     assert all(result['npcs'].count(n)>=required.count(n) for n in required), result['npcs']
     if os.getenv("CHECK_MAIL"):
+        result.update(p.evaluate('checkEntry199()'))
+        assert result['buildings']>0 and not result['missing'], result.get('missing')
+        assert {'P2n','P5n','P32n','P34n','A31n'} <= set(result['near'])
         # 解鎖後立刻到任務點，無須等遠方串流。先驗證實體，再用實際互動鍵。
         p.evaluate("""()=>{__dbg.teleport(581.9,225.2)
             window.addEventListener('rc:talk',e=>test199.talk=e.detail.id,{once:true})}""")
@@ -94,6 +97,16 @@ def run(ctx, port, case, out):
         p.wait_for_function("test199.talk==='elaine' && !!__quest.view().dialog",timeout=60000)
         result['talk']=p.evaluate('test199.talk')
         if os.getenv('SNAP'):
+            # 等待 0.6 秒的對話轉鏡。軟體繪製單幀可能超過一秒，不能只等牆鐘。
+            p.evaluate('''()=>new Promise(resolve=>{
+              let last=performance.now(), total=0
+              function frame(t){
+                total+=Math.min(50,Math.max(0,t-last));last=t
+                if(total>=800)resolve()
+                else requestAnimationFrame(frame)
+              }
+              requestAnimationFrame(frame)
+            })''')
             p.screenshot(path=str(out/(case+'-mail.jpg')),quality=90)
     if os.getenv("DRAIN"):
         p.wait_for_function("""__dbg.sceneryReady && __dbg.creaturesReady && RC_HQ.ready &&
@@ -122,6 +135,13 @@ if __name__=='__main__':
     out.mkdir(parents=True,exist_ok=True)
     with ThreadingHTTPServer(('127.0.0.1',0),partial(Server,directory=str(root))) as srv,sync_playwright() as pw:
         configure(srv,root/'map/index.html')
+        if os.getenv('CHECK_MAIL'):
+            # 僅讀取模板掛載狀態。保留遊戲實際的播放、排隊與進度邏輯。
+            marker=b'await Promise.all(first.map(async s=>'
+            assert srv.html.count(marker)==1
+            srv.html=srv.html.replace(marker, b'''window.checkEntry199=()=>({
+                buildings:first.length, missing:first.filter(s=>!s.tpl).map(s=>s.n)
+            });'''+marker)
         if os.getenv('NO_DRAW'):
             srv.html=srv.html.replace(b'let MANUAL=false;',b'let MANUAL=false;renderer.render=()=>{};')
         threading.Thread(target=srv.serve_forever,daemon=True).start()
