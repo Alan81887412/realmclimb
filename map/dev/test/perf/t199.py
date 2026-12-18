@@ -27,6 +27,8 @@ INIT = """(()=>{
    }
    if(window.__mpHost && !__mpHost.ccMode && localStorage.rc_name && !window.RC_MODAL){
      m.ready=now()
+     m.npcs=__npc.mix.map(o=>__npc.walkers.find(w=>w.m===o)?.n??__npc.list.find(([,x,y])=>x===o.X&&y===o.Y)?.[0])
+     m.near=Object.entries(__v6.LAZY).filter(([,z])=>z.st===2).map(([n])=>n)
      clearInterval(timer)
    }
  },100)
@@ -65,6 +67,7 @@ def run(ctx, port, case, out):
     c.on('Network.loadingFinished',done)
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('response',lambda r:errors.append(r.url) if r.status>=400 else None)
+    p.on('console',lambda m:errors.append(m.text[:160]) if m.text.startswith(('KTX2 回退','npc fail','model fail','near fail','bridge model fail','民居回退')) else None)
     p.add_init_script(INIT)
     p.goto(f'http://127.0.0.1:{port}/map/index.html?mp=0&q={q}',wait_until='domcontentloaded')
     p.click('#bStart')
@@ -74,9 +77,44 @@ def run(ctx, port, case, out):
     p.click('#ccGo')
     p.wait_for_function('!!test199.ready',polling=100)
     result=p.evaluate('''()=>({...test199,q:__dbg.quality,hq:RC_HQ,origin:[__dbg.P.X,__dbg.P.Y]})''')
+    print(case,'解鎖',result['ready'],result['npcs'],errors[:2],flush=True)
+    if os.getenv('SNAP'):
+        p.screenshot(path=str(out/(case+'-entry.jpg')),quality=90)
     p.keyboard.down('w')
     p.wait_for_function('([x,y])=>Math.hypot(__dbg.P.X-x,__dbg.P.Y-y)>.05',arg=result['origin'],timeout=60000)
     p.keyboard.up('w')
+    required = ['elaine','lumi','gavin','kyle','mira','selene']+['fishv','vegv','ropev']*2
+    assert all(result['npcs'].count(n)>=required.count(n) for n in required), result['npcs']
+    if os.getenv("CHECK_MAIL"):
+        result.update(p.evaluate('checkEntry199()'))
+        assert result['buildings']>0 and not result['missing'], result.get('missing')
+        assert {'P2n','P5n','P32n','P34n','A31n'} <= set(result['near'])
+        # 解鎖後立刻到任務點，無須等遠方串流。先驗證實體，再用實際互動鍵。
+        p.evaluate("""()=>{__dbg.teleport(581.9,225.2)
+            window.addEventListener('rc:talk',e=>test199.talk=e.detail.id,{once:true})}""")
+        p.wait_for_function("()=>document.body.innerText.includes('對話（伊蓮')",timeout=60000)
+        p.keyboard.press('f')
+        p.wait_for_function("test199.talk==='elaine' && !!__quest.view().dialog",timeout=60000)
+        result['talk']=p.evaluate('test199.talk')
+        if os.getenv('SNAP'):
+            # 等待 0.6 秒的對話轉鏡。軟體繪製單幀可能超過一秒，不能只等牆鐘。
+            p.evaluate('''()=>new Promise(resolve=>{
+              let last=performance.now(), total=0
+              function frame(t){
+                total+=Math.min(50,Math.max(0,t-last));last=t
+                if(total>=800)resolve()
+                else requestAnimationFrame(frame)
+              }
+              requestAnimationFrame(frame)
+            })''')
+            p.screenshot(path=str(out/(case+'-mail.jpg')),quality=90)
+    if os.getenv("DRAIN"):
+        p.wait_for_function("""__dbg.sceneryReady && __dbg.creaturesReady && RC_HQ.ready &&
+            __npc.mix.length===__npc.list.length && !__gate().LN && !__gate().LQ""",polling=500)
+        result['drained']=p.evaluate("({npc:__npc.mix.length, hq:RC_HQ, t:performance.now()})")
+        result['ktx']=[r['url'] for r in rows.values() if any(k in r['url'] for k in ('fbb04f167c220ab1','176c7e58e13a06eb','a2c81f02a421eb9b'))]
+        print('串流',result['drained'],result['ktx'],errors[:4],flush=True)
+        assert not result['drained']['hq']['failed'] and not result['drained']['hq']['fallback']
     start=next(iter(rows.values()))['t']
     cutoff=start+result['ready']/1000
     wire=[]
@@ -97,11 +135,13 @@ if __name__=='__main__':
     out.mkdir(parents=True,exist_ok=True)
     with ThreadingHTTPServer(('127.0.0.1',0),partial(Server,directory=str(root))) as srv,sync_playwright() as pw:
         configure(srv,root/'map/index.html')
-        if os.getenv('TEST_ORDER'):
-            # 只改本機伺服器回應。比較近樹第二段與高模提早入列，保留近處 NPC。
-            needle = rb"if(/^m\/hq\//.test(lab)&&QN==='mid'||"
-            assert srv.html.count(needle)==1
-            srv.html=srv.html.replace(needle,needle+rb"CCMODE&&/^(m\/hq\/|m\/(TAc|FRc)$|g\/npc_(gavin|selene|maud|kyle)\.)/.test(lab)||")
+        if os.getenv('CHECK_MAIL'):
+            # 僅讀取模板掛載狀態。保留遊戲實際的播放、排隊與進度邏輯。
+            marker=b'await Promise.all(first.map(async s=>'
+            assert srv.html.count(marker)==1
+            srv.html=srv.html.replace(marker, b'''window.checkEntry199=()=>({
+                buildings:first.length, missing:first.filter(s=>!s.tpl).map(s=>s.n)
+            });'''+marker)
         if os.getenv('NO_DRAW'):
             srv.html=srv.html.replace(b'let MANUAL=false;',b'let MANUAL=false;renderer.render=()=>{};')
         threading.Thread(target=srv.serve_forever,daemon=True).start()

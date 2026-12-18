@@ -31,7 +31,9 @@ export function ledger(manifest, now = () => performance.now()) {
   const requested = new Set()
   // 預取清單可以比揭幕清單大。分母只列角色、動作、地表、當檔高模與場景登記的近景。
   let focused = false, active = false
-  function focus(q) {
+  let route = false
+  function focus(q, mailRoute = false) {
+    route = mailRoute
     focused = true
     select(q)
   }
@@ -54,7 +56,7 @@ export function ledger(manifest, now = () => performance.now()) {
     plan = new Set(ids.map((i) => keys[i]))
     if (focused) {
       for (const path of plan)
-        if (!/^(tex\/|c\/hero|cc\/|m\/hqx?\/)/.test(path)) plan.delete(path)
+        if (!/^(tex\/|c\/hero|cc\/)/.test(path) && (route || !/^m\/hqx?\//.test(path))) plan.delete(path)
       if (!active) requested.clear()
       active = true
     }
@@ -177,7 +179,7 @@ export async function prefetch(cache, list, stop) {
   if (cache?.canPrime) await Promise.all([worker(), worker()])
 }
 
-export function firstBatch({ sizes, tiers }, q, hints) {
+export function firstBatch({ sizes, tiers }, q, hints, newGuest = false) {
   const keys = Object.keys(sizes)
   // 測速前只取共同資源。排序以角色與地表為先，再取附近建築和指定檔位的精模。
   const ids =
@@ -191,5 +193,7 @@ export function firstBatch({ sizes, tiers }, q, hints) {
     if (p.startsWith('m/hqx/')) return 3
     return 4
   }
+  // 新玩家停在標題頁時也不搶抓背景精模。創角預設男角，女角在選取時才讀。
+  if (newGuest) return wanted.filter(p => rank(p) <= 1 && p !== 'cc/base_f.json').sort((a,b) => rank(a)-rank(b))
   return wanted.sort((a, b) => rank(a) - rank(b))
 }

@@ -119,7 +119,7 @@ void main(){
   gl_FragColor=vec4(color,field.y);
 }`
 
-export function createCloudBanks(T, scene, { renderer, sunDir, horizon, overcast }) {
+export function createCloudBanks(T, scene, { renderer, sunDir, horizon, overcast, volumeFirst = false }) {
   const cover = { value: 0 }
   const u = {
     sunDir: { value: sunDir }, hz: { value: horizon }, overcast, cover,
@@ -140,12 +140,17 @@ export function createCloudBanks(T, scene, { renderer, sunDir, horizon, overcast
 
   const load = new T.TextureLoader()
   const version = new URL(import.meta.url).search
-  load.load(new URL('cumulus.webp', import.meta.url).href + version, tex => {
-    tex.wrapS = T.RepeatWrapping
-    tex.generateMipmaps = false
-    tex.minFilter = T.LinearFilter
-    u.panorama.value = tex
-  }, undefined, () => console.warn('積雲全景未載入'))
+  let panoramaRequested = false
+  function requestPanorama() {
+    if (panoramaRequested) return
+    panoramaRequested = true
+    load.load(new URL('cumulus.webp', import.meta.url).href + version, tex => {
+      tex.wrapS = T.RepeatWrapping
+      tex.generateMipmaps = false
+      tex.minFilter = T.LinearFilter
+      u.panorama.value = tex
+    }, undefined, () => console.warn('積雲全景未載入'))
+  }
 
   const size = new T.Vector2()
   const m = {
@@ -193,13 +198,18 @@ export function createCloudBanks(T, scene, { renderer, sunDir, horizon, overcast
     u.bufferMap.value = target.texture
   }
 
+  // 新角色在建圖時先載入本檔需要的體積。首幀尚未到齊或載入失敗才補全景。
+  if (volumeFirst && renderer.capabilities.isWebGL2) requestVolume()
+  else requestPanorama()
+
   const start = performance.now()
   return {
-    root, lighting: m,
+    root, lighting: m, requestPanorama,
     update(camera, q, weather, lighter = false) {
       const plus = (q === 'ultra' || q === 'extreme') && renderer.capabilities.isWebGL2
       if (plus && !requested) requestVolume()
       const live = plus && !!m.volume.value && !!m.billow.value
+      if (!live && !panoramaRequested) requestPanorama()
       root.visible = live || !!u.panorama.value
       root.position.copy(camera.position)
       u.live.value = live ? 1 : 0
