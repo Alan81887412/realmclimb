@@ -7,13 +7,13 @@
 // 鍵盤與滑鼠在 dev/game/input.mjs 綁定。跳躍與閃避各自獨立。
 const at=(name,clip,dur,hit,dmg,range,arc,step,cost,fx,o)=>Object.assign({name,clip,dur,hit,dmg,range,arc,step,cost,fx},o);
 const M1H={
- light:[at('斜斬','1H_Melee_Attack_Slice_Diagonal',.38,.15,12,3.0,1.15,2.4,7,'l'),at('橫斬','1H_Melee_Attack_Slice_Horizontal',.38,.15,12,3.0,1.15,2.4,7,'r'),at('直劈','1H_Melee_Attack_Chop',.52,.22,22,3.5,1.05,5.5,11,'h')],
- heavy:at('蓄力重劈','1H_Melee_Attack_Chop',.56,.22,[22,46],3.8,1.1,6,[12,20],'h',{heavy:1,full:.9}),
- a2:at('踢擊','Unarmed_Melee_Attack_Kick',.46,.2,9,2.8,.9,3,9,'p',{stag:8,push:9}),
- b:at('迴旋斬','1H_Melee_Attack_Slice_Horizontal',.6,.26,27,3.6,3.2,1.5,14,'s',{spin:-1,heavy:1}),
- sprint:at('躍斬','1H_Melee_Attack_Chop',.62,.32,24,3.6,1.05,0,12,'h',{lunge:5,hop:.9,heavy:1}),
- dodge:at('翻身斬','1H_Melee_Attack_Slice_Horizontal',.34,.12,15,3.3,1.35,3,8,'r',{crit:2.5}),
- back:at('突進刺','1H_Melee_Attack_Stab',.5,.24,20,3.9,.6,0,10,'t',{lunge:5.5})};
+ light:[at('斜斬','1H_Melee_Attack_Slice_Diagonal',.38,.15,12,3.0,1.15,2.4,0,'l'),at('橫斬','1H_Melee_Attack_Slice_Horizontal',.38,.15,12,3.0,1.15,2.4,3,'r'),at('直劈','1H_Melee_Attack_Chop',.52,.22,22,3.5,1.05,5.5,7,'h')],   /* 12-18 製作人：輕三連體力 7/7/11 → 0/3/7 */
+ heavy:at('蓄力重劈','1H_Melee_Attack_Chop',.56,.22,[22,46],3.8,1.1,6,[6,10],'h',{heavy:1,full:.9}),   /* 12-18 體力 12～20 → 6～10 */
+ a2:at('踢擊','Unarmed_Melee_Attack_Kick',.46,.2,9,2.8,.9,3,4,'p',{stag:8,push:9}),   /* 12-18 體力 9→4 */
+ b:at('迴旋斬','1H_Melee_Attack_Slice_Horizontal',.6,.26,27,3.6,3.2,1.5,7,'s',{spin:-1,heavy:1}),   /* 12-18 體力 14→7 */
+ sprint:at('躍斬','1H_Melee_Attack_Chop',.62,.32,24,3.6,1.05,0,6,'h',{lunge:5,hop:.9,heavy:1}),   /* 12-18 體力 12→6 */
+ dodge:at('翻身斬','1H_Melee_Attack_Slice_Horizontal',.34,.12,15,3.3,1.35,3,4,'r',{crit:2.5}),   /* 12-18 體力 8→4 */
+ back:at('突進刺','1H_Melee_Attack_Stab',.5,.24,20,3.9,.6,0,5,'t',{lunge:5.5})};   /* 12-18 體力 10→5 */
 // 12-14 主角 Meshy 動作（共同決議 2、5）：輕三連、蓄力重劈、踢擊改用 Meshy 片段（c/hero_meshy.json）。只在創角男性身體載到片段時生效，?oldmh 關閉。
 //   三連擊候選：?hc=A（預設，三連擊原片切三段）、B（武器連擊2切三段）、C（右斬＋左斬＋蓄力上斬），給製作人在遊戲裡比較。
 //   時間（命中／可接下一招／結束）照共同決議第 5 條：斜斬 0.22／0.39／0.44、橫斬 0.20／0.38／0.42、直劈 0.30／—／0.64、蓄力重劈放開後 0.24／—／0.66。
@@ -26,13 +26,14 @@ function mhApply(){if(!heroActs.MH_A1){if(M1H.mh){for(const r of mh0())Object.as
  Object.assign(M1H.heavy,{clip:'MH_HV',hit:.24,dur:.66});HCLIP.MH_HV=.6;M1H.a2.clip='MH_KICK';HCLIP.MH_KICK=.39;
  M1H.sprint.clip='MH_JUMP';M1H.sprint.hop=0;HCLIP.MH_JUMP=.45;   /* 片段自己會跳，遊戲的 hop 拿掉避免跳兩次 */
  M1H.b.clip='MH_SPIN';HCLIP.MH_SPIN=.35;M1H.dodge.clip='MH_TURN';HCLIP.MH_TURN=.2;M1H.back.clip=CMOVE.clip='MH_THRUST';HCLIP.MH_THRUST=.3;M1H.mh=q;console.log('hero meshy',q)}
-const CMOVE=Object.assign({},M1H.back,{name:'反擊',stag:7,cost:5,cmove:1,lunge:5.5,heavy:1});
+const CMOVE=Object.assign({},M1H.back,{name:'反擊',stag:7,cost:0,cmove:1,lunge:5.5,heavy:1});   /* 12-18 體力 5→0 */
 const COMBO_WIN=.6,CHARGE={hold:.24,min:.3,max:2.6,move:.45},SPRINT={atk:.3},COUNTER={win:1.2};
-const DODGES={roll:{name:'翻滾',clip:'Dodge_Forward',dur:.56,dist:4.34,iframe:.38,cost:24,win:.35},step:{name:'快閃',clip:'Dodge_Left',dur:.3,dist:3.6,iframe:.2,cost:14,win:.45},back:{name:'後撤步',clip:'Dodge_Backward',dur:.36,dist:4.4,iframe:.16,cost:12,win:.45}};
+/* 12-18 製作人：翻滾 24→12、快閃 14→7、後撤步 12→6 */
+const DODGES={roll:{name:'翻滾',clip:'Dodge_Forward',dur:.56,dist:4.34,iframe:.38,cost:12,win:.35},step:{name:'快閃',clip:'Dodge_Left',dur:.3,dist:3.6,iframe:.2,cost:7,win:.45},back:{name:'後撤步',clip:'Dodge_Backward',dur:.36,dist:4.4,iframe:.16,cost:6,win:.45}};
 const LOCK={range:24,lose:32,arc:1.15,next:14};
 const MAGNET=1.3;   // 自動貼近上限（公尺）
 const PERFECT={st:22,counter:3,mul:1.5,slow:.16,mp:6};
-const GUARD={cut:.8,st:.9,arc:1.25,parry:.2,move:.4,stun:.9,heavyCut:.45};
+const GUARD={cut:.8,st:0,arc:1.25,parry:.2,move:.4,stun:.9,heavyCut:.45};   /* 12-18 製作人：格擋擋下攻擊不扣體力（原本扣傷害 ×0.9）。重擊照舊破防 */
 const OLD_FX=new URLSearchParams(location.search).has('oldfx');
 const FEEL={armor:{stop:.035,rc:.5,fl:.5,sh:.12,kick:.05},light:{stop:.05,rc:.45,fl:.62,sh:.16,kick:.1},heavy:{stop:.1,rc:.85,fl:.85,sh:.38,kick:.24},
  crush:{stop:.14,rc:1.1,fl:1,sh:.5,kick:.34},brk:{stop:.16,rc:1.25,fl:1,sh:.55,kick:.4},parry:{stop:.13,rc:1.5,fl:.75,sh:.32,kick:.2},block:{stop:.05,rc:.4,fl:0,sh:.25,kick:.14}};
@@ -69,9 +70,10 @@ const SPELLS_ID=new Set(['fire','missile','nova']);   // 地圖物種 → 遊戲
 // 存好後發 rc:grow（mp/save.js 依原因分級上傳雲端：level 立即、alloc 合併 1 秒內、exp／kill／death 合併 2～3 秒內）
 function growSave(w){if(window.RCMP?.writable===false)return;try{localStorage.setItem('rc_grow',JSON.stringify({lv:GROW.lv,exp:GROW.exp,st:GROW.st,pts:GROW.pts,kc:GROW.kc,sk:GROW.sk,orb:GROW.orb}))}catch(e){}try{window.dispatchEvent(new CustomEvent('rc:grow',{detail:{why:w||'exp',lv:GROW.lv}}))}catch(e){}}
 function growApply(){const C=GROW.core;if(!C)return;const d=C.derive(GROW.st,GROW.lv);const k=CB.hp/(D.maxHp||1);
- D.maxHp=d.maxHp;D.maxSt=d.maxSt;D.maxMp=d.maxMp;D.crit=d.crit;D.dmgMul=d.dmgMul;D.defMul=d.defMul;D.spellMul=d.spellMul;D.throwMul=d.throwMul;D.speedMul=d.speedMul;D.atkSpeed=d.atkSpeed;D.stCost=d.stCost;D.miss=d.miss;D.castMul=d.castMul;CB.hp=Math.min(D.maxHp,Math.max(1,k*D.maxHp));CB.mp=Math.min(CB.mp,D.maxMp);growHud()}
+ D.maxHp=d.maxHp;D.maxSt=d.maxSt;D.maxMp=d.maxMp;D.crit=d.crit;D.cooldownCut=d.cooldownCut;D.dmgMul=d.dmgMul;D.defMul=d.defMul;D.spellMul=d.spellMul;D.throwMul=d.throwMul;D.speedMul=d.speedMul;D.atkSpeed=d.atkSpeed;D.stCost=d.stCost;D.miss=d.miss;D.castMul=d.castMul;CB.hp=Math.min(D.maxHp,Math.max(1,k*D.maxHp));CB.mp=Math.min(CB.mp,D.maxMp);growHud()}
 /* 12-16 製作人：升等經驗需求與怪物數值調成 1.5～2 倍 → 試玩版取 1.75 倍（本體 core.js 不動，地圖這邊乘） */
-const DEMO_EXP_K=1.75,needOf=lv=>Math.round(GROW.core.expNeed(lv)*DEMO_EXP_K);
+/* 12-18 製作人：升級所需經驗再 ×1.5 → 1.75×1.5＝2.625；擊殺經驗 ×1.25（DEMO_KILL_K，同隊分享也一樣） */
+const DEMO_EXP_K=2.625,DEMO_KILL_K=1.25,needOf=lv=>Math.round(GROW.core.expNeed(lv)*DEMO_EXP_K);
 function growNeed(){return GROW.core?needOf(GROW.lv):1}
 function growExp(n,why){const C=GROW.core;if(!C||!(n>0))return;if(GROW.lv>=C.LV_CAP)return;GROW.exp+=Math.round(n);let up=0;
  while(GROW.lv<C.LV_CAP&&GROW.exp>=needOf(GROW.lv)){GROW.exp-=needOf(GROW.lv);GROW.lv++;GROW.pts+=10;up++}
@@ -80,13 +82,13 @@ function growExp(n,why){const C=GROW.core;if(!C||!(n>0))return;if(GROW.lv>=C.LV_
 // 12-18 T182 稽核：交回信時升級、天賦球、任務完成報酬三則同時跳出。天賦球提醒改成等任務完成提示、對話和排隊中的訊息都退下再出（最多等 20 秒）。
 function orbToast(up,t0){setTimeout(()=>{const busy=window.RC_MODAL||toastQ.length||document.querySelector('.rcq-toast:not([hidden])');if(busy&&Date.now()-t0<20000)return orbToast(up,t0);toast('獲得天賦球 ×'+up+'，'+skillOpenHint()+'學習技能')},1400)}
 function growKill(m){const c=m.cb,C=GROW.core;window.dispatchEvent(new CustomEvent('rc:kill',{detail:{sp:m.sp,lv:c.lv,elite:!!c.elite,x:m.net?.deathX??m.X,y:m.net?.deathY??m.Y}}));if(!C)return;
- const g=GMON[m.sp];if(!g)return;try{const k=m.sp,n=GROW.kc[k]||0;GROW.kc[k]=n+1;const x=C.killExp(C.monStats(g[0],c.lv||1,!!g[1]).exp,c.lv||1,GROW.lv,n,!!g[1]);if(x>0)growExp(x,'kill');else growSave('kill')}catch(e){}}
+ const g=GMON[m.sp];if(!g)return;try{const k=m.sp,n=GROW.kc[k]||0;GROW.kc[k]=n+1;const x=C.killExp(C.monStats(g[0],c.lv||1,!!g[1]).exp,c.lv||1,GROW.lv,n,!!g[1])*DEMO_KILL_K;if(x>0)growExp(x,'kill');else growSave('kill')}catch(e){}}
 // 12-17 製作人選 C3-B：同隊隊友擊倒、自己沒出傷但在 40 m 內 → 只分全額經驗（不發 rc:kill，所以沒有掉落、不算任務擊殺、不佔首殺加成）
 function growShare(m){
  const C=GROW.core,g=GMON[m.sp],lv=m.cb.lv||1
  if(!C||!g)return
  // 普通野獸的首殺加成屬於個人。未出傷不增加擊殺數，也不能反覆領首殺。
- const x=C.killExp(C.monStats(g[0],lv,!!g[1]).exp,lv,GROW.lv,Math.max(1,GROW.kc[m.sp]||0),!!g[1])
+ const x=C.killExp(C.monStats(g[0],lv,!!g[1]).exp,lv,GROW.lv,Math.max(1,GROW.kc[m.sp]||0),!!g[1])*DEMO_KILL_K
  if(x>0)growExp(x,'share')
 }
 function growLvDeal(c){const C=GROW.core;return C&&C.lvDeal?C.lvDeal((c.lv||1)-GROW.lv):1}
@@ -95,7 +97,7 @@ function growDeath(){const C=GROW.core;if(!C||GROW.lv>=C.LV_CAP)return 0;const l
 function growHud(){const e=document.getElementById('lv');if(e)e.textContent='Lv.'+GROW.lv;const v=document.getElementById('vLv');if(v)v.textContent=GROW.lv;const b=document.getElementById('xpI');if(b)b.style.width=(100*GROW.exp/growNeed()).toFixed(1)+'%';const t=document.getElementById('xpT');if(t)t.textContent='Lv.'+GROW.lv+'　'+GROW.exp+' / '+growNeed()}
 function growLoad(){try{const j=JSON.parse(localStorage.getItem('rc_grow')||'null');if(j&&j.st){GROW.lv=Math.max(1,j.lv|0);GROW.exp=Math.max(0,j.exp|0);GROW.pts=Math.max(0,j.pts|0);if(j.kc&&typeof j.kc==='object')for(const k in j.kc)GROW.kc[k]=Math.max(0,j.kc[k]|0);for(const k in GROW.st)GROW.st[k]=Math.max(5,(j.st[k]|0)||5);if(Array.isArray(j.sk)){GROW.sk=j.sk.filter(k=>typeof k==='string');GROW.orb=Math.max(0,j.orb|0)}else{GROW.sk=[];GROW.orb=GROW.lv}}}catch(e){}}   /* 舊存檔沒有 sk：給和等級一樣多的天賦球，自己學 */
 function growAlloc(k,n){if(!(k in GROW.st)||n<1||n>GROW.pts)return false;GROW.st[k]+=n;GROW.pts-=n;growApply();growSave('alloc');return true}
-import('../js/core.js').then(async m=>{await accountReady;hbLoad();GROW.core=m;growLoad();growApply();try{skPageSet(CB.skPage||0)}catch(e){}setTimeout(firstSkillHint,9000);   /* 12-16 讀檔後依等級重畫技能列的鎖 */   /* 12-15 T47：Google 登入回跳時先等帳號就緒（雲端進度讀回）再載入成長，避免讀到舊訪客的 rc_grow */
+import('./dev/game/act_stats.mjs').then(async m=>{await accountReady;hbLoad();GROW.core=m;growLoad();growApply();try{skPageSet(CB.skPage||0)}catch(e){}setTimeout(firstSkillHint,9000);   /* 12-16 讀檔後依等級重畫技能列的鎖 */   /* 12-15 T47：Google 登入回跳時先等帳號就緒（雲端進度讀回）再載入成長，避免讀到舊訪客的 rc_grow */
 CB.hp=D.maxHp;CB.mp=D.maxMp;CB.st=D.maxSt}).catch(e=>console.log('core.js 載入失敗，成長系統停用',e&&e.message));
 // 給任務系統、介面用（任務給經驗：__grow.exp(n)）
 window.__grow={get:()=>({lv:GROW.lv,exp:GROW.exp,need:growNeed(),st:{...GROW.st},pts:GROW.pts,derived:GROW.core?GROW.core.derive(GROW.st,GROW.lv):null}),exp:(n,why)=>growExp(n,why),alloc:growAlloc,stats:()=>GROW.core&&GROW.core.STATS};      // 遊戲 Lv.1 基礎值附近（實際由能力值算）；這裡只當測試
@@ -155,7 +157,12 @@ function eliteFight(){
 }
 // 12-17 萊特岬地點曲：信號柱 (585,352) 28 m 內進入、40 m 外才離開（留緩衝，邊界走動不會來回切；北門 33.5 m、主線 03 石碑 40 m 都不會觸發進入）。只看主角座標，不建物件。
 let laiteIn=false;
-function laiteSpot(){const d=Math.hypot(P.X-585,P.Y-352);laiteIn=laiteIn?d<40:d<28;return laiteIn?'laite':null}
+function laiteOnly(){const d=Math.hypot(P.X-585,P.Y-352);laiteIn=laiteIn?d<40:d<28;return laiteIn?'laite':null}
+/* 12-18 第二幕：艾柏水門地點曲。水門牆從 (604,592) 到 (700,592)，量主角到這段牆的距離：30 m 內換曲、42 m 外換回（同萊特岬留緩衝，不會在邊界來回切）。
+   萊特岬和水門相距 240 m 以上，不會同時成立；萊特岬先判斷。 */
+let gateIn=false;
+function gateSpot(){const x=Math.max(604,Math.min(700,P.X)),d=Math.hypot(P.X-x,P.Y-592);gateIn=gateIn?d<42:d<30;return gateIn?'gate':null}
+function laiteSpot(){return laiteOnly()||gateSpot()}
 // 房間區名只會回傳陸地分區，不能直接拿它判斷過橋。配樂依艾柏河實際河寬沿用上岸前的曲子。
 function musicZone(){
  const {X,Y}=P,river=RIV[0];
@@ -165,7 +172,7 @@ function musicZone(){
  }
  return window.__rcZone
 }
-let RCA=null;const audioReady=import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:fightNow,calm:fightCalm,zone:musicZone,elite:eliteFight,pursued:()=>!CB.dead&&pursuedNear(45),spot:laiteSpot,pos:()=>P,riverDist});window.RC_AUDIO=RCA;return RCA.init()}).catch(()=>{});
+let RCA=null;const audioReady=import('./dev/game/audio.mjs').then(m=>{RCA=m.createAudio({ctx:acx,sfxOn,musicOn:()=>{try{return localStorage.getItem('rcMus')!=='0'}catch(e){return true}},combat:fightNow,calm:fightCalm,zone:musicZone,elite:eliteFight,pursued:()=>!CB.dead&&pursuedNear(45),spot:laiteSpot,pos:()=>P,riverDist,weather:()=>window.RC_WEATHER,shelter:()=>{const fx=window.RC_WEATHERFX;return fx?.ready&&fx.shelter?fx.shelter(P.X,P.Y,P.y+1.6):0}});window.RC_AUDIO=RCA;return RCA.init()}).catch(()=>{});
 // 標題曲持續播到進入遊戲。揭幕時依當前位置只預抓第一首區域曲，沿用音樂模組的請求去重。
 function primeZoneMusic(){
  audioReady.then(()=>{if(localStorage.getItem('rcMus')!=='0')RCA?.preloadMusic?.(musicZone()||regionAt(P.X,P.Y).n)}).catch(()=>{})
@@ -742,6 +749,18 @@ const MOBCB={wolf:{name:'灰狼',lv:4,hostile:1,hp:166,dmg:25,speed:6.6,aggro:14
    deer_charge:{name:'角頂',clip:'deer_charge',shape:'line',wind:.55,strike:.4,recover:.6,dash:7,w:1.6,min:0,max:8,dmg:1.2,off:.2}},
   idle:'D_fawn_idle02',walk:'D_fawn_walk02',trot:'deer_trot',run:'D_horse_Sprint',
   hitL:'deer_hit1',hitH:'deer_hitHeavy',death:['deer_deathL','deer_deathR']}};
+/* 12-18 製作人：所有生物生命 ×2、防禦 ×1.25、攻擊 ×1.25（掉落金幣 ×1.5 在 loot.mjs、擊殺經驗 ×1.25 在 growKill）。
+   上面表內數值維持 12-16 的版本，這裡一次乘上去；防禦＝主角打到牠的傷害 ÷1.25（見 mobDef）。
+   灰狼 166→332、野豬 280→560、夜鉤猞 2072→4144、野鹿 80→160；傷害 25→31、23→29、86→108、9→11。 */
+const MOB_K={hp:2,def:1.25,atk:1.25};
+for(const k in MOBCB){const C=MOBCB[k];C.hp=Math.round(C.hp*MOB_K.hp);C.dmg=Math.round(C.dmg*MOB_K.atk);C.def=MOB_K.def}
+const mobDef=c=>1/(c&&c.def||1);
+/* 12-18 製作人：加強灰狼群的聯合攻擊與出招頻率。
+   原本一次只有一隻野獸拿到出手名額，要等牠整個收招完才換下一隻，再隔 0.5 秒。
+   灰狼改成：出手一結束、進入收招就把名額交出去（隔 0.2 秒），下一隻可以趁前一隻收招時撲上來，形成接力圍攻；
+   收招完到下一次出招的間隔也縮短（pace 1.35）。野豬、夜鉤猞、野鹿照舊。 */
+const WOLF_PACK={gap:.2,pace:1.35};
+MOBCB.wolf.pace=WOLF_PACK.pace;
 // ---------- 小工具 ----------
 const ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const headPos=(h=2.1)=>hero.position.clone().add(new THREE.Vector3(0,h,0));
@@ -750,7 +769,7 @@ let gameInput=null
 const actionDown=id=>!window.RC_MODAL&&(gameInput?.isDown(id)||!!keys[id])   /* 12-15 任務對話開著時不移動、不出招 */
 function moveDir(){let f=0,r=0;if(actionDown('forward'))f+=1;if(actionDown('back'))f-=1;if(actionDown('right'))r+=1;if(actionDown('left'))r-=1;f-=jv.y;r+=jv.x;
  const l=Math.hypot(f,r);if(l<.2)return null;f/=l;r/=l;const fx=Math.sin(cam.yaw),fy=Math.cos(cam.yaw),rx=Math.cos(cam.yaw),ry=-Math.sin(cam.yaw);return Math.atan2(fx*f+rx*r,fy*f+ry*r)}
-const RUN_ST=6,JUMP_ST=10,ST_REGEN=11;   /* 12-16 體力：奔跑／跳躍消耗、恢復速度（見 cbMove） */
+const RUN_ST=2,JUMP_ST=5,ST_REGEN=11;   /* 12-16 體力：奔跑／跳躍消耗、恢復速度（見 cbMove）。12-18 製作人：奔跑每秒 6→2、跳躍 10→5，恢復規則不變 */
 const sprinting=()=>actionDown('sprint')&&!CB.tired;
 // 12-14 Codex #2：主角一格位移很長時（突進、翻滾、擊退、技能衝刺），切成 0.2 m 小步逐步檢查，撞到就停在最後安全位置（原本只檢查終點，薄牆會被跳過）
 function tryMoveSwept(nx,ny){const dx=nx-P.X,dy=ny-P.Y,d=Math.hypot(dx,dy);if(d<=.2)return tryMove(nx,ny);const n=Math.ceil(d/.2);const sx=dx/n,sy=dy/n;for(let i=0;i<n;i++)if(!tryMove(P.X+sx,P.Y+sy))return false;return true}
@@ -820,7 +839,7 @@ function startAttack(A,code,k=1){const cost=val(A.cost,k)*(D.stCost||1)*GEAR.act
  else if(!L0&&tg){const dd=Math.hypot(tg.X-P.X,tg.Y-P.Y),b=bodyR(tg),sf=tgSurf(tg,dd),reach=A.fx==='p'?.95:1.25;if(dd<=A.range+b&&sf>reach)lunge=Math.min(MAGNET,sf-reach)}
  CB.atk={A,code,k,t:0,dur:A.dur,hit:A.hit,dmg:val(A.dmg,k),done:false,lunge,lx:Math.sin(P.head),ly:Math.cos(P.head)};
  if(code<3||A===M1H.heavy)startSkillFX(CB.atk);
- CB.queued=null;CB.st-=cost;CB.stDelay=.7;CB.sprintT=0;CB.guard=false;CB.charge=null;
+ CB.queued=null;CB.st-=cost;if(cost>0)CB.stDelay=.7;CB.sprintT=0;CB.guard=false;CB.charge=null;
  CB.kx+=Math.sin(P.head)*A.step;CB.ky+=Math.cos(P.head)*A.step;CB.engagedT=6;CB.swingSnd=false;if(A.lunge)sfx('dodge',.6);
  hHold(A.clip,0,code>0&&code<3?.08:.07);   /* 12-15 Astra T21：連段下一刀淡入 0.04 秒太短，接刀瞬間右臂角速度 3,300°/s；改 0.08 秒（命中時鐘不變） */
  if(code>=8||A.cmove)showMove(A.name);cbLog(['atk',A.name,+(performance.now()/1000).toFixed(2)]);return true}
@@ -962,7 +981,7 @@ function meleeHit(a){const A=a.A;let n=0;
 const _hp=new THREE.Vector3();
 function hitPoint(m,dx,dy){const l=Math.hypot(dx,dy)||1,c=m.cb;return _hp.set(m.g.position.x-dx/l*bodyR(m)*.6,m.g.position.y+(c.h||.6),m.g.position.z+dy/l*bodyR(m)*.6).clone()}
 function hitMob(m,a,dx,dy){const A=a.A,c=m.cb;if(Math.random()<(D.miss||0)){dmgNum(hitPoint(m,dx,dy),'失手','warn');return}const counter=CB.counter>0,crit=counter||Math.random()<(D.crit+GEAR.crit)*(A.crit||1);
- const acting=c.st==='wind'||c.st==='strike';const dmg=Math.max(1,Math.round(a.dmg*(D.dmgMul||1)*GEAR.dmg*(a.code===8||a.code===10||a.code===11?GEAR.heavy:1)*growLvDeal(c)*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));const big=!!A.heavy||a.code===8||dmg>=c.max*AI.big;
+ const acting=c.st==='wind'||c.st==='strike';const dmg=Math.max(1,Math.round(a.dmg*(D.dmgMul||1)*GEAR.dmg*(a.code===8||a.code===10||a.code===11?GEAR.heavy:1)*growLvDeal(c)*mobDef(c)*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));const big=!!A.heavy||a.code===8||dmg>=c.max*AI.big;
  if(!m.net?.follow){c.hp-=dmg;c.agg=true}CB.engagedT=6;if(!c.timid)CB.fightT=2.5;CB.target=m;CB.stats.hits++;let G=FEEL.light,res='hit';
  if(c.hp<=0){G=big||crit?FEEL.crush:FEEL.heavy;res='kill'}
  else if(acting){if(c.st==='wind'&&big){G=FEEL.brk;res='brk'}else{G=FEEL.armor;res='armor'}}
@@ -1037,7 +1056,7 @@ function hurtHero(raw,m,heavy){if(CB.dead||window.RC_MODAL)return'none';CB.fight
   if(CB.guardT<=GUARD.parry){parry(m,bp);return'parried'}
   if((heavy||CB.st<need)&&!wall){dmg*=heavy?1-GUARD.heavyCut:1-GUARD.cut*CL(CB.st/need,0,1);CB.st=0;CB.stDelay=1.4;CB.stun=GUARD.stun;CB.guard=false;res='broken';kb=5;CB.stats.broken++;
    dmgNum(headPos(2.4),'破防','hurt');sfx('break');burst(bp,14,0xffb080,6,.3);flash(bp,.8,0xffc090,.12)}
-  else{dmg*=1-GUARD.cut;CB.st-=need;CB.stDelay=.9;kb=2.5;res='blocked';CB.stats.blocked++;feelHit(m,FEEL.block,Math.sin(fa),Math.cos(fa),false,-1);
+  else{dmg*=1-GUARD.cut;if(need>0){CB.st-=need;CB.stDelay=.9}kb=2.5;res='blocked';CB.stats.blocked++;feelHit(m,FEEL.block,Math.sin(fa),Math.cos(fa),false,-1);
    contactFX?.emit(bp,.86,true,false,camera);if(skillFX)skillFX.feedback('block',bp);else{burst(bp,12,0xfff1c8,6,.26);flash(bp,.6,0xffffff,.09);}sfx('block');hPlay('Sword_BlockHit',.03,1,false);CB.blkT=.3}}
  if(wall){dmg*=1-(CB.buff.wallCut||SK.wall.cut);kb=0}dmg=Math.max(1,Math.round(dmg*(D.defMul||1)*(1-GEAR.dr)*growLvHurt(m&&m.cb)));CB.hp=Math.max(0,CB.hp-dmg);if(HOT.brk)HOT.t=0;drinkStop('被打中，回復道具沒有用掉');CB.flash=res==='blocked'?.4:1;CB.engagedT=6;
  const dx=P.X-m.X,dy=P.Y-m.Y,l=Math.hypot(dx,dy)||1;CB.kx+=dx/l*kb;CB.ky+=dy/l*kb;CB.shake=Math.max(CB.shake,(res==='blocked'?.25:.5)*.12);
@@ -1148,6 +1167,10 @@ function takePack(m,a){if(m.cb)m.cb.waitT=0;
  if(a?.remote){a.pack=m;m.net.packBy=a}
  else PACK=m
 }
+// 12-18 灰狼接力圍攻：收招一開始就交出出手名額（WOLF_PACK，定義在 MOBCB 下面）
+function packHandoff(m){const a=m.net?.packBy;
+ if(a){if(a.pack===m){a.pack=null;a.next=performance.now()+WOLF_PACK.gap*1000}m.net.packBy=null}
+ if(PACK===m){PACK=null;PACK_T=WOLF_PACK.gap}}
 function freePack(m){
  if(m.cb){m.cb.searchT=0;m.cb.guard=false;m.cb.jam=0;m.cb.route=null;m.cb.aimKey=null}
  const a=m.net?.packBy;
@@ -2027,7 +2050,7 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
   if(focus&&focus.remote)sharedStrike(m,M,oldX,oldY,c.t>=st);
   if(c.t+(c.timid?1e-8:0)>=st){c.st='recover';c.t=0;c.lift=0;c.lp=0;m.v1=0;c.lstop=0;T.visible=false;const lunging=M.shape==='leap'||M.dash>=3;c.rec=M.recover*(enr?.7:1);if(!c.timid&&lunging&&(c.miss||!c.hitDone||c.dodged)){   // 遊戲：正在閃避的玩家不算碰到 → 一樣算撲空
    c.rec+=(M&&M.wrec!==undefined?M.wrec:WHIFF.rec);c.vx+=Math.sin(m.head)*WHIFF.skid*6;c.vy+=Math.cos(m.head)*WHIFF.skid*6}
-   if(M.cd)c.mcd[c.mv]=M.cd}return true}
+   if(M.cd)c.mcd[c.mv]=M.cd;if(m.sp==='wolf'&&!c.timid)packHandoff(m)}return true}
  if(c.st==='recover'){if(c.t+(c.timid?1e-8:0)>=c.rec){c.st='chase';c.t=0;c.cd=(AI.cd[0]+Math.random()*AI.cd[1])/(c.pace||1);freePack(m)}return true}
  return true}
 function mobHits(m,M){if(m.net){if(m.net.focus?.remote||m.net.tested===m.net.attack)return;m.net.tested=m.net.attack}const r=hurtHero(Math.round(m.cb.dmg*M.dmg*(.9+Math.random()*.2)),m,!!M.heavy);if(r==='dodged')m.cb.dodged=true;else m.cb.dodged=false}
@@ -2054,7 +2077,8 @@ function sharedStrike(m,M,x,y,final){
 function sharedAdopt(m){
  const c=m.cb;c.waitT=0;m.st='idle';m.t=.3;m.v1=0;
  if(c.st==='wind'||c.st==='strike'||c.st==='recover'){
-  if(!c.timid)takePack(m,m.net.target(m));c.hitDone=m.net.tested===m.net.attack;c.lstop=0
+  // #257 Astra：灰狼進入收招時已把出手名額交出去（packHandoff），接手主控時不要再替收招中的狼搶回名額
+  if(!c.timid&&!(m.sp==='wolf'&&c.st==='recover'))takePack(m,m.net.target(m));c.hitDone=m.net.tested===m.net.attack;c.lstop=0
  }
 }
 window.__mobWorld={MOBS,toast,get P(){return P},CB,get SK(){return SK},get skillFX(){return skillFX},
@@ -2232,6 +2256,8 @@ Object.assign(SK,{
 const SK_ICONS=['cleave','dash','quake','flurry','pierce','kick','wall','blade','fire','heal','warcry','blink','missile','judge','reap'],SKICON=k=>(SK_ICONS.indexOf(k)/(SK_ICONS.length-1)*100).toFixed(3);
 // 沒有圖示的技能先用「字＋技能顏色」頂著；圖示進 ui/skills.png 後加進 SK_ICONS 就自動換（審判之劍、收割揮擊已於 12-15 補上）
 const skIc=k=>SK_ICONS.indexOf(k)>=0?`<s class="ic" style="background-position:${SKICON(k)}% 0"></s>`:`<s class="ic" style="background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.55),transparent 55%),#${SK[k].col.toString(16).padStart(6,'0')};display:flex;align-items:center;justify-content:center;font:900 22px serif;color:#3a2a10;text-decoration:none;text-shadow:0 1px 0 rgba(255,255,255,.5)">${SK[k].glyph||''}</s>`;const GCD=1;
+// 記下起手時的冷卻總長。升級或配點只影響下一次施放。
+const castCooldown=Object.create(null);
 CB.skCd={};CB.gcd=0;CB.cast=null;
 // 12-13 製作人決定：學會後再用「相同的天賦球」升段（第 2、3 段），畫面和數值一起升（基礎技能等級到就會，第 1 顆同名球升到第 2 段）
 //   數值提案（可再調）：傷害／治療 ×1.15、×1.30；鐵壁減傷 70→75→80%、時間 4→4.5→5 秒；戰吼 ×1.25→1.30→1.35、8→9→10 秒；影步必暴擊 3→3.5→4 秒；第 3 段冷卻 ×0.9。範圍、時間點不變
@@ -2340,7 +2366,7 @@ function trySkill(id){const S=SK[id];if(S&&skLocked(id)){dmgNum(headPos(),skLvOk
  if((CB.skCd[id]||0)>0){dmgNum(headPos(),'冷卻中','warn');return false}if(CB.gcd>0)return false;if(CB.mp<S.mp){dmgNum(headPos(),'魔力不足','warn');return false}
  if(waitBlade(id))return true;
  CB.atk=null;CB.dodge=null;CB.charge=null;CB.guard=false;CB.queued=null;CB.visYaw=0;CB.hop=0;const TT=tierOf(id);let S2=tiered(S,TT);{const k=SPELLS_ID.has(id)?(D.castMul||1):1/(D.atkSpeed||1);if(Math.abs(k-1)>1e-6){S2=Object.assign({},S2,{cast:S2.cast*k,at:S2.at*k});if(S2.gap)S2.gap*=k}}   /* 出手時間：法術 ×castMul、其餘 ÷atkSpeed（同 game.js fireSkill） */
- P.head=aimAt(S.len||S.range||5.5);CB.mp-=S.mp;CB.skCd[id]=S2.cd;CB.gcd=GCD;CB.engagedT=6;
+ P.head=aimAt(S.len||S.range||5.5);CB.mp-=S.mp;CB.skCd[id]=castCooldown[id]=GROW.core?GROW.core.cooldown(S2,D.cooldownCut):S2.cd;   /* 成長模組還沒載好或載入失敗時照技能原冷卻，技能不會整個失效 */CB.gcd=GCD;CB.engagedT=6;
  CB.cast={id,S:S2,T:TT,t:0,x0:P.X,y0:P.Y,dir:P.head,hitN:0,done:false};if(id==='dash'){const tg=dashTarget(S.len+1);CB.cast.tg=tg;CB.cast.L=tg?CL(Math.hypot(tg.X-P.X,tg.Y-P.Y)-bodyR(tg)-.85,0,S.len):3;if(tg)CB.cast.dir=P.head=Math.atan2(tg.X-P.X,tg.Y-P.Y)}startSkillFX(CB.cast);showMove(S.name);
  {const ck=heroActs[S.clip]?S.clip:S.fb;if(ck)hHold(ck,0,.06)}   /* Codex：沒有 Meshy 片段的身體（?oldmh、舊測試身體、載入失敗）改用備援動作 */if(id==='dash'){CB.dodgeI=Math.max(CB.dodgeI,S.at+.05)}
  if(id==='quake')sfx('swingH',.6);
@@ -2414,7 +2440,7 @@ function stepPillars(dt){for(let i=PILLARS.length-1;i>=0;i--){const q=PILLARS[i]
 function stepSpears(dt){stepPillars(dt);for(let i=SPEARS.length-1;i>=0;i--){const s=SPEARS[i];s.t+=dt;const u=s.t/s.L;if(u>=1){scene.remove(s.m);s.m.material.dispose();SPEARS.splice(i,1);continue}
  s.m.scale.set(1+u*.6,1+u*.6,s.len*Math.min(1,u*4));s.m.material.opacity=(1-u)*.75;s.m.rotation.z+=dt*(s.T>=2?18:0)}}
 // 技能命中（遊戲 hitMon 的 skill 版：strong＝能打斷預備）
-function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter||!!o.critSure||Math.random()<(D.crit+GEAR.crit)*(o.crit2?2:1);const mk=o.mul!==undefined?o.mul:CB.cast&&CB.cast.id==='quake'?1+(GROW.st.end-5)*.03:(D.dmgMul||1);const d=Math.max(1,Math.round(dmg*mk*GEAR.dmg*growLvDeal(c)*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));
+function skillHit(m,dmg,o){const c=m.cb;const counter=CB.counter>0,crit=counter||!!o.critSure||Math.random()<(D.crit+GEAR.crit)*(o.crit2?2:1);const mk=GROW.core?GROW.core.skillPower(o.kind||CB.cast?.id,D,GROW.st.end):(D.dmgMul||1);const d=Math.max(1,Math.round(dmg*mk*GEAR.dmg*growLvDeal(c)*mobDef(c)*(crit?1.6:1)*(counter?PERFECT.mul:1)*(CB.buff&&CB.buff.warcry>0?(CB.buff.wcMul||SK.warcry.mul):1)));
  const acting=c.st==='wind'||c.st==='strike';if(!m.net?.follow){c.hp-=d;c.agg=true}if(!c.timid)CB.fightT=2.5;CB.target=m;let G=o.G||FEEL.light,res='hit';
  if(c.hp<=0)res='kill';else if(acting){if(c.st==='wind'&&(o.strong||o.kick)){res='brk';G=FEEL.brk}else{res='armor';G=FEEL.armor}}
  const dx=m.X-P.X,dy=m.Y-P.Y,l=Math.hypot(dx,dy)||1;impact(m,G,dx/l,dy/l,res,crit,true,o.ownSound);
@@ -2465,7 +2491,7 @@ function stepSkBar(){
   const slot=skEls[i],k=slot.k,S=SK[k],cd=CB.skCd[k]||0,t=tierOf(k)
   if(slot.t!==t){slot.t=t;slot.u.textContent=t>1?TIER_TX[t]:''}
   if(slot.cd!==cd){
-   slot.cd=cd;slot.mask.style.background=cd>0?`conic-gradient(rgba(0,0,0,.65) ${cd/S.cd*360}deg,transparent 0)`:''
+   slot.cd=cd;slot.mask.style.background=cd>0?`conic-gradient(rgba(0,0,0,.65) ${cd/(castCooldown[k]||S.cd)*360}deg,transparent 0)`:''
   }
   slot.el.classList.toggle('nomp',CB.mp<S.mp)
  }
@@ -2494,15 +2520,15 @@ function stepProj(dt){for(let i=PROJ.length-1;i>=0;i--){const q=PROJ[i],S=q.S;q.
  if(Math.random()<.9)burst(p,q.kind==='fire'?2:1,S.col,1,q.kind==='fire'?.35:.22,.3);if(q.kind==='fire'&&Math.random()<.5)dust(p.clone(),1,.25,.7,.5,0x553322,.4,.35);}
  let done=q.d>=S.range;
  for(const m of cbEnemies()){if(done)break;if(q.hit.has(m))continue;const dd=Math.hypot(m.X-q.x,m.Y-q.y);if(dd<bodyR(m)+.35){q.hit.add(m);
-   if(q.kind==='blade'){skillHit(m,S.dmg,{magic:q.magic,kind:q.kind,G:FEEL.light,crit2:1,mul:D.throwMul||1})}
-   else if(q.kind==='missile'){skillHit(m,S.dmg,{magic:q.magic,kind:q.kind,G:FEEL.light,mul:D.spellMul||1});done=true}
+   if(q.kind==='blade'){skillHit(m,S.dmg,{magic:q.magic,kind:q.kind,G:FEEL.light,crit2:1})}
+   else if(q.kind==='missile'){skillHit(m,S.dmg,{magic:q.magic,kind:q.kind,G:FEEL.light});done=true}
    else if(q.kind==='fire'){done=true}}}
  if(done){if(q.kind==='fire')explode(q.x,q.y,q.h,S,q.T,q.magic);else if(!q.magic&&q.kind==='missile')burst(p,10,S.col,4,.3);
   if(q.sp){scene.remove(q.sp);q.sp.material.dispose()}if(q.mesh){scene.remove(q.mesh);q.mesh.material.dispose()}PROJ.splice(i,1)}}}
 function explode(x,y,h,S,T=1,magic=null){
  if(magic)magic.cast('fire',x-600,gridH(x,y),550-y,S.r);else{const p=E(x,y,h);flash(p,1.6+.3*T,0xffc070,.2);burst(p,T>=2?36:20,0xffa040,9,.45,2);ringFx(E(x,y,gridH(x,y)+.08),3,0xff9040,true);
  for(let k=0;k<(T>=2?6:3);k++)dust(p.clone(),1,.5,2.2,.9,0x3a2a20,2.5,.55);if(T>=3){rocks(x,y,10,4,4,.6);screenFlash(.3)}crack(x,y,Math.random()*6.28,.01,2.6,0xff8030,.6);}
- for(const m of cbEnemies())if(Math.hypot(m.X-x,m.Y-y)<S.r+bodyR(m))skillHit(m,S.dmg,{magic,kind:'fire',strong:1,G:FEEL.heavy,mul:D.spellMul||1});CB.shake=Math.max(CB.shake,.35*.12);sfx('slam',.75)}
+ for(const m of cbEnemies())if(Math.hypot(m.X-x,m.Y-y)<S.r+bodyR(m))skillHit(m,S.dmg,{magic,kind:'fire',strong:1,G:FEEL.heavy});CB.shake=Math.max(CB.shake,.35*.12);sfx('slam',.75)}
 // 鐵壁的護盾、戰吼的氣焰
 const shieldM=new THREE.Mesh(new THREE.IcosahedronGeometry(1.15,2),new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uO:{value:0},uC:{value:new THREE.Color(0xe8c25c)},uT:{value:0}},
  vertexShader:'varying vec3 vn,vp;void main(){vn=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vp=-mv.xyz;gl_Position=projectionMatrix*mv;}',
@@ -2632,7 +2658,7 @@ const SK_FX={
  warcry:S=>S.dur+' 秒內造成的傷害 ×'+S.mul+'。',
  blink:S=>'瞬間移到 '+S.range+' m 內目標的背後（沒有目標就往前 6 m），之後 '+S.dur+' 秒內的下一擊必定暴擊。',
  missile:S=>'連發 '+S.n+' 枚追蹤魔彈，射程 '+S.range+' m。'};
-function skwDesc(k){const S=SK[k];const a=[];const fx=SK_FX[k];if(S.dmg&&k!=='flurry')a.push('基礎傷害 '+Math.round(S.dmg*(S.n||1)));if(S.heal&&!fx)a.push('治療 '+S.heal);a.push('魔力 '+S.mp,'冷卻 '+S.cd+' 秒');return (fx?fx(S):'')+a.join('　')}
+function skwDesc(k){const S=tiered(SK[k],tierOf(k));const a=[];const fx=SK_FX[k];if(S.dmg&&k!=='flurry')a.push('基礎傷害 '+Math.round(S.dmg*(S.n||1)));if(S.heal&&!fx)a.push('治療 '+S.heal);a.push('魔力 '+S.mp,'冷卻 '+chNum(GROW.core?GROW.core.cooldown(S,D.cooldownCut):S.cd)+' 秒');return (fx?fx(S):'')+a.join('　')}
 function skwRender(){if(skw.hidden)return;const [title,list]=SKW_TABS[skwTab];
  const rows=list?list.filter(k=>SK[k]).map(k=>{const got=!skLocked(k),ok=skLvOk(k);
   return `<div class="row${got?' got':''}${hbPick&&hbPick.id===k?' pick':''}" data-k="${k}">${skIc(k)}<div class="tx"><b>${SK[k].name}</b><small>${k==='dash'?'衝到目標面前，命中目標時必定暴擊，並打斷牠的預備動作。沒有目標時向前短衝 3 m。':''}${skwDesc(k)}</small></div>`+
@@ -2672,31 +2698,56 @@ const chPend={str:0,agi:0,acc:0,int:0,luk:0,end:0};let chAsk=false,chT=-1e9;
 function chSum(){let n=0;for(const k in chPend)n+=chPend[k];return n}
 function chClear(){for(const k in chPend)chPend[k]=0;chAsk=false}
 const chEsc=s=>String(s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'})[c]);
-const chPct=v=>Math.round(v*100)+'%';
+const chNum=v=>String(Math.round((v+1e-9)*100)/100),chPct=v=>chNum(v*100)+'%';
+function chChange(a,b,fmt=chNum,dir=1){
+ const from=fmt(a),to=fmt(b);
+ return from===to?from:from+' → <i class="'+((b-a)*dir<0?'dn':'up')+'">'+to+'</i>'
+}
+function chPreview(C,before,after,st){
+ const cost=M1H.light.reduce((sum,a)=>sum+a.cost,0)*GEAR.act;
+ const row=(label,a,b,fmt,dir)=>'<div><dt>'+label+'</dt><dd>'+chChange(a,b,fmt,dir)+'</dd></div>';
+ let html='<section class="predict"><dl>'+
+  row('輕三連耗體',cost*before.stCost,cost*after.stCost,chNum,-1)+
+  row('掉落有效幸運',before.lukEff,after.lukEff)+
+  row('幸運暴擊加成',before.luckCrit,after.luckCrit,chPct)+
+  row('技能冷卻縮短',before.cooldownCut,after.cooldownCut,chPct)+'</dl>';
+ html+='<b>已學技能'+(GROW.sk.length>4?' <small>捲動看全部 '+GROW.sk.length+' 招</small>':'')+'</b><small>同級主目標全中時的平均傷害，含裝備與暴擊，不計臨時增益。</small><dl class="skills">';
+ for(const k of GROW.sk){
+  if(!Object.hasOwn(SK,k))continue;
+  const S=tiered(SK[k],tierOf(k));
+  const a=C.expected(k,S,before,GROW.st.end,GEAR),b=C.expected(k,S,after,st.end,GEAR);
+  const cd=chChange(C.cooldown(S,before.cooldownCut),C.cooldown(S,after.cooldownCut),chNum,-1);
+  html+='<div><dt>'+S.name+'</dt><dd>'+(a===null?'':(S.heal?'回復 ':'')+chChange(a,b))+'</dd><small>冷卻 '+cd+' 秒</small></div>'
+ }
+ if(!GROW.sk.length)html+='<div>學會技能後可看單次傷害與冷卻。</div>';
+ return html+'</dl></section>'
+}
 // 戰鬥數值（照本體 ui.js DERIVED）：[名稱, 取值, 顯示, 1＝越大越好／-1＝越小越好]
 const CH_D=[['生命上限',d=>d.maxHp,v=>v,1],['體力上限',d=>d.maxSt,v=>v,1],['魔力上限',d=>d.maxMp,v=>v,1],['魔力回復',d=>d.mpRegen,v=>v.toFixed(1)+' /秒',1],
- ['法術威力',d=>d.spellMul,chPct,1],['近戰傷害',d=>d.dmgMul,chPct,1],['弓箭與投擲',d=>d.throwMul,chPct,1],['攻擊速度',d=>d.atkSpeed,chPct,1],
- ['移動速度',d=>d.speedMul,chPct,1],['暴擊率',d=>d.crit,chPct,1],['失手率',d=>d.miss,chPct,-1],['體力消耗',d=>d.stCost,chPct,-1],['受到的傷害',d=>d.defMul,chPct,-1],['掉寶與金幣',d=>d.luck,chPct,1]];
+ ['法術威力',d=>d.spellMul,chPct,1],['近戰傷害',d=>d.dmgMul,chPct,1],['飛刃威力',d=>d.throwMul,chPct,1],['攻擊速度',d=>d.atkSpeed,chPct,1],
+ ['移動速度',d=>d.speedMul,chPct,1],['基礎暴擊率',d=>d.crit,chPct,1],['普攻失手率',d=>d.miss,chPct,-1],['體力消耗',d=>d.stCost,chPct,-1],['受到的傷害',d=>d.defMul,chPct,-1],['掉寶與金幣',d=>d.luck,chPct,1]];
 // 支撐不足的副作用：試玩版沒有接上的（命中不足→射箭與投擲出手變慢，地圖沒有 aimMul）就只寫支撐關係、不標紅
 const CH_NOSIDE={acc:1};
 function chRender(){const g=window.__grow.get(),C=GROW.core,S=C&&C.STATS;
  if(!S){chP.innerHTML='<div class="ct"><b>能力值</b><button data-x title="關閉（Esc）">✕</button></div><p>能力值載入中……</p>';return}
  if(chSum()>g.pts)chClear();   // 點數被讀檔改少時，暫存作廢（不會扣超過）
  const keys=C.STAT_KEYS||Object.keys(S),st2={};for(const k of keys)st2[k]=GROW.st[k]+chPend[k];
- const D1=C.derive(GROW.st,GROW.lv),D2=C.derive(st2,GROW.lv),used=chSum(),left=g.pts-used,top=chP.scrollTop;
+ const D1=C.derive(GROW.st,GROW.lv),D2=C.derive(st2,GROW.lv),used=chSum(),left=g.pts-used,top=chP.scrollTop,skillTop=chP.querySelector('.skills')?.scrollTop||0;
  let h=`<div class="ct"><b>${chEsc(localStorage.getItem('rc_name')||'旅人')}</b><span>Lv.${g.lv}</span><small class="cx">${g.lv>=C.LV_CAP?'已達第一層的上限':`經驗 ${g.exp} / ${g.need}`}</small><button data-x title="關閉（Esc）">✕</button></div>`+
   `<div class="cp"><span>可分配點數</span><b>${left}</b></div><div class="crs">`;
- for(const k of keys){const s=S[k],sup=S[s.sup].name,v=st2[k],bad=!CH_NOSIDE[k]&&D2.deficit[k]>0,need=Math.ceil(v/2),have=st2[s.sup];
-  const note=CH_NOSIDE[k]?`由「${sup}」支撐。`:k==='luk'?(bad?`${sup}不足（需要 ${need}，目前 ${have}）：超出的幸運不生效，實際只算 ${D2.lukEff}`:`由「${sup}」支撐。${sup}低於${s.name}的一半時，超出的部分不生效。`)
-   :(bad?`${sup}不足（需要 ${need}，目前 ${have}）：${s.side}`:`由「${sup}」支撐。${sup}低於${s.name}的一半時：${s.side}`);
-  h+=`<div class="cr"><span class="nm">${s.name}</span><span class="val">${chPend[k]?`${GROW.st[k]} → <i>${v}</i>`:v}</span><span class="eff">${s.eff}</span>`+
+ for(const k of keys){const s=S[k],sup=S[s.sup].name,v=st2[k],bad=!CH_NOSIDE[k]&&D2.deficit[k]>0;
+  const effect=k==='int'?'冷卻每點 −1%，上限 30%':k==='luk'?'暴擊每點 +0.4%，上限 +15%':s.eff;
+  const side=k==='luk'?'只有掉落受限，最多算智力的兩倍':s.side;
+  const note=CH_NOSIDE[k]?'每點增加 0.5% 暴擊率，也能支撐敏捷。':sup+'支撐缺口 '+chChange(D1.deficit[k],D2.deficit[k],chNum,-1)+'　'+(bad?'':'不足時，')+side;
+  h+=`<div class="cr"><span class="nm">${s.name}</span><span class="val">${chPend[k]?`${GROW.st[k]} → <i>${v}</i>`:v}</span><span class="eff">${effect}</span>`+
    `<span class="btns"><button data-k="${k}" data-d="-1" ${chPend[k]?'':'disabled'} aria-label="減少${s.name}" title="退回暫存的${s.name}（按住 Shift 點擊可調整 5 點）">－</button><button data-k="${k}" data-d="1" ${left>0?'':'disabled'} aria-label="增加${s.name}" title="增加${s.name}（按住 Shift 點擊可調整 5 點）">＋</button></span>`+
    `<small class="note${bad?' bad':''}">${note}</small></div>`}
- h+=`</div><div class="ca">${used?`<small>暫存 ${used} 點，按「確認配點」才生效</small>`:''}<button data-r ${used?'':'disabled'}>重設</button><button class="go" data-ok ${used?'':'disabled'}>確認配點</button></div><h3>戰鬥數值</h3><dl class="cd">`;
- for(const [n,f,fmt,dir] of CH_D){const a=f(D1),b=f(D2),ta=fmt(a),tb=fmt(b);h+=`<div><dt>${n}</dt><dd>${ta===tb?ta:`${ta} → <i class="${(b-a)*dir<0?'dn':'up'}">${tb}</i>`}</dd></div>`}
- h+='</dl>';
+ h+=`</div><div class="ca">${used?`<small>暫存 ${used} 點，按「確認配點」才生效</small>`:''}<button data-r ${used?'':'disabled'}>重設</button><button class="go" data-ok ${used?'':'disabled'}>確認配點</button></div><h3>戰鬥數值</h3><h3 class="ph">配點預覽</h3><dl class="cd">`;
+ for(const [n,f,fmt,dir] of CH_D)h+='<div><dt>'+n+'</dt><dd>'+chChange(f(D1),f(D2),fmt,dir)+'</dd></div>';
+ h+='</dl>'+chPreview(C,D1,D2,st2)+
+  '<div class="rules">支撐缺口＝能力值的一半減去支撐值，最低 0。每點加成從第 6 點起算。命中與幸運合計的基礎暴擊率最高 50%，裝備與招式另計。<br>技能先套用段數再縮短冷卻，最短 1.5 秒，持續增益至少為效果時間加 1 秒。共用冷卻仍為 1 秒，進行中的冷卻不變。</div>';
  if(chAsk)h+='<div class="cask"><div><p>有尚未確認的配點，要放棄嗎？</p><button data-giveup>放棄</button><button class="go" data-back>返回</button></div></div>';
- chP.innerHTML=h;chP.scrollTop=top;if(chAsk)chP.querySelector('[data-back]').focus()}
+ chP.innerHTML=h;chP.scrollTop=top;chP.querySelector('.skills').scrollTop=skillTop;if(chAsk)chP.querySelector('[data-back]').focus()}
 function chOpen(){if(!chP.hidden)return true;
  if(window.RC_MODAL){const sh=window.__inv&&window.__inv.SHOP;if(sh&&sh.isOpen())sh.close();if(window.RC_MODAL)return false}   // 背包／裝備開著就換成能力值；任務對話、創角中不開
  chClear();chP.hidden=false;panelSound(true);window.RC_MODAL=window.RC_SAFE=true;if(gameInput)gameInput.reset();chRender();return true}

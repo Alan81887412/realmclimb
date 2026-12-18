@@ -610,7 +610,8 @@ test('各區配樂逐區核對，反覆換區時解碼快取最多四首', async
   let now = 0
   for (const [track, areas] of [
     ['salo', ['薩洛坡', '葛雷高地・惠斯崖', '邊界山', '法倫谷', '界門谷', '迷斯林']],
-    ['meadow', ['梅朵原', '波默園', '克雷渡', '瑞德灣・霍姆洲', '諾德水道', '貝洛池', '河口', '艾柏環道']],
+    ['meadow', ['梅朵原', '瑞德灣・霍姆洲', '諾德水道', '貝洛池', '河口', '艾柏環道']],
+    ['act2_east', ['波默園', '克雷渡']],
   ]) {
     for (const name of areas) {
       for (const next of [name, '艾柏河', '艾柏城']) {
@@ -741,7 +742,7 @@ test('T173 同種叫聲、背包、左右腳各自收尾，隱藏時不補播', 
     zone: () => '梅朵原', sfxOn: () => true, musicOn: () => false, pos: () => [925, 1092], riverDist: () => 0,
   })
   await at(100)
-  assert.deepEqual(audio.spots().map(s => s.on), [false, true, true])
+  assert.deepEqual(audio.spots().map(s => s.on), [false, true, true, false, false]) // 後兩個是雨聲（12-18），沒下雨、還沒有檔案時不播
   for (const key of ['voice/hurt/boar', 'bagOpen', 'step/stone']) audio.play(key)
   await at(217)
   const earlier = starts.slice(-3)

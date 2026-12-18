@@ -12,7 +12,11 @@ test('野鹿數值與本體一致，戰鬥動作齊全', () => {
   const c = runInNewContext(src.slice(start, src.indexOf('const ang=a=>',start)) + ';MOBCB.deer')
   assert.equal(c.lv, MON_BASE_LV.deer)
   assert.equal(c.timid, MON.deer.temper === 'timid')
-  for (const key of ['hp','dmg','speed','aggro','orbit']) assert.equal(c[key], MON.deer[key])
+  // 12-18 試玩版：生命 ×2、攻擊 ×1.25、防禦 1.25（combat.js MOB_K），其餘照本體
+  assert.equal(c.hp, Math.round(MON.deer.hp * 2))
+  assert.equal(c.dmg, Math.round(MON.deer.dmg * 1.25))
+  assert.equal(c.def, 1.25)
+  for (const key of ['speed','aggro','orbit']) assert.equal(c[key], MON.deer[key])
   assert.ok(Math.abs(c.body - MON.deer.size * MON.deer.body) < 1e-6)
   const combat = JSON.parse(read('../../../c/deer_combat.json'))
   assert.deepEqual(Object.keys(c.moves), MON.deer.moves)

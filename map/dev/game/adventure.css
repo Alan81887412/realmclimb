@@ -315,11 +315,49 @@ body[data-ui] #skBar .sk:is(.tier,.pg) { background:var(--wash) !important; flex
 #skBar .sk:is(.tier,.pg) strong { font:700 20px/32px Cinzel,serif; color:var(--ui-accent) }
 #skBar .sk.pg strong { color:var(--signal) }
 
+/* 配點預覽與戰鬥數值並排，窄視窗沿閱讀順序往下排。 */
+body[data-ui] #chPanel h3.ph { grid-area:previewTitle }
+#chPanel .predict {
+  grid-area:preview; padding:10px 18px; border-left:1px solid var(--rim);
+  font-size:15px; font-variant-numeric:tabular-nums;
+}
+#chPanel .predict dl { margin:0 }
+#chPanel .predict dl > div { display:flex; justify-content:space-between; gap:4px; min-height:25px }
+#chPanel .predict dd { margin:0; font-weight:700 }
+#chPanel .predict b { display:block; margin:10px 0 2px; color:var(--ui-accent); font:700 17px var(--pm-serif) }
+#chPanel .predict small,#chPanel .rules { color:var(--ui-dim); font-size:13px; line-height:1.5 }
+#chPanel .predict small { display:block }
+#chPanel .predict .skills { max-height:208px; overflow:auto; margin-top:6px; scrollbar-width:thin; scrollbar-color:var(--pm-brass) transparent }
+#chPanel .predict .skills > div { border-top:1px solid var(--rim); flex-wrap:wrap; gap:0; padding:4px 0 }
+#chPanel .predict .skills small { width:100% }
+#chPanel .predict b small { display:inline; font-weight:400; margin-left:8px }
+#chPanel .predict .skills > div { box-sizing:border-box; min-height:52px }
+#chPanel .predict { background:linear-gradient(155deg,var(--pm-paper),var(--pm-paper2)); box-shadow:inset 0 0 0 1px var(--rim) }
+#chPanel .predict dd { color:var(--pm-ink) }
+#chPanel .rules { grid-area:rules; padding:8px 20px; border-top:1px solid var(--rim) }
+body[data-ui] #chPanel :is(.predict,.note) i { color:var(--signal); font-style:normal }
+body[data-ui] #chPanel :is(.predict,.note) i.dn { color:#ff9889 }
+#chPanel .predict dt { color:var(--ui-dim) }
+@media (min-width:1120px) {
+  body[data-ui] #chPanel:not([hidden]) {
+    width:min(1230px,97vw);
+    grid-template-columns:minmax(0,1fr) 24% 25%;
+    grid-template-areas:"title title title" "pts heading previewTitle" "stats values preview" "rules rules rules" "actions actions actions";
+  }
+  body[data-ui] #chPanel .cd { font-size:15px; padding-inline:14px }
+}
+@media (min-width:921px) and (max-width:1119px) {
+  body[data-ui] #chPanel:not([hidden]) {
+    grid-template-areas:"title title" "pts previewTitle" "stats preview" "heading heading" "values values" "rules rules" "actions actions";
+  }
+  body[data-ui] #chPanel .cd { display:grid }
+}
+
 /* 窄畫面讓各欄依閱讀順序排列，縮短的視窗保留捲動。 */
 @media (max-width:920px) {
   body[data-ui] #chPanel:not([hidden]) {
     grid-template-columns:minmax(0,1fr);
-    grid-template-areas:"title" "pts" "stats" "actions" "heading" "values";
+    grid-template-areas:"title" "pts" "stats" "previewTitle" "preview" "rules" "actions" "heading" "values";
   }
   #chPanel .ct { flex-wrap:wrap }
   #chPanel .ca { flex-wrap:wrap }
@@ -995,3 +1033,12 @@ body.rc-grace:has(#cbHud.v2.liquid) .rc-tut { top: 254px !important }
   pointer-events: none;
 }
 .rcq-track small.rcq-next::before { display:none }
+
+/* 12-18 製作人：大地圖圖例改成按鈕開關。按鈕放在標題旁，外觀比照「縮小」鈕 */
+body[data-ui] #mm #bLeg, #mm #bLeg { margin: 0 auto 0 8px; font: 700 12px var(--pm-serif, serif) !important; color: #2e1c0d !important;
+  background: linear-gradient(#f6e7c2, #d9bd83) !important; border: 2px solid var(--pm-wood, #5a3a1c) !important; border-radius: 12px !important;
+  min-height: 22px !important; padding: 0 10px !important; cursor: pointer }
+#mm.big #bLeg { font-size: 14px !important; min-height: 26px !important }
+#mm #bLeg[aria-pressed="true"] { background: linear-gradient(#d9bd83, #c09a58) !important }
+#mm #bLeg[hidden] { display: none !important }
+.rc-touch #mm.big #bLeg { min-height: 36px !important; padding-inline: 12px !important }
