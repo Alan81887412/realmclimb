@@ -90,3 +90,25 @@ test('揭幕只預抓當下區域的首曲，保留河面覆蓋與靜音偏好',
   run();await Promise.resolve()
   assert.deepEqual(calls,['梅朵原','艾柏河'])
 })
+
+test('西門到郵局沿途 12 個 NPC 先到，攤販兩個站位共用同一批，碼頭留給後續', () => {
+  const route = new Function(
+    section('const HOME0=', ';')+';'+section('const NPCS=[','];')+'];'+
+    section('function onMailRoute(', 'function siteDistance(')+
+    'const firstTrip=true;'+section('const routeNames=new Set',' if(firstTrip){')+
+    ';return NPCS.filter(routeNPC).map(([n])=>n).sort()'
+  )()
+  assert.deepEqual(route,['elaine','lumi','gavin','kyle','mira','selene','fishv','ropev','vegv','fishv','ropev','vegv'].sort())
+})
+
+test('郵路前方小物超出鏡頭半徑也在首批，共用遠近級，非沿線物件解鎖後才取', async()=>{
+  const source=section('function siteDistance(', 'let entryModels=')
+  const order=[], P={X:0,Y:0}
+  const plans=new Map(['P2','P3'].map((n,i)=>[n,Promise.resolve({stream:{n,sites:[[100,i*50]],slots:[],useMid:true}})]))
+  const stream=new Function('plans','headers','P','mdl','CCMODE',source+';return streamBuildings')(
+    plans,new Map(),P,async n=>{order.push(n);return n},true)
+  const later=await stream(()=>{},()=>{},(x,y)=>y===0)
+  assert.deepEqual(order,['P2'])
+  await later()
+  assert.deepEqual(order,['P2','P3'])
+})
