@@ -11,15 +11,37 @@ export function run(n=240,{warm=10,split=true,dt=1/60}={}){
   const webgl2=!!gl.READ_FRAMEBUFFER
   const target=webgl2?gl.READ_FRAMEBUFFER:gl.FRAMEBUFFER
   const binding=webgl2?gl.READ_FRAMEBUFFER_BINDING:gl.FRAMEBUFFER_BINDING
-  // 陰影、MSAA 與浮點 FBO 不能一律直接讀 RGBA8。只暫借預設讀取端並原樣還回，
-  // 不改寫 DRAW_FRAMEBUFFER。讀回同一個 WebGL context 排在前面的命令。
-  function sync(){
-    // 不同 FBO 的工作可能仍在排隊。先排空所有目標，避免把雲等離屏成本算到下一段。
-    if(split)gl.finish()
+  // 預設畫布的讀回可能略過離屏工作。讀實際的雲、影圖與主畫面。
+  // MSAA 無法直接讀取，用獨立 1×1 緩衝區解析，不碰水面正在取樣的岸景。
+  let scratch,color,cloudTarget
+  function sync(rt=null,ms=false){
     const old=gl.getParameter(binding)
-    if(old)gl.bindFramebuffer(target,null)
-    try{gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)}
-    finally{if(old)gl.bindFramebuffer(target,old)}
+    const props=rt&&r.properties.get(rt)
+    const multi=ms&&webgl2&&props?.__webglMultisampledFramebuffer
+    const draw=multi&&gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING)
+    try{
+      gl.bindFramebuffer(target,multi||props?.__webglFramebuffer||null)
+      if(multi){
+        if(!scratch){
+          scratch=gl.createFramebuffer()
+          color=gl.createRenderbuffer()
+          const rb=gl.getParameter(gl.RENDERBUFFER_BINDING)
+          try{
+            gl.bindRenderbuffer(gl.RENDERBUFFER,color)
+            gl.renderbufferStorage(gl.RENDERBUFFER,gl.RGBA8,1,1)
+          }finally{gl.bindRenderbuffer(gl.RENDERBUFFER,rb)}
+          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,scratch)
+          gl.framebufferRenderbuffer(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,color)
+        }else gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,scratch)
+        gl.blitFramebuffer(0,0,1,1,0,0,1,1,gl.COLOR_BUFFER_BIT,gl.NEAREST)
+        gl.bindFramebuffer(target,scratch)
+      }
+      if(split)gl.finish()
+      gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+    }finally{
+      if(multi)gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,draw)
+      gl.bindFramebuffer(target,old)
+    }
   }
   function check(){
     const code=gl.getError()
@@ -29,12 +51,14 @@ export function run(n=240,{warm=10,split=true,dt=1/60}={}){
   const render=r.render,shadow=r.shadowMap.render,direct=r.renderBufferDirect
   const now=()=>performance.now()
   let row,stage,last,wait,waters,uiSeen=false
-  function change(next){
+  function change(next,rt=null){
     if(next==='ui')uiSeen=true
     if(next===stage)return
     if(split||!next){
       const t=now()
-      sync()
+      if(stage==='cloud')sync(cloudTarget)
+      else if(stage==='scene'||stage==='reflection')sync(r.getRenderTarget?.(),next==='reflection'||stage==='reflection')
+      else sync(rt)
       wait+=now()-t
       row.reads++
     }
@@ -45,6 +69,7 @@ export function run(n=240,{warm=10,split=true,dt=1/60}={}){
   }
   // 只包主場景。雲與多次後製也會經過 r.render 和 shadowMap.render。
   function main(scene,...args){
+    if(stage==='cloud')cloudTarget=r.getRenderTarget?.()
     if(scene!==d.scene)return render.call(this,scene,...args)
     change('scene')
     row.mainPasses++
@@ -64,7 +89,7 @@ export function run(n=240,{warm=10,split=true,dt=1/60}={}){
     change('shadow')
     row.shadowPasses++
     try{return shadow.call(this,lights,scene,...args)}
-    finally{change('scene')}
+    finally{change('scene',lights[0]?.shadow?.map)}
   }
   function draw(camera,scene,geometry,material,object,...args){
     if(stage==='reflection'&&!waters.has(object))change('scene')
@@ -125,6 +150,8 @@ export function run(n=240,{warm=10,split=true,dt=1/60}={}){
     result.error=String(e)
     throw e
   }finally{
+    if(scratch)gl.deleteFramebuffer(scratch)
+    if(color)gl.deleteRenderbuffer(color)
     delete d.stage188h
     r.shadowMap.render=shadow
     r.render=render

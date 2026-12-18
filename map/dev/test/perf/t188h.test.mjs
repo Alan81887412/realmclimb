@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {run} from '../../render/trace188h.mjs'
 
-function setup(t,fail=false){
+function setup(t,fail=false,offscreen=false){
   const oldWindow=global.window,oldDocument=global.document
   t.after(()=>{
     if(oldWindow===undefined)delete global.window
@@ -22,12 +22,27 @@ function setup(t,fail=false){
     readPixels(){assert.equal(read,null);reads++},
     finish(){},isContextLost:()=>false,getError:()=>0,
   }
+  let current=null,draw=bank,rb=bank
+  const cloud={__webglFramebuffer:'雲'},depth={__webglFramebuffer:'影'}
+  const main={__webglFramebuffer:'單樣本',__webglMultisampledFramebuffer:'多樣本'}
+  const seen=new Set(),deleted=[]
+  if(offscreen)Object.assign(gl,{
+    DRAW_FRAMEBUFFER:3,DRAW_FRAMEBUFFER_BINDING:4,RENDERBUFFER_BINDING:5,
+    getParameter(k){return k===5?rb:k===4?draw:read},
+    bindFramebuffer(k,v){if(k===3)draw=v;else read=v},
+    createFramebuffer:()=>'解析',createRenderbuffer:()=>'色彩',
+    bindRenderbuffer(k,v){rb=v},renderbufferStorage(){},framebufferRenderbuffer(){},
+    blitFramebuffer(){assert.equal(read,'多樣本');assert.equal(draw,'解析')},
+    readPixels(){seen.add(read);reads++},
+    deleteFramebuffer(v){deleted.push(v)},deleteRenderbuffer(v){deleted.push(v)},
+  })
   const r={
+    properties:{get:x=>x},getRenderTarget:()=>offscreen?current:null,
     getContext:()=>gl,
     shadowMap:{render(){}},
     renderBufferDirect(){assert.equal(read,bank)},
     render(s){
-      this.shadowMap.render(s===scene?[{}]:[],s)
+      this.shadowMap.render(s===scene?[{shadow:{map:offscreen?depth:null}}]:[],s)
       if(s!==scene)return
       water.onBeforeRender()
       if(fail)throw Error('測試中斷')
@@ -39,11 +54,15 @@ function setup(t,fail=false){
     assert.ok(manual)
     while(n--){
       this.stage188h?.('cloud')
+      current=cloud
       r.render({})
+      current=null
       this.stage188h?.('update')
       this.stage188h?.('ui')
       this.stage188h?.('post')
+      current=main
       r.render(scene)
+      current=null
       r.render({})
     }
   }}
@@ -57,6 +76,12 @@ function setup(t,fail=false){
     assert.equal(water.onBeforeRender,resolve)
     assert.equal(d.stage188h,undefined)
     assert.ok(manual)
+    if(offscreen){
+      assert.equal(draw,bank)
+      assert.equal(rb,bank)
+      assert.deepEqual(seen,new Set([null,'雲','影','單樣本','解析']))
+      assert.deepEqual(deleted,['解析','色彩'])
+    }
     return reads
   }
 }
@@ -90,4 +115,9 @@ test('繪製中斷時恢復方法並記錄錯誤',t=>{
   assert.throws(()=>run(1,{warm:0}),/測試中斷/)
   check()
   assert.equal(window.__t188h.status,'error')
+})
+test('直接讀雲和影圖，多重採樣獨立解析並還原讀寫綁定',t=>{
+  const check=setup(t,false,true)
+  run(2,{warm:0})
+  check()
 })
