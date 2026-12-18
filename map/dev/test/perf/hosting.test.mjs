@@ -89,21 +89,3 @@ test('模型逐檔對應站內改寫路徑，版本不同不共用，舊站不�
     )
   }
 })
-test('自動轉址預設關閉，啟用後保留既有訪客及授權回跳，不會轉交查詢參數', () => {
-  function run(hostname, options, saved) {
-    const targets = []
-    const env = {
-      location: { hostname, replace: (u) => targets.push(u) },
-      document: { getElementById: () => null },
-      localStorage: { getItem: () => saved },
-      sessionStorage: { getItem: () => 1 },
-    }
-    runInNewContext(read('mp/migration.mjs').replace('export function', 'function') + ';migration', env)(options)
-    return targets
-  }
-  assert.deepEqual(run(github, { linked: true }), [])
-  assert.deepEqual(run(github, { linked: true, redirect: true }), ['https://' + pages + '/'])
-  assert.deepEqual(run(github, { linked: false, redirect: true }, '訪客'), [])
-  assert.deepEqual(run(github, { linked: true, redirect: true, returned: true }), [])
-  assert.deepEqual(run(pages, { linked: true, redirect: true }), [])
-})

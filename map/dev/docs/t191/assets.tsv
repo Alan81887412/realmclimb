@@ -643,7 +643,7 @@
 /g/wolf_0.bin	是		0b57dc5d30d40a31		86258
 /g/wolf_1.bin	是		ade454b314007201		102022
 /g/wolf_2.bin	是		0a2d7a7ff7e3f361		67930
-/index.html	是				797263
+/index.html	是				797208
 /js/actors.js					95955
 /js/anim08.js					12301
 /js/arsenal.js	是	b4a64f34b5			13952
@@ -1968,12 +1968,11 @@
 /m/low/index.json	是		f2e5633a2c2b5462		1070
 /m/wolf_f.dat	是	ebc3b2214c			5996758
 /m/wolf_m.dat	是	74e33f9d30			5579128
-/mp/account.mjs	是	bfb94feb94			14002
+/mp/account.mjs	是	6f0ba31344			13784
 /mp/avatar_parts.mjs	是	e94825d9f2			49987
 /mp/avatar_runtime.mjs	是	dc8ab5700f			11605
 /mp/chat.mjs	是	f2f477b28b			1263
 /mp/chat.test.mjs					2086
-/mp/migration.mjs	是	fd4a18d0b7			4108
 /mp/mobsync.mjs	是	bb2996a9ef			16266
 /mp/mobview.mjs	是	a901b4f1e6			6195
 /mp/mp.js	是	6536ad7600			70718

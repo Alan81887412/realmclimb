@@ -241,10 +241,6 @@ export async function startAccount() {
     return new Promise(()=>{})
   }
   const label = accountLabel(user)
-  if (location.hostname === 'realmclimb.github.io') {
-    import('./migration.mjs').then(m => m.migration({ linked: !!label, returned: cb.returned }))
-      .catch(e => console.warn('搬家提示載入失敗', e))
-  }
   login.hidden = !!label
   login.onclick = () => begin('login')
   const out = $('googleLogout')
