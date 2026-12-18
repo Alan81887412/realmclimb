@@ -125,6 +125,16 @@ def run(b, port):
         page.locator('#skWin [data-learn="quake"]').click()
         page.locator('#skWin [data-x]').click()
         assert page.evaluate("JSON.parse(localStorage.rc_grow).sk.includes('quake')")
+    # 同一技能，不同攻速和冷卻。只取自己起手那格，網路重播不應重開冷卻。
+    for page,stat in ((a,'agi'),(z,'int')):
+        assert page.evaluate('k=>__grow.alloc(k,20)',stat)
+        page.evaluate('''()=>{
+          let remaining=0
+          window.casts=[]
+          Object.defineProperty(__dbg.CB.skCd,'quake',{enumerable:true,configurable:true,
+            get(){return remaining},set(v){if(v>remaining)casts.push(v);remaining=v}})
+        }''')
+    assert abs(a.evaluate('__grow.get().derived.miss')-.045)<1e-8
     full=a.evaluate('[boar.cb.max,wolf.cb.max]')
     assert full==z.evaluate('[boar.cb.max,wolf.cb.max]')
     aid=a.evaluate('__mobSync.me')
@@ -187,7 +197,8 @@ def run(b, port):
         p.wait_for_function('__mobSync.skills>=16',timeout=6000)
     time.sleep(.8)
     assert all(p.evaluate('boar.cb.hp')==h[0] for p in (a,z))
-    print('十五招遠端特效不重扣血')
+    assert a.evaluate('casts')==[9] and z.evaluate('casts')==[7.2]
+    print('敏捷、智力各 +20，雙端震地踏冷卻 9／7.2 秒，十五招遠端特效不重扣血')
     # 提高血量後至少需四輪。等動畫真的收完再按，避免軟體繪圖低幀時吞掉下一次施放。
     for i in range(8):
         for p in (a,z):
