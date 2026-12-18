@@ -281,6 +281,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     // 12-17 19:00 第一幕完成結尾曲 Chapter One End（製作人 Suno，鋼琴＋豎琴開頭、弦樂法國號堆高再收回鋼琴，168 秒）。
     // 任務事件 act1Complete 時 story('ending') 播一次（不循環），播完或進戰鬥就回到原本的曲子（不重播）。
     ending: { file: '~/bgm/ending_chapter_one_full.mp3', gain: 1, once: true },
+    // 12-18 17:01 第二幕調查與潛入曲（製作人 Suno，197 秒，−19 LUFS）。給主線 06 潛入燈房、08 比對紀錄用；
+    // 第二幕任務還沒做，先登記不預抓，任務步驟做好後由劇情觸發
+    sneak: { file: '~/bgm/act2_sneak_lamp_tower_full.mp3', gain: 1 },
   }
   // 12-17 23:10 製作人：「蠻多 BGM 的播放時機抓錯」。原本用關鍵字比對區名：
   //   「艾柏河」「艾柏環道」含「艾柏」→ 在河上、橋上、城外環道都播成城內曲；
