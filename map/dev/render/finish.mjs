@@ -26,8 +26,12 @@ void main(){
                texture2D(image,coord+v).rgb+texture2D(image,coord-v).rgb);
  vec3 fine=clamp(c-avg,vec3(-.08),vec3(.08));
  float z=eye(coord);
- float r=clamp(.065/(pixel.y*z),1.5,8.);
+ float r=clamp(.088/(pixel.y*z),1.5,10.);
  float occ=cavity(h*r,z)+cavity(v*r,z)+cavity((h+v)*r*.707,z)+cavity((h-v)*r*.707,z);
+ // 大半徑補桌腳、樹根與牆角，僅近場多讀深度。
+ if(z<28.){
+  occ+=.65*(cavity((h+2.*v)*r,z)+cavity((2.*h-v)*r,z));
+ }
  if(extra>.5){
   occ+=cavity((h*2.+v)*r*.22,z)+cavity((h-v*2.)*r*.22,z)+cavity((h*2.-v)*r*.22,z)+cavity((h+v*2.)*r*.22,z);
   vec3 bloom=vec3(0.);
@@ -36,10 +40,18 @@ void main(){
    vec2 d=vec2(cos(a),sin(a))*pixel*(2.+float(i)*.85);
    bloom+=max(vec3(0.),texture2D(image,coord+d).rgb-.84);
   }
-  c+=.045*bloom*(1.-c);
+  c+=.067*bloom*(1.-c);
  }
- c*=1.-(.035-.014*extra)*occ*(1.-smoothstep(16.,36.,z));
- gl_FragColor=vec4(clamp(c+fine*.08*smoothstep(12.,35.,z),0.,1.),1.);
+ // 保護輪廓與細葉，不在深色剪影周圍疊白邊。只調整場景，保留天空色。
+ float geometry=1.-smoothstep(180.,480.,z);
+ float contrast=1.-smoothstep(.04,.14,length(c-avg));
+ c+=fine*contrast*(.22+.075*extra)*geometry;
+ c*=1.-min(.24,(.055-.019*extra)*occ)*(1.-smoothstep(16.,36.,z));
+ float y=dot(c,vec3(.2126,.7152,.0722));
+ vec3 split=mix(vec3(.89,.96,1.07),vec3(1.045,1.014,.975),smoothstep(.12,.78,y));
+ vec3 film=mix(vec3(y),c,.94)*split;
+ film+=.19*film*(1.-film)*(film-.48);
+ gl_FragColor=vec4(clamp(mix(c,film,geometry),0.,1.),1.);
 }`
 export function finishPass(T, renderer, water, waters) {
   const mirror = riverMirror(T, renderer, water, waters)

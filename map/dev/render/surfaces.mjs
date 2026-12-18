@@ -231,7 +231,7 @@ vec3 pasture91(vec2 q){
 
 // 借用地形原有的低頻雜訊與石紋。讓邊界山壁的岩脊穿過低雲，近處沿用原始地表。
 const ridge91 = `
-vec3 ridge91(vec3 p,vec3 n,float noise91,float rock){
+vec3 ridge91(vec3 p,vec3 n,float noise91,float rock,float amount,float density){
  float d=distance(eye91,p);
  float crease=sin(dot(p.xz,vec2(.095,.137))+p.y*.037+noise91*5.);
  float fold=smoothstep(.28,.79,noise91+.19*crease+.24*(rock-.5));
@@ -239,7 +239,23 @@ vec3 ridge91(vec3 p,vec3 n,float noise91,float rock){
  float cloud=smoothstep(22.,47.,p.y)*(1.-smoothstep(47.,76.,p.y+crease*7.+noise91*15.));
  vec3 c=mix(vec3(.093,.19,.292),vec3(.26,.417,.511),fold)*(.88+.47*lit+.4*(rock-.48));
  c=mix(c,vec3(.45,.573,.661),cloud*.48);
- return mix(c,vec3(.5,.61,.71),smoothstep(260.,780.,d+p.y*.46+70.*noise91));
+ vec3 oldRidge=mix(c,vec3(.5,.61,.71),smoothstep(260.,780.,d+p.y*.46+70.*noise91));
+ // 在霧色中保留同一塊地形的山折與向光面，雨霧時讓位給天氣本身。
+ #ifdef FOG_EXP2
+ float damp=smoothstep(.0039,.007,density);
+ float high=smoothstep(14.,96.,p.y+14.*(noise91-.5));
+ // 近地的凹谷積霧，越往上越能分辨岩層。擾動固定在世界座標。
+ float strata=sin(dot(p.xz,vec2(.044,.031))+.026*p.y+4.7*noise91);
+ float seam=sin(dot(p.xz,vec2(-.07,.082))+.049*p.y+strata*1.3+2.5*rock);
+ float sunward=clamp(.34+.72*lit+.52*(fold-.5)+.16*strata+.09*seam,0.,1.);
+ vec3 ridge=mix(vec3(.028,.080,.135),vec3(.23,.34,.38),sunward);
+ ridge*=.81+.28*rock+.14*noise91;
+ float mist=.04+.23*smoothstep(230.,1050.,d)+.36*(1.-high);
+ ridge=mix(ridge,vec3(.34,.48,.63),mist);
+ return mix(oldRidge,ridge,amount*(1.-damp)*smoothstep(95.,320.,d));
+ #else
+ return oldRidge;
+ #endif
 }
 `
 

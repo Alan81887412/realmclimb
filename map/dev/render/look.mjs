@@ -133,12 +133,24 @@ function finish(sh, m, land, level, style, hero, world, sun, kind) {
   }
   // 山脊隨高程保留一點冷色；海平線仍和天空同色。
   if (u.tGr || s.includes('varying vec2 vXZ;')) {
+    if (level === 2) {
+      u.relief188 = land.relief188
+      s = 'uniform float relief188;\n' + s
+      if (!u.tGr) {
+        // 地圖外的山腳原本依半徑混入單一顏色，改用實際海拔和受光面。
+        sh.vertexShader = 'varying vec2 slope188;\n' + sh.vertexShader.replace('vXZ=(modelMatrix',
+          'slope188=vec2(transformed.y,dot(normal,vec3(-.74,.18,.61)));vXZ=(modelMatrix')
+        s = 'varying vec2 slope188;\n' + s
+      }
+    }
     const height = u.tGr ? 'vWp.y' : 'max(0.,length(vXZ)-620.)*.14'
     const ridge =
-      level !== 2 ? 'vec3(.235,.36,.47)' : u.tGr ? 'ridge91(vWp,normalize(vWn),nLo,value83)' : 'vec3(.23,.36,.47)'
+      level !== 2 ? 'vec3(.235,.36,.47)' : u.tGr ? 'ridge91(vWp,normalize(vWn),nLo,value83,relief188,fogDensity)' : `mix(vec3(.23,.36,.47),
+          mix(vec3(.34,.46,.57),vec3(.095,.20,.315)+vec3(.15,.15,.135)*slope188.y,
+              smoothstep(12.,115.,slope188.x)),relief188)`
     s = s.replace(
       'sRGBToLinear(vec4(fogColor,1.)).rgb,',
-      `mix(sRGBToLinear(vec4(fogColor,1.)).rgb,${ridge},${level === 2 ? '.86*smoothstep(4.,82.,' : '.8*smoothstep(22.,100.,'}${height})),`,
+      `mix(sRGBToLinear(vec4(fogColor,1.)).rgb,${ridge},${level === 2 ? '(.86+.105*relief188)*smoothstep(4.,82.-35.*relief188,' : '.8*smoothstep(22.,100.,'}${height})),`,
     )
   }
   if (level === 2) s = surfaces(sh, s, sun, kind, land)
@@ -224,8 +236,12 @@ export function createLook(
     // 高以上共用材質程式，換檔仍須更新霧距。
     if (next === 2)
       world.fog.density = q === 'extreme' ? 0.0028 : q === 'ultra' ? 0.00325 : style === 'b' ? 0.00465 : 0.00376
+    if (next && !land) {
+      land = landscape(T, world)
+      land.relief188 = { value: 0 }
+    }
+    if (land) land.relief188.value = q === 'extreme' ? 1 : q === 'ultra' ? .88 : 0
     if (next === level) return
-    if (next && !land) land = landscape(T, world)
     if (level === 2) sun.color.copy(orig.daylight)
     level = next
     if (!level) {
