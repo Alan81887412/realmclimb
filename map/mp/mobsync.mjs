@@ -45,6 +45,8 @@ export function createMobSync(room, world) {
     joined = 0,
     seq = 0,
     beat = 0,
+    lastTick = 0,
+    timer = null,
     elapsed = 0
   let lastFrame = null,
     eventNo = 0,
@@ -63,9 +65,34 @@ export function createMobSync(room, world) {
     for (const n of pending) settle(n)
   }
   if (typeof window !== 'undefined') window.addEventListener?.('pagehide', flushRewards, true)
+  // 畫面時間每幀最多累計 50 ms。主執行緒還活著但繪製延遲時，只補心跳，
+  // 不推動 AI 或重播快照。若遊戲迴圈真的停了，不能靠計時器永遠佔住主控。
+  const doc = globalThis.window?.document
+  function heartbeat(now) {
+    if (now - beat > 900 || !beat) {
+      beat = now
+      seq++
+    }
+    return [seq, +(!rejoining && now - joined >= 3000), +self.mode, +self.safe]
+  }
+  function pulse() {
+    const now = performance.now()
+    if (!connected || doc?.hidden || !room.connected() || now - lastTick >= HEARTBEAT_TIMEOUT) return
+    if (now - lastTick >= 900 && now - beat > 900) room.presence({ b72: heartbeat(now) })
+  }
+  // 背景分頁的動畫會暫停。立即讓出資格，回前景後沿用接手者的帳本。
+  doc?.addEventListener('visibilitychange', () => {
+    if (!connected) return
+    if (doc.hidden) {
+      rejoining = true
+      room.presence({ b72: null, w72: null })
+    } else tick(0.1)
+  })
   function disconnect() {
     if (!connected) return
     connected = false
+    if (timer !== null) window.clearInterval(timer)
+    timer = null
     rejoining = true
     if (players.length > 1 && !pending.size) waitUntil = performance.now() + HEARTBEAT_TIMEOUT
     room.presence({ b72: null, w72: null })
@@ -482,9 +509,10 @@ export function createMobSync(room, world) {
     return ready || low
   }
   function tick(dt) {
-    if ((elapsed += dt) < 0.1) return
-    elapsed = 0
+    if (doc?.hidden) return
     const now = performance.now()
+    if ((elapsed += dt) < 0.1 && now - lastTick < 200) return
+    elapsed = 0
     if (pending.size && now >= waitUntil) flushRewards()
     if (!room.connected()) {
       disconnect()
@@ -496,7 +524,12 @@ export function createMobSync(room, world) {
       joined = now
       connected = true
       beat = 0
+      timer = globalThis.window?.setInterval?.(pulse, 500) ?? null
+    } else if (host === me && now - beat > HEARTBEAT_TIMEOUT) {
+      // 整個分頁凍結時連計時器也會停。恢復後先接受仍在運作的主控。
+      rejoining = true
     }
+    lastTick = now
     const next = elect(now)
     if (next !== host) {
       host = next
@@ -544,13 +577,9 @@ export function createMobSync(room, world) {
       if (players.length > 1) for (const m of mobs) if (m) rows.push(pack(m))
     }
     // b72＝心跳、進場滿三秒、戰鬥模式、安全狀態。舊版房間不讀這四個欄位。
-    if (now - beat > 900 || !beat) {
-      beat = now
-      seq++
-    }
     room.presence({
       mv: MOB_VERSION,
-      b72: [seq, +(!rejoining && now - joined >= 3000), +self.mode, +self.safe],
+      b72: heartbeat(now),
       w72: host === me ? rows : null,
       d72: dmg,
       e72: events,
