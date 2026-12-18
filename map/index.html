@@ -2326,9 +2326,22 @@ function primeZoneMusic(){
  audioReady.then(()=>{if(localStorage.getItem('rcMus')!=='0')RCA?.preloadMusic?.(musicZone()||regionAt(P.X,P.Y).n)}).catch(()=>{})
 }
 // 標題曲跟第一首區域／戰鬥曲同步淡出，音樂開關仍可隨時中止。
+// 12-18 T182 稽核：創角確認後主執行緒忙著建場景，40 ms 的計時器被拖到 6 秒後才降音量，標題曲和原野曲疊在一起。
+// 改成把標題曲接進遊戲的 AudioContext，用 GainNode 在音訊執行緒排程淡出；主執行緒再忙也照時間淡完。接不上時退回原本的計時器。
 function fadeTitleMusic(seconds){
  const b=document.getElementById('bgmA');
  if(!b||b.paused)return;
+ try{
+  const c=acx();
+  if(c&&c.state==='running'){
+   const src=b.rcSrc||(b.rcSrc=c.createMediaElementSource(b)),g=c.createGain(),now=c.currentTime;
+   src.disconnect();src.connect(g).connect(c.destination);
+   g.gain.setValueAtTime(1,now);g.gain.linearRampToValueAtTime(0,now+seconds);
+   b.dataset.fading='1';
+   setTimeout(()=>{b.pause();delete b.dataset.fading;src.disconnect();g.disconnect();src.connect(c.destination)},seconds*1000+200);
+   return
+  }
+ }catch(e){console.warn('標題曲改用計時器淡出',e)}
  const start=performance.now(),volume=b.volume;
  b.dataset.fading='1';
  const timer=setInterval(()=>{
