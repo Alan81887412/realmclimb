@@ -281,6 +281,11 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     // 12-17 19:00 第一幕完成結尾曲 Chapter One End（製作人 Suno，鋼琴＋豎琴開頭、弦樂法國號堆高再收回鋼琴，168 秒）。
     // 任務事件 act1Complete 時 story('ending') 播一次（不循環），播完或進戰鬥就回到原本的曲子（不重播）。
     ending: { file: '~/bgm/ending_chapter_one_full.mp3', gain: 1, once: true },
+    // 12-18 17:01 第二幕調查與潛入曲（製作人 Suno，197 秒，−19 LUFS）。給主線 06 潛入燈房、08 比對紀錄用；
+    // 第二幕任務還沒做，先登記不預抓，任務步驟做好後由劇情觸發
+    sneak: { file: '~/bgm/act2_sneak_lamp_tower_full.mp3', gain: 1 },
+    // 12-18 17:11 第二幕暴雨首領戰曲（製作人 Suno 第二版，118 秒，−19 LUFS）：主線 09 沼背獸戰用，任務做好後接觸發
+    storm_boss: { file: '~/bgm/act2_storm_boss_full.mp3', gain: 1 },
   }
   // 12-17 23:10 製作人：「蠻多 BGM 的播放時機抓錯」。原本用關鍵字比對區名：
   //   「艾柏河」「艾柏環道」含「艾柏」→ 在河上、橋上、城外環道都播成城內曲；
@@ -578,7 +583,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   }
 
   // 雨聲檔（ElevenLabs 做好後填入，例：['~/sfx/amb_rain_light_1.mp3']）
-  const RAIN = { light: [], heavy: [] }
+  // 12-18 14:36 小雨：製作人 ElevenLabs 第一版（原檔 −49 LUFS，響度拉到環境床 −26.4、高通 60 Hz）；只有一段，跟自己交叉淡化接續
+  const RAIN = { light: ['~/sfx/amb_rain_light_1.mp3'], heavy: ['~/sfx/amb_rain_heavy_1.mp3', '~/sfx/amb_rain_heavy_2.mp3'] } // 大雨：製作人 ElevenLabs 第三版四段中挑最穩定的第 4、第 1 段（−26 LUFS）
   // ---------- 定點環境音（12-18）----------
   // 有位置的循環聲：走進半徑內才淡入，越近越大聲（距離比例的 1.6 次方，邊緣很淡、靠近才明顯）；離開半徑淡出後停掉、不佔解碼。
   // 鐵匠鋪打鐵（製作人 ElevenLabs #1，艾柏城布洛克的鋪子）、界門光縫的嗡鳴（#3，製作人偏好；界門谷北端光縫正下方）。
@@ -594,6 +600,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     // 檔案等製作人用 ElevenLabs 做好再填進 RAIN；空的就不播（不會一直重試載入）。
     ...['light', 'heavy'].map(kind => ({ name: 'rain_' + kind, files: RAIN[kind], vol: kind === 'heavy' ? 1.5 : 1.1, muffle: () => shelter(),
       k: () => { const r = weather()?.rain || 0; return kind === 'light' ? Math.min(1, r / .3) * (1 - Math.max(0, (r - .5) / .5)) : Math.max(0, (r - .35) / .65) } })),
+    // 12-18 17:15 暴風呼嘯（製作人 ElevenLabs，挑起伏最小的第 1、4 段，−27 LUFS）：只在風力 0.6 以上（主線 09 暴雨）才淡入；屋簷下也轉悶
+    { name: 'storm_wind', files: ['~/sfx/amb_storm_wind_1.mp3', '~/sfx/amb_storm_wind_2.mp3'], vol: 1.3, muffle: () => shelter() * .7,
+      k: () => Math.max(0, ((weather()?.wind?.strength || 0) - .6) / .4) },
   ]
   const SPOT_XF = 1.5
   async function spotNext(sp, a) {
@@ -602,7 +611,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     sp.loading = true
     try {
       while (sp.gain === gain && !sp.leave && sp.next <= a.currentTime + 20) {
-        const list = sp.files ? sp.files.filter(f => f !== sp.last) : [sp.file]
+        // 只有一段時就接自己（濾掉上一段會變成空清單）
+        const list = sp.files ? (sp.files.length > 1 ? sp.files.filter(f => f !== sp.last) : sp.files) : [sp.file]
         const file = list[Math.floor(Math.random() * list.length)]
         const b = await buf(file)
         if (sp.gain !== gain || sp.leave) return

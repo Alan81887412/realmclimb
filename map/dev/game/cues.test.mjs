@@ -742,7 +742,7 @@ test('T173 同種叫聲、背包、左右腳各自收尾，隱藏時不補播', 
     zone: () => '梅朵原', sfxOn: () => true, musicOn: () => false, pos: () => [925, 1092], riverDist: () => 0,
   })
   await at(100)
-  assert.deepEqual(audio.spots().map(s => s.on), [false, true, true, false, false]) // 後兩個是雨聲（12-18），沒下雨、還沒有檔案時不播
+  assert.deepEqual(audio.spots().map(s => s.on), [false, true, true, false, false, false]) // 後三個是雨聲兩層與暴風（12-18），沒下雨時不播
   for (const key of ['voice/hurt/boar', 'bagOpen', 'step/stone']) audio.play(key)
   await at(217)
   const earlier = starts.slice(-3)
