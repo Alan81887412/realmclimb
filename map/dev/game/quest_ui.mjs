@@ -396,7 +396,7 @@ export function mountQuestUI(
       if (e.qpot) {
         const key = input.label('heal')
         const use = key === '—' || 'ontouchstart' in window ? '背包選藥水，點「使用」' : '交戰時按 ' + key + ' 優先使用'
-        notify('瑟琳送來速效藥水 × ' + e.qpot, use + '，立即回復 25% 生命。')
+        notify((e.quest === '04' ? '瑟琳送來' : '試玩補給：') + '速效藥水 × ' + e.qpot, use + '，立即回復 25% 生命。')
       } else if (e.qpot === 0) notify('速效藥水已達上限，無法再放入。')
     }
     // 畫面頂端已公告接取與完成的任務名，這裡只補充獎勵及使用方式。
