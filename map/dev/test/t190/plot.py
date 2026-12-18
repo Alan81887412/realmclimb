@@ -124,3 +124,45 @@ for case in ["normal", "weak"]:
         )
     fig.savefig(out / (case + ".png"), dpi=135)
     plt.close(fig)
+
+    # 自走片段畫回放曲線，統計直接讀現場。橫線包含單次播放到終點、仍在等下一個狀態的時間。
+    fig, axes = plt.subplots(3, 1, figsize=(14, 7), sharex=True, layout="constrained")
+    for ax, r, label, color in zip(axes, runs, names, colors):
+        for clip, marker in [("Sword_Block", "o"), ("Dodge_Forward", "x")]:
+            y = [
+                1000 * t if n == clip and t is not None else np.nan
+                for n, _, _, t, _ in r
+            ]
+            ax.plot(
+                x,
+                y,
+                marker=marker,
+                ms=3,
+                lw=1,
+                color=color,
+                label="格擋" if marker == "o" else "翻滾",
+            )
+            if label == "T190":
+                a = np.array([1000 * f[5] if f[2] == clip else np.nan for f in frames])
+                v = np.diff(a)
+                v = v[np.isfinite(v)]
+                print(
+                    case,
+                    clip,
+                    len(v),
+                    np.round(
+                        [np.mean(abs(v)), np.percentile(abs(v), 95), max(abs(v))], 2
+                    ),
+                    sum(abs(v) < 0.01),
+                    sum(v < -0.01),
+                )
+        ax.set_ylabel(label + " (ms)")
+        ax.grid(alpha=0.2)
+    axes[0].legend(loc="upper left", ncol=2)
+    axes[0].set_title(
+        ("一般連線" if case == "normal" else "弱網")
+        + "　格擋與翻滾三輪對照（自走片段）"
+    )
+    axes[-1].set_xlabel("觀察端經過時間（秒）")
+    fig.savefig(out / (case + "-defense.png"), dpi=120)
+    plt.close(fig)
