@@ -93,7 +93,7 @@ def run(ctx, case, cache):
     )
     p.goto(
         f"http://127.0.0.1:{srv.server_port}/map/index.html?mp=0&q={q}",
-        wait_until="domcontentloaded",
+        wait_until="commit" if os.getenv("TITLE") else "domcontentloaded",
     )
     if os.getenv("TITLE"):
         p.wait_for_function("!!times.image", timeout=25000)
@@ -150,7 +150,7 @@ def run(ctx, case, cache):
     if os.getenv("SAVED"):
         p.wait_for_function("!document.querySelector('#load')")
     a = p.evaluate(
-        """()=>({...times,origin:performance.timeOrigin,quality:__dbg.quality,probe:__dbg.qProbe,play:performance.now(),hq:{...RC_HQ},near:window.inspect185()})"""
+        """()=>({...times,origin:performance.timeOrigin,tier:localStorage.getItem("rc_qauto"),probe:__dbg.qProbe,play:performance.now(),hq:{...RC_HQ},near:window.inspect185()})"""
     )
     print(name, a, flush=True)
     if os.getenv("DRAW"):
@@ -176,6 +176,9 @@ def run(ctx, case, cache):
     if os.getenv("VERIFY"):
         if not os.getenv("SKIP"):
             assert a["hq"]["ready"] and not a["hq"]["failed"]
+            assert a["last"]["left"] == 0, a["last"]
+            if q == "auto":
+                assert a["probe"]["finished"] and a["tier"] in ("low", "mid", "high")
             if q in ("ultra", "extreme"):
                 assert a["near"] == 9
         else:
@@ -186,7 +189,7 @@ def run(ctx, case, cache):
             print(
                 name,
                 "背景補完",
-                p.evaluate("({near:inspect185(),hq:RC_HQ})"),
+                p.evaluate("({near:inspect185(),hq:RC_HQ,ms:performance.now()})"),
                 flush=True,
             )
     if cache == "cold" and not os.getenv("ONCE"):
@@ -212,6 +215,7 @@ with ThreadingHTTPServer(
             """window.RC_HQ=hqLoad;window.inspect185=()=>window.__installed?.size||0;""",
         )
     )
+    s = s.replace("arrivalMeter?.stop()", "times.last=arrivalMeter?.snapshot();times.uncover=performance.now();arrivalMeter?.stop()")
     # 保留實際網路、解碼、組裝與遊戲迴圈，分離雲端軟體光柵化的干擾。
     if not os.getenv("DRAW"):
         s = s.replace(

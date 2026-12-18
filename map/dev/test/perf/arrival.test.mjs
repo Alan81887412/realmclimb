@@ -21,7 +21,7 @@ test('畫質只預取所選層級，低中不取高階植被，高檔不用超�
   for (const [q, n] of Object.entries({ low: 0, mid: 3, high: 17, ultra: 17, extreme: 17 })) {
     const list = firstBatch(manifest, q, ['A18', 'A21B'])
     assert.equal(new Set(list).size, list.length)
-    for (const p of ['tex/grass.jpg', 'c/hero_combat.json', 'cc/face.json', 'm/A18.bin'])
+    for (const p of ['tex/grass.jpg', 'c/hero_combat.json', 'cc/face.json', 'cc/base_m.json', 'cc/base_f.json', 'm/A18.bin'])
       assert(list.includes(p), p)
     assert.equal(list.filter((p) => p.startsWith('m/hq/') && p.endsWith('.bin')).length, n)
     const extra = list.filter((p) => p.startsWith('m/hqx/'))
@@ -156,4 +156,19 @@ test('創角保留連線，確認後立即補滿六路，拒絕的工作也會�
   }
   await Promise.all(jobs)
   assert.deepEqual(api.inspect(), { LN: 0, LQ: 0, fly: [] })
+})
+
+test('近景按位置追加，換檔不遺漏已下載的檔案，也不再等未發出的舊檔', () => {
+  const l = ledger({ sizes: { a: 10, b: 20, c: 30, d: 40 }, tiers: { low: [0, 1], mid: [2] } })
+  l.select('low')
+  l.record('a', 10)
+  l.reserve('d')
+  l.record('d', 20)
+  assert.equal(l.snapshot().total, 70)
+  l.select('mid')
+  assert.equal(l.snapshot().total, 80)
+  assert.equal(l.snapshot().left, 50)
+  l.record('c', 30, true)
+  l.record('d', 40)
+  assert.equal(l.snapshot().percent, 100)
 })

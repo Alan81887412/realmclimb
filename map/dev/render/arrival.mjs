@@ -4,19 +4,28 @@ export function ledger(manifest, now = () => performance.now()) {
   const sizes = manifest.sizes || manifest
   const files = new Map()
   let plan
+  const requested = new Set()
   function select(q) {
     const ids = manifest.tiers?.[q]
     if (!ids || stopped) return
     const keys = Object.keys(sizes)
     plan = new Set(ids.map((i) => keys[i]))
-    for (const path of plan) reserve(path)
+    for (const path of plan) allocate(path)
+    for (const path of requested) plan.add(path)
   }
   let completed = 0,
     total = 0,
     cached = 0,
     start = null,
     stopped = false
+  // 換檔只移除原畫質尚未請求的項目。依位置追加的近景及已產生的流量仍計入。
   function reserve(path) {
+    if (stopped || !(sizes[path] > 0)) return
+    requested.add(path)
+    plan?.add(path)
+    allocate(path)
+  }
+  function allocate(path) {
     if (stopped || files.has(path) || !(sizes[path] > 0)) return
     total += sizes[path]
     files.set(path, { bytes: 0, hit: false })
@@ -36,11 +45,6 @@ export function ledger(manifest, now = () => performance.now()) {
   }
   async function read(response, path) {
     if (stopped || !response.body || !sizes[path]) return response.blob()
-    if (plan && !plan.has(path)) {
-      const blob = await response.blob()
-      record(path, blob.size)
-      return blob
-    }
     const reader = response.body.getReader(),
       parts = []
     let bytes = 0
@@ -87,6 +91,7 @@ export function ledger(manifest, now = () => performance.now()) {
     stop() {
       stopped = true
       plan = null
+      requested.clear()
       files.clear()
     },
   }
@@ -113,7 +118,7 @@ export function firstBatch({ sizes, tiers }, q, hints) {
   const wanted = ids.map((i) => keys[i])
   const near = new Set(hints.map((n) => 'm/' + n + '.bin'))
   function rank(p) {
-    if (/^(tex\/|c\/hero|cc\/face)/.test(p)) return 0
+    if (/^(tex\/|c\/hero|cc\/)/.test(p)) return 0
     if (near.has(p)) return 1
     if (p.startsWith('m/hq/')) return 2
     if (p.startsWith('m/hqx/')) return 3

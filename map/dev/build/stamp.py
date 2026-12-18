@@ -12,7 +12,12 @@ table=MAP/'dev/render/model_versions.json'
 assets={p.relative_to(MAP).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()[:16]
         for folder in ('m','g') for p in sorted((MAP/folder).rglob('*')) if p.suffix.lower() in {'.bin','.json','.jpg','.png','.ktx2','.webp'}}
 # 首屏共用的角色、動作和地表也依內容失效，避免只因 HTTP 快取被遠景擠掉就整批重抓。
-for asset in ('cc/face.json','c/hero.json','c/hero_swim.json','c/hero_combat.json','c/hero_meshy.json'):
+for asset in ('cc/base_m.json','cc/base_f.json','cc/face.json','c/hero.json','c/hero_swim.json','c/hero_combat.json','c/hero_meshy.json'):
+    assets[asset]=hashlib.sha256((MAP/asset).read_bytes()).hexdigest()[:16]
+# 進場會讀到的五種野獸與 NPC 動作。開發模式專用片段不列入。
+for name in ('npc_all','wolf','boar','lynx','deer','croc','boar_combat','wolf_combat','deer_combat',
+             'deer_meshy','wolf_meshy','wolf_support','boar_meshy','boar_support','lynx_meshy','lynx_support'):
+    asset='c/'+name+'.json'
     assets[asset]=hashlib.sha256((MAP/asset).read_bytes()).hexdigest()[:16]
 for p in sorted((MAP/'tex').iterdir()):
     if p.suffix in {'.jpg','.png'} and not p.name.startswith('veg_') and p.name!='lily.png':
@@ -79,7 +84,7 @@ def startup_groups():
     group_files={}
     for quality in ('low','mid','high','ultra','extreme'):
         high=quality in ('high','ultra','extreme')
-        files={p for p in assets if p.startswith(('c/hero','cc/face','tex/'))}
+        files={p for p in assets if p.startswith(('c/','cc/face','cc/base_','tex/'))}
         def include(folder,name):
             path=folder+name+'.json'
             doc=json.loads((MAP/path).read_text())

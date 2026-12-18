@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=6f0ba31344","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./mp/progress.mjs":"./mp/progress.mjs?v=d18b416271","./dev/render/refine.mjs":"./dev/render/refine.mjs?v=22d010e5a0","./dev/render/finish.mjs":"./dev/render/finish.mjs?v=07c96487e5","./dev/render/river_mirror.mjs":"./dev/render/river_mirror.mjs?v=dfe895882f","./dev/render/hqx.mjs":"./dev/render/hqx.mjs?v=11601b02fe","./dev/render/mesh_workers.mjs":"./dev/render/mesh_workers.mjs?v=bf8d5696de","./dev/render/detail.mjs":"./dev/render/detail.mjs?v=b638370c12","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=c1b3dfb106","./dev/render/packed.mjs":"./dev/render/packed.mjs?v=56561f0216","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=af917f37ef","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=4721795304","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=1474fea99f","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/mob_surface.mjs":"./dev/animation/mob_surface.mjs?v=2a02c53964","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=c994f98942","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","./dev/animation/deer.mjs":"./dev/animation/deer.mjs?v=122758b9cc","./dev/game/act_stats.mjs":"./dev/game/act_stats.mjs?v=4b3a9e0419","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/game/chat_ui.mjs":"./dev/game/chat_ui.mjs?v=fc802255a8","./dev/game/audio.mjs":"./dev/game/audio.mjs?v=56342d6ea3","./dev/game/cues.mjs":"./dev/game/cues.mjs?v=85a649cfe4","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=d173045d9f","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/game/item_icons.mjs":"./dev/game/item_icons.mjs?v=ba606f1c48","./dev/game/vital_orb.mjs":"./dev/game/vital_orb.mjs?v=424f5ff5f6","./dev/render/fx_signal.mjs":"./dev/render/fx_signal.mjs?v=ac6612474c","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=588b01eba6","./dev/animation/hero_arms.mjs":"./dev/animation/hero_arms.mjs?v=339c78f0bd","./dev/animation/hero_stride.mjs":"./dev/animation/hero_stride.mjs?v=303021e422","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/mouse_view.mjs":"./dev/game/mouse_view.mjs?v=41c76d6b79","./dev/game/first_person.mjs":"./dev/game/first_person.mjs?v=dddf8958dc","./dev/game/input.mjs":"./dev/game/input.mjs?v=093010801b","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=bd67f1d03c","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=974a877b22","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/sword_styles.mjs":"./dev/game/sword_styles.mjs?v=d9514b4de4","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=11009769d8","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=4e34fa1b79","./dev/game/waypoints.mjs":"./dev/game/waypoints.mjs?v=d82cf4fcd8","./dev/game/party_ui.mjs":"./dev/game/party_ui.mjs?v=92df87221a","./dev/game/cloak_wear.mjs":"./dev/game/cloak_wear.mjs?v=5d35fada61","./dev/game/cloak_fit.mjs":"./dev/game/cloak_fit.mjs?v=127934f90e","./dev/game/cloak_shapes.mjs":"./dev/game/cloak_shapes.mjs?v=e7e4b47fa8","./dev/game/mining.mjs":"./dev/game/mining.mjs?v=d51f6146f8","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=01d2f3980a","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=da10431888","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=d919105159","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=150581a038","./dev/render/model_cache.mjs":"./dev/render/model_cache.mjs?v=8ac218b066","./dev/render/arrival.mjs":"./dev/render/arrival.mjs?v=a5e5b9f8c4","./mp/mp.js":"./mp/mp.js?v=91a9a05939","./mp/chat.mjs":"./mp/chat.mjs?v=f2f477b28b","./mp/save.js":"./mp/save.js?v=02f7af4c6f","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=f0d3d15fde","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/mobsync.mjs":"./mp/mobsync.mjs?v=ed6b61fc04","./mp/mobview.mjs":"./mp/mobview.mjs?v=a901b4f1e6","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=dc8ab5700f","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=e94825d9f2","./dev/render/dusk_tower.mjs":"./dev/render/dusk_tower.mjs?v=db80088d9a","./dev/render/cloud_banks.mjs":"./dev/render/cloud_banks.mjs?v=f05a9f44cd","./dev/render/look.mjs":"./dev/render/look.mjs?v=e46de76f8b","./dev/render/surfaces.mjs":"./dev/render/surfaces.mjs?v=8cbd75fecf","./dev/render/landscape.mjs":"./dev/render/landscape.mjs?v=429d489167","./dev/render/quality_textures.mjs":"./dev/render/quality_textures.mjs?v=e65602ce6e"}}</script>
+<script type="importmap">{"imports":{"./mp/account.mjs":"./mp/account.mjs?v=6f0ba31344","../js/sb/client.js":"../js/sb/client.js?v=9e4d6a7563","../js/sb/config.js":"../js/sb/config.js?v=ecf692235e","../js/sb/vendor/supabase.js":"../js/sb/vendor/supabase.js?v=aa4f9634cf","./mp/progress.mjs":"./mp/progress.mjs?v=d18b416271","./dev/render/refine.mjs":"./dev/render/refine.mjs?v=22d010e5a0","./dev/render/finish.mjs":"./dev/render/finish.mjs?v=07c96487e5","./dev/render/river_mirror.mjs":"./dev/render/river_mirror.mjs?v=dfe895882f","./dev/render/hqx.mjs":"./dev/render/hqx.mjs?v=11601b02fe","./dev/render/mesh_workers.mjs":"./dev/render/mesh_workers.mjs?v=bf8d5696de","./dev/render/detail.mjs":"./dev/render/detail.mjs?v=b638370c12","./dev/render/impostor.mjs":"./dev/render/impostor.mjs?v=c1b3dfb106","./dev/render/packed.mjs":"./dev/render/packed.mjs?v=56561f0216","./dev/animation/wolf_rig.mjs":"./dev/animation/wolf_rig.mjs?v=af917f37ef","./dev/animation/species.mjs":"./dev/animation/species.mjs?v=4721795304","./dev/animation/contacts.mjs":"./dev/animation/contacts.mjs?v=1474fea99f","./dev/animation/foreleg.mjs":"./dev/animation/foreleg.mjs?v=1220d5afb0","./dev/animation/timing.mjs":"./dev/animation/timing.mjs?v=e4f7d70098","./dev/animation/mob_surface.mjs":"./dev/animation/mob_surface.mjs?v=2a02c53964","./dev/animation/locomotion.mjs":"./dev/animation/locomotion.mjs?v=d9f76a552e","./dev/animation/headroom.mjs":"./dev/animation/headroom.mjs?v=10ceed9d6f","./dev/animation/pounce.mjs":"./dev/animation/pounce.mjs?v=2202a7c3fb","./dev/animation/root_motion.mjs":"./dev/animation/root_motion.mjs?v=08794f5f48","./dev/animation/mob_motion.mjs":"./dev/animation/mob_motion.mjs?v=c994f98942","./dev/animation/mob_brake.mjs":"./dev/animation/mob_brake.mjs?v=53407d4cf6","./dev/animation/mob_turn.mjs":"./dev/animation/mob_turn.mjs?v=1e378aea05","./dev/animation/mob_ground.mjs":"./dev/animation/mob_ground.mjs?v=bec3eb9ebe","./dev/animation/mob_head.mjs":"./dev/animation/mob_head.mjs?v=6a1f12d327","./dev/animation/deer.mjs":"./dev/animation/deer.mjs?v=122758b9cc","./dev/game/act_stats.mjs":"./dev/game/act_stats.mjs?v=4b3a9e0419","../js/core.js":"../js/core.js?v=ff43abdb8f","../js/places07.js":"../js/places07.js?v=2695f37416","../js/data08.js":"../js/data08.js?v=82ea8ed61a","../js/places08.js":"../js/places08.js?v=dc00b2dc85","../js/spawns08.js":"../js/spawns08.js?v=7716c7cd41","../js/land08.js":"../js/land08.js?v=55b950788b","./dev/game/chat_ui.mjs":"./dev/game/chat_ui.mjs?v=fc802255a8","./dev/game/audio.mjs":"./dev/game/audio.mjs?v=56342d6ea3","./dev/game/cues.mjs":"./dev/game/cues.mjs?v=85a649cfe4","./dev/render/fx.mjs":"./dev/render/fx.mjs?v=d173045d9f","./dev/render/fx_magic.mjs":"./dev/render/fx_magic.mjs?v=d2c3cc6f3d","./dev/render/fx_atlas.mjs":"./dev/render/fx_atlas.mjs?v=a537710b49","./dev/game/item_icons.mjs":"./dev/game/item_icons.mjs?v=ba606f1c48","./dev/game/vital_orb.mjs":"./dev/game/vital_orb.mjs?v=424f5ff5f6","./dev/render/fx_signal.mjs":"./dev/render/fx_signal.mjs?v=ac6612474c","./dev/animation/hero_contact.mjs":"./dev/animation/hero_contact.mjs?v=588b01eba6","./dev/animation/hero_arms.mjs":"./dev/animation/hero_arms.mjs?v=339c78f0bd","./dev/animation/hero_stride.mjs":"./dev/animation/hero_stride.mjs?v=303021e422","./dev/animation/hero_retarget.mjs":"./dev/animation/hero_retarget.mjs?v=8423c9975d","./dev/game/mouse_view.mjs":"./dev/game/mouse_view.mjs?v=41c76d6b79","./dev/game/first_person.mjs":"./dev/game/first_person.mjs?v=dddf8958dc","./dev/game/input.mjs":"./dev/game/input.mjs?v=093010801b","./dev/game/settings_ui.mjs":"./dev/game/settings_ui.mjs?v=bd67f1d03c","./dev/game/inventory.mjs":"./dev/game/inventory.mjs?v=974a877b22","../js/arsenal.js":"../js/arsenal.js?v=b4a64f34b5","../js/data06.js":"../js/data06.js?v=7472e11eb2","./dev/game/sword_styles.mjs":"./dev/game/sword_styles.mjs?v=d9514b4de4","./dev/game/loot.mjs":"./dev/game/loot.mjs?v=11009769d8","./dev/game/shop_ui.mjs":"./dev/game/shop_ui.mjs?v=4e34fa1b79","./dev/game/waypoints.mjs":"./dev/game/waypoints.mjs?v=d82cf4fcd8","./dev/game/party_ui.mjs":"./dev/game/party_ui.mjs?v=92df87221a","./dev/game/cloak_wear.mjs":"./dev/game/cloak_wear.mjs?v=5d35fada61","./dev/game/cloak_fit.mjs":"./dev/game/cloak_fit.mjs?v=127934f90e","./dev/game/cloak_shapes.mjs":"./dev/game/cloak_shapes.mjs?v=e7e4b47fa8","./dev/game/mining.mjs":"./dev/game/mining.mjs?v=d51f6146f8","./dev/game/quest.mjs":"./dev/game/quest.mjs?v=01d2f3980a","./dev/game/quest_ui.mjs":"./dev/game/quest_ui.mjs?v=da10431888","./dev/game/npc_talk.mjs":"./dev/game/npc_talk.mjs?v=ff4ca40c6b","./dev/game/npc_talk.json":"./dev/game/npc_talk.json?v=d919105159","./dev/game/tutorial.mjs":"./dev/game/tutorial.mjs?v=150581a038","./dev/render/model_cache.mjs":"./dev/render/model_cache.mjs?v=8ac218b066","./dev/render/arrival.mjs":"./dev/render/arrival.mjs?v=f8e2c1c7a8","./mp/mp.js":"./mp/mp.js?v=91a9a05939","./mp/chat.mjs":"./mp/chat.mjs?v=f2f477b28b","./mp/save.js":"./mp/save.js?v=02f7af4c6f","../js/sb/db.js":"../js/sb/db.js?v=460fb7615e","./mp/room.js":"./mp/room.js?v=f0d3d15fde","../js/sb/transport-ws.js":"../js/sb/transport-ws.js?v=df79008277","../js/sb/transport-supabase.js":"../js/sb/transport-supabase.js?v=be363b5b9e","./mp/mobsync.mjs":"./mp/mobsync.mjs?v=ed6b61fc04","./mp/mobview.mjs":"./mp/mobview.mjs?v=a901b4f1e6","./mp/avatar_runtime.mjs":"./mp/avatar_runtime.mjs?v=dc8ab5700f","./mp/avatar_parts.mjs":"./mp/avatar_parts.mjs?v=e94825d9f2","./dev/render/dusk_tower.mjs":"./dev/render/dusk_tower.mjs?v=db80088d9a","./dev/render/cloud_banks.mjs":"./dev/render/cloud_banks.mjs?v=f05a9f44cd","./dev/render/look.mjs":"./dev/render/look.mjs?v=e46de76f8b","./dev/render/surfaces.mjs":"./dev/render/surfaces.mjs?v=8cbd75fecf","./dev/render/landscape.mjs":"./dev/render/landscape.mjs?v=429d489167","./dev/render/quality_textures.mjs":"./dev/render/quality_textures.mjs?v=e65602ce6e"}}</script>
 
 
 <meta charset="utf-8">
@@ -95,6 +95,7 @@ select{width:100%}
 #lstats{font-size:14px;font-variant-numeric:tabular-nums;line-height:1.7;color:#fff1ce;text-shadow:0 1px 3px #120c08}
 #lskip{margin:6px 0 12px;background:var(--amb);color:#30200f;border:0;border-radius:24px;padding:10px 20px;font-size:15px;font-weight:700;cursor:pointer}
 #load.ing:not(.out){z-index:110}
+body:has(#load.ing:not(.out)) #bMus{z-index:111}
 #load.ing #credit{display:none}
 #lbar .nm{font-size:clamp(20px,2.4vw,26px);font-weight:700;letter-spacing:.12em;margin-bottom:8px}
 #lbar .tr{height:6px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
@@ -387,7 +388,7 @@ function showProgress(){
  const {downloaded,cached,total,percent,seconds,left}=arrivalMeter.snapshot()
  const mb=n=>(n/1e6).toFixed(2)
  const eta=seconds==null?'估算下載時間中':left?'預估下載還需 '+seconds+' 秒':'正在組裝場景'
- stats.textContent=total?'核心檔案（原始大小） '+percent+'%　已下載 '+mb(downloaded)+' MB'+(cached?' ＋ 快取 '+mb(cached)+' MB':'')+' ／ 總計 '+mb(total)+' MB　'+eta:'正在讀取清單'
+ stats.textContent=total?'已排定資源（原始大小） '+percent+'%　已下載 '+mb(downloaded)+' MB'+(cached?' ＋ 快取 '+mb(cached)+' MB':'')+' ／ 總計 '+mb(total)+' MB　'+eta:'正在讀取清單'
  document.getElementById('lprog').style.width=percent+'%'
 }
 function bgm(on){const a=document.getElementById('bgmA'),b=document.getElementById('bMus');let off=false;try{off=localStorage.getItem('rcMus')==='0'}catch(e){}
@@ -1941,7 +1942,8 @@ function gate(fn,lab){
    try{p=Promise.resolve(fn())}catch(e){p=Promise.reject(e)}
    bounded(p,lab).then(ok,no).finally(()=>{LN--;LFLY.delete(lab);pumpModels()})
   }
-  if(/SW\d|hero/.test(lab||''))LQ.unshift(run);else LQ.push(run)
+  // 野獸依物種循序解析，近景每款有多個相依檔。別讓每一步都排到遠景之後。
+  if(/SW\d|hero|^g\/(boar|wolf|lynx|deer|croc)\.|^m\/hqx\//.test(lab||''))LQ.unshift(run);else LQ.push(run)
   pumpModels()
  })
 }
@@ -7766,42 +7768,49 @@ function ccmTick(dt){if(!CCM)return;CB.iframe=Math.max(CB.iframe,.5);
 const wait=()=>new Promise(r=>setTimeout(r,20));
 (async()=>{
  const overlay=document.getElementById('load'),skip=document.getElementById('lskip')
- let started=false,skipped=false,secondsShown=0,visibleSince=0,timer
+ let started=false,skipped=false,elapsedShown=0,visibleSince=0,timer
  function watch(){
   visibleSince=performance.now()
   const update=()=>{
    showProgress()
-   if(!skipped&&performance.now()-visibleSince+secondsShown>=30000)skip.hidden=false
+   if(!skipped&&performance.now()-visibleSince+elapsedShown>=30000)skip.hidden=false
   }
   update();timer=setInterval(update,250)
  }
  function uncover(){
-  secondsShown+=performance.now()-visibleSince;clearInterval(timer)
+  elapsedShown+=performance.now()-visibleSince;clearInterval(timer)
   overlay.classList.add('out')
   setTimeout(()=>{if(overlay.classList.contains('out'))overlay.remove()},700)
  }
  skip.onclick=()=>{skipped=true;skip.hidden=true;msg('必要場景就緒後先進場，其餘背景補完')}
  // 登入時只取公開檔，不讀取未確認的帳號外觀。兩路低優先，與正式請求共用同一個快取。
- let firstAssets
  const cacheReady=(async()=>{
   try{
-   const [api,versions,progress]=await bounded(Promise.all([import('./dev/render/model_cache.mjs'),fetch('./dev/render/model_versions.json?v=79e4134687').then(r=>r.json()),
-    Promise.all([import('./dev/render/arrival.mjs'),fetch('./dev/render/arrival_sizes.json?v=632956aa02',{signal:AbortSignal.timeout?.(5000)}).then(r=>r.json())]).catch(()=>null)]),'模型版本')
+   const [api,versions,progress]=await bounded(Promise.all([import('./dev/render/model_cache.mjs'),fetch('./dev/render/model_versions.json?v=cec0978bee').then(r=>r.json()),
+    Promise.all([import('./dev/render/arrival.mjs'),fetch('./dev/render/arrival_sizes.json?v=591395a489',{signal:AbortSignal.timeout?.(5000)}).then(r=>r.json())]).catch(()=>null)]),'模型版本')
    if(progress){
     const [mod,sizes]=progress
     arrivalMeter=mod.ledger(sizes)
-    firstAssets=q=>mod.firstBatch(sizes,q,ENTRY_NEAR)
    }
    models=await api.modelCache(versions,arrivalMeter,()=>!!CCM&&!CCM.go&&!arrivalWaiting)
    if(progress&&!started){
     const tier=qualityChoice()==='auto'?'auto':QN
-    progress[0].prefetch(models,firstAssets(tier),()=>started||document.hidden)
+    const [mod,sizes]=progress
+    mod.prefetch(models,mod.firstBatch(sizes,tier,ENTRY_NEAR),()=>started||document.hidden)
    }
   }catch(e){console.warn('略過模型快取',e.message)}
  })()
  import('./dev/render/mesh_workers.mjs').then(m=>m.installWorkers(loader,window.MeshoptDecoder))
   .catch(e=>console.warn('沿用同步解碼',e.message));
  account=await accountReady;
+ // 底模由創角的 GLTFLoader 直接讀取二進位檔。確認帳號後，只預抓實際使用的性別。
+ if(window.CCEMBED&&!/oldhero/.test(location.search)){
+  let sex='m'
+  try{if(JSON.parse(decodeURIComponent(escape(atob(localStorage.getItem(LOOKK)||'')))).sex==='f')sex='f'}catch{}
+  const hint=document.createElement('link')
+  hint.rel='preload';hint.as='fetch';hint.crossOrigin='anonymous';hint.fetchPriority='low'
+  hint.href='cc/base_'+sex+'.bin';document.head.appendChild(hint)
+ }
  // 登出清理或 Google 換帳號在首次讀取畫質之後才完成。保留網址的單次覆蓋。
  if(!validQ(urlQ))try{
   const saved=localStorage.getItem('rc_qual'),choice=validQ(saved)?saved:null
@@ -7939,7 +7948,7 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
   const needsTextures=()=>initialTier!==QN||Object.keys(QPROBE.tried).length>1
   if(!skipped&&(!prepared()||needsTextures())&&overlay.classList.contains('out')){
    if(!overlay.isConnected)document.body.appendChild(overlay)
-   overlay.classList.remove('out');watch()
+   overlay.classList.remove('out');watch();hqNotify()
   }
   // 測速可能跨級，舊檔已解碼的貼圖也要等最後選定的版本。只對初次進場做一次。
   let refreshed=false
@@ -7952,12 +7961,12 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
    await new Promise(ok=>setTimeout(ok,100))
   }
   if(skipped&&probing())probeFinish()
-  arrivalMeter?.stop();arrivalMeter=null;firstAssets=null
+  // 最後一批可能在兩次 250 ms 刷新之間完成。淡出時仍顯示實收總數。
+  showProgress()
+  arrivalMeter?.stop();arrivalMeter=null
   if(!overlay.classList.contains('out')){
    msg(skipped?'其餘資源將在背景載入':missingModels()?'部分模型先使用一般版本':'準備進場')
-   overlay.querySelector('#lstats').textContent=''
    clearInterval(timer)
-   if(!skipped)overlay.querySelector('#lprog').style.width='100%'
    // 遮罩下再送畫一次，讓新換上的幾何和貼圖先上傳，再交還控制權。
    if(!MANUAL&&!qLost)try{frame(0,performance.now())}catch(e){console.warn('改由遊戲首幀上傳',e)}
    uncover()
