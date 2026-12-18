@@ -3,7 +3,31 @@
 export function ledger(manifest, now = () => performance.now()) {
   const sizes = manifest.sizes || manifest
   const files = new Map()
-  let plan
+  let plan, observer, timing
+  // Cache Storage 可能因配額或開啟逾時停用。只採信同源、同版的 fetch，
+  // 用首筆請求判斷是否走 HTTP 快取，避免後續重用把原本下載的位元組沖掉。
+  function observe(base, key) {
+    if (stopped || typeof PerformanceObserver === 'undefined') return
+    timing = (entries) => {
+      for (const e of entries) {
+        if (e.initiatorType !== 'fetch' || !e.name.startsWith(base.href) || !e.decodedBodySize) continue
+        const path = e.name.slice(base.href.length).split('?')[0]
+        const f = files.get(path)
+        if (!f || f.timed || f.hit || e.name !== key(path)) continue
+        f.timed = true
+        if (e.transferSize === 0 || e.deliveryType === 'cache') {
+          f.http = true
+          cached += f.bytes
+        }
+      }
+    }
+    try {
+      observer = new PerformanceObserver((list) => timing(list.getEntries()))
+      observer.observe({ type: 'resource' })
+    } catch {
+      observer = null
+    }
+  }
   const requested = new Set()
   function select(q) {
     const ids = manifest.tiers?.[q]
@@ -36,7 +60,8 @@ export function ledger(manifest, now = () => performance.now()) {
     const f = files.get(path)
     if (!f || f.hit) return
     const bytes = Math.min(n, sizes[path])
-    if (hit && !f.bytes) {
+    if (f.http) cached += bytes - f.bytes
+    else if (hit && !f.bytes) {
       cached += bytes
       f.hit = true
     } else if (start === null) start = now()
@@ -58,6 +83,7 @@ export function ledger(manifest, now = () => performance.now()) {
     return new Blob(parts, { type: response.headers.get('content-type') || '' })
   }
   function snapshot() {
+    if (observer) timing(observer.takeRecords())
     let ready = completed,
       hits = cached,
       planned = total
@@ -66,7 +92,7 @@ export function ledger(manifest, now = () => performance.now()) {
       for (const path of plan) {
         const f = files.get(path)
         ready += f.bytes
-        if (f.hit) hits += f.bytes
+        if (f.hit || f.http) hits += f.bytes
         planned += sizes[path]
       }
     }
@@ -83,12 +109,15 @@ export function ledger(manifest, now = () => performance.now()) {
     }
   }
   return {
+    observe,
     reserve,
     record,
     read,
     snapshot,
     select,
     stop() {
+      observer?.disconnect()
+      observer = timing = null
       stopped = true
       plan = null
       requested.clear()

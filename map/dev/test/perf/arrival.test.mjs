@@ -195,3 +195,35 @@ test('低中檔首批涵蓋創角轉向後的前方預取，離開出生點仍�
   }
   assert.equal(run('high', true, 55, 0), false)
 })
+
+test('HTTP 快取與實際下載分開，忽略跨版本與後續重讀，結束解除監聽', (t) => {
+  const previous = globalThis.PerformanceObserver
+  t.after(() => {
+    if (previous) globalThis.PerformanceObserver = previous
+    else delete globalThis.PerformanceObserver
+  })
+  let stopped = false
+  const entries = []
+  globalThis.PerformanceObserver = class {
+    observe() {}
+    takeRecords() { return entries.splice(0) }
+    disconnect() { stopped = true }
+  }
+  const base = new URL('https://example.org/map/')
+  const key = (p) => base.href + p + '?v=1'
+  const timing = (name, size) => entries.push({ name, transferSize: size, initiatorType: 'fetch', decodedBodySize: 80 })
+  const l = ledger({ a: 80, b: 80 })
+  l.observe(base, key)
+  l.record('a', 40)
+  l.record('b', 80)
+  timing(key('a'), 0)
+  timing(key('b') + '2', 0)
+  timing(key('b'), 100)
+  timing(key('b'), 0)
+  assert.equal(l.snapshot().cached, 40)
+  l.record('a', 80)
+  assert.equal(l.snapshot().cached, 80)
+  assert.equal(l.snapshot().downloaded, 80)
+  l.stop()
+  assert(stopped)
+})

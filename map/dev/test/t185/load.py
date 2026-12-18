@@ -46,6 +46,8 @@ def run(ctx, case, cache):
             else ""
         )
     )
+    if os.getenv("HTTP_ONLY"):
+        p.add_init_script("Object.defineProperty(window,'caches',{value:undefined})")
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))
     p.on("pageerror", lambda e: print(name, "錯誤", str(e)[:160], flush=True))

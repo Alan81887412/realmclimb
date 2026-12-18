@@ -12,6 +12,7 @@ export async function modelCache(versions, progress, background) {
     url.search = '?v=' + versions[path]
     return url.href
   }
+  progress?.observe?.(base, key)
   if (cache)
     cache
       .keys()
