@@ -157,7 +157,12 @@ function eliteFight(){
 }
 // 12-17 萊特岬地點曲：信號柱 (585,352) 28 m 內進入、40 m 外才離開（留緩衝，邊界走動不會來回切；北門 33.5 m、主線 03 石碑 40 m 都不會觸發進入）。只看主角座標，不建物件。
 let laiteIn=false;
-function laiteSpot(){const d=Math.hypot(P.X-585,P.Y-352);laiteIn=laiteIn?d<40:d<28;return laiteIn?'laite':null}
+function laiteOnly(){const d=Math.hypot(P.X-585,P.Y-352);laiteIn=laiteIn?d<40:d<28;return laiteIn?'laite':null}
+/* 12-18 第二幕：艾柏水門地點曲。水門牆從 (604,592) 到 (700,592)，量主角到這段牆的距離：30 m 內換曲、42 m 外換回（同萊特岬留緩衝，不會在邊界來回切）。
+   萊特岬和水門相距 240 m 以上，不會同時成立；萊特岬先判斷。 */
+let gateIn=false;
+function gateSpot(){const x=Math.max(604,Math.min(700,P.X)),d=Math.hypot(P.X-x,P.Y-592);gateIn=gateIn?d<42:d<30;return gateIn?'gate':null}
+function laiteSpot(){return laiteOnly()||gateSpot()}
 // 房間區名只會回傳陸地分區，不能直接拿它判斷過橋。配樂依艾柏河實際河寬沿用上岸前的曲子。
 function musicZone(){
  const {X,Y}=P,river=RIV[0];
