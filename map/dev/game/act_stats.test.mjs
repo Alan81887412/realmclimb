@@ -43,14 +43,16 @@ test('先算技能段數，保留冷卻下限與持續增益的空窗', () => {
 test('同級期望依段取整，技能不套用普通失手，治療不計暴擊', () => {
   const d = stats({ agi: 35 })
   const hit = (raw, p = 0.05) => Math.round(raw) * (1 - p) + Math.round(raw * 1.6) * p
-  close(expected('cleave', { dmg: 54 }, d, 5, gear), hit(54))
-  close(expected('dash', { dmg: 40 }, d, 5, gear), 64)
-  close(expected('flurry', { dmg: 12, n: 4 }, d, 5, gear), 3 * hit(12) + hit(19.2))
-  close(expected('quake', { dmg: 46 }, d, 15, gear), hit(46 * 1.3))
-  close(expected('blade', { dmg: 27 }, stats({ acc: 15 }), 5, gear), hit(27 * 1.3, 0.2))
+  // 12-18 生物防禦 1.25：預覽照實際傷害（÷1.25）
+  const k = 1 / 1.25
+  close(expected('cleave', { dmg: 54 }, d, 5, gear), hit(54 * k))
+  close(expected('dash', { dmg: 40 }, d, 5, gear), Math.round(40 * k * 1.6))
+  close(expected('flurry', { dmg: 12, n: 4 }, d, 5, gear), 3 * hit(12 * k) + hit(19.2 * k))
+  close(expected('quake', { dmg: 46 }, d, 15, gear), hit(46 * 1.3 * k))
+  close(expected('blade', { dmg: 27 }, stats({ acc: 15 }), 5, gear), hit(27 * 1.3 * k, 0.2))
   close(
     expected('missile', { dmg: 12, n: 3 }, stats({ int: 15 }), 5, { crit: 0.03, dmg: 1.1 }),
-    3 * hit(12 * 1.4 * 1.1, 0.08),
+    3 * hit(12 * 1.4 * 1.1 * k, 0.08),
   )
   assert.equal(expected('heal', { heal: 40 }, d, 5, gear), 40)
   assert.equal(expected('wall', {}, d, 5, gear), null)
