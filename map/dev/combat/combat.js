@@ -2077,7 +2077,8 @@ function sharedStrike(m,M,x,y,final){
 function sharedAdopt(m){
  const c=m.cb;c.waitT=0;m.st='idle';m.t=.3;m.v1=0;
  if(c.st==='wind'||c.st==='strike'||c.st==='recover'){
-  if(!c.timid)takePack(m,m.net.target(m));c.hitDone=m.net.tested===m.net.attack;c.lstop=0
+  // #257 Astra：灰狼進入收招時已把出手名額交出去（packHandoff），接手主控時不要再替收招中的狼搶回名額
+  if(!c.timid&&!(m.sp==='wolf'&&c.st==='recover'))takePack(m,m.net.target(m));c.hitDone=m.net.tested===m.net.attack;c.lstop=0
  }
 }
 window.__mobWorld={MOBS,toast,get P(){return P},CB,get SK(){return SK},get skillFX(){return skillFX},
