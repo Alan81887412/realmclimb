@@ -284,6 +284,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     // 12-18 17:01 第二幕調查與潛入曲（製作人 Suno，197 秒，−19 LUFS）。給主線 06 潛入燈房、08 比對紀錄用；
     // 第二幕任務還沒做，先登記不預抓，任務步驟做好後由劇情觸發
     sneak: { file: '~/bgm/act2_sneak_lamp_tower_full.mp3', gain: 1 },
+    // 12-18 17:11 第二幕暴雨首領戰曲（製作人 Suno 第二版，118 秒，−19 LUFS）：主線 09 沼背獸戰用，任務做好後接觸發
+    storm_boss: { file: '~/bgm/act2_storm_boss_full.mp3', gain: 1 },
   }
   // 12-17 23:10 製作人：「蠻多 BGM 的播放時機抓錯」。原本用關鍵字比對區名：
   //   「艾柏河」「艾柏環道」含「艾柏」→ 在河上、橋上、城外環道都播成城內曲；
