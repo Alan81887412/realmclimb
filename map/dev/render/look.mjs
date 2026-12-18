@@ -396,6 +396,10 @@ export function createLook(
       compile(T, this, sh, mode === 'D', inv, rain)
       if (level) finish(sh, this, land, level, style, hero, world, sun, kind)
       else if (mode === 'C') applyColor(sh, sh.fragmentShader, style)
+      // r128 Phong 同時傳 fogDepth = -mvPosition.z 和 vViewPosition = -mvPosition.xyz。
+      // 沿用同一個插值，連雨霧也讀同一個 z，無須另外傳一個浮點數。
+      if (this.rcFull !== undefined && this.isMeshPhongMaterial)
+        sh.fragmentShader = sh.fragmentShader.replace(/\bfogDepth\b/g, 'vViewPosition.z')
     }
     mats.set(m, rec)
     m.addEventListener('dispose', forgetMaterial)
@@ -433,7 +437,14 @@ export function createLook(
       stage.children.length = 0
     }
   }
+  // 天空在 8 km 外、只讀深度。極致先讓不透明近景寫深度，
+  // 再補天空，讓被城牆與地形蓋住的像素可提早跳過。透明雲、山與水仍在後。
+  const skyMesh = scene.children.find(o => o.renderOrder === -10 && o.material?.uniforms?.sd)
   function sizeHook(r) {
+    if (skyMesh) {
+      const test=scene.userData.test188k
+      skyMesh.renderOrder = tier==='extreme' && (!test || test==='after') ? 10 : -10
+    }
     r.getDrawingBufferSize(inv.value)
     inv.value.set(1 / inv.value.x, 1 / inv.value.y)
   }
@@ -455,6 +466,12 @@ export function createLook(
         land.bankDepth.value = sun.shadow.map?.texture
         const pixel = renderer.properties.get(m).uniforms?.bankPixel
         if (pixel) pixel.value = 1 / sun.shadow.mapSize.x
+      }
+      // 僅主鏡頭的精模。整批無交接才拿掉 discard，讓 GPU 能提早做深度測試。
+      if (tier === 'extreme' && m.rcSolidFor && g.attributes.position.count > 140000) {
+        const test = scene.userData.test188k
+        if (test !== 'before' && test !== 'box' && !(test === 'solid' && g.attributes.detailCut))
+          m = m.rcSolidFor(g, o)
       }
       let rec = mats.get(m)
       if (
@@ -496,6 +513,7 @@ export function createLook(
     const old = mode
     mode = next
     if (mode === 'A') {
+      if (skyMesh) skyMesh.renderOrder = -10
       renderer.renderBufferDirect = draw
       if (Array.isArray(scene.userData.pre)) {
         const i = scene.userData.pre.indexOf(sizeHook)

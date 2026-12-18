@@ -311,3 +311,95 @@ test('腳本兩次都卡在回應本文時會結束等待，通知具體檔名',
   assert.deepEqual(urls, ['?v=123', '?v=123&retry=1'])
   assert.equal(timers.size, 0)
 })
+
+test('分批登記的近模只分配剩餘進度，MB 如實顯示，換檔重新計算', () => {
+  const l = ledger({sizes:{'tex/a':100,'m/n':100,'m/hqx/b':200},tiers:{high:[0],extreme:[0,2]}})
+  l.focus('high')
+  l.record('tex/a',60)
+  assert.equal(l.snapshot().percent,60)
+  l.include('m/n')
+  assert.equal(l.snapshot().percent,60)
+  assert.equal(l.snapshot().total,200)
+  assert.equal(l.snapshot().downloaded,60)
+  l.record('m/n',70)
+  assert.equal(l.snapshot().percent,80)
+  l.focus('extreme')
+  assert.equal(l.snapshot().percent,32)
+  l.record('tex/a',100)
+  l.record('m/n',100)
+  l.record('m/hqx/b',199)
+  assert.equal(l.snapshot().percent,99)
+  l.record('m/hqx/b',200)
+  assert.equal(l.snapshot().percent,100)
+})
+
+test('標題預抓不冒充完整清單，開始後仍承接已收到的資料', () => {
+  const l = ledger({sizes:{'tex/a':10,'tex/b':90},tiers:{high:[0,1]}})
+  l.record('tex/a',8)
+  assert.equal(l.snapshot().total,0)
+  l.focus('high')
+  assert.equal(l.snapshot().downloaded,8)
+  assert.equal(l.snapshot().percent,8)
+})
+
+test('新訪客停留在標題頁也只預抓共用資產與西門近景，揭幕進度不等待背景精模', () => {
+  for (const q of ['high','ultra','extreme']) {
+    const paths = firstBatch(manifest, q, ['A18'], true)
+    assert(paths.includes('m/A18.bin'))
+    assert(paths.includes('cc/face.json'))
+    assert(!paths.some(p=>p.startsWith('m/hq') || p==='cc/base_f.json'))
+  }
+  const l = ledger({sizes:{'cc/face.json':10,'m/hq/A21Bn.bin':20,'m/hqx/foo.bin':80},
+    tiers:{high:[0,1],extreme:[0,1,2]}})
+  l.focus('high',true)
+  l.include('m/hq/A21Bn.bin')
+  l.focus('extreme',true)
+  assert.equal(l.snapshot().total,30)
+  l.record('cc/face.json',10)
+  l.record('m/hq/A21Bn.bin',20)
+  assert.equal(l.snapshot().left,0)
+})
+
+test('KTX2 主執行緒繁忙後仍給回應處理機會，真正無回應則中止並清理', async () => {
+  const src = read('dev/render/packed.mjs')
+  const timers = new Set()
+  const tick = () => {
+    for(const f of [...timers]){ timers.delete(f); f() }
+  }
+  const run = new Function('setTimeout','clearTimeout',
+    src.slice(src.indexOf('function watchdog('),src.indexOf('export async function install'))+';return timedRead'
+  )(f=>{timers.add(f);return f},f=>timers.delete(f))
+  const job = run((url,{signal})=>new Promise((ok,no)=>{
+    signal.addEventListener('abort',()=>no(signal.reason))
+  }), 'test',20,'arrayBuffer')
+  for(let i=0;i<19;i++)tick()
+  assert.equal(timers.size,1)
+  tick()
+  await assert.rejects(job,{name:'TimeoutError'})
+  assert.equal(timers.size,0)
+  const active=run(async()=>({ok:true,json:async()=>42}),'index',12,'json')
+  tick()
+  assert.equal(await active,42)
+  assert.equal(timers.size,0)
+})
+
+test('新角體積雲先行，全景在 WebGL1、首幀缺圖或背景備援時只取一次', async()=>{
+  const { createCloudBanks }=await import('../../render/cloud_banks.mjs')
+  const { createRequire }=await import('node:module')
+  const T=createRequire(import.meta.url)(process.env.THREE||'three')
+  const paths=[]
+  class TextureLoader {
+    load(url){ paths.push(new URL(url).pathname.split('/').pop()) }
+  }
+  const create=isWebGL2=>createCloudBanks({...T,TextureLoader},new T.Scene(),{
+    renderer:{capabilities:{isWebGL2}},volumeFirst:true,
+  })
+  const clouds=create(true)
+  assert.deepEqual(paths,['billow.png','cumulus.png'])
+  clouds.update(new T.Camera(),'extreme')
+  clouds.requestPanorama()
+  assert.deepEqual(paths,['billow.png','cumulus.png','cumulus.webp'])
+  paths.length=0
+  create(false)
+  assert.deepEqual(paths,['cumulus.webp'])
+})

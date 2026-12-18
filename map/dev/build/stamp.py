@@ -163,6 +163,8 @@ def jv(m):
 s2 = re.sub(r"fetch\((?:rcVersioned\()?'(\./dev/[^'?]+?\.json)(?:\?v=[0-9a-f]+)?'", jv, s)
 # 模板裡只有一份對照表，由兩個網域選擇版本章位置。配樂只改動換檔的那首。
 s2 = re.sub(r'<script type="importmap">.*?</script>',lambda _:block,s2,count=1,flags=re.S)
+# 地圖創角包沿用原來的 MD5 十碼版本章。
+s2 = re.sub(r"(cc/cc\.js\?v=)[0-9a-f]+",lambda m:m[1]+h(MAP/"cc/cc.js"),s2,count=1)
 music={p.relative_to(MAP).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()[:16] for p in sorted((MAP/'bgm').glob('*.mp3'))}
 s2 = re.sub(r'const rcMusicVersions=.*',lambda _: 'const rcMusicVersions='+json.dumps(music,separators=(',',':')),s2)
 # 戰鬥區塊的來源檔也要同步（注入後兩邊才一致）

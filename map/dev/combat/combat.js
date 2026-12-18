@@ -522,7 +522,7 @@ const telMat=()=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,sid
 function makeTel(kind,len,wid){let g;if(kind==='rect'){g=new THREE.PlaneGeometry(wid,len,1,1);g.rotateX(Math.PI/2);g.translate(0,.06,len/2)}
  else{const seg=24,P=[],U=[],I=[];const a0=-wid/2*Math.PI/180,a1=wid/2*Math.PI/180;for(let r=0;r<=1;r++)for(let k=0;k<=seg;k++){const a=a0+(a1-a0)*k/seg,rr=r?len:.3;P.push(Math.sin(a)*rr,.06,Math.cos(a)*rr);U.push(k/seg,r)}
   for(let k=0;k<seg;k++){const a=k,b=k+1,c=seg+1+k,d=c+1;I.push(a,c,b,b,c,d)}g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I)}
- const m=new THREE.Mesh(g,telMat());m.renderOrder=3;m.visible=false;scene.add(m);return m}
+ const m=new THREE.Mesh(g,telMat());m.renderOrder=3;m.visible=false;m.userData.tel=1;scene.add(m);return m}
 // ---------- 傷害數字、血條 ----------
 // T68：數字節點與世界座標重用，先畫較早出現的字。新命中往兩側排，鏡頭移動時再避讓。
 const dmgLayer=document.createElement('div');dmgLayer.id='dmgL';document.body.appendChild(dmgLayer);
@@ -643,6 +643,9 @@ function stepAlerts(){
 // ---------- 地面範圍提示：line 長方形、cone 扇形、leap 落點圓 ----------
 // T41：只讀攻擊資料。方格貼合腳下行走面，著色器用公尺裁出判定邊界。
 // 直線兩側的斜紋是膠囊碰撞時才會觸發的外緣；白線跑滿表示前搖結束。
+// 12-19 拍片用：宣傳片鏡頭（__dbg.shot.clean）隱藏地面預警與鎖定環，玩家不會觸發
+function filmHide(){lockRing.visible=false;scene.traverse(o=>{if(o.userData.tel)o.visible=false})}
+window.__filmHide=filmHide
 function warningMesh(C,M){
  const line=M.shape==='line',cone=M.shape==='cone',r=(M.r||0)+(cone||M.shape==='circle'?C.body*.5:0)+.35;
  const width=line?M.w+0.7+2*C.body:2*r,depth=line?M.dash+C.body+.9:2*r;
@@ -684,7 +687,7 @@ function warningMesh(C,M){
  const mesh=new THREE.Mesh(g,mat);
  mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=3;
  mesh.userData.warn={pl:[],wk:[],range:Math.max(width,depth),next:-1,heading:0};
- scene.add(mesh);return mesh
+ mesh.userData.tel=1;scene.add(mesh);return mesh
 }
 function fitWarning(m,T,M){
  const c=m.cb,w=T.userData.warn,U=T.material.uniforms,leap=M.shape==='leap';
@@ -715,7 +718,7 @@ function makeTel2(shape,len,wid){let g;
  else if(shape==='leap'){const seg=40,P=[],U=[],I=[];for(let r=0;r<=1;r++)for(let k=0;k<=seg;k++){const a=k/seg*Math.PI*2,rr=r?len:.05;P.push(Math.sin(a)*rr,.06,Math.cos(a)*rr);U.push(k/seg,r)}
   for(let k=0;k<seg;k++){const a=k,b=k+1,c=seg+1+k,d=c+1;I.push(a,c,b,b,c,d)}g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I)}
  else return makeTel('arc',len,wid);
- const m=new THREE.Mesh(g,telMat());m.renderOrder=3;m.visible=false;scene.add(m);return m}
+ const m=new THREE.Mesh(g,telMat());m.renderOrder=3;m.visible=false;m.userData.tel=1;scene.add(m);return m}
 const WHIFF={rec:.3,skid:.75};
 // ---------- 敵人設定（照遊戲 MON.wolf、MOVES.wolf_*） ----------
 const MOBCB={wolf:{name:'灰狼',lv:4,hostile:1,hp:166,dmg:25,speed:6.6,aggro:14,orbit:4.6,body:.92,   /* 12-14 body 照遊戲算法乘體型：MON.wolf.body .8 × size 1.15 */
@@ -1164,7 +1167,14 @@ function mobInit(m){const C=MOBCB[m.sp];if(!C||m.cb)return;m.cb={...C,st:'roam',
  }
  m.cb.tel={};for(const k in C.moves){const M=C.moves[k];m.cb.tel[k]=!OLD_FX?warningMesh(C,M):M.shape==='line'?makeTel2('line',M.dash+C.body,M.w):M.shape==='leap'||M.shape==='circle'?makeTel2('leap',M.r+(M.shape==='circle'?C.body*.5:0)):makeTel('arc',M.r+C.body*.5,M.arc*2*180/Math.PI)}}
 // off：片段開頭的準備時間（動作實驗室烤的招式片段，預備是從 0.1–0.2 秒才開始），從那裡開始播才會跟招式時間對上
-function mobAnim(m,name,fd=.12,once=false,ts=1,off=0){const a=m.acts[name];if(!a){m.cb.anim=name;m.la={n:name,once,ts,off};return}   /* 12-15 舊播放器沒有這段（夜鉤猞只有 Meshy 片段）：仍記下 m.la，近景播放器照名字播 */for(const k in m.acts)if(m.acts[k]!==a&&(m.acts[k].isRunning()||m.cb.timid&&m.acts[k].paused&&m.acts[k].enabled))m.acts[k].fadeOut(fd);a.reset();a.time=off;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.timeScale=ts;a.fadeIn(fd).play();m.cb.anim=name;m.la={n:name,once,ts,off}}   /* 12-14 m.la：給灰狼新播放器知道現在該播哪個單次動作 */
+function mobAnim(m,name,fd=.12,once=false,ts=1,off=0){
+ // 主控交棒時，同一次啃咬可能從出手收到較早的前搖。近景骨架用 la 的物件身分判定重播。
+ // 相同世代、同一招且仍在出手或收招才沿用，不改同步計時、預警、命中或新一招的播放。
+ const bite=once&&name==='wolf_snap'&&m.net
+ if(bite&&bite.follow&&(m.cb.st==='strike'||m.cb.st==='recover')&&m.la?.n===name&&m.la.gen===bite.gen&&m.la.attack===bite.attack)return
+ const la={n:name,once,ts,off}
+ if(bite){la.gen=bite.gen;la.attack=bite.attack}
+ const a=m.acts[name];if(!a){m.cb.anim=name;m.la=la;return}   /* 12-15 舊播放器沒有這段（夜鉤猞只有 Meshy 片段）：仍記下 m.la，近景播放器照名字播 */for(const k in m.acts)if(m.acts[k]!==a&&(m.acts[k].isRunning()||m.cb.timid&&m.acts[k].paused&&m.acts[k].enabled))m.acts[k].fadeOut(fd);a.reset();a.time=off;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.timeScale=ts;a.fadeIn(fd).play();m.cb.anim=name;m.la=la}   /* 12-14 m.la：給灰狼新播放器知道現在該播哪個單次動作 */
 function hideTel(m){for(const k in m.cb.tel)m.cb.tel[k].visible=false}
 // 異地玩家各自有一輪出手機會，遠處的野獸不占用本機劇情戰的攻擊名額。
 function takePack(m,a){if(m.cb)m.cb.waitT=0;
@@ -1405,6 +1415,15 @@ function detour(m,A,d,dt){
   const waiting=d>=NAV_NEAR&&r?.job&&!r.flank&&!r.points.length
   if(!waiting)c.lockT+=dt
  }
+ // T197：側移路點即使中點可通，前半步也可能擦進玩家膠囊。已確認停滯且能用近招時，
+ // 不再讓受阻路線搶先返回。仍須通過原本的名額、冷卻、接觸面、朝向與預備動作。
+ if(c.lockT>.55&&c.cd<=0&&!c.force?.length&&c.moves.tiger_swipe&&
+    (c.aimKey==='tiger_swipe'||r?.flank&&r.escape&&c.capBlk)&&
+    Math.abs(ang(Math.atan2(A.X-x,A.Y-y)-m.head))<c.moves.tiger_swipe.arc+.12&&
+    d<=c.moves.tiger_swipe.max&&d>=c.moves.tiger_swipe.min&&!(c.mcd?.tiger_swipe>0)&&
+    contactClear(m,x,y,A.X,A.Y,d)){
+  c.route=null;c.jam=0;c.aimKey='tiger_swipe';return false
+ }
  if(r?.flank&&r.escape&&(r.job||r.i<r.points.length)&&Math.hypot(A.X-r.tx,A.Y-r.ty)<.35)
   return navFollow(m,A.X,A.Y,dt)
  if(r?.flank&&r.escape&&!r.job&&r.i===r.points.length){c.route=null;c.lockT=0}
@@ -1572,6 +1591,25 @@ function* navFlank(m,r){
  }
  // 狹道裡整段都無法轉身時，先保持原朝向沿路點挪出狹道。
  if(escape<0)escape=slide
+ // T197：長身體卡在斜縫，八方向鄰格可能全都不能走。沿身體長軸找能朝前預警的落腳點，
+ // 和回巢一樣逐步查地形；只交給 navMove 原速掃掠，不穿過玩家、岩壁或隔著障礙出招。
+ if(escape<0&&!r.orbit&&r.escape&&M.tiger_swipe&&dist<=reach){
+  const u=Math.sin(head),v=Math.cos(head)
+  const e=Math.sign((tx-sx)*v-(ty-sy)*u)*Number.EPSILON*(Math.abs(sx)+Math.abs(sy))
+  let z=navFloor[start],gap=capDistance(m,tx-sx,ty-sy,head)
+  for(let i=1;i<=60;i++){
+   if(i%8===0)yield
+   const x=sx-u*i*.05-v*e*i,y=sy-v*i*.05+u*e*i,d=Math.hypot(tx-x,ty-y)
+   const g=capDistance(m,tx-x,ty-y,head)
+   if(g<Math.min(0,gap)||d>reach||slopeAt(x,y)>=.75||waterAt(x,y)-gridH(x,y)>=.5||!mobFree(x,y,m,head,z+.05))break
+   const floor=mobSupport(x,y,m,z+.05)
+   if(floor-z>STEP)break
+   z=floor;gap=g
+   if(g>=0&&Math.abs(ang(Math.atan2(tx-x,ty-y)-head))<M.tiger_swipe.arc*.48&&contactClear(m,x,y,tx,ty,d)){
+    r.points.push(x,y);return true
+   }
+  }
+ }
  // 回巢時斜向窄縫可能容不下轉身或半格側移。沿身體原軸往巢區試探最多 3 m，實際移動仍逐步掃掠。
  if(escape<0&&r.orbit&&m.cb.returning){
   const u=Math.sin(head),v=Math.cos(head),sign=Math.sign((tx-sx)*u+(ty-sy)*v)
@@ -1838,11 +1876,20 @@ function aimMove(m,M,face,dt){
  if(M.shape==='cone'&&Math.abs(delta)>=M.arc*.5&&Math.abs(delta)-Math.abs(turn)<M.arc*.48&&
     tryAimTurn(m,m.head+delta-Math.sign(delta)*M.arc*.48)){m.v1=0;return true}
  if(M.shape==='circle'||M.shape==='cone'&&Math.abs(delta)<M.arc*.5){m.v1=0;return true}
+ // 牆角連轉向都受阻時，只有已在原爪擊預警扇形內的目標才可用當前朝向起手。
+ if(m.cb.lockT>.55&&M===m.cb.moves.tiger_swipe&&!m.cb.force?.length&&Math.abs(delta)<M.arc+.12){m.v1=0;return true}
  // 正後方若被灌木擋住，沿兩側試退。只走第一條通過身體與地形掃掠的路。
  const a=face+Math.PI,s=dt*2
  for(let i=0;i<=12;i++){
   const b=a+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/12
-  if(mobSweep(m,m.X+Math.sin(b)*s,m.Y+Math.cos(b)*s)>0)break
+  if(mobSweep(m,m.X+Math.sin(b)*s,m.Y+Math.cos(b)*s)>0){m.v1=0;locoAnim(m);return false}
+ }
+ // 貼牆時能走的方向可能只剩身體長軸。朝遠離玩家的一端滑行，另一端也必須通過原碰撞掃掠。
+ // 沿切線移動時朝外偏一點浮點誤差，避免相切被誤判成更深重疊。
+ if(M===m.cb.moves.tiger_swipe){
+  const x=Math.sin(m.head),y=Math.cos(m.head),a=Math.cos(delta)<0?s:-s
+  const e=Math.sign(delta)*Number.EPSILON*(Math.abs(m.X)+Math.abs(m.Y))
+  if(!mobSweep(m,m.X+x*a-y*e,m.Y+y*a+x*e))mobSweep(m,m.X-x*a-y*e,m.Y-y*a+x*e)
  }
  m.v1=0;locoAnim(m);return false
 }
@@ -1930,9 +1977,12 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
   c.rcP=(c.rcP+b*dt)*e;c.rcV=(c.rcV-18*b*dt)*e;
   if(c.rcP<.004)c.rcP=c.rcV=0
  }
+ // 換手等待第一份快照時，保留這一代已在多人房看過的模型。初到、重生或已離開視野仍照舊隱藏。
+ // 不把舊姿勢當作新的快照，命中、碰撞和獎勵仍只認原來的 seen。
+ if(m.net&&m.g?.visible&&(m.net.follow?m.net.seen:!m.net.solo()))m.net.drawGen=m.net.gen
  if(m.net?.follow){
   c.route=null;c.jam=0;m.bfOk=false;
-  if(!m.net.seen)m.g.visible=false;
+  if(!m.net.seen){if(m.net.drawGen!==m.net.gen)m.g.visible=false}
   else{m.net.view(m,dt);separateLocalHero(m)}
   return true
  }

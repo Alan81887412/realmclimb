@@ -31,7 +31,9 @@ export function ledger(manifest, now = () => performance.now()) {
   const requested = new Set()
   // 預取清單可以比揭幕清單大。分母只列角色、動作、地表、當檔高模與場景登記的近景。
   let focused = false, active = false
-  function focus(q) {
+  let route = false
+  function focus(q, mailRoute = false) {
+    route = mailRoute
     focused = true
     select(q)
   }
@@ -41,14 +43,20 @@ export function ledger(manifest, now = () => performance.now()) {
     plan?.add(path)
     requested.add(path)
   }
+  // 定位後才知道附近模型清單。新檔分享未走完的進度，MB 與 ETA 仍用實際值。
+  let tier, previousTotal = 0, fraction = 0, scale = 0
   function select(q) {
+    if (tier !== q) {
+      tier = q
+      previousTotal = fraction = scale = 0
+    }
     const ids = manifest.tiers?.[q]
     if (!ids || stopped) return
     const keys = Object.keys(sizes)
     plan = new Set(ids.map((i) => keys[i]))
     if (focused) {
       for (const path of plan)
-        if (!/^(tex\/|c\/hero|cc\/|m\/hqx?\/)/.test(path)) plan.delete(path)
+        if (!/^(tex\/|c\/hero|cc\/)/.test(path) && (route || !/^m\/hqx?\//.test(path))) plan.delete(path)
       if (!active) requested.clear()
       active = true
     }
@@ -101,6 +109,9 @@ export function ledger(manifest, now = () => performance.now()) {
   }
   function snapshot() {
     if (observer) timing(observer.takeRecords())
+    // 標題預抓只佔清單的一部分。開始鍵可能先於 focus 的微任務刷新畫面。
+    if (manifest.tiers && !plan)
+      return { downloaded: 0, cached: 0, total: 0, left: 0, percent: 0, seconds: null }
     let ready = completed,
       hits = cached,
       planned = total
@@ -115,13 +126,23 @@ export function ledger(manifest, now = () => performance.now()) {
     }
     const downloaded = ready - hits,
       left = planned - ready
+    let percent = planned ? Math.floor((ready * 100) / planned) : 0
+    if (focused && planned) {
+      if (planned !== previousTotal || (fraction === 1 && left)) {
+        scale = 1 / planned
+        if (left && fraction < 1) scale = Math.min(scale, (1 - fraction) / left)
+        previousTotal = planned
+      }
+      fraction = Math.max(0, 1 - left * scale)
+      percent = left ? Math.min(99, Math.floor(fraction * 100 + 1e-9)) : 100
+    }
     const elapsed = start === null ? 0 : (now() - start) / 1000
     return {
       downloaded,
       cached: hits,
       total: planned,
       left,
-      percent: planned ? Math.floor((ready * 100) / planned) : 0,
+      percent,
       seconds: !left ? 0 : elapsed < 1 || downloaded <= 0 ? null : Math.ceil((left * elapsed) / downloaded),
     }
   }
@@ -158,7 +179,7 @@ export async function prefetch(cache, list, stop) {
   if (cache?.canPrime) await Promise.all([worker(), worker()])
 }
 
-export function firstBatch({ sizes, tiers }, q, hints) {
+export function firstBatch({ sizes, tiers }, q, hints, newGuest = false) {
   const keys = Object.keys(sizes)
   // 測速前只取共同資源。排序以角色與地表為先，再取附近建築和指定檔位的精模。
   const ids =
@@ -172,5 +193,7 @@ export function firstBatch({ sizes, tiers }, q, hints) {
     if (p.startsWith('m/hqx/')) return 3
     return 4
   }
+  // 新玩家停在標題頁時也不搶抓背景精模。創角預設男角，女角在選取時才讀。
+  if (newGuest) return wanted.filter(p => rank(p) <= 1 && p !== 'cc/base_f.json').sort((a,b) => rank(a)-rank(b))
   return wanted.sort((a, b) => rank(a) - rank(b))
 }
