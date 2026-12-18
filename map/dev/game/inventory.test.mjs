@@ -6,14 +6,14 @@ import { rollKill, grant } from './loot.mjs'
 
 const mem = () => ({ d: {}, getItem(k) { return this.d[k] ?? null }, setItem(k, v) { this.d[k] = v } })
 
-test('擊殺掉落照本體公式：金幣範圍、菁英 6 倍、等級加成、幸運', () => {
+test('擊殺掉落照本體公式×試玩版金幣 1.5 倍：金幣範圍、菁英 6 倍、等級加成、幸運', () => {
   const lo = rollKill('wolf', 1, false, 1, () => 0), hi = rollKill('wolf', 1, false, 1, () => 0.999999)
-  assert.equal(lo.gold, 3)
-  assert.equal(hi.gold, 7)
+  assert.equal(lo.gold, Math.round(3 * 1.5))
+  assert.equal(hi.gold, 10) // (3＋0.999999×4)×1.5＝10.49…
   assert.deepEqual(lo.items.map((q) => q[0]), ['pelt_wolf', 'meat'])
   assert.equal(hi.items.length, 0)
-  assert.equal(rollKill('boar', 3, false, 1, () => 0).gold, Math.round(2 * 1.3))
-  assert.equal(rollKill('lynx', 1, true, 1, () => 0).gold, 60) // 夜鉤猞＝本體 tiger 菁英：10×6
+  assert.equal(rollKill('boar', 3, false, 1, () => 0).gold, Math.round(2 * 1.3 * 1.5))
+  assert.equal(rollKill('lynx', 1, true, 1, () => 0).gold, 90) // 夜鉤猞＝本體 tiger 菁英：10×6×1.5
   assert.equal(rollKill('digger', 1, false), null) // 掘獸沒驗收，不掉
 })
 
