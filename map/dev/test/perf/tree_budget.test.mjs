@@ -14,7 +14,7 @@ const run=Function('QUAL','Q','TREES','trim188',`
 `).bind(null,QUAL)
 const forest=Array.from({length:320},(_,i)=>({x:Math.sqrt(i+1)*4,y:0,h:0,s:12,t:'fir'}))
 const outer=d=>d+Math.min(7,d*.115)
-for(const tier of ['ultra','extreme']){
+for(const tier of ['high','ultra','extreme']){
  const Q=QUAL[tier]
  test(tier+' 淡出也占名額，先畫近樹，遍歷順序無關',()=>{
   const result=run(Q,forest)
@@ -32,6 +32,17 @@ for(const tier of ['ultra','extreme']){
   assert.deepEqual(run(Q,forest,'plants'),[Q.close,Q.near,1])
  })
 }
-test('原本三檔不受影響',()=>{
- for(const q of [QUAL.low,QUAL.mid,QUAL.high])assert.deepEqual(run(q,forest),[q.close,q.near,1])
+test('低、中沿用原有樹距',()=>{
+ for(const q of [QUAL.low,QUAL.mid])assert.deepEqual(run(q,forest),[q.close,q.near,1])
+})
+test('迷斯林五檔每平方米候選草叢遞增，密林高模名額與地被距離分層',()=>{
+ const tiers=[QUAL.low,QUAL.mid,QUAL.high,QUAL.ultra,QUAL.extreme]
+ const density=q=>(q.undergrowth??.25)/(q.spacing??(q.hq?.49:.62))**2
+ for(let i=1;i<tiers.length;i++){
+  const [a,b]=tiers.slice(i-1,i+1)
+  assert.ok(density(a)<density(b))
+  if(a.treeSlots)assert.ok(a.treeSlots.every((n,j)=>n<b.treeSlots[j]))
+  const ka=run(a,forest)[2],kb=run(b,forest)[2]
+  assert.ok(a.cv.every((r,j)=>r*ka<b.cv[j]*kb))
+ }
 })
