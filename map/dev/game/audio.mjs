@@ -11,7 +11,7 @@ import { cues } from './cues.mjs'
 const BASE = new URL('../../../assets/audio/', import.meta.url).href
 // 12-17 製作人用 ElevenLabs 做、Claude 挑選後製的新音效放在 map/sfx/（推送範圍只限 map/）。cues 裡 file 用 '~/sfx/xx.mp3' 表示相對 map/
 const MAP = new URL('../../', import.meta.url).href
-const url = (file) => (file.startsWith('~/') ? MAP + file.slice(2) : BASE + file)
+const url = (file) => (file.startsWith('~/') ? MAP + (globalThis.rcVersioned?.(file.slice(2)) ?? file.slice(2)) : BASE + file)
 
 export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => false, pursued = () => false, spot = () => null, calm = () => false, pos = () => null, riverDist = () => Infinity, weather = () => null, shelter = () => 0 }) {
   let idx = null

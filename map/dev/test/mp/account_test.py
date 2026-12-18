@@ -15,7 +15,6 @@ import smoke
 files = smoke.scripts()
 srv = ThreadingHTTPServer(('127.0.0.1', 0), partial(smoke.Local, directory=str(smoke.ROOT)))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-url = f'http://127.0.0.1:{srv.server_port}/map/index.html?mp=1&q=low'
 guest, other = ['00000000-0000-4000-8000-00000000000'+i for i in '12']
 
 
@@ -42,11 +41,12 @@ class Backend:
         return dict(user=user, access_token=token, refresh_token='fake', expires_in=3600, token_type='bearer')
 
     def route(self, r):
+        url = self.url
         req = r.request
         u = urlparse(req.url)
         if req.url in files:
             return r.fulfill(path=files[req.url], content_type='application/javascript')
-        if u.hostname == '127.0.0.1':
+        if u.hostname in ('127.0.0.1', 'realmclimb.github.io'):
             if u.path == '/map/index.html':
                 # 讓測試直接掛載正式選單，省略地形與角色模型載入。
                 html = (smoke.ROOT/'map/index.html').read_text()
@@ -64,6 +64,12 @@ class Backend:
                       Object.assign(RCMP,{id:SV.uid,uid:testUID(),cid:testCID})
                     },20)
                 """)
+            if u.hostname == 'realmclimb.github.io':
+                # 模擬正式舊站網域，所有內容仍來自工作目錄。
+                file = (smoke.ROOT / u.path.lstrip('/')).resolve()
+                if not file.is_relative_to(smoke.ROOT) or not file.is_file():
+                    return r.fulfill(status=404)
+                return r.fulfill(path=file)
             return r.continue_()
         if not u.hostname.endswith('.supabase.co'):
             return r.abort()
@@ -125,8 +131,10 @@ class Backend:
 
 
 def play(b, mode):
+    url = ('https://realmclimb.github.io' if mode == 'link' else f'http://127.0.0.1:{srv.server_port}') + '/map/index.html?mp=1&q=low'
     api = Backend()
     api.mode = mode
+    api.url = url
     ctx = b.new_context()
     ctx.route('**/*', api.route)
     p = ctx.new_page()
@@ -165,17 +173,32 @@ def play(b, mode):
             p.evaluate("""async()=>{
                 Object.assign(localStorage,{rc_name:'旅人',rc_cid:'local',rc_look:'e30=',rc_inv_local:'背包',mp_saveT:'999'})
                 const {settingsUI}=await import('./dev/game/settings_ui.mjs')
-                settingsUI({account:await accountReady,refresh:()=>{},quality:()=>'low'})
-                document.querySelector('#rcSettings').showModal()
+                settingsUI({account:await accountReady,clearDrag:()=>{},refresh:()=>{},quality:()=>'low'})
+                if(location.hostname==='realmclimb.github.io')bStart.onclick=()=>document.getElementById('load').remove()
+                else document.querySelector('#rcSettings').showModal()
             }""")
             if mode == 'link':
-                p.evaluate('window.realSave=RCMP.save;RCMP.save=async()=>false')
-                p.click('#linkGoogle')
+                p.click('#moveBind')
+                p.wait_for_function('rcSettings.open && document.activeElement===linkGoogle')
+                p.evaluate('rcSettings.close();window.realSave=RCMP.save;RCMP.save=async()=>false')
+                p.wait_for_selector('#moveBind')
+                p.evaluate("cbTgt.style.display='block'")
+                assert not p.is_visible('#rcMove')
+                p.evaluate("cbTgt.style.display='none'")
+                p.click('#moveBind')
                 p.wait_for_function("accountMenu.textContent.includes('尚未存好')")
                 p.evaluate('RCMP.save=window.realSave')
             p.click('#linkGoogle')
         if mode == 'link':
             wait_status('綁定完成')
+            p.wait_for_selector('#rcMove a')
+            assert p.locator('#rcMove a').get_attribute('href') == 'https://realmclimb.pages.dev/'
+            assert not p.locator('#moveBind').count()
+            p.click('#moveClose')
+            p.reload(wait_until='domcontentloaded')
+            p.wait_for_function('window.RCMP?.id && !bStart.disabled')
+            p.evaluate("async()=> (await import('./mp/migration.mjs')).migration({linked:true})")
+            assert not p.locator('#rcMove').count()
             assert p.evaluate('[RCMP.uid,RCMP.cid]') == [guest,'local'] and not api.reads
             assert p.evaluate("JSON.parse(localStorage.rc_tut).ready[0]==='risk' && JSON.parse(localStorage.rc_hotbar_local)[0].id==='cleave' && localStorage.rc_qual==='high' && localStorage.rc_quest_act1_local")
         if mode == 'deny':
@@ -187,7 +210,7 @@ def play(b, mode):
             assert p.evaluate('[RCMP.uid,RCMP.cid]') == [guest,'local'] and not api.reads
             p.evaluate("""async()=>{
                 const {settingsUI}=await import('./dev/game/settings_ui.mjs')
-                settingsUI({account:await accountReady,refresh:()=>{},quality:()=>'low'})
+                settingsUI({account:await accountReady,clearDrag:()=>{},refresh:()=>{},quality:()=>'low'})
                 document.querySelector('#rcSettings').showModal()
             }""")
             api.fail = True
@@ -244,7 +267,7 @@ def play(b, mode):
         assert p.url == url and not api.errors, (p.url, api.errors)
         print('通過', mode, flush=True)
     except Exception:
-        print(p.url, api.errors, p.locator('#accountStatus').text_content(timeout=1500))
+        print(p.url, api.errors, p.evaluate("document.querySelector('#accountStatus')?.textContent"))
         raise
     finally:
         ctx.close()

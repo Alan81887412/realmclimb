@@ -288,7 +288,7 @@ test('腳本兩次都卡在回應本文時會結束等待，通知具體檔名',
   const source = html.slice(html.indexOf('async function bootFile('), html.indexOf('async function bootScript('))
   const timers = new Map(), intervals = [], urls = []
   const readFile = new Function('document','fetch','setTimeout','clearTimeout','console',
-    `const bootPending=new Set(); ${source};return bootFile`)(
+    `const bootPending=new Set(),rcVersioned=path=>path; ${source};return bootFile`)(
       { baseURI: 'https://example.org/map/' },
       async (url, {signal}) => {
         urls.push(url.search)

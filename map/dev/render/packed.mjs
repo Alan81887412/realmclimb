@@ -1,3 +1,5 @@
+// 非正式站和離線測試保留原本的查詢版本章。
+const assetPath = globalThis.rcVersioned ?? (path => path)
 // r128 GLTFLoader 的自訂 handler。僅改清單內的 JPEG，模型及 UV 不變。
 export async function install(T, renderer, loader, report, request = fetch) {
   const has = (name) => renderer.extensions.has('WEBGL_compressed_texture_' + name)
@@ -15,7 +17,7 @@ export async function install(T, renderer, loader, report, request = fetch) {
   const files = await res.json(),
     pending = new Map(),
     jpeg = new T.TextureLoader()
-  const worker = new Worker(new URL('./basis/worker.js?v=4f4f3f1aa0', import.meta.url))
+  const worker = new Worker(new URL(assetPath('./basis/worker.js?v=9d05f8e526'), import.meta.url))
   let seq = 0,
     broken = false
   function stop() {
