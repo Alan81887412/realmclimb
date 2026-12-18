@@ -14,7 +14,7 @@ def run(browser, port, bench):
         p.route(url,lambda r,request,path=path:r.fulfill(path=path,content_type='application/javascript'))
     p.route('https://fonts.googleapis.com/**',lambda r:r.fulfill(body=''))
     html = (ROOT/'map/index.html').read_text().replace('window.__ok=true;', '''
-    window.test192={drsTick,get current(){return guard?.current},get ready(){return entered}};
+    window.test192={frameModule,drsTick,get current(){return guard?.current},get ready(){return entered}};
     window.__ok=true;''')
     p.route('**/map/index.html*',lambda r:r.fulfill(body=html,content_type='text/html'))
     p.goto(f'http://127.0.0.1:{port}/map/index.html?go&mp=0&wx=storm&q=low'+('&bench=1080' if bench else ''),wait_until='commit')
@@ -36,6 +36,22 @@ def run(browser, port, bench):
           d.renderer.getPixelRatio(),gl.getError(),document.querySelectorAll('#rcFrameNotice').length]
       }
     }""")
+    if bench:
+        assert p.evaluate('test192.frameModule===null')
+    else:
+        actual=p.evaluate('async()=>(await test192.frameModule).probe.hz')
+        print('Chromium rAF 更新率',actual,flush=True)
+        assert actual>0
+        # 先驗證低刷新上限，後續關卡改為注入 144 Hz，重播同一組壓力資料。
+        p.evaluate('''async()=>{
+          const {probe}=await test192.frameModule
+          for(const hz of [60,75]){
+            probe.hz=hz
+            for(let i=0;i<=hz*10;i++)test192.drsTick(1000/hz)
+            if(test192.current.cloud!=='extreme'||document.getElementById('rcFrameNotice'))throw Error('誤降')
+          }
+          probe.hz=144
+        }''')
     rows = [p.evaluate('draw192(0)')]
     for i in range(7):
         rows.append(p.evaluate('draw192(371)'))

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levels, meter } from '../../render/frame_guard.mjs'
+import { levels, meter, refreshHz, goal, startRefresh } from '../../render/frame_guard.mjs'
 import { summarize } from '../../render/benchmark.mjs'
 
 const tiers = { extreme:{sm:6144,pr:2.5}, ultra:{sm:4096,pr:2}, high:{sm:3072,pr:1.75} }
@@ -98,5 +98,97 @@ test('固定種子重播一千個五秒區間，尾端判斷與 F8 完整排序�
     const result=summarize(frames)
     assert.ok(result.fps>75)
     assert.deepEqual(calls,result.low1<50?[1]:[])
+  }
+})
+
+
+test('量測啟動期 rAF，忽略隱藏時間與偶發短幀、漏刷新，不把持續半速當上限',()=>{
+  let raf
+  const doc=globalThis.document, prior=globalThis.requestAnimationFrame
+  try {
+    globalThis.document={hidden:false}
+    globalThis.requestAnimationFrame=f=>{raf=f}
+    const probe=startRefresh()
+    let t=5
+    for(let i=0;i<12;i++) raf(t+=1000/60)
+    document.hidden=true
+    raf(t+=60000)
+    document.hidden=false
+    for(let i=0;i<145;i++) raf(t+=i>=97?1000/72:1000/144)
+    assert.equal(probe.hz,144)
+    let down=0
+    const m=meter(75,dir=>{down+=dir},probe)
+    for(let i=0;i<360;i++)m.sample(1000/72)
+    assert.equal(down,1)
+  } finally {
+    globalThis.document=doc
+    globalThis.requestAnimationFrame=prior
+  }
+})
+
+test('60／75／120／144／165 Hz 貼齊、低於門檻、低尾端與 60 Hz 回升',()=>{
+  for(const hz of [60,75,120,144,165]){
+    const ms=1000/hz
+    const intervals=Array.from({length:48},(_,i)=>i===1?2:i%9===0?ms*2:ms+(i%2?.05:-.05))
+    const measured=refreshHz(intervals)
+    assert.ok(Math.abs(measured-hz)<.2)
+    for(const tier of [75,100]){
+      const calls=[]
+      const m=meter(tier,d=>{calls.push(d);return true},{hz:measured})
+      const cap=goal(tier,hz)
+      assert.equal(cap,Math.min(tier,hz*.95))
+      for(let i=0;i<10*hz;i++) m.sample(ms+(i%2?.05:-.05))
+      assert.deepEqual(calls,[])
+      m.pause()
+      const under=Math.ceil(cap)-1
+      for(let i=0;i<5*under;i++)m.sample(1000/under)
+      assert.deepEqual(calls,[1])
+      if(hz===60){
+        for(let i=0;i<1200;i++)m.sample(ms)
+        assert.deepEqual(calls,[1,-1])
+      }
+      m.reset()
+      calls.length=0
+      for(let i=0;i<5*hz;i++)m.sample(i%80===0?32:ms)
+      assert.deepEqual(calls,[1])
+    }
+  }
+})
+
+test('v0.9 迷斯林與出生點兩組吞吐，僅高更新率的極致暴雨保守值退一級',()=>{
+  for(const hz of [60,75,120,144,165]){
+    for(const [tier,fps] of [[100,113],[100,190],[75,81],[75,117],[75,76],[75,138],[75,74],[75,134]]){
+      const calls=[]
+      const m=meter(tier,d=>calls.push(d),{hz})
+      const shown=Math.min(hz,fps)
+      const worst=fps===74?1000/58:1000/shown
+      for(let i=0;i<5*shown;i++){
+        m.sample(i%shown===0?worst:(1000-worst)/(shown-1))
+      }
+      assert.deepEqual(calls,hz>=120 && fps===74?[1]:[],[hz,tier,fps].join('/'))
+    }
+  }
+})
+test('啟動期無有效樣本時僅保護貼齊的低上限，不把 74 誤認為 75',()=>{
+  for(const fps of [60,74,75]){
+    const probe={hz:0}, calls=[]
+    const m=meter(75,d=>calls.push(d),probe)
+    for(let i=0;i<fps*8;i++)m.sample(1000/fps)
+    assert.equal(probe.hz,fps===74?0:fps)
+    assert.deepEqual(calls,fps===74?[1]:[])
+  }
+})
+test('固定刷新時以整個刷新週期呈現，75 Hz 每秒漏一次的實際 1% low 只有 37.5',()=>{
+  for(const hz of [60,75,120,144,165]){
+    for(const [tier,rate] of [[75,74],[75,76],[75,81],[75,117],[75,138],[75,134],[100,113],[100,190]]){
+      const fps=Math.min(hz,rate)
+      const stamp=i=>Math.round(10000*Math.floor(i*hz/fps)/hz)/10
+      const frames=Array.from({length:fps*5},(_,i)=>stamp(i+1)-stamp(i))
+      const log=[]
+      const m=meter(tier,d=>log.push(d),{hz})
+      for(const dt of frames)m.sample(dt)
+      if(hz===75 && rate===74)assert.ok(Math.abs(summarize(frames).low1-37.5)<.1)
+      assert.deepEqual(log,hz>=75 && rate===74?[1]:[],[hz,tier,rate].join('/'))
+    }
   }
 })
