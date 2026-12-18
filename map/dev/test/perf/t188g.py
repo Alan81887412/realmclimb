@@ -113,10 +113,10 @@ def profiled(mode):
     return src
 
 
-def isolate(p, out):
+def isolate(p, out, clock=False):
     # 只在另開的測試分頁停用提交，正式頁不使用這些攔截。
     results={}
-    for mode in ('control','buffers','textures','shadow','control2'):
+    for mode in ('clock',) if clock else ('control','buffers','textures','shadow','control2'):
         client=p.context.new_cdp_session(p)
         events=[]
         done=[]
@@ -124,6 +124,8 @@ def isolate(p, out):
         client.on('Tracing.tracingComplete',lambda e,done=done:done.append(True))
         client.send('Tracing.start',dict(categories='devtools.timeline,blink.user_timing,v8',transferMode='ReportEvents'))
         src=profiled(mode)
+        if clock:
+            src=src.replace('const end=begin()', "const end=begin();performance.mark('rcEnd'+i)")
         data=p.evaluate(src,600)
         client.send('Tracing.end')
         for _ in range(500):
@@ -136,12 +138,19 @@ def isolate(p, out):
         for i,row in enumerate(data['rows']):
             t=marks['rc'+str(i)]['ts']
             row.append(sum(max(0,min(t+row[0]*1000,s+dur)-max(s,t)) for s,dur in gc)/1000)
+            if clock:
+                row.append((marks['rcEnd'+str(i)]['tts']-marks['rc'+str(i)]['tts'])/1000)
         data['keys'].append('gcMs')
+        if clock:
+            data['keys'].append('threadMs')
         data.pop('objects')
         results[mode]=data
         print(mode,len(gc),flush=True)
         p.evaluate('performance.clearMarks()')
-        (out/'isolation.json').write_text(json.dumps(results))
+        if clock:
+            out.with_suffix('.clock.json').write_text(json.dumps(data))
+        else:
+            (out/'isolation.json').write_text(json.dumps(results))
         client.detach()
 
 
@@ -165,6 +174,9 @@ def run(browser,port,out,tiers):
                 print(info['passes'],errors,flush=True)
                 assert not errors and not info['error'] and not info['failed'] and info['size']==[1920,1080]
                 stem.with_suffix('.png').write_bytes(base64.b64decode(img.split(',')[1]))
+                if os.getenv('T188_CLOCK'):
+                    isolate(p,stem,True)
+                    continue
                 if os.getenv('T188_ISOLATE'):
                     isolate(p,out)
                     p.close()
