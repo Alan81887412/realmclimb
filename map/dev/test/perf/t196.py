@@ -55,6 +55,25 @@ def run(browser,port,out,tier):
                 (out/f'face{i}.png').write_bytes(base64.b64decode(data.split(',')[1]))
             assert not errors,errors
             return
+        soak=os.getenv('SOAK196')
+        def dock(reset=True):
+            # 回到同一鏡位。預取可能在第一次完整繪製後才入列，故再等一次。
+            if reset:
+                p.evaluate(POSE.replace("'mid'","'low'"),[tier,PRESSURE['inland'],'clear'])
+            for _ in range(2):
+                p.evaluate('window.quiet196=0')
+                p.wait_for_function("""()=>{
+                  advance(10)
+                  quiet196=d.idle196?quiet196+1:0
+                  return quiet196>=4
+                }""",timeout=180000,polling=250)
+                p.evaluate("""()=>{
+                  d.frame(1,0)
+                  const gl=d.renderer.getContext()
+                  gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
+                }""")
+            assert p.evaluate("d.idle196 && d.census196.cached>0")
+
         def sample(name):
             before=c.send('Runtime.getHeapUsage')
             c.send('HeapProfiler.collectGarbage')
@@ -62,6 +81,9 @@ def run(browser,port,out,tier):
             row=p.evaluate(AUDIT)
             row['hero']=p.evaluate('''()=>{const c=d.CCH.api.C,f=c.face;return {hair:c.hairId,mask:f.mx.canvas.width,base:f.base.byteLength,md:f.md?.data.byteLength||0,points:c.scalp.T.length,scalp:(c.scalp.P?.byteLength||0)+(c.scalp.N?.byteLength||0)}}''')
             row.update(name=name,before=before,heap=heap)
+            if soak:
+                row['census']=p.evaluate('d.census196')
+                row['dom']=c.send('Memory.getDOMCounters')
             rows.append(row)
             print(tier,name,heap,row['gpu'],errors[:1],flush=True)
             (out/(tier+'.json')).write_text(json.dumps(rows,indent=2,ensure_ascii=False)+'\n')
@@ -73,6 +95,13 @@ def run(browser,port,out,tier):
         p.evaluate('()=>{advance(90);d.frame(1,0)}')
         img=p.evaluate("()=>{d.frame(1,0);return d.renderer.domElement.toDataURL()}")
         (out/(tier+'.png')).write_bytes(base64.b64decode(img.split(',')[1]))
+        if soak:
+            if os.getenv('WALK')=='0':
+                # 單獨重現 T196 首測到串流完成的差距，固定中潮且不動鏡頭。
+                sample('early')
+                dock(reset=False)
+            else:
+                dock()
         sample('dock')
         if os.getenv('WALK'):
             plan=Path('dev/test/audit/walk.js').read_text()
@@ -96,6 +125,9 @@ def run(browser,port,out,tier):
                           gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
                         }''')
                         sample(f'{loop+1}-{i}')
+                if soak:
+                    dock()
+                    sample(f'dock-{loop+1}')
         if os.getenv('FACE'):
             faces=p.evaluate(Path(__file__).with_name('face196.js').read_text())
             (out/'faces.json').write_text(json.dumps(faces,indent=2))
