@@ -240,6 +240,8 @@ body.ccm #toast{opacity:0!important;visibility:hidden}
 #ccR .ccseg{display:flex;gap:6px;flex-wrap:wrap}
 #ccR .ccrule{margin:14px 0 12px;padding:8px 10px;border:1px solid rgba(242,179,61,.5);border-radius:7px;background:rgba(242,179,61,.1);font-size:12.5px;color:#f6e2b8}
 #ccR .ccrule b{color:#ffd27a}
+#ccWorld{margin-top:10px;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+#ccWorld progress{display:block;width:100%;height:6px;margin-top:4px;accent-color:var(--amb)}
 #ccGo{width:100%;font-size:17px;font-weight:700;letter-spacing:.12em;padding:12px;min-height:48px;border-radius:999px;background:var(--amb);border:0;color:#2a1a08;box-shadow:0 6px 18px rgba(60,30,10,.3)}
 #ccGo:hover{background:#ffc75a}
 #cc_load{position:absolute;left:50%;top:18px;transform:translateX(-50%);display:none;place-items:center;padding:6px 16px;border-radius:999px;background:rgba(15,27,38,.88);border:1px solid var(--line);pointer-events:none}
@@ -359,6 +361,7 @@ addEventListener('pointerdown',unlockTitle,true);addEventListener('keydown',unlo
   <p class="note">拖曳畫面旋轉角色，用滾輪調整距離。</p>
   <div class="ccrule">臉型、五官、體型、膚色<b>建立後不能再改</b>。理髮店開放後可更換髮型和髮色。</div>
   <button id="ccGo" type="button">進入遊戲</button>
+  <div id="ccWorld" hidden><span></span><progress aria-label="西門與郵路載入進度" max="100"></progress></div>
  </section>
  <div id="cc_load">載入角色模型中…</div>
  <div id="cc_toast" role="status"></div>
@@ -2283,6 +2286,7 @@ function requireEntry(n){
  if(!firstFiles)return
  const file='m/'+n+'.json'
  firstFiles.add(file)
+ if(firstTrip)arrivalMeter?.include('m/'+n+'.bin')
  for(const ref of firstRefs.get(file)||[])arrivalMeter?.include(ref)
 }
 let LOWTEX=null;
@@ -5562,6 +5566,19 @@ function onMailRoute(x,y){
  const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));
  return Math.hypot(x-ax-t*dx,y-ay-t*dy)<=21
 }
+function planMail(){
+ // 同名攤販同批載入，讓原有 NPCG 只解析一份，兩個市集各裝一個實例。
+ const routeNames=new Set(firstTrip?NPCS.filter(([,x,y])=>onMailRoute(x,y)).map(([n])=>n):[]);
+ const routeNPC=([n])=>routeNames.has(n);
+ if(firstTrip){
+  // 先登記確定會取的幾何。若等每個描述檔抵達才擴充分母，慢網會長時間停在 99%。
+  // include 僅記帳，與後續 parseLevel 的同名檔去重，不會另外下載。
+  for(const n of routeNames)arrivalMeter?.include('g/npc_'+n+'.bin')
+  for(const n of ['BR1n','BR1','BR1f'])requireEntry(n)
+  for(const n of ['TA','FR','SB','HT','FE'])for(const suffix of ['c','n','','f'])requireEntry(n+suffix)
+ }
+ return routeNPC
+}
 function siteDistance(s){
  let d=Infinity;for(const [x,y]of s.sites)d=Math.min(d,Math.hypot(x-P.X,y-P.Y));return d
 }
@@ -8183,7 +8200,7 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
   let sex='m'
   try{if(JSON.parse(decodeURIComponent(escape(atob(localStorage.getItem(LOOKK)||'')))).sex==='f')sex='f'}catch{}
   const hint=document.createElement('link')
-  hint.rel='preload';hint.as='fetch';hint.crossOrigin='anonymous';hint.fetchPriority='low'
+  hint.rel='preload';hint.as='fetch';hint.crossOrigin='anonymous';hint.fetchPriority=ccSaved()?'low':'high'
   hint.href='cc/base_'+sex+'.bin';document.head.appendChild(hint)
  }
  // 登出清理或 Google 換帳號在首次讀取畫質之後才完成。保留網址的單次覆蓋。
@@ -8193,15 +8210,16 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  }catch{}
  import('./mp/mp.js').catch(e=>console.log('mp 載入失敗',e&&e.message))
  // 角色外觀要等帳號確認，避免換帳號後套到舊外觀。
- let groundReady,entriesReady,heroReady;
+ let groundReady,entriesReady,heroReady,routeNPC;
  await titleGate(()=>{
   started=true;watch()
-  groundReady=cacheReady.then(()=>{
+  const focused=cacheReady.then(()=>{
    firstTrip=CCMODE&&P.X===HOME0[0]&&P.Y===HOME0[1]
    arrivalMeter?.focus(QN,firstTrip)
-   return loadGroundTex()
+   routeNPC=planMail()
   });
-  heroReady=cacheReady.then(loadHero);
+  heroReady=focused.then(loadHero)
+  groundReady=focused.then(loadGroundTex)
   // 描述包不占模型佇列。慢網、舊版或離線失敗仍走逐檔快取。
   entriesReady=fetch(rcVersioned('./dev/render/entry_models.json?v=0523d1c79d'),{signal:AbortSignal.timeout?.(3000)})
    .then(r=>r.ok?r.json():null).catch(()=>null)
@@ -8259,6 +8277,8 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  }).catch(e=>console.warn('熄燈之塔未就緒',e));
  msg('鋪水面、蓋城鎮與橋…');await wait();buildWater();buildObjects();buildLilies();
  weatherFX?.ground(mats.wood);weatherFX?.ground(mats.stone);
+ // 創角鏡頭右側看得到西門橋。提早排三層橋板，進場共用同一個工作。
+ const previewBridge=firstTrip?bridgeModels():null;
  msg('讀取建築尺寸與碰撞…');const fort=Promise.allSettled([wallModels(),towerModels()]);
  // 保留橋板、棧道與木樁的佔位到換模完成，不讓靜態合批將它們焊死。
  for(const seg of BRSEG)for(const m of seg[7])if(m)m.userData.placeholder=true;
@@ -8272,18 +8292,16 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  // 只先取已確定需要中模的近景。花箱等到 buildTown 才定位置，最後仍重算全部距離。
  await primeBuildings();
  msg('鋪城鎮地面、種花草…');await wait();try{buildTown();buildPlants()}catch(e){console.log('town fail',e.message)}for(const f of LATE)f();
- // 同名攤販同批載入，讓原有 NPCG 只解析一份，兩個市集各裝一個實例。
- const routeNames=new Set(firstTrip?NPCS.filter(([,x,y])=>onMailRoute(x,y)).map(([n])=>n):[]);
- const routeNPC=([n])=>routeNames.has(n);
- if(firstTrip){
-  for(const n of ['BR1n','BR1','BR1f'])requireEntry(n)
-  for(const n of ['TA','FR','SB','HT','FE'])for(const suffix of ['c','n','','f'])requireEntry(n+suffix)
- }
- const mail=firstTrip?Promise.allSettled([loadNPCs(NPCS.filter(routeNPC)),bridgeModels()]):null;
+ const mail=firstTrip?Promise.allSettled([loadNPCs(NPCS.filter(routeNPC)),previewBridge]):null;
  const buildings=streamBuildings((d,n)=>msg('載入附近與城內模型 '+d+'／'+n),requireEntry,firstTrip?onMailRoute:null);
  msg('種樹、放石頭與草…');await wait();placeTrees();initTreeMeshes();loadTreeCards();buildRocks();await wait();placeCover();buildReeds();buildGrass();buildRoutes();buildLabels();buildMinimap();
  weatherFX?.setup(COLS,WALK,mcolAt);
- const scenery=await buildings;
+ // 新角面向西門外。只等出生點的近景，郵路建物與人物仍須在進場前裝妥。
+ // 描述包失效、未預取時沿用完整等待，不臨時發出額外請求。
+ const early=firstTrip&&ENTRY_NEAR.every(n=>MREG[n])
+ if(early)await Promise.allSettled([previewBridge,...ENTRY_NEAR.map(n=>MREG[n])])
+ // 背景第二批要等解鎖才開跑，沿用同一份首批結果。
+ const scenery=early?()=>buildings.then(next=>next()):await buildings;
  await towerReady;
  qualityRanges();teleport(P.X,P.Y);
  if(QN!=='low')startHigh()
@@ -8368,15 +8386,33 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
  if(mail)resumeTrip=background
  else background()
  let mailDone=!mail
- mail?.then(()=>{mailDone=true})
+ const routeReady=mail&&Promise.all([mail,buildings])
+ routeReady?.then(()=>{mailDone=true})
  const prepared=()=>mailDone&&fortDone&&(plantsDone||!firstTrip&&!Q.hq)&&!probing()&&texturesDone&&hqLoad.done===hqLoad.total
  const initialTier=QN
+ // 創角時遮罩已移除，直接讀同一份進度，避免另算百分比或提前顯示就緒。
+ let worldTimer
+ function creatorProgress(){
+  const box=ccEl('ccWorld'),bar=box.querySelector('progress')
+  const snap=arrivalMeter?.snapshot()
+  const done=prepared()
+  let text='西門與郵路準備中…'
+  if(done)text='西門與郵路準備完成'
+  else if(snap?.total&&snap.percent<100){
+   text='西門與郵路　'+snap.percent+'%　已讀取 '+((snap.downloaded+snap.cached)/1e6).toFixed(1)+' MB'
+  }
+  if(box.firstElementChild.textContent!==text)box.firstElementChild.textContent=text
+  if(done||snap?.total)bar.value=done?100:Math.min(99,snap.percent)
+  box.hidden=false
+  if(done)clearInterval(worldTimer)
+ }
  finishArrival=async()=>{
   const needsTextures=()=>initialTier!==QN||Object.keys(QPROBE.tried).length>1
-  if(!skipped&&(!prepared()||needsTextures())&&overlay.classList.contains('out')){
+  if((!mailDone||!skipped&&(!prepared()||needsTextures()))&&overlay.classList.contains('out')){
    if(!overlay.isConnected)document.body.appendChild(overlay)
    overlay.classList.remove('out');watch();hqNotify()
   }
+  clearInterval(worldTimer)
   // 測速可能跨級，舊檔已解碼的貼圖也要等最後選定的版本。只對初次進場做一次。
   let refreshed=false
   while(!skipped){
@@ -8391,7 +8427,7 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
    msg(probing()?'正在測試顯示效能…':'正在裝配近景模型…')
    await new Promise(ok=>setTimeout(ok,100))
   }
-  if(mail&&!mailDone){msg('確認西門橋與郵局沿途人物…');await mail}
+  if(!mailDone){msg('確認西門橋與郵局沿途人物…');await routeReady}
   if(skipped&&probing())probeFinish()
   // 最後一批可能在兩次 250 ms 刷新之間完成。淡出時仍顯示實收總數。
   showProgress()
@@ -8407,7 +8443,10 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
  await heroReady
  console.log('hero ok',!!heroMix)
  if(CCMODE)try{ccmStart()}catch(e){console.log('cc start fail',e);CCM=null;CCMODE=false;window.RC_MODAL=window.RC_SAFE=false;questStart();document.body.classList.remove('ccm');ccEl('ccUI').hidden=true}
- if(CCMODE){msg('準備創角…');uncover()}
+ if(CCMODE){
+  msg('準備創角…');uncover()
+  if(firstTrip){worldTimer=setInterval(creatorProgress,250);creatorProgress()}
+ }
  else{await finishArrival();releaseTrip();rcPlayerSaved()}
  entered=true
 
