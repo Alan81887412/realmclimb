@@ -18,6 +18,8 @@ export function refreshHz(intervals) {
 
 export function startRefresh() {
   const probe={hz:0}
+  // 標題就記住位置，涵蓋按下開始前已跨螢幕的情況。
+  if (globalThis.window?.screen) probe.display=displayWatch(probe,window)
   const times=new Float64Array(48)
   let last=0, count=0, rounds=0
   function sample(t) {
@@ -35,6 +37,88 @@ export function startRefresh() {
   }
   requestAnimationFrame(sample)
   return probe
+}
+
+// 同尺寸、同倍率的螢幕之間也能移窗，不一定有 resize。只在進階檔前景遊玩時
+// 每 200 ms 查一次位置。位置是重測的理由，不能單憑慢幀調低螢幕上限。
+export function displayWatch(probe, win) {
+  const times=new Float64Array(24)
+  let x=win.screenX, y=win.screenY
+  let left=win.screen.availLeft, top=win.screen.availTop
+  let width=win.screen.width, height=win.screen.height
+  let elapsed=0, settling=false, sampling=false, count=0, first=0, rounds=0
+  let fastest=probe.hz, duration=0, originX=left, originY=top
+  let follow=0, passive=false
+
+  function tick(ms) {
+    elapsed+=ms
+    if (elapsed>=200) {
+      elapsed=0
+      const s=win.screen
+      if (win.screenX!==x || win.screenY!==y || s.availLeft!==left || s.availTop!==top ||
+          s.width!==width || s.height!==height) {
+        x=win.screenX
+        y=win.screenY
+        left=s.availLeft
+        top=s.availTop
+        width=s.width
+        height=s.height
+        fastest=Math.max(fastest,probe.hz)
+        passive=false
+        follow=0
+        settling=true
+        sampling=false
+        return true
+      }
+      if (settling) {
+        settling=false
+        sampling=true
+        first=count=rounds=duration=0
+      }
+    }
+    // 部分系統會在視窗停下後才更換同步來源。若初次量到的仍是原值，
+    // 一秒後再驗一次；複驗期間繼續計算慢幀，不能延後真正的降級。
+    if (follow>0 && (follow-=ms)<=0) {
+      sampling=passive=true
+      first=count=rounds=duration=0
+    }
+    if (!sampling) return settling
+    duration+=ms
+    if (duration>2100) { sampling=false; return !passive }
+    times[count++]=ms
+    if (count===times.length) {
+      count=0
+      const hz=refreshHz(times)
+      // 連續兩組相符才採用。若過慢或雜訊太多，恢復原門檻，不讓偵測卡住保護。
+      if (hz>=50 && first && Math.abs(hz-first)<first*.015) {
+        const next=(hz+first)/2
+        const reference=next<probe.hz?probe.hz:fastest
+        const multiple=Math.round(reference/next)
+        // 同一塊面板每兩次或三次才呈現一幀，仍沿用已證實的較高上限。
+        const crossed=left!==originX || top!==originY
+        const skipped=multiple>=2 && Math.abs(next*multiple-reference)<reference*.012
+        // 可見的螢幕原點改變時接受另一塊低刷新面板（例如 120 → 60）。
+        // 回到較快螢幕時若只畫出一半幀率，優先保留已知上限。
+        if (!passive && Math.abs(next-probe.hz)<=.01*probe.hz) follow=1000
+        if (Math.abs(next-probe.hz)>.01*probe.hz) {
+          probe.hz=skipped && (!crossed || next>probe.hz) ? reference : next
+        }
+
+        originX=left
+        originY=top
+        fastest=Math.max(fastest,probe.hz)
+        sampling=false
+      } else if (++rounds>=4) sampling=false
+      first=hz
+    }
+    return !passive
+  }
+  function pause() {
+    elapsed=200
+    if (sampling) settling=true
+    sampling=false
+  }
+  return {tick,pause}
 }
 
 export const goal=(tier,hz)=>hz>0 ? Math.min(tier,hz*.95) : tier
@@ -152,6 +236,7 @@ export function levels(q, tiers, dpr) {
 }
 
 export function frameGuard(renderer, sun, tiers, initial, probe) {
+  const display = probe.display ?? displayWatch(probe,window)
   const menu = document.getElementById('rcSettings')
   const key = 'rc_frame_guard'
   let enabled = true
@@ -191,8 +276,8 @@ export function frameGuard(renderer, sun, tiers, initial, probe) {
       const tip = document.createElement('div')
       tip.id = 'rcFrameNotice'
       tip.setAttribute('role','status')
-      tip.style.cssText = 'position:fixed;right:18px;top:70px;max-width:22em;padding:10px 14px;color:#fff3d5;background:#251d19eb;border:1px solid #d6af65;border-radius:6px;pointer-events:none;z-index:85;font:15px/1.6 sans-serif'
-      tip.textContent = '畫面較吃力，已自動調整部分效果；可在選單改用較低畫質'
+      tip.style.cssText = 'position:fixed;right:14px;top:clamp(8px,18vh - 82px,70px);box-sizing:border-box;width:min(314px,46vw);padding:10px 14px;color:#fff3d5;background:#251d19eb;border:1px solid #d6af65;border-radius:6px;pointer-events:none;z-index:85;font:15px/1.6 sans-serif'
+      tip.append('畫面較吃力，已自動調整部分效果；',document.createElement('br'),'可在選單改用較低畫質')
       document.body.append(tip)
       setTimeout(()=>tip.remove(),6000)
     }
@@ -212,6 +297,7 @@ export function frameGuard(renderer, sun, tiers, initial, probe) {
     apply()
   }
   function pause() {
+    display.pause()
     clock?.pause()
     skip = true
   }
@@ -220,6 +306,11 @@ export function frameGuard(renderer, sun, tiers, initial, probe) {
     if (devicePixelRatio!==dpr) select(q)
     if (!enabled) return
     if (!active || menu.open) { if (!skip) pause(); return }
+    if (display.tick(ms)) {
+      if (!skip) clock.pause()
+      skip=true
+      return
+    }
     if (skip) { skip=false; return }
     clock.sample(ms)
   }
