@@ -4902,12 +4902,21 @@ function stepHud(){const fh=CL(CB.hp/D.maxHp,0,1),fs=CL(Math.max(0,CB.st)/D.maxS
 window.__demo=Object.assign(window.__demo||{},{lynx(on,X,Y){window.__lynxWant={on,X,Y};for(const m of MOBS){if(m.sp!=='lynx')continue;m.hide=!on;if(!on)continue;if(X!==undefined){let x=X,y=Y;   /* 12-16 製作人：出現太突然、從背後被打 → 玩家在附近時改成出現在鏡頭正前方 12～18 m，面向玩家 */
   if(Math.hypot(P.X-X,P.Y-Y)<30){const v=camera.getWorldDirection(new THREE.Vector3()),l=Math.hypot(v.x,v.z)||1,fx=v.x/l,fy=-v.z/l;
    // 使用落點的高度及面向檢查完整身長，不能拿上一個出生點的高度來判台階。
+   // 12-18 製作人決定（第一幕改進清單 06 B）：從合法落點中優先挑「交回操作時看得到」的位置。
+   // 從主角頭部和遊戲鏡頭的位置各拉一條視線到夜鉤猞胸口，每 0.5 m 查一次實心碰撞（觀測台、牆、樹幹）；都沒擋到才採用。
+   // 全部被擋時退回原本第一個合法落點（原本的行為），不另外處理鏡頭。
+   const ph=gridH(P.X,P.Y),eyes=[[P.X,P.Y,ph+1.6],[P.X-fx*cam.dist,P.Y-fy*cam.dist,ph+1.6+Math.sin(cam.pitch)*cam.dist]]
+   const seen=(tx,ty,h)=>eyes.every(([ex,ey,ez])=>{const dx=tx-ex,dy=ty-ey,dz=h-ez,n=Math.ceil(Math.hypot(dx,dy,dz)/.5);for(let i=1;i<n;i++){const f=i/n;if(solidAt(ex+dx*f,ey+dy*f,ez+dz*f))return false}return true})
+   let spare=null
    out:for(const d of[16,13,19,11,9,7])for(let k=0;k<=24;k++){
     const a=(k%2?1:-1)*Math.ceil(k/2)*Math.PI/12,ca=Math.cos(a),sa=Math.sin(a)
     const tx=P.X+(fx*ca-fy*sa)*d,ty=P.Y+(fx*sa+fy*ca)*d,g=gridH(tx,ty)
     if(slopeAt(tx,ty)>.65||waterAt(tx,ty)>g||!mobFree(tx,ty,m,Math.atan2(P.X-tx,P.Y-ty),g+.05))continue
-    x=tx;y=ty;break out
-   }}
+    spare??=[tx,ty]
+    if(!seen(tx,ty,g+1))continue
+    x=tx;y=ty;spare=null;break out
+   }
+   if(spare)[x,y]=spare}
   m.X=x;m.Y=y;m.y=mobSupport(x,y,m,gridH(x,y)+.05);m.hx=x;m.hy=y;m.head=Math.atan2(P.X-x,P.Y-y)
   m.v1=0;m.st='idle';m.t=2.4;m.bfOk=false;mobAnim(m,m.cb.idle,.3)}
  const c=m.cb;if(c){c.hp=c.max;c.st='roam';c.agg=false;c.introT=X!==undefined?2.4:0;if(!c.introT)c.agg=true;c.immune=0;c.noRespawn=1}}}});
@@ -7718,7 +7727,7 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
  try{LOOK?.warm(camera)}catch(e){console.warn('材質改由首幀初始化',e)}
 }}
  if(CCMODE)msg('準備創角…',95);else{loadOut();rcPlayerSaved()}   /* 12-15 創角：等主角載好、面板就緒才拿掉載入畫面 */
- window.__ok=true;window.__dbg={get qProbe(){return {...QPROBE,ms:QPROBE.ms.length,finished:qFinished,preference}},get ringMats(){return ringMats},heroDie,get quality(){return QN},lookSet,get qM(){return [qMX,qMY]},get CCH(){return CCH},get CCM(){return CCM},ccmEnter,get camTZ(){return camTZ},get heroRoot(){return heroRoot},heroSet,lookSet,tryMove,PLACE,whoBlocks:(X,Y)=>{const y=walkTop(X,Y,999);const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL))||[];return {y,g:gridH(X,Y),c:a.filter(c=>!(y>=c.top-.3)&&(c.circle?Math.hypot(X-c.x,Y-c.y)<c.r+PR:Math.abs((X-c.x)*c.c+(Y-c.y)*c.s)<c.hl+PR&&Math.abs(-(X-c.x)*c.s+(Y-c.y)*c.c)<c.hw+PR)).map(c=>({x:c.x|0,y:c.y|0,r:c.r,hl:c.hl,hw:c.hw,top:c.top,bot:c.bot}))}},P,cam,renderer,scene,camera,setTide,teleport,walkTop,waterAt,gridH,ROUTES,plen,toggleOver,checkRoute,MOBS,blocked,keys,ROPES,useRope,hero,s1M,TREES,COLS,CELL,treeGeo,treeHit,treeBlocked,scene,COVER,cvM,CB,M1H,MOBCB,SK,cbPress,cbSpawnWolves,tryAttack,tryHeavy,tryDodge,releaseHeavy,trySkill,lockToggle,get heroActs(){return heroActs},get heroCur(){return heroCur},get hero(){return hero},pickTarget,heroPlayCB};
+ window.__ok=true;window.__dbg={solidAt,gridH,cam,get qProbe(){return {...QPROBE,ms:QPROBE.ms.length,finished:qFinished,preference}},get ringMats(){return ringMats},heroDie,get quality(){return QN},lookSet,get qM(){return [qMX,qMY]},get CCH(){return CCH},get CCM(){return CCM},ccmEnter,get camTZ(){return camTZ},get heroRoot(){return heroRoot},heroSet,lookSet,tryMove,PLACE,whoBlocks:(X,Y)=>{const y=walkTop(X,Y,999);const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL))||[];return {y,g:gridH(X,Y),c:a.filter(c=>!(y>=c.top-.3)&&(c.circle?Math.hypot(X-c.x,Y-c.y)<c.r+PR:Math.abs((X-c.x)*c.c+(Y-c.y)*c.s)<c.hl+PR&&Math.abs(-(X-c.x)*c.s+(Y-c.y)*c.c)<c.hw+PR)).map(c=>({x:c.x|0,y:c.y|0,r:c.r,hl:c.hl,hw:c.hw,top:c.top,bot:c.bot}))}},P,cam,renderer,scene,camera,setTide,teleport,walkTop,waterAt,gridH,ROUTES,plen,toggleOver,checkRoute,MOBS,blocked,keys,ROPES,useRope,hero,s1M,TREES,COLS,CELL,treeGeo,treeHit,treeBlocked,scene,COVER,cvM,CB,M1H,MOBCB,SK,cbPress,cbSpawnWolves,tryAttack,tryHeavy,tryDodge,releaseHeavy,trySkill,lockToggle,get heroActs(){return heroActs},get heroCur(){return heroCur},get hero(){return hero},pickTarget,heroPlayCB};
  /* 12-15 多人連線＋雲端存檔（mp/mp.js）用的接口：遠端位置只讀，本機推擠走 tryMove */
  window.__mpHost={swordRig,swordMeshFor,gripTick,get balanceArms(){return HCM?.balanceArms},get ccMode(){return CCMODE},get ccNew(){return CCNEW},THREE,scene,camera,renderer,sun,P,CB,walkTop,blocked,teleport,addLabel,LB,catOn,ccSRGB,rtClip,RTC,MHMAP,prepareWalk,alignRoll,travelRate,get HCJ(){return HCJ},get MHJ(){return MHJ},get MHF(){return MHF},get hero(){return hero},get heroActs(){return heroActs},get heroCur(){return heroCur},get splitN(){return SPL&&SPL.cur?(SPL.cur==='U_Chop'?SPL.hc:'Sword_Block'):''},get splitA(){return SPL&&SPL.cur?SPL[SPL.cur]:null}};   /* 上下半身分開播時：上半身的原始片段名稱與動作 */
  let last=performance.now();const clock=()=>{};
