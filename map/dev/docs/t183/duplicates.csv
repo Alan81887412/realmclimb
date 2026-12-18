@@ -1,0 +1,14 @@
+﻿SHA256,單檔bytes,相同路徑數,路徑
+020ed0809d583e637216c4e3d7621573480b34817a2ce79206570de142fb4382,616692,2,assets/model/python.bin | assets/model/pythonE.bin
+ad833cb6571c16b044453c2f0d2f0bf99da3d1edeb80593e3f1c16ca7f495e06,1004262,2,c/wolf_meshy.json | dev/assets_src/wolf_meshy/wolf_meshy.json
+19cb233485578bb4ec4e4ffaceba468fc770ca0ad9c1b21448dff103491cbf23,287,2,g/npc_elaine_2.jpg | g/npc_lumi_2.jpg
+5d58c776915325f9d1001a83717714d48f419fbb7e6ae8bcfc5eadc01df68f8c,1257283,2,m/A08n_0.jpg | m/hqx/A08n_c.jpg
+f3350053027d2134fc82dbcf26adc44e3328198cba276ce989bbd35763e956de,1467491,2,m/A09n_0.jpg | m/hqx/A09n_c.jpg
+05cc3eac989815c7b652f09f68efbdbde6bdc4ab27cc7b4ec9d5a190b16de3de,15264,2,m/A18_2.jpg | m/A18_3.jpg
+d12ed4218a2b4e106cc62ea946f4fd63a83377348b3f1b58f38f708df9749d9d,1284967,2,m/A21An_0.jpg | m/hqx/A21An_c.jpg
+e43ef4125471bcd01356b0021524515b91a2bd61430e320f024e7e49c6bfd075,1339221,2,m/A21Bn_0.jpg | m/hqx/A21Bn_c.jpg
+45c24f28804b49bcd993152ea8010a2e7ed7b6a529aea142633fd86c1ffa731a,1236394,2,m/A21Cn_0.jpg | m/hqx/A21Cn_c.jpg
+0735c110fb0ca38f6600308f2039031e31d0037fe58c64531fa2f297e1a89a6d,710793,2,m/hq/FRc_0.jpg | m/hq/FRn_0.jpg
+aee119ca59dc3f19537cff1555847e6226b50d5bc8bf6ee4e8c54ad41d4fe537,555735,2,m/hq/FRc_1.jpg | m/hq/FRn_1.jpg
+c58096440f7399bc8937c0c031b9b95045db5cd7b8dc2b68edbb568ce607e133,428587,2,m/hq/TAc_0.jpg | m/hq/TAn_0.jpg
+18f787ebff0f8405634867e6b8ae5c509a1a6e1e6d93468e28a6f1a819f5e7f0,310617,2,m/hq/TAc_1.jpg | m/hq/TAn_1.jpg
