@@ -95,6 +95,17 @@ def run(ctx, case, cache):
         f"http://127.0.0.1:{srv.server_port}/map/index.html?mp=0&q={q}",
         wait_until="commit" if os.getenv("TITLE") else "domcontentloaded",
     )
+    if os.getenv("STALL"):
+        try:
+            p.wait_for_selector("#bootRetry:visible", timeout=60000)
+            assert p.is_disabled("#bStart")
+        finally:
+            release.set()
+        p.wait_for_function("!document.querySelector('#bStart').disabled && !document.querySelector('#bootRetry')")
+        assert not errors, errors
+        print(name, "函式庫延遲時可重試，恢復後正常啟用")
+        p.close()
+        return
     if os.getenv("TITLE"):
         p.wait_for_function("!!times.image", timeout=25000)
         p.wait_for_timeout(100)
@@ -131,7 +142,11 @@ def run(ctx, case, cache):
             ),
             flush=True,
         )
-    p.click("#bStart")
+    try:
+        p.click("#bStart")
+    except Exception:
+        print("啟動逾時", p.evaluate("({state:document.readyState,three:!!window.THREE,cc:!!window.CCEMBED,account:document.querySelector('#accountStatus')?.textContent})"), list(rows.values())[-10:])
+        raise
     if not os.getenv("SAVED"):
         p.wait_for_function(
             "window.__dbg?.CCM && document.getElementById('load')?.classList.contains('out') || window.__dbg?.CCM && !document.getElementById('load')"
@@ -224,8 +239,12 @@ with ThreadingHTTPServer(
     s = s.replace('id="lbgT" src=', 'id="lbgT" elementtiming="rc-title" src=')
     srv.html = s.encode()
 
+    release = threading.Event()
+
     class Local(Server):
         def do_GET(self):
+            if os.getenv("STALL") and urlsplit(self.path).path == "/map/cc/cc.js":
+                release.wait(80)
             if urlsplit(self.path).path == "/map/dev/render/hqx.mjs":
                 path = root / "map/dev/render/hqx.mjs"
                 raw = (

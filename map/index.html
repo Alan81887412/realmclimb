@@ -351,6 +351,13 @@ addEventListener('pointerdown',unlockTitle,true);addEventListener('keydown',unlo
 <script src="cc/cc.js?v=d981c36df4"></script><!-- 12-15 cc.js 改過就換版本（md5 前 10 碼），避免瀏覽器快取舊檔配新頁面 -->
 </template>
 <script>
+// 第三方腳本、繪圖或登入尚未就緒時，不繞過帳號判定。只提供玩家主動重載的出口。
+const bootRetry=document.createElement('button')
+bootRetry.type='button';bootRetry.id='bootRetry';bootRetry.textContent='啟動較久，重新載入'
+bootRetry.onclick=()=>location.reload()
+const bootTimer=setTimeout(()=>{
+ if(document.getElementById('accountRetry').hidden)document.querySelector('#ttl .actions').appendChild(bootRetry)
+},30000)
 // 瀏覽器會掃描整份 HTML 提早抓同步腳本。用模板保留順序，避免三維函式庫擠到主視覺之前。
 coverQueued.then(async()=>{
  const image=document.getElementById('lbgT')
@@ -422,7 +429,9 @@ const accountReady=localOnly&&!/[?#&](code|error|error_code|access_token)=/.test
   const retry=document.getElementById('accountRetry');retry.hidden=false;retry.onclick=()=>location.reload()
   return new Promise(()=>{})
  })
-function titleGate(onStart){const L=document.getElementById('load'),T=document.getElementById('lbgT'),G=document.getElementById('lbgL');
+function titleGate(onStart){
+ clearTimeout(bootTimer);bootRetry.remove()
+ const L=document.getElementById('load'),T=document.getElementById('lbgT'),G=document.getElementById('lbgL');
  const n=loadingPicture;G.src='ui/load'+n+'.jpg';if(matchMedia('(max-aspect-ratio:3/4)').matches)G.style.objectPosition=['84%','80%','88%','9%','45%','72%','20%','62%','62%'][n-1]+' 50%';   /* 12-16 製作人給 load5～9（港口兩張、燈塔、林道、夜鉤猞） */   /* 直式手機：每張圖的人物位置不同 */document.getElementById('ltip').textContent='提示：'+TIPS[Math.floor(Math.random()*TIPS.length)];
  const ready=()=>new Promise(r=>{if(G.complete)return r();G.onload=G.onerror=()=>r();setTimeout(r,3000)});
  // 換成載入圖後等淡入完成（0.35 秒）再開始建地圖：建地圖時畫面會停住，不能停在半透明的交疊畫面
