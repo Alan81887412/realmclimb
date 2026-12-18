@@ -377,11 +377,11 @@ function hudUpd() {
 
 /* ---------- 送出自己的狀態 ---------- */
 const SVEC = [0, 0, 0, 0, '', 0, 1, 0, 0, 0], SPATCH = { s: SVEC };
-const last = { X: 1e9, Y: 1e9, h: 1e9, f: 1e9, n: '', ts: 1, t: 0, once: 0, rs: 0, acc: 0, at: null, at0: 0 };
+const last = { X: 1e9, Y: 1e9, h: 1e9, f: 1e9, n: '', ts: 1, t: 0, once: 0, rs: 0, acc: 0, at: null, at0: 0, confirm: 0 };
 const r2 = v => Math.round(v * 100) / 100;
 function sendTick(dt) {
   if (!room || !connected || !H) return;
-  last.acc += dt * 1000; if (last.acc < SEND_MS) return; last.acc = 0;
+  last.acc += dt * 1000; if (last.acc < SEND_MS) return; const elapsed = last.acc / 1000; last.acc = 0;
   const P = H.P, hero = H.hero, CB = H.CB; if (!P || !hero) return;
   let n = H.heroCur, a;
   if (n === '__split') { n = H.splitN || 'Idle'; a = H.splitA; } else a = H.heroActs[n];   /* 上下半身分開播（蓄力、邊跑邊擋）：送上半身的片段 */ const t = a ? a.time : 0, ts = a ? (a.paused || !a.enabled ? 0 : a.timeScale) : 1, once = a && a.loop === H.THREE.LoopOnce ? 1 : 0;
@@ -392,8 +392,16 @@ function sendTick(dt) {
   let df = Math.abs(f - last.f) % (2 * Math.PI); if (df > Math.PI) df = 2 * Math.PI - df;
   // 第十欄為拔出比例（千分比）。負值代表收劍，舊版九欄仍視為持劍。
   const blade = CB?.blade, bp = blade ? Math.round(blade.p * 1000) * (blade.dir < 0 ? -1 : 1) : 1000;
-  const ch = bp !== SVEC[9] || Math.abs(X - last.X) > 0.03 || Math.abs(Y - last.Y) > 0.03 || Math.abs(h - last.h) > 0.03 || df > 0.03 || n !== last.n || Math.abs(ts - last.ts) > 0.05 || last.rs !== SVEC[8] || (ts === 0 && Math.abs(t - last.t) > 0.03);
-  if (!ch) return;
+  const ch = once !== SVEC[7] || bp !== SVEC[9] || Math.abs(X - last.X) > 0.03 || Math.abs(Y - last.Y) > 0.03 || Math.abs(h - last.h) > 0.03 || df > 0.03 || n !== last.n || Math.abs(ts - last.ts) > 0.05 || last.rs !== SVEC[8] || (ts === 0 && Math.abs(t - last.t) > 0.03);
+  /* 收招後完全站定，若唯一的待機更新遺失，對方只能等房間的整份快照。
+     安靜 0.3 秒後補一次循環片段的當前時間。已有後續更新就不補，不增加待機常態流量。 */
+  if (ch) last.confirm = !once && ts > 0 && (n !== last.n || last.ts === 0 || SVEC[7]) ? .3 : 0;
+  else {
+    if (!(last.confirm > 0)) return;
+    last.confirm -= elapsed;
+    if (last.confirm > 1e-6) return;
+    last.confirm = 0;
+  }
   last.X = X; last.Y = Y; last.h = h; last.f = f; last.n = n; last.ts = ts; last.t = t;
   SVEC[0] = r2(X); SVEC[1] = r2(Y); SVEC[2] = r2(h); SVEC[3] = Math.round(f * 1000) / 1000; SVEC[4] = n || ''; SVEC[5] = r2(t); SVEC[6] = r2(ts); SVEC[7] = once; SVEC[8] = last.rs; SVEC[9] = bp;
   room.presence(SPATCH);
@@ -634,9 +642,9 @@ function ingest(r, s) {
   /* 動作也跟位置一樣延後 0.15 秒才換（放進小佇列，tick 到時間才套用），起手、落地才會跟位置對得上 */
   const q = r.aq, n = String(s[4] || 'Idle'), rs = s[8] | 0, ts0 = +s[6], t0 = +s[5], ts = Number.isFinite(ts0) ? ts0 : 1, t = Number.isFinite(t0) ? t0 : 0;
   const blade = Number.isInteger(s[9]) && Math.abs(s[9]) <= 1000 ? s[9] : 1000;
-  if (!(blade !== q.lastBlade || n !== q.ln || rs !== q.lrs || ts !== q.lts || (ts === 0 && t !== q.lt))) return;
+  if (!(blade !== q.lastBlade || n !== q.ln || rs !== q.lrs || ts !== q.lts || !!s[7] !== q.lastOnce || (ts === 0 && t !== q.lt))) return;
   if (r.mix) prepareAction(r, n);
-  q.lastBlade = blade; q.ln = n; q.lrs = rs; q.lts = ts; q.lt = t;
+  q.lastOnce = !!s[7]; q.lastBlade = blade; q.ln = n; q.lrs = rs; q.lts = ts; q.lt = t;
   if (q.cnt === AQ) { q.h = (q.h + 1) % AQ; q.cnt--; }   /* 滿了丟最舊的 */
   const i = (q.h + q.cnt) % AQ; q.blade[i] = blade; q.n[i] = n; q.t[i] = t; q.ts[i] = ts; q.once[i] = s[7] ? 1 : 0; q.rs[i] = rs; q.at[i] = now; q.cnt++;
 }
@@ -646,7 +654,9 @@ function animTick(r, now) {
   while (q.cnt && q.at[q.h] <= rt) {
     const i = q.h, a = r.anim, restart = q.rs[i] !== a.rs;
     /* 同一段「手動對時」片段（ts=0）的連續兩筆：記下片段時間的前進速度，下一筆還沒到時用它補 */
-    const same = !restart && a.ts === 0 && q.ts[i] === 0 && a.n === q.n[i] && q.at[i] > a.at;
+    const continuous = !restart && a.ts === 0 && q.ts[i] === 0 && a.n === q.n[i];
+    if (!continuous) a.drawAt = undefined;
+    const same = continuous && q.at[i] > a.at;
     a.rate = same ? Math.max(0, Math.min(3, (q.t[i] - a.t) / ((q.at[i] - a.at) / 1000))) : 0;
     a.blade = q.blade[i]; a.at = q.at[i]; a.n = q.n[i]; a.t = q.t[i]; a.ts = q.ts[i]; a.once = q.once[i]; a.rs = q.rs[i];
     q.h = (q.h + 1) % AQ; q.cnt--;
@@ -662,16 +672,23 @@ function scrub(r, rt) {
   const a = r.anim, act = r.cur;
   if (a.ts !== 0 || !act || !a.at) return;
   const q = r.aq, dur = act.getClip().duration;
+  const j = q.h;
   let t = a.t;
-  for (let k = 0; k < q.cnt; k++) {
-    const j = (q.h + k) % AQ;
-    if (q.n[j] !== a.n || q.rs[j] !== a.rs || q.ts[j] !== 0) break;
-    const span = q.at[j] - a.at;
-    if (span > 0) { const u = Math.max(0, Math.min(1, (rt - a.at) / span)); t = a.t + (q.t[j] - a.t) * u; }
-    break;
+  if (q.cnt && q.n[j] === a.n && q.rs[j] === a.rs && q.ts[j] === 0 && q.at[j] > a.at) {
+    // 相同時間值代表刻意停住。不能因為兩筆相等就改用外推。
+    const u = Math.max(0, Math.min(1, (rt - a.at) / (q.at[j] - a.at)));
+    t += (q.t[j] - a.t) * u;
+  } else if (a.rate) {
+    t += a.rate * Math.min(.15, Math.max(0, (rt - a.at) / 1000));
   }
-  if (t === a.t && a.rate) t = a.t + a.rate * Math.min(.15, Math.max(0, (rt - a.at) / 1000));
-  act.time = Math.max(0, Math.min(t, dur - 1e-3));
+  // 遲到的樣本可能落在已補出的姿勢後方。保留上次顯示值（playAnim 會寫入原始時間），
+  // 同一刀只向前追，連續到包也不超過每秒三秒片段。換招、重播或離開對時都重新起算。
+  if (a.drawAt !== undefined) {
+    const step = Math.max(0, rt - a.drawAt) * .003;
+    t = Math.max(a.shown, Math.min(t, a.shown + step));
+  }
+  a.drawAt = rt;
+  a.shown = act.time = Math.max(0, Math.min(t, dur - 1e-3));
 }
 function push(r, X, Y, h, f, t) { const i = r.hd; r.tx[i] = X; r.ty[i] = Y; r.th[i] = h; r.tf[i] = f; r.tt[i] = t; r.hd = (i + 1) % NS; if (r.ns < NS) r.ns++; }
 const angLerp = (a, b, k) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
@@ -695,7 +712,7 @@ function playAnim(r, restart) {
   const THREE = H.THREE, A = r.anim;
   const act = r.acts[A.n] || r.acts.Idle; if (!act) return;
   const dur = act.getClip().duration;
-  if (r.cur !== act || restart) {
+  if (r.cur !== act || restart || !!A.once !== (act.loop === THREE.LoopOnce)) {
     if (r.cur && r.cur !== act) r.cur.fadeOut(.15);
     act.reset(); act.setLoop(A.once ? THREE.LoopOnce : THREE.LoopRepeat); act.clampWhenFinished = !!A.once;
     act.fadeIn(r.cur && r.cur !== act ? .15 : 0).play(); r.cur = act;

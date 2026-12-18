@@ -22,3 +22,58 @@ test('遠端攻擊片段（ts=0）依畫面時間內插，下一筆未到時依�
   animTick(r, 1600 + 150)          // 補最多 0.15 秒
   assert.ok(Math.abs(act.time - 0.35) < 1e-9, String(act.time))
 })
+
+const src = readFileSync(new URL('./mp.js', import.meta.url), 'utf8')
+function remote() {
+  const ctx = { AQ:8, INTERP_MS:150, Math, playAnim(r) { r.cur.time = r.anim.t } }
+  const { animTick } = runInNewContext(src.slice(src.indexOf('function animTick('), src.indexOf('function push('))+';({animTick})', ctx)
+  const q = { n:[], t:[], ts:[], at:[], blade:[], once:[], rs:[], h:0, cnt:0 }
+  const r = { aq:q, cur:{time:0,getClip:()=>({duration:1})}, anim:{rs:-1} }
+  function add(at,t,rs=0,n='MH_A1',ts=0) {
+    const j = (q.h+q.cnt++)%8
+    q.n[j]=n; q.rs[j]=rs; q.ts[j]=ts; q.at[j]=at; q.t[j]=t; q.once[j]=1
+  }
+  return {add, frame(at) { animTick(r, at+150); return r.cur.time }}
+}
+
+test('外推後的慢封包不倒帶，同值封包停住，同幀連到的封包不暴衝',()=>{
+  const {add,frame}=remote()
+  add(1000,.05); add(1100,.25)
+  assert.ok(Math.abs(frame(1130)-.31)<1e-6)
+  add(1300,.32)
+  assert.equal(frame(1140),.31)
+  assert.equal(frame(1300),.32)
+  add(1400,.38); add(1500,.38)
+  assert.equal(frame(1450),.38)
+  add(1501,.79); add(1502,.85)
+  frame(1499)
+  assert.ok(frame(1515)<=.428001)
+  assert.equal(frame(1900),.999)
+})
+
+test('重播序號、片段切換及離開對時都不繼承上一刀的顯示時間',()=>{
+  const {add,frame}=remote()
+  add(1000,.7,999); add(1100,.02,0)
+  assert.equal(frame(1099),.7)
+  assert.equal(frame(1100),.02)
+  add(1200,.6); frame(1200)
+  add(1300,.01,0,'MH_A2')
+  assert.equal(frame(1300),.01)
+  add(1400,.33,0,'MH_A2',1); frame(1400)
+  add(1500,0,0,'MH_A2')
+  assert.equal(frame(1500),0)
+})
+
+test('收招後唯一的待機更新即使遺失，安靜時仍補一次且不持續重送',()=>{
+  const sent=[]
+  const act={time:.2,timeScale:0,enabled:true,loop:1}
+  const H={P:{X:0,Y:0,y:0},hero:{rotation:{y:0}},heroCur:'MH_A1',heroActs:{MH_A1:act},THREE:{LoopOnce:1}}
+  const ctx={H,SEND_MS:100,connected:true,room:{presence:p=>sent.push(p.s.slice())}}
+  const send=runInNewContext(src.slice(src.indexOf('const SVEC ='),src.indexOf('/* ============================== 其他玩家'))+';sendTick',ctx)
+  send(.1)
+  H.heroCur='Sword_Idle'
+  const idle=H.heroActs.Sword_Idle={time:0,timeScale:1,enabled:true,loop:2}
+  for(let i=0;i<100;i++){idle.time=i*.1;send(.1)}
+  assert.deepEqual(sent.map(s=>s[4]),['MH_A1','Sword_Idle','Sword_Idle'])
+  assert.equal(sent[2][5],.3)
+})
