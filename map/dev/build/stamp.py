@@ -58,6 +58,18 @@ revise('index.html',[tagged('./dev/game/adventure.css','dev/game/adventure.css')
 orb=tagged('ui/orb_frame.png','ui/orb_frame.png')
 for rel in ('dev/combat/combat.js','index.html'):
     revise(rel,[orb])
+# 戰鬥原始碼沿用查詢章。只讓跳轉後的檔案長快取，未蓋章入口始終重新取得。
+aliases=MAP/'_redirects'
+rules=aliases.read_text(encoding='utf-8')
+for rel,tag in [('ui/orb_frame.png', hashlib.sha256((MAP/'ui/orb_frame.png').read_bytes()).hexdigest()[:10]),
+                ('dev/fx/presets.json', h(MAP/'dev/fx/presets.json'))]:
+    rule=f'/{rel} /{Path(rel).parent.as_posix()}/rcv-{tag}~{Path(rel).name} 302'
+    rules,count=re.subn(r'^/'+re.escape(rel)+r' .*$',rule,rules,flags=re.M)
+    if count!=1: sys.exit('_redirects 缺少或重複 '+rel)
+if aliases.read_text(encoding='utf-8')!=rules:
+    if '--check' in sys.argv: sys.exit('_redirects 需要重新蓋章')
+    aliases.write_text(rules,encoding='utf-8')
+
 s=IDX.read_text(encoding='utf-8')
 # 首批擺設共用一份小描述包。保留原文與逐檔雜湊，版本不符的項目仍讀單檔。
 names=set()
@@ -147,12 +159,14 @@ block = '<script type="importmap">' + json.dumps({'imports': imap}, ensure_ascii
 # JSON：fetch('./dev/…json') → 加版本
 def jv(m):
     rel = m.group(1); p = MAP / rel
-    return "fetch('" + rel + ('?v=' + h(p) if p.exists() else '') + "'"
-s2 = re.sub(r"fetch\('(\./dev/[^'?]+?\.json)(?:\?v=[0-9a-f]+)?'", jv, s)
-s2 = re.sub(r'\n?<script type="importmap">.*?</script>', '', s2, flags=re.S)
-s2 = s2.replace('<head>', '<head>\n' + block, 1) if '<head>' in s2 else s2.replace('<meta charset', block + '\n<meta charset', 1)
+    return m.group(0).split("'")[0] + "'" + rel + ('?v=' + h(p) if p.exists() else '') + "'"
+s2 = re.sub(r"fetch\((?:rcVersioned\()?'(\./dev/[^'?]+?\.json)(?:\?v=[0-9a-f]+)?'", jv, s)
+# 模板裡只有一份對照表，由兩個網域選擇版本章位置。配樂只改動換檔的那首。
+s2 = re.sub(r'<script type="importmap">.*?</script>',lambda _:block,s2,count=1,flags=re.S)
+music={p.relative_to(MAP).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()[:16] for p in sorted((MAP/'bgm').glob('*.mp3'))}
+s2 = re.sub(r'const rcMusicVersions=.*',lambda _: 'const rcMusicVersions='+json.dumps(music,separators=(',',':')),s2)
 # 戰鬥區塊的來源檔也要同步（注入後兩邊才一致）
-CB = MAP / 'dev/combat/combat.js'; cb = CB.read_text(encoding='utf-8'); cb2 = re.sub(r"fetch\('(\./dev/[^'?]+?\.json)(?:\?v=[0-9a-f]+)?'", jv, cb)
+CB = MAP / 'dev/combat/combat.js'; cb = CB.read_text(encoding='utf-8'); cb2 = re.sub(r"fetch\((?:rcVersioned\()?'(\./dev/[^'?]+?\.json)(?:\?v=[0-9a-f]+)?'", jv, cb)
 if '--check' in sys.argv:
     ok = s2 == s and cb2 == cb; print('最新' if ok else '需要重新蓋章'); sys.exit(0 if ok else 1)
 IDX.write_text(s2, encoding='utf-8'); CB.write_text(cb2, encoding='utf-8'); print('模組', len(imap), '個已蓋版本章')

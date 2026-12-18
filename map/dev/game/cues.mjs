@@ -94,6 +94,8 @@ export const cues = {
   forge: { g: 'forge-z', n: 0, vol: .72, gap: .55 },
   bagReturn: { file: '~/sfx/coin_pickup.mp3', vol: .66, gap: .3 },   // 12-18 撿回錢袋改用製作人挑的新金幣聲
   // 12-18 17:04 雷聲（製作人 ElevenLabs 四段，去掉前段靜音、−20 LUFS）：暴雨閃電後依距離延遲播放（weather.mjs → index.html onBolt）
+  /* 12-18 製作人 ElevenLabs：第二幕開水門（齒輪、鐵鍊、石頭摩擦）。第 1 段較厚重為主、第 3 段帶低頻摩擦為變化；等第二幕主線接上觸發 */
+  gate_open: { gap: 4, pick: [1, 2].map(i => ({ file: `~/sfx/gate_open_${i}.mp3`, vol: .85 })) },
   thunder: { gap: 1.5, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/thunder_${i}.mp3`, vol: .9 })) },
   panelOpen: { g: 'ui-open', vol: .68, gap: .12, layers: [{ g: 'ui-click', vol: .21 }] },
   panelClose: { g: 'ui-close', vol: .68, gap: .12, layers: [{ g: 'ui-click', vol: .18 }] },

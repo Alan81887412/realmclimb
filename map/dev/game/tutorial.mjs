@@ -1,3 +1,5 @@
+// 非正式站和離線測試保留原本的查詢版本章。
+const assetPath = globalThis.rcVersioned ?? (path => path)
 // 引導只觀察遊戲事件，不送出按鍵，也不控制角色或暫停戰鬥。
 import { actions, input as gameInput } from './input.mjs'
 
@@ -75,7 +77,7 @@ export function mountTutorial({
     const link = document.createElement('link')
     link.rel = 'stylesheet'
     link.dataset.rcTutorial = ''
-    link.href = new URL('./tutorial.css?v=f85b1b100f', import.meta.url).href
+    link.href = new URL(assetPath('./tutorial.css?v=f85b1b100f'), import.meta.url).href
     document.head.append(link)
   }
   const panel = document.createElement('aside')

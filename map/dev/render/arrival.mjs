@@ -11,7 +11,7 @@ export function ledger(manifest, now = () => performance.now()) {
     timing = (entries) => {
       for (const e of entries) {
         if (e.initiatorType !== 'fetch' || !e.name.startsWith(base.href) || !e.decodedBodySize) continue
-        const path = e.name.slice(base.href.length).split('?')[0]
+        const path = e.name.slice(base.href.length).split('?')[0].replace(/^_rc\/[a-f0-9]{16}\//, '')
         const f = files.get(path)
         if (!f || f.timed || f.hit || e.name !== key(path)) continue
         f.timed = true
