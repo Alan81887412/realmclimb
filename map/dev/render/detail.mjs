@@ -1,11 +1,49 @@
+// 在排序完成後選擇材質，保留原本的繪製次序。只共用同一來源的貼圖和掛鉤。
+function releaseSolid() {
+  this.rcSolid?.dispose()
+  this.rcBlend?.dispose()
+  this.rcSolid = this.rcBlend = null
+  this.removeEventListener('dispose', releaseSolid)
+}
+function solidFor(g, o) {
+  const cut = g.attributes.detailCut || o.instanceColor, min = g.attributes.detailMin
+  if (!cut || !o.count) return this
+  let full = true
+  for (let i = 0; i < o.count; i++) {
+    if (cut.getX(i) !== 1 || (min && min.getX(i) !== 0)) {
+      full = false
+      break
+    }
+  }
+  const slot = full ? 'rcSolid' : 'rcBlend'
+  const cached = this[slot]
+  if (cached) {
+    if (cached.map === this.map && cached.normalMap === this.normalMap && cached.side === this.side &&
+        cached.onBeforeCompile === this.onBeforeCompile) return cached
+    releaseSolid.call(this)
+  }
+  const m = this[slot] = this.clone(), key = this.customProgramCacheKey()
+  m.rcFull = full
+  m.onBeforeCompile = this.onBeforeCompile
+  m.customProgramCacheKey = () => key + (full ? '|完整' : '|精模交接')
+  this.addEventListener('dispose', releaseSolid)
+  return m
+}
+
 // r128。不透明層共用螢幕點陣，按門檻分配互補像素。1 表示全畫。
 // 一般交接帶用兩層，闊葉樹的兩道交接帶重疊時最多用三層。
 export function dissolve(m, plant, band=false) {
+  m.rcSolidFor = solidFor
   const hook = m.onBeforeCompile,
     key = m.customProgramCacheKey()
   m.customProgramCacheKey = () => key + (band ? '|樹冠中段' : plant ? '|植被過渡' : '|建物過渡')
   m.onBeforeCompile = function (sh, r) {
     hook.call(this, sh, r)
+    if (this.rcFull !== undefined) {
+      // 建物的 instanceColor 只有交接門檻，原著色器固定乘白色。樹木則保留每株色差和風擺。
+      if (!plant) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '')
+      if (this.rcFull) return
+    }
     const init = plant ? 'vDetail=detailCut;' : 'vDetail=instanceColor.x;vColor=vec3(1.);'
     // 中景樹冠只取兩個門檻之間的片段。其他材質不增加屬性。
     sh.vertexShader =
@@ -54,13 +92,24 @@ export function shadowOnly(im) {
   im.onAfterRender = showCaster
   return im
 }
+// 球測通過後，以局部盒在六個視錐平面上的最大投影作第二道測試。
+// 支援非等比縮放及旋轉。保留 5 cm 給量化與 GPU 矩陣捨入。
+export function outsideBox(planes, m, {min:a,max:b}) {
+  for(let i=0;i<6;i++){
+    const {normal:n,constant:k}=planes[i]
+    const x=n.x*m[0]+n.y*m[1]+n.z*m[2], y=n.x*m[4]+n.y*m[5]+n.z*m[6], z=n.x*m[8]+n.y*m[9]+n.z*m[10]
+    if(k+n.x*m[12]+n.y*m[13]+n.z*m[14]+x*(x<0?a.x:b.x)+y*(y<0?a.y:b.y)+z*(z<0?a.z:b.z)<-.05)return true
+  }
+  return false
+}
+
 export function createDetail(T, scene, items) {
   const caster = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, toneMapped: false }),
     batches = new Map(),
     list = [],
     fr = new T.Frustum(),
     vp = new T.Matrix4()
-  let dirty = true,
+  let tight = false, dirty = true,
     active = false
   // 只把相鄰的靜態來源收進同一層，維持 r128 主畫面和陰影的走訪次序。
   // 不用 Group，避免重設物件的 groupOrder。低畫質直接顯示來源。
@@ -178,7 +227,16 @@ export function createDetail(T, scene, items) {
     for (let j = 0; j < parts.length; j++) {
       const p = parts[j],
         b = p.b
-      if (!shadow && !fr.intersectsSphere(p.ball)) continue
+      if (!shadow) {
+        if (!fr.intersectsSphere(p.ball)) continue
+        if (tight) {
+          const g = b.src.geometry
+          if (g.attributes.position.count > 20000 && !g.attributes.position.normalized) {
+            if (!g.boundingBox) g.computeBoundingBox()
+            if (outsideBox(fr.planes, p.matrix.elements, g.boundingBox)) continue
+          }
+        }
+      }
       const im = shadow ? b.shadow || (b.shadow = allocate(b, true)) : b.view || (b.view = allocate(b, false))
       const i = im.count++
       // 靜止鏡位仍可能有郵船升降、物件換序和淡入淡出。依實際 Float32 內容分開判斷。
@@ -210,6 +268,8 @@ export function createDetail(T, scene, items) {
     }
     if (!enabled) return
 
+    const test = scene.userData.test188k
+    tight = quality==='extreme' && test!=='before'
     if (dirty) rebuild()
     for (let i = 0; i < list.length; i++) {
       const b = list[i]
