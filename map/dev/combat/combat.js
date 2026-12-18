@@ -1167,7 +1167,14 @@ function mobInit(m){const C=MOBCB[m.sp];if(!C||m.cb)return;m.cb={...C,st:'roam',
  }
  m.cb.tel={};for(const k in C.moves){const M=C.moves[k];m.cb.tel[k]=!OLD_FX?warningMesh(C,M):M.shape==='line'?makeTel2('line',M.dash+C.body,M.w):M.shape==='leap'||M.shape==='circle'?makeTel2('leap',M.r+(M.shape==='circle'?C.body*.5:0)):makeTel('arc',M.r+C.body*.5,M.arc*2*180/Math.PI)}}
 // off：片段開頭的準備時間（動作實驗室烤的招式片段，預備是從 0.1–0.2 秒才開始），從那裡開始播才會跟招式時間對上
-function mobAnim(m,name,fd=.12,once=false,ts=1,off=0){const a=m.acts[name];if(!a){m.cb.anim=name;m.la={n:name,once,ts,off};return}   /* 12-15 舊播放器沒有這段（夜鉤猞只有 Meshy 片段）：仍記下 m.la，近景播放器照名字播 */for(const k in m.acts)if(m.acts[k]!==a&&(m.acts[k].isRunning()||m.cb.timid&&m.acts[k].paused&&m.acts[k].enabled))m.acts[k].fadeOut(fd);a.reset();a.time=off;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.timeScale=ts;a.fadeIn(fd).play();m.cb.anim=name;m.la={n:name,once,ts,off}}   /* 12-14 m.la：給灰狼新播放器知道現在該播哪個單次動作 */
+function mobAnim(m,name,fd=.12,once=false,ts=1,off=0){
+ // 主控交棒時，同一次啃咬可能從出手收到較早的前搖。近景骨架用 la 的物件身分判定重播。
+ // 相同世代、同一招且仍在出手或收招才沿用，不改同步計時、預警、命中或新一招的播放。
+ const bite=once&&name==='wolf_snap'&&m.net
+ if(bite&&bite.follow&&(m.cb.st==='strike'||m.cb.st==='recover')&&m.la?.n===name&&m.la.gen===bite.gen&&m.la.attack===bite.attack)return
+ const la={n:name,once,ts,off}
+ if(bite){la.gen=bite.gen;la.attack=bite.attack}
+ const a=m.acts[name];if(!a){m.cb.anim=name;m.la=la;return}   /* 12-15 舊播放器沒有這段（夜鉤猞只有 Meshy 片段）：仍記下 m.la，近景播放器照名字播 */for(const k in m.acts)if(m.acts[k]!==a&&(m.acts[k].isRunning()||m.cb.timid&&m.acts[k].paused&&m.acts[k].enabled))m.acts[k].fadeOut(fd);a.reset();a.time=off;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.timeScale=ts;a.fadeIn(fd).play();m.cb.anim=name;m.la=la}   /* 12-14 m.la：給灰狼新播放器知道現在該播哪個單次動作 */
 function hideTel(m){for(const k in m.cb.tel)m.cb.tel[k].visible=false}
 // 異地玩家各自有一輪出手機會，遠處的野獸不占用本機劇情戰的攻擊名額。
 function takePack(m,a){if(m.cb)m.cb.waitT=0;
@@ -1970,9 +1977,12 @@ function cbMob(m,dt){const c=m.cb;if(!c)return false;if(window.RC_MODAL&&c.agg&&
   c.rcP=(c.rcP+b*dt)*e;c.rcV=(c.rcV-18*b*dt)*e;
   if(c.rcP<.004)c.rcP=c.rcV=0
  }
+ // 換手等待第一份快照時，保留這一代已在多人房看過的模型。初到、重生或已離開視野仍照舊隱藏。
+ // 不把舊姿勢當作新的快照，命中、碰撞和獎勵仍只認原來的 seen。
+ if(m.net&&m.g?.visible&&(m.net.follow?m.net.seen:!m.net.solo()))m.net.drawGen=m.net.gen
  if(m.net?.follow){
   c.route=null;c.jam=0;m.bfOk=false;
-  if(!m.net.seen)m.g.visible=false;
+  if(!m.net.seen){if(m.net.drawGen!==m.net.gen)m.g.visible=false}
   else{m.net.view(m,dt);separateLocalHero(m)}
   return true
  }
