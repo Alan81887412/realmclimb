@@ -6943,7 +6943,7 @@ function mmRegionLabels(px,py,k){
  for(const r of REG){
   const sx=(r.cx*MS-px)*k,sy=((1100-r.cy)*MS-py)*k;
   if(sx*sx+sy*sy>180*180)continue;
-  const t=r.mmN||(r.mmN=r.n.split('・')[0]);if(r.mmF!==mx.font){r.mmF=mx.font;r.mmW=mx.measureText(t).width}const hw=r.mmW/2+6;   /* 12-18 T182：字寬只在字型變動時重量 */
+  const t=r.mmN||(r.mmN=r.n.split('・')[0]);if(r.mmW===undefined||r.mmF!==mx.font){r.mmF=mx.font;r.mmW=mx.measureText(t).width}const hw=r.mmW/2+6;   /* 12-18 T182：字寬只在字型變動時重量 */
   const limit=Math.sqrt(Math.max(0,192**2-hw**2))-24,cy=CL(sy-(r===REG[0]?84:0),-limit,limit);
   search:for(let j=0;j<85;j++){
    const y=cy+(j%2?-(j+1):j)*4;
