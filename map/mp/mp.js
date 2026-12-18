@@ -358,7 +358,7 @@ async function netInit() {
   });
   window.__mpRoom = room;
   import('./mobsync.mjs').then(({createMobSync}) => { window.__mobSync = createMobSync(room, window.__mobWorld); }).catch(e => LOG('野獸同步停用', e.message));
-  room.onConnection(c => { connected = !!c; hudUpd(); if (c) idSync(true); else { outbox.clear(); room.presence({ say: null }); ptOffline() } });
+  room.onConnection(syncConnection);
   room.onPeers(onPeers);
   idSync(true);
 }
@@ -379,6 +379,16 @@ function hudUpd() {
 const SVEC = [0, 0, 0, 0, '', 0, 1, 0, 0, 0], SPATCH = { s: SVEC };
 const last = { X: 1e9, Y: 1e9, h: 1e9, f: 1e9, n: '', ts: 1, t: 0, once: 0, rs: 0, acc: 0, at: null, at0: 0, confirm: 0 };
 const r2 = v => Math.round(v * 100) / 100;
+// 重連會先送整份 presence。不能讓其他玩家先看到斷線前的位置，再跳到目前的位置。
+function syncConnection(c) {
+  connected = !!c; hudUpd();
+  if (c) {
+    idSync(true);
+    last.X = Infinity; last.acc = SEND_MS; sendTick(0);
+  } else {
+    outbox.clear(); room.presence({ say: null, s: null }); ptOffline();
+  }
+}
 function sendTick(dt) {
   if (!room || !connected || !H) return;
   last.acc += dt * 1000; if (last.acc < SEND_MS) return; const elapsed = last.acc / 1000; last.acc = 0;
