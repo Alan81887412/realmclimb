@@ -261,6 +261,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   const MAP_TRACKS = {
     meadow: { file: '~/bgm/meadow_grassland_air_full.mp3', gain: 1 },
     salo: { file: '~/bgm/salo_open_grassland_full.mp3', gain: 1 },
+    // 12-18 12:25 第二幕東岸區域曲 Misty Farmland（製作人 Suno 第二版：多利安調式、凱爾特豎琴＋魯特琴、雙簧管與木笛主旋律，
+    // 後半弦樂起來、大提琴對位，溫暖但隱約不安；187 秒）。波默園、克雷渡兩區改用這首，梅朵原照舊
+    east: { file: '~/bgm/act2_east_misty_farmland_full.mp3', gain: 1 },
     // 艾柏城（白天）＝Ember Harbor Market：比兩首原野曲明亮，響度對齊後再壓 1 dB 免得城裡聽起來比較吵
     town: { file: '~/bgm/town_ember_harbor_full.mp3', gain: 0.89 },
     // 戰鬥曲（一般野獸）＝Fangs in the Grass
@@ -284,7 +287,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   const ZONE_MUSIC = {
     艾柏城: 'town',
     薩洛坡: 'salo', '葛雷高地・惠斯崖': 'salo', 邊界山: 'salo', 法倫谷: 'salo', 界門谷: 'salo', 迷斯林: 'salo',
-    梅朵原: 'meadow', 波默園: 'meadow', 克雷渡: 'meadow', '瑞德灣・霍姆洲': 'meadow',
+    梅朵原: 'meadow', 波默園: 'east', 克雷渡: 'east', '瑞德灣・霍姆洲': 'meadow',
     諾德水道: 'meadow', 貝洛池: 'meadow', 河口: 'meadow', 艾柏環道: 'meadow',
     艾柏河: null,
   }
@@ -353,7 +356,7 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   async function prefetchMusic(first) {
     if (prefetching) return
     prefetching = true
-    const order = [first, 'battle', 'battle2', 'elite', 'town', 'meadow', 'salo', 'laite', 'ending']
+    const order = [first, 'battle', 'battle2', 'elite', 'town', 'meadow', 'east', 'salo', 'laite', 'ending']
     for (const k of [...new Set(order)]) {
       const f = MAP_TRACKS[k]?.file
       if (!f) continue
