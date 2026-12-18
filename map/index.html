@@ -1835,9 +1835,10 @@ function lbHidden(l){const cx=camera.position.x+600,cy=550-camera.position.z,ch=
  const n=Math.min(80,Math.ceil(L/.8));for(let i=1;i<n;i++){const t=i/n;if(t*L<1||(1-t)*L<(l.cat==='bld'?9:1.5))continue;if(solidAt(cx+dx*t,cy+dy*t,ch+dh*t))return true}return false}
 let camEff=7;   // 12-11 鏡頭碰撞後的實際距離
 let lbRR=0;
+let QCARD=null;   // 任務卡的畫面位置（tutGate 每 0.25 秒更新）
 function updLabels(){const W=innerWidth,Hh=innerHeight,over=cam.dist>110;
  for(const l of LB){let show=catOn[l.cat]&&!l.suppressed;if(show){if(l.cat==='rg')show=over;else{const d=Math.hypot(l.X-P.X,l.Y-P.Y);show=d<(over?Math.max(l.maxD,l.cat==='main'||l.cat==='lamp'||l.cat==='mark'?1600:0):l.maxD)}}
-  if(show){v3.set(l.X-600,l.y,550-l.Y).project(camera);show=v3.z<1&&Math.abs(v3.x)<1.1&&Math.abs(v3.y)<1.1;if(show&&l.cat!=='rg'&&!over){if(l.occ===undefined||(lbRR++%12)===0)l.occ=lbHidden(l);show=!l.occ}if(show){l.d.style.left=((v3.x+1)/2*W)+'px';l.d.style.top=((1-v3.y)/2*Hh)+'px'}}
+  if(show){v3.set(l.X-600,l.y,550-l.Y).project(camera);show=v3.z<1&&Math.abs(v3.x)<1.1&&Math.abs(v3.y)<1.1;if(show&&l.cat!=='rg'&&!over){if(l.occ===undefined||(lbRR++%12)===0)l.occ=lbHidden(l);show=!l.occ}if(show){let lx=(v3.x+1)/2*W,ly=(1-v3.y)/2*Hh;if(l.cat==='quest'&&QCARD&&lx>QCARD.left-70&&lx<QCARD.right+70&&ly>QCARD.top-12&&ly<QCARD.bottom+20)ly=QCARD.bottom+22;l.d.style.left=lx+'px';l.d.style.top=ly+'px'}}   /* 12-18 T182：任務目標名牌落在任務卡底下時，移到卡片下緣（只移名牌，不動標記本身） */
   const visible=!!show;if(l.shown!==visible){l.shown=visible;l.d.style.display=visible?'block':'none'}}}
 
 // ===================== 模型載入（玩家、生物、樹） =====================
@@ -2232,8 +2233,10 @@ const DEMO_EXP_K=1.75,needOf=lv=>Math.round(GROW.core.expNeed(lv)*DEMO_EXP_K);
 function growNeed(){return GROW.core?needOf(GROW.lv):1}
 function growExp(n,why){const C=GROW.core;if(!C||!(n>0))return;if(GROW.lv>=C.LV_CAP)return;GROW.exp+=Math.round(n);let up=0;
  while(GROW.lv<C.LV_CAP&&GROW.exp>=needOf(GROW.lv)){GROW.exp-=needOf(GROW.lv);GROW.lv++;GROW.pts+=10;up++}
- if(up){growApply();CB.hp=D.maxHp;CB.st=D.maxSt;CB.mp=D.maxMp;rca('levelup',1)||sfx('perfect',.8);toast('升級！Lv.'+GROW.lv+'（能力點數 +'+(10*up)+'，'+(gameInput?.label('char')==='—'||'ontouchstart' in window?'點經驗條':('按 '+(gameInput?.label('char')||'Alt+S')))+' 分配）');window.dispatchEvent(new CustomEvent('rc:level',{detail:{lv:GROW.lv}}));GROW.orb+=up;setTimeout(()=>toast('獲得天賦球 ×'+up+'，'+skillOpenHint()+'學習技能'),1400);skPageSet(CB.skPage||0)}
+ if(up){growApply();CB.hp=D.maxHp;CB.st=D.maxSt;CB.mp=D.maxMp;rca('levelup',1)||sfx('perfect',.8);toast('升級！Lv.'+GROW.lv+'（能力點數 +'+(10*up)+'，'+(gameInput?.label('char')==='—'||'ontouchstart' in window?'點經驗條':('按 '+(gameInput?.label('char')||'Alt+S')))+' 分配）');window.dispatchEvent(new CustomEvent('rc:level',{detail:{lv:GROW.lv}}));GROW.orb+=up;orbToast(up,Date.now());skPageSet(CB.skPage||0)}
  dmgNum(headPos(2.4),(why==='share'?'隊友擊倒　':'')+'+'+Math.round(n)+' 經驗','heal');growSave(up?'level':'exp');growHud()}
+// 12-18 T182 稽核：交回信時升級、天賦球、任務完成報酬三則同時跳出。天賦球提醒改成等任務完成提示、對話和排隊中的訊息都退下再出（最多等 20 秒）。
+function orbToast(up,t0){setTimeout(()=>{const busy=window.RC_MODAL||toastQ.length||document.querySelector('.rcq-toast:not([hidden])');if(busy&&Date.now()-t0<20000)return orbToast(up,t0);toast('獲得天賦球 ×'+up+'，'+skillOpenHint()+'學習技能')},1400)}
 function growKill(m){const c=m.cb,C=GROW.core;window.dispatchEvent(new CustomEvent('rc:kill',{detail:{sp:m.sp,lv:c.lv,elite:!!c.elite,x:m.net?.deathX??m.X,y:m.net?.deathY??m.Y}}));if(!C)return;
  const g=GMON[m.sp];if(!g)return;try{const k=m.sp,n=GROW.kc[k]||0;GROW.kc[k]=n+1;const x=C.killExp(C.monStats(g[0],c.lv||1,!!g[1]).exp,c.lv||1,GROW.lv,n,!!g[1]);if(x>0)growExp(x,'kill');else growSave('kill')}catch(e){}}
 // 12-17 製作人選 C3-B：同隊隊友擊倒、自己沒出傷但在 40 m 內 → 只分全額經驗（不發 rc:kill，所以沒有掉落、不算任務擊殺、不佔首殺加成）
@@ -2326,22 +2329,9 @@ function primeZoneMusic(){
  audioReady.then(()=>{if(localStorage.getItem('rcMus')!=='0')RCA?.preloadMusic?.(musicZone()||regionAt(P.X,P.Y).n)}).catch(()=>{})
 }
 // 標題曲跟第一首區域／戰鬥曲同步淡出，音樂開關仍可隨時中止。
-// 12-18 T182 稽核：創角確認後主執行緒忙著建場景，40 ms 的計時器被拖到 6 秒後才降音量，標題曲和原野曲疊在一起。
-// 改成把標題曲接進遊戲的 AudioContext，用 GainNode 在音訊執行緒排程淡出；主執行緒再忙也照時間淡完。接不上時退回原本的計時器。
 function fadeTitleMusic(seconds){
  const b=document.getElementById('bgmA');
  if(!b||b.paused)return;
- try{
-  const c=acx();
-  if(c&&c.state==='running'){
-   const src=b.rcSrc||(b.rcSrc=c.createMediaElementSource(b)),g=c.createGain(),now=c.currentTime;
-   src.disconnect();src.connect(g).connect(c.destination);
-   g.gain.setValueAtTime(1,now);g.gain.linearRampToValueAtTime(0,now+seconds);
-   b.dataset.fading='1';
-   setTimeout(()=>{b.pause();delete b.dataset.fading;src.disconnect();g.disconnect();src.connect(c.destination)},seconds*1000+200);
-   return
-  }
- }catch(e){console.warn('標題曲改用計時器淡出',e)}
  const start=performance.now(),volume=b.volume;
  b.dataset.fading='1';
  const timer=setInterval(()=>{
@@ -7022,7 +7012,7 @@ function mobOnMap(m){return !m.hide&&!m.dead&&!(m.cb&&(m.cb.st==='dead'||m.cb.hp
 function drawMinimap(){
  if(mmBig&&mmBig2){mx.setTransform(1,0,0,1,0,0);mx.drawImage(mmBig2,0,0);
   mx.fillStyle='#8e2a1a';for(const m of MOBS){if(!mobOnMap(m))continue;const qx=m.X,qy=1100-m.Y;if(qx>MAPTB[0]&&qx<MAPTB[0]+MAPTB[2]&&qy>MAPTB[1]&&qy<MAPTB[1]+MAPTB[3]||qx<mmLegendX+mmLegendW&&qy<mmLegendY+mmLegendH)continue;mx.beginPath();mx.arc(qx,qy,3,0,7);mx.fill()}   /* 標題框內不畫野獸紅點 */
-  mmTarget(1,false);if(TPMAP)tpFog(1);else{mmBeasts();mmRift(925,1100-1092,1);mmKeyNpcs(1,10);mmOres((X,Y)=>[X,1100-Y],2.8);mmLegend()}{const b=mmBagGet();if(b)mmBag(b.x,1100-b.y,2.4,b)}if(qMX===qMX)mmQuest(mmQx,mmQy,2.4);mmArrow(P.X,1100-P.Y,2.4);return}
+  mmTarget(1,false);if(TPMAP)tpFog(1);else{mmBeasts();mmRift(925,1100-1092,1);mmKeyNpcs(1,10);mmOres((X,Y)=>[X,1100-Y],2.8);mmLegend()}{const b=mmBagGet();if(b)mmBag(b.x,1100-b.y,2.4,b)}if(qMX===qMX){mmQuestRing(mmQx,mmQy,2.4);mmQuest(mmQx,mmQy,2.4)}mmArrow(P.X,1100-P.Y,2.4);return}
  if(mmBig){mx.setTransform(1,0,0,1,0,0);mx.drawImage(mmBase,0,0,480,440);
   mx.fillStyle='#8e2a1a';for(const m of MOBS){if(!mobOnMap(m))continue;mx.fillRect(m.X*MS-1,(1100-m.Y)*MS-1,2,2)}
   if(TPMAP)tpFog(MS);else{mmKeyNpcs(MS,6);mmOres((X,Y)=>[X*MS,(1100-Y)*MS],1.5)}{const b=mmBagGet();if(b)mmBag(b.x*MS,(1100-b.y)*MS,1,b)}if(qMX===qMX)mmQuest(qMX*MS,(1100-qMY)*MS,1);mmArrow(P.X*MS,(1100-P.Y)*MS,1);return}
@@ -7176,6 +7166,13 @@ function mmTownInset(){
 /* 任務目標標記：黃銅圓牌＋「!」（s＝放大倍數） */
 function mmQuest(x0,y0,s){mx.save();mx.translate(x0,y0);mx.scale(s,s);mx.fillStyle='#c9a35a';mx.strokeStyle='#4a2d12';mx.lineWidth=1.4;mx.beginPath();mx.arc(0,0,6.5,0,7);mx.fill();mx.stroke();
  mx.fillStyle='#7a2e12';mx.font='700 10px "Noto Serif TC",serif';mx.textAlign='center';mx.textBaseline='middle';mx.fillText('!',0,.5);mx.restore()}
+// 12-18 T182 稽核：大地圖上要先找圖例才分得出哪個是任務點 → 目前追蹤的任務點加深色外圈，下方寫目標名稱。
+function mmQuestRing(x0,y0,s){mx.save();mx.translate(x0,y0);
+ mx.lineWidth=4;mx.strokeStyle='rgba(240,226,190,.95)';mx.beginPath();mx.arc(0,0,11.5*s,0,7);mx.stroke();
+ mx.lineWidth=2.6;mx.strokeStyle='#5a1f0c';mx.beginPath();mx.arc(0,0,11.5*s,0,7);mx.stroke();
+ const n=(QLYNX&&qFocusMob?'夜鉤猞':qMk?.name)||'';
+ if(n){mx.font='700 22px '+MAPF;mx.textAlign='center';mx.textBaseline='top';mx.lineWidth=5;mx.strokeStyle='rgba(240,226,190,.95)';mx.strokeText(n,0,13.5*s);mx.fillStyle='#5a1f0c';mx.fillText(n,0,13.5*s)}
+ mx.restore()}
 /* 主角箭頭與視野扇形（s＝放大倍數） */
 function mmArrow(x0,y0,s){mx.save();mx.translate(x0,y0);mx.rotate(cam.yaw);mx.fillStyle='rgba(255,246,214,.35)';mx.beginPath();mx.moveTo(0,0);mx.arc(0,0,40*s,-Math.PI/2-.5,-Math.PI/2+.5);mx.fill();mx.restore();
  mx.save();mx.translate(x0,y0);mx.rotate(P.head);mx.scale(s,s);mx.fillStyle='#b3401c';mx.strokeStyle='#3b2614';mx.lineWidth=1.3;mx.beginPath();mx.moveTo(0,-8);mx.lineTo(5,6);mx.lineTo(0,3.5);mx.lineTo(-5,6);mx.closePath();mx.fill();mx.stroke();mx.restore()}
@@ -7571,7 +7568,8 @@ function tutGate(dt){
  tutT+=dt;if(tutT<.25)return;tutT=0;
  const now=performance.now(),B=document.body.classList;
  if(inCombat())tutFight=now;
- B.toggle('rc-fight',now-tutFight<3000);B.toggle('rc-cine',CINE.t<CINE.dur);B.toggle('rc-modal',!!window.RC_MODAL)
+ B.toggle('rc-fight',now-tutFight<3000);B.toggle('rc-cine',CINE.t<CINE.dur);B.toggle('rc-modal',!!window.RC_MODAL);
+ const card=document.querySelector('#rcQuest .rcq-track');QCARD=card&&card.offsetParent?card.getBoundingClientRect():null   // 每 0.25 秒量一次任務卡位置，給 updLabels 避讓
 }
 function questTick(dt,t){
  tutGate(dt);
