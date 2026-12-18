@@ -4876,6 +4876,11 @@ function roamTarget(m,land){
   if(m.turnBlocked&&roamStep(m,m.X-Math.sin(m.head)*.5,m.Y-Math.cos(m.head)*.5,true)){
    m.turnBlocked=false;m.back=.5;return true
   }
+  // 十六個候選方向都要先轉身。長身野獸夾在窄縫時，可能只有正前方能走。
+  if(m.turnBlocked&&roamClear(m,0)){
+   m.tx=m.X+Math.sin(m.head)*3;m.ty=m.Y+Math.cos(m.head)*3
+   m.turnBlocked=m.avoid=false;return true
+  }
   const side=Math.random()<.5?1:-1
   for(let i=0;i<16;i++){
    const turn=side*(i%2?1:-1)*(7.5-(i>>1))*Math.PI/8

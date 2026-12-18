@@ -62,3 +62,20 @@ test('進場前三秒的第一次警戒音不被當成重複播放', () => {
   for (now of [0, 1, 2999, 3000]) cry({ X: 5, Y: 0, sp: 'wolf' })
   assert.deepEqual(events, ['growl/wolf', 'growl/wolf'])
 })
+
+test('窄縫不能轉身或後退時，沿唯一可走的正前方離開', () => {
+  const page = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8')
+  const choose = runInNewContext(
+    page.slice(page.indexOf('function roamTarget('), page.indexOf('function stepMobs(')) + ';roamTarget',
+    {
+      P: { X: 10, Y: 10 },
+      waterAt: () => -1,
+      mobSupport: () => 0,
+      slopeAt: () => 0,
+      mobFree: (x, y, m, h) => h === 0 && x === 0 && y >= 0,
+    },
+  )
+  const m = { X: 0, Y: 0, r: 1, head: 0, turnBlocked: true, avoid: true }
+  assert.equal(choose(m, true), true)
+  assert.deepEqual([m.tx, m.ty, m.turnBlocked, m.avoid], [0, 3, false, false])
+})
