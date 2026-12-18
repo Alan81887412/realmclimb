@@ -40,8 +40,8 @@ DRAW = """site=>{
 }"""
 
 
-def run(browser,port,out,tiers):
-    p=browser.new_page(viewport={'width':1024,'height':576})
+def prepare(browser,port,width=1024,extra=''):
+    p=browser.new_page(viewport={'width':width,'height':width*9//16})
     errors=[]
     p.on('pageerror',lambda e: errors.append(str(e)))
     p.on('console',lambda m: errors.append(m.text[:800]) if m.type=='error' else None)
@@ -55,8 +55,13 @@ def run(browser,port,out,tiers):
                 p.route('**/map/'+f.relative_to(old).as_posix()+'*',lambda r,request,f=f:r.fulfill(
                     path=f,content_type='text/html' if f.suffix=='.html' else 'application/javascript'))
     p.add_init_script('let seed=188;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)')
-    p.goto(f'http://127.0.0.1:{port}/map/index.html?go&mp=0&wx=storm&q=low',wait_until='commit')
+    p.goto(f'http://127.0.0.1:{port}/map/index.html?go&mp=0&wx=storm&q=low{extra}',wait_until='commit')
     p.wait_for_function(START,timeout=200000)
+    return p,errors
+
+
+def run(browser,port,out,tiers):
+    p,errors=prepare(browser,port)
     for q in tiers:
         for name in ['entry','grove']:
             p.evaluate(POSE,[q,name])

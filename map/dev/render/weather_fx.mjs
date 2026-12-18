@@ -387,7 +387,7 @@ export function createWeatherFX(T, scene, env) {
       sh.uniforms.wxTime = u.wxTime
       sh.uniforms.wxWind = u.wxWind
       let s = sh.vertexShader
-      if (type === 'cover') s = s.replace('vCw=wq.xyz;', 'wq.xz+=wxBend(io.xz,hg*.18);vCw=wq.xyz;')
+      if (type === 'cover') s = s.replace('if(cvDepth<3.5)', 'wq.xz+=wxBend(io.xz,hg*.18);if(cvDepth<3.5)')
       else if (type === 'card')
         s = s.replace(
           'vec4 mvPosition=viewMatrix*vec4(p,1.);',

@@ -11,7 +11,7 @@ export function summarize(ms) {
     p99:pct(.99), worst:pct(1), over33:sorted.filter(x=>x>33).length }
 }
 
-export function benchmark(renderer) {
+export function benchmark(renderer, trim = '') {
   const panel = document.createElement('div')
   panel.id = 'bench188'
   panel.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:120;background:#07131eee;color:#edf6ff;border:1px solid #638da6;border-radius:5px;padding:6px 12px;font:14px/1.6 monospace;pointer-events:none;white-space:pre'
@@ -21,7 +21,7 @@ export function benchmark(renderer) {
   const gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
   const reports = window.RC_BENCH_RESULTS = []
   let request=false, active=false, last=0, start=0, next=0, info, frames=[]
-  const show = s => {panel.textContent = s}
+  const show = s => {panel.textContent = (trim ? '[對照 '+trim+'] ' : '')+s}
   function reset(reason) {
     active=request=false
     show(reason+'　F8 開始量測')
@@ -48,7 +48,7 @@ export function benchmark(renderer) {
     if (request) {
       request=false
       active=true
-      info={q,target,width,height,gpu,steps,x:player.X,y:player.Y,weather:wx?.kind}
+      info={q,trim,target,width,height,gpu,steps,x:player.X,y:player.Y,weather:wx?.kind}
       frames=[]
       start=t+5000
       last=next=0
@@ -68,7 +68,7 @@ export function benchmark(renderer) {
     active=false
     const result={...info,...summarize(frames),endX:player.X,endY:player.Y,endWeather:wx?.kind}
     const native=width===1920 && height===1080
-    const verdict=!native?'非 1080p，僅參考':!target?'對照':result.fps>=target && result.low1>=60?'達標':'未達標'
+    const verdict=trim?'降級對照':!native?'非 1080p，僅參考':!target?'對照':result.fps>=target && result.low1>=60?'達標':'未達標'
     result.verdict=verdict
     reports.push(result)
     console.table(reports)

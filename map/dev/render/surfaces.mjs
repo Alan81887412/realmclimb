@@ -259,6 +259,23 @@ vec3 ridge91(vec3 p,vec3 n,float noise91,float rock,float amount,float density){
 }
 `
 
+// 林下枯葉固定在世界格內。以像素覆蓋範圍柔化輪廓，小於兩像素時退回泥土紋理。
+const litter = `
+vec3 litter188(vec3 bed,vec2 p,float span){
+ vec3 h=fract(floor(p).xyx*vec3(.1031,.103,.0973));
+ h+=dot(h,h.yzx+33.33);
+ vec3 seed=fract((h.xxy+h.yzz)*h.zyx);
+ vec2 d=fract(p)-.5-(seed.xy-.5)*.48;
+ vec2 axis=normalize(vec2(seed.x-.5,seed.z-.5)+vec2(.001,.0));
+ vec2 leaf=vec2(dot(d,axis),dot(d,vec2(-axis.y,axis.x)));
+ float edge=abs(leaf.y)*2.15+leaf.x*leaf.x*4.8-.178;
+ float mask=smoothstep(.12,.45,seed.y)*(1.-smoothstep(.05,.165,span));
+ vec3 ochre=mix(vec3(.52,.255,.09),vec3(.77,.55,.205),seed.z);
+ return mix(bed*(1.-.28*mask*(1.-smoothstep(.0,.09,edge))),ochre*(.93+.19*smoothstep(-span,span,leaf.y)),
+            mask*(1.-smoothstep(-span,span,edge)));
+}
+`
+
 function ground(sh, s, land) {
   sh.uniforms.eye91 = land.eye
   sh.uniforms.seconds91 = land.seconds
@@ -268,6 +285,7 @@ function ground(sh, s, land) {
     'uniform vec3 contacts90[4],hearth90,eye91;\n' +
     ridge91 +
     meadow91 +
+    litter +
     gravel +
     relief +
     s
@@ -315,12 +333,24 @@ function ground(sh, s, land) {
     float lit83=relief83(vWp,normalize(vWn),height83);
     c*=1.+lit83*.65+grain83*.43;
     c*=mix(vec3(1.),vec3(.84,.97,.97)+vec3(.19,.11,-.05)*smoothstep(.55,.84,nLo),land83);
-    float forestFloor=forest91(q)*smoothstep(.51,.77,nLo+.16*edge83);
+    float forestFloor=forest91(q)*smoothstep(.72,.95,normalize(vWn).y)
+       *(1.-smoothstep(.02,.45,vAw.z+vAw.w+vAw.y+path83));
+    float span188=.05;
+#if __VERSION__ >= 300
+    span188=max(.012,2.25*max(length(dFdx(q)),length(dFdy(q))));
+#endif
     vec3 turf91=c*pasture91(q);
-    turf91=mix(turf91,turf91*vec3(1.23,.91,.95),forestFloor);
+
     float wear91=.82*clearing91(q)*smoothstep(.39,.85,nLo+grain83*.64+edge83*.37);
     turf91=mix(turf91,vec3(.47,.37,.22)*(.93+grain83*.77+veins83*.21),wear91);
     c=mix(c,turf91,land83);
+    if(forestFloor>.001){
+      float moss=smoothstep(-.094,.114,edge83*1.45+grain83*.6+veins83*.68+.106*sin(q.x*2.27+sin(q.y*3.2)));
+      vec3 bed=mix(vec3(.516,.323,.155),vec3(.324,.451,.108),moss);
+      bed*=clamp(1.+grain83*1.39+veins83*.9+lit83*.66,.58,1.39);
+      if(span188<.165)bed=litter188(bed,mat2(.8,-.6,.6,.8)*q*2.25,span188);
+      c=mix(c,bed,forestFloor*.91);
+    }
     float moss90=smoothstep(.59,.79,texture2D(tG,q*.036).r)*cracks83*path83;
     c*=1.+path83*(.03-cracks83*.31);
     c=mix(c,c*vec3(.55,.84,.47),moss90*.86);
@@ -346,6 +376,7 @@ function ground(sh, s, land) {
       contact*=1.-.51*occlusion90;
       float fine79=`,
       )
+      .replace('contact*=1.-.48*texture2D(ao79', 'contact*=1.-(.48+.35*forestFloor)*texture2D(ao79')
       .replace('fine79*.55', 'fine79*.74')
       .replace('vec3(.68,.44,.26)', 'vec3(1.06,.72,.43)')
   )
@@ -432,6 +463,12 @@ export function surfaces(sh, s, sun, kind, land) {
       float tip90=smoothstep(.02,.37,position.y);
       vColor.xyz*=mix(vec3(.80,.86,.80),vec3(1.04,1.,.97),tip90);
       vColor.xyz*=mix(vec3(.79,.915,1.04),vec3(1.12,1.,.92),sway90);
+      // 八葉草的細尖在逆光下容易亮成單個白點。只壓中遠景的尖端對比，
+      // 保留近處彎折、輪廓和各草叢的色差，不混入過去的影格。
+      if(grassBand.y>50.){
+        float far188=smoothstep(7.,24.,distance(patch90,cameraPosition.xz));
+        vColor.xyz*=1.+far188*mix(.22,-.32,smoothstep(.11,.37,position.y));
+      }
     `,
     )
 

@@ -58,6 +58,12 @@ test('F8 等高模與雲，背景及改尺寸丟棄整段，非 1080p 不判達�
   const slow=window.RC_BENCH_RESULTS.at(-1)
   assert.ok(slow.fps>100 && slow.low1<60)
   assert.equal(slow.verdict,'未達標')
+  const trimmed=benchmark({getContext:()=>gl},'cloud')
+  begin()
+  for(let t=200000;t<=225000;t+=5)trimmed(t,'extreme',{X:1,Y:2},{kind:'storm'},true,56)
+  assert.equal(window.RC_BENCH_RESULTS[0].trim,'cloud')
+  assert.equal(window.RC_BENCH_RESULTS[0].verdict,'降級對照')
+  assert.match(el.textContent,/對照 cloud/)
   delete globalThis.window
   delete globalThis.document
 })

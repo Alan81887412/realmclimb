@@ -175,9 +175,9 @@ export function createCloudBanks(T, scene, { renderer, sunDir, horizon, overcast
       finally { tex.dispose() }
     }, undefined, () => console.warn('體積雲未載入，使用預烘全景'))
   }
-  function draw(camera, extreme) {
+  function draw(camera, extreme, lighter) {
     renderer.getDrawingBufferSize(size)
-    const scale = Math.min(extreme ? .68 : .5, (extreme ? 1440 : 960) / size.x)
+    const scale = Math.min(extreme ? .68 : .5, (extreme ? 1440 : 960) / size.x) * (lighter ? .8 : 1)
     const w = Math.max(1, Math.round(size.x*scale)), h = Math.max(1, Math.round(size.y*scale))
     if (!target) target = new T.WebGLRenderTarget(w, h, { depthBuffer: false })
     target.setSize(w,h)
@@ -196,7 +196,7 @@ export function createCloudBanks(T, scene, { renderer, sunDir, horizon, overcast
   const start = performance.now()
   return {
     root, lighting: m,
-    update(camera, q, weather) {
+    update(camera, q, weather, lighter = false) {
       const plus = (q === 'ultra' || q === 'extreme') && renderer.capabilities.isWebGL2
       if (plus && !requested) requestVolume()
       const live = plus && !!m.volume.value && !!m.billow.value
@@ -212,7 +212,7 @@ export function createCloudBanks(T, scene, { renderer, sunDir, horizon, overcast
       const a = u.angle.value * Math.PI * 2
       m.azimuth.value.set(Math.cos(a), Math.sin(a))
       m.drift.value.set(.5 * Math.sin(t * .012), .3 * Math.sin(t * .018))
-      if (live) draw(camera, q === 'extreme')
+      if (live) draw(camera, q === 'extreme', lighter)
       else if (target) {
         target.dispose()
         target = u.bufferMap.value = null

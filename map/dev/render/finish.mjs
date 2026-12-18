@@ -96,7 +96,7 @@ void main(){
  if(rain188>.001)scene=mix(scene,rainTint,light.b*smoothstep(8.,45.,z)*(.86+.14*extra));
  gl_FragColor=vec4(clamp(scene,0.,1.),1.);
 }`
-export function finishPass(T, renderer, water, waters) {
+export function finishPass(T, renderer, water, waters, trim = '') {
   const mirror = riverMirror(T, renderer, water, waters)
   const size = new T.Vector2(),
     camera = new T.Camera(),
@@ -161,8 +161,8 @@ export function finishPass(T, renderer, water, waters) {
       uniforms.pixel.value.set(1 / w, 1 / h)
     }
     uniforms.clipRange.value.set(view.near, view.far)
-    uniforms.extra.value = q === 'extreme' ? 1 : 0
-    mirror.begin(target, view, uniforms.extra.value)
+    uniforms.extra.value = q === 'extreme' && trim !== 'light' ? 1 : 0
+    mirror.begin(trim === 'water' ? null : target, view, q === 'extreme' ? 1 : 0)
     const reset = renderer.info.autoReset
     renderer.setRenderTarget(target)
     try {

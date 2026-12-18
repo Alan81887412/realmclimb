@@ -58,9 +58,17 @@ vec3 riverMirror(vec3 water, vec3 V, vec3 N, float F, float dep){
 export function mirrorShader(base) {
   return base
     .replace('void main(){', trace + 'void main(){')
+    // 遠岸反射的射線會放大高頻水紋，細浪只保留一小部分，其餘仍用在高光與泡沫。
+    .replace('vec2 gsum=vec2(0.);','vec2 gsum=vec2(0.),bankWaves=vec2(0.);')
+    .replace('gsum+=n.yz*amp*frq*fade;', 'gsum+=n.yz*amp*frq*fade;if(o==1)bankWaves=gsum;')
+    .replace('vec2 gw=gsum.x*nd+gsum.y*fd;', 'vec2 gw=gsum.x*nd+gsum.y*fd;bankWaves=bankWaves.x*nd+bankWaves.y*fd;')
     .replace(
       'float hl=smoothstep(.62',
-      'if(mirrorTier>.5)col=riverMirror(col,V,N,F,dep);\n float hl=smoothstep(.62',
+      `if(mirrorTier>.5){
+        vec3 broad=normalize(vec3(-bankWaves.x*str,1.,-bankWaves.y*str));
+        col=riverMirror(col,V,mix(broad,N,.16),F,dep);
+      }
+      float hl=smoothstep(.62`,
     )
 }
 
