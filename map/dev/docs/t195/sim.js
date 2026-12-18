@@ -26,7 +26,23 @@ const rng = (seed) => () => {
   return seed / 4294967296
 }
 const dist = (m) => Math.hypot(m.X - P.X, m.Y - P.Y)
-window.battle = ({ sp, n = 1, lv, expert = false, seed, hp = 1, pots = 0, rate = 0.54, atk = 1 }) => {
+window.battle = ({
+  sp,
+  n = 1,
+  lv,
+  expert = false,
+  regular = false,
+  precise = sp === 'wolf' ? 0.1 : 0.15,
+  limit = false,
+  delay = 0,
+  seed,
+  hp = 1,
+  pots = 0,
+  rate = 0.54,
+  atk = 1,
+}) => {
+  const originalReady = packReady
+  const trained = expert || regular
   const old = Math.random
   const input = rng(seed * 17239)
   Math.random = rng(seed * 78157)
@@ -131,14 +147,31 @@ window.battle = ({ sp, n = 1, lv, expert = false, seed, hp = 1, pots = 0, rate =
       rolls = 0,
       avoids = 0,
       contacts = 0
+    // 現行只有一個出招名額。限制候選者時，後備狼仍跑原本的繞圈和碰撞。
+    const reserve = MOBS[2]
+    const waiting = () => limit && MOBS[0].cb.hp > 0 && MOBS[1].cb.hp > 0
+    if (limit) packReady = (m, focus) => !(m === reserve && waiting()) && originalReady(m, focus)
+    if (delay) {
+      reserve.g.visible = false
+      MOBS.pop()
+    }
+    let firstThird = -1
     let result = 'timeout'
     const dt = 1 / 30
     for (let frame = 0; frame < 180 * 30; frame++) {
       // 每格獨立亂數流，特效池是否有空位不應改變後續各格的擲骰。
       Math.random = rng(Math.imul(seed, 78157) ^ Math.imul(frame + 1, 0x9e3779b9))
+      if (delay && frame === delay * 30) {
+        reserve.g.visible = true
+        MOBS.push(reserve)
+      }
       const live = MOBS.filter((m) => m.cb.hp > 0).sort((a, b) => dist(a) - dist(b))
-      const target = (expert && live.find((m) => ['wind', 'strike'].includes(m.cb.st))) || live[0]
+      const target = (trained && live.find((m) => ['wind', 'strike'].includes(m.cb.st))) || live[0]
       if (!target) {
+        if (delay && MOBS.length === 2) {
+          time += dt
+          continue
+        }
         result = 'win'
         break
       }
@@ -149,7 +182,7 @@ window.battle = ({ sp, n = 1, lv, expert = false, seed, hp = 1, pots = 0, rate =
       const g = cbTime(dt)
       time += dt
       // 速效藥水依 inventory.mjs 的 QUICK，以模擬秒數計冷卻。
-      if (used < pots && CB.hp <= D.maxHp * 0.65 && time >= drink) {
+      if (used < pots && (regular ? CB.hp < D.maxHp * 0.5 : CB.hp <= D.maxHp * 0.65) && time >= drink) {
         CB.hp += D.maxHp * 0.25
         used++
         drink = time + 10
@@ -165,17 +198,23 @@ window.battle = ({ sp, n = 1, lv, expert = false, seed, hp = 1, pots = 0, rate =
         if (c.st !== 'wind' && c.st !== 'strike') continue
         const M = c.moves[c.mv]
         if (!c.plan) {
-          const respond = input() < (expert ? 0.92 : rate)
+          const respond = input() < (expert ? 0.92 : regular ? 0.86 : rate)
           c.plan = {
             respond,
-            lead: expert ? 0.06 + input() * 0.15 : 0.04 + input() * 0.18,
+            lead: regular
+              ? input() < precise
+                ? 0.09
+                : 0.38
+              : expert
+                ? 0.06 + input() * 0.15
+                : 0.04 + input() * 0.18,
             side: input() < 0.5,
           }
         }
         const a = c.plan
         const left = (c.st === 'wind' ? c.wind : 0) - c.t + (M.at || 0)
         if (!a.respond || c.hitDone || left < -0.18) continue
-        if (expert) {
+        if (trained) {
           defend = true
           if (left <= a.lead) CB.guardHeld = true
         } else if (!a.tried && left <= a.lead) {
@@ -193,7 +232,7 @@ window.battle = ({ sp, n = 1, lv, expert = false, seed, hp = 1, pots = 0, rate =
       if (!defend) CB.guardHeld = false
       if (!defend && time >= next && !CB.dodge && canAct()) {
         let cast = false
-        if (expert && !CB.atk && CB.gcd <= 0) {
+        if (trained && !CB.atk && CB.gcd <= 0) {
           for (const id of GROW.sk) {
             if (tgSurf(target, d) > (id === 'dash' ? 8 : 4) || CB.skCd[id] > 0 || CB.mp < SK[id].mp) continue
             if (trySkill(id)) {
@@ -203,9 +242,9 @@ window.battle = ({ sp, n = 1, lv, expert = false, seed, hp = 1, pots = 0, rate =
             }
           }
         }
-        if (!cast && (!expert || target.cb.st !== 'chase' || target.cb.cd > 0.25) && tgSurf(target, d) < 2.7)
+        if (!cast && (!trained || target.cb.st !== 'chase' || target.cb.cd > 0.25) && tgSurf(target, d) < 2.7)
           tryAttack()
-        next = time + (expert ? 0.09 : 0.16) + input() * 0.09
+        next = time + (expert ? 0.09 : regular ? 0.13 : 0.16) + input() * 0.09
       }
       const act = cbMove(g)
       const run = sp === 'deer' && d > 4 && !CB.tired
@@ -224,6 +263,10 @@ window.battle = ({ sp, n = 1, lv, expert = false, seed, hp = 1, pots = 0, rate =
           was = CB.stats.perfect
         if (!m.rig?.on) m.mix.update(g)
         cbMobBody(m, g)
+        if (m === reserve && c.st === 'wind') {
+          if (waiting() || time < delay) throw Error('第三隻提早進攻')
+          if (firstThird < 0) firstThird = +time.toFixed(2)
+        }
         mobVel(m, g)
         m.y = mobSupport(m.X, m.Y, m)
         m.g.rotation.y = Math.PI - m.head
@@ -250,7 +293,9 @@ window.battle = ({ sp, n = 1, lv, expert = false, seed, hp = 1, pots = 0, rate =
       navTick()
       mobSep()
       PACK_T -= g
+      if (waiting()) reserve.hide = true
       packPick()
+      if (waiting()) reserve.hide = false
     }
     if (MOBS.every((m) => m.cb.hp <= 0)) result = 'win'
     return {
@@ -258,6 +303,8 @@ window.battle = ({ sp, n = 1, lv, expert = false, seed, hp = 1, pots = 0, rate =
       n,
       lv,
       expert: +expert,
+      regular: +regular,
+      firstThird,
       seed,
       hp,
       atk,
@@ -277,6 +324,7 @@ window.battle = ({ sp, n = 1, lv, expert = false, seed, hp = 1, pots = 0, rate =
       left: MOBS.reduce((s, m) => s + m.cb.hp, 0),
     }
   } finally {
+    packReady = originalReady
     Math.random = old
   }
 }
