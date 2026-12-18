@@ -61,13 +61,6 @@ function waterShadow(sh, s, sun, land) {
   )
 }
 
-// 12-16 天空雲用的平滑值雜訊（五階 quintic 插值、不吃貼圖解析度）
-const SKY_NOISE95 = `
-float h95(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-float n95(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*f*(f*(f*6.-15.)+10.);
- return mix(mix(h95(i),h95(i+vec2(1.,0.)),u.x),mix(h95(i+vec2(0.,1.)),h95(i+1.),u.x),u.y);}
-float fbm95(vec2 p){float v=0.,a=.5;mat2 r=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){v+=a*n95(p);p=r*p+vec2(3.1,1.7);a*=.5;}return v/.97;}
-`
 export function surfaceKind(m) {
   if ((m.skinning || m.userData.srgb) && (m.isMeshStandardMaterial || m.isMeshPhongMaterial)) return 'figure'
   if (!m.isMeshPhongMaterial || !m.map) return ''
@@ -384,61 +377,6 @@ function water(s) {
     )
 }
 
-// 12-16 T112：中畫質（auto 常選到）原本沒套飄雲，天空仍是放大的雜訊貼圖 → 高、中畫質共用
-export function skyClouds(u, s, land) {
-    u.seconds91 = land.seconds
-    u.warm91 = land.warmth
-    return (
-      'uniform float seconds91,warm91;\n' + SKY_NOISE95 +
-      s
-        .replace(
-          'vec2 uv79=vP.xz/(h+.12)*vec2(.055,.033);',
-          `
-    vec2 uv79=vP.xz/(h+.105)*vec2(.034,.025)+seconds91*vec2(.00042,.00016);`,
-        )
-        .replace(
-          'c=sRGBToLinear(vec4(c,1.)).rgb;',
-          `
-    // 12-16 製作人：天空雲是糊的方塊（小張雜訊貼圖被放大）→ 改成程式產生的平滑雲（多層 fbm＋扭曲），隨遊戲秒數飄移變形；
-    //   朝太陽方向再取樣一次估算自遮蔽：受光面亮白、雲底與厚處偏灰藍。
-    // 12-17 製作人：天上白雲要做到熄燈之塔那片橫向寫實雲的品質 → 改用同樣的做法：
-    //   順風拉長的雲帶（橫向）、三層不同速度的噪聲（大塊形狀／中層翻捲／細碎邊）、往太陽方向取樣估算受光面、
-    //   厚的雲核偏灰藍、薄邊透光帶金白邊；雲底平、雲頂翻捲。
-    vec2 q95=vP.xz/(h+.105)*.62;
-    const mat2 wr95=mat2(.894,.447,-.447,.894);   // 風向
-    vec2 a95=wr95*q95*vec2(.82,1.08);             // 12-18：原本順風拉長成條狀、看起來糊 → 只略拉長，成團的積雲
-    vec2 wind95=vec2(seconds91*.0105,0.);
-    float coarse95=fbm95(a95*.9+wind95);
-    vec2 d95v=a95*2.7+vec2(-seconds91*.017,coarse95*.85);
-    float mid95=fbm95(d95v);
-    float grain95=n95(d95v*3.6+vec2(seconds91*.01,mid95*1.7));
-    float d95=(coarse95-.5)*.74+(mid95-.5)*.34+(grain95-.5)*.2+.5;   // 12-18：細碎邊多一點，雲緣有翻捲
-    float base95=coarse95;
-    vec2 sdir95=wr95*normalize(sd.xz+vec2(1e-4))*vec2(.55,1.25);
-    float s95=(fbm95(a95*.9+wind95+sdir95*.05)-.5)*.74+(mid95-.5)*.34+.5;
-    float vapor83=d95;
-    float cover83=smoothstep(.50,.545,vapor83)*smoothstep(.008,.145,h);   // 12-18：邊緣收緊，雲形清楚不糊
-    float thick95=smoothstep(.56,.80,vapor83);
-    float lit95=clamp((vapor83-s95)*11.+.55,0.,1.);   // 12-18：受光／背光對比加大（塔雲的立體感）
-    float shade95=clamp((1.-lit95)*.75+thick95*.55,0.,1.);
-    float sun83=pow(max(0.,dot(vP,sd)),6.);
-    vec3 blue83=mix(vec3(.75,.85,.94),vec3(.105,.385,.714),smoothstep(.0,.69,pow(h,.69)));
-    vec3 cloud83=mix(vec3(1.,.985,.955),vec3(.50,.565,.69),shade95);cloud83=mix(cloud83,cloud83*vec3(.86,.89,.96),smoothstep(.70,.92,vapor83));
-    cloud83+=vec3(.10,.09,.07)*(1.-thick95)*lit95;   // 薄邊受光、偏暖白（塔雲的 rim）
-    // 朝日側薄雲有金邊，背光雲底留冷色。低空漸淡接回地平線。
-    float nearSun91=smoothstep(-.25,.96,dot(normalize(vP),sd));
-    float edge91=4.*cover83*(1.-cover83);
-    float haze91=warm91*nearSun91*(1.-smoothstep(.0,.54,h));
-    cloud83=mix(vec3(.88,.92,.96),cloud83,smoothstep(.47,.56,vapor83));
-    cloud83+=vec3(.20,.10,.018)*(warm91*.51+edge91)*nearSun91;
-    blue83=mix(blue83,vec3(1.,.775,.545),haze91*.54);
-    c=mix(blue83,cloud83,cover83);
-    c=mix(vec3(.81,.88,.92),c,smoothstep(.0,.08,h));
-    c=sRGBToLinear(vec4(c,1.)).rgb;`,
-        )
-    )
-}
-
 export function surfaces(sh, s, sun, kind, land) {
   const u = sh.uniforms
   if (u.tGr) return ground(sh, s, land)
@@ -457,7 +395,6 @@ export function surfaces(sh, s, sun, kind, land) {
       )
     )
   if (u.fogK) return s.replace('hz,1.)).rgb,fogK', 'hz,1.)).rgb*vec3(.62,.79,.96),fogK*.69')
-  if (u.sd) return skyClouds(u, s, land)
   if (u.grassBand || (u.band && !u.atlas)) {
     u.seconds91 = land.seconds
     const coord = u.grassBand ? 'instanceMatrix[3].xz' : 'cell.xz'
