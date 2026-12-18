@@ -2,7 +2,7 @@
 const stages=['update','cloud','ui','shadow','scene','reflection','post']
 const round=n=>Math.round(n*1000)/1000
 
-export function run(n=240,{warm=10,split=true,dt=1/60}={}){
+export function run(n=240,{warm=10,split=true,dt=1/60,diagnose=false}={}){
   const d=window.__dbg
   if(!d?.frame||!d.manual)throw Error('請先進入遊戲')
   if(!Number.isSafeInteger(n)||n<1||!Number.isSafeInteger(warm)||warm<0||!(dt>0&&Number.isFinite(dt)))throw RangeError('請檢查幀數與步長')
@@ -47,10 +47,38 @@ export function run(n=240,{warm=10,split=true,dt=1/60}={}){
     const code=gl.getError()
     if(code||gl.isContextLost())throw Error('WebGL 讀回或繪製失敗 '+code)
   }
-  const result=window.__t188h={status:'running',split,n,warm,dt,rows:[]}
+  const result=window.__t188h={status:'running',split,n,warm,dt,diagnose,rows:[]}
   const render=r.render,shadow=r.shadowMap.render,direct=r.renderBufferDirect
   const now=()=>performance.now()
   let row,stage,last,wait,waters,uiSeen=false
+  // 額外分項只在明確要求時啟用。所有子欄都已含在原本七個大項之內。
+  const saved=new Map()
+  let uiStart
+  function ui(part,paint){
+    const t=now()
+    row[part]=t-uiStart
+    if(part==='map')row.painted=+paint
+    uiStart=t
+  }
+  function traceGL(){
+    for(const name of ['texImage2D','texSubImage2D','compressedTexImage2D','compressedTexSubImage2D','texImage3D','texSubImage3D','generateMipmap','compileShader','linkProgram']){
+      const fn=gl[name]
+      if(!fn)continue
+      saved.set(name,Object.getOwnPropertyDescriptor(gl,name))
+      const build=name==='compileShader'||name==='linkProgram'
+      gl[name]=function(...args){
+        const start=now()
+        const value=fn.apply(this,args)
+        if(build){row.builds++;row.buildMs+=now()-start}
+        else{
+          row.uploadMs+=now()-start
+          if((name==='texImage2D'||name==='texSubImage2D')&&args.length>=9&&args[7]===gl.FLOAT)row.floatUploads++
+          else row.otherUploads++
+        }
+        return value
+      }
+    }
+  }
   function change(next,rt=null){
     if(next==='ui')uiSeen=true
     if(next===stage)return
@@ -66,6 +94,7 @@ export function run(n=240,{warm=10,split=true,dt=1/60}={}){
     row[stage]+=end-last
     last=end
     stage=next
+    if(next==='ui')uiStart=end
   }
   // 只包主場景。雲與多次後製也會經過 r.render 和 shadowMap.render。
   function main(scene,...args){
@@ -120,10 +149,12 @@ export function run(n=240,{warm=10,split=true,dt=1/60}={}){
     r.render=main
     r.renderBufferDirect=draw
     r.shadowMap.render=shadows
+    if(diagnose){traceGL();d.ui188i=ui}
     d.stage188h=change
     for(let frame=0;frame<n;frame++){
       row={frame,ms:0,update:0,cloud:0,ui:0,shadow:0,scene:0,reflection:0,post:0,
         syncMs:0,reads:0,waterDraws:0,ssr:false,mainPasses:0,shadowPasses:0,heap:performance.memory?.usedJSHeapSize??null}
+      if(diagnose)Object.assign(row,{quest:0,labels:0,map:0,painted:0,floatUploads:0,otherUploads:0,uploadMs:0,builds:0,buildMs:0})
       stage='update'
       wait=0
       const start=last=now()
@@ -141,6 +172,8 @@ export function run(n=240,{warm=10,split=true,dt=1/60}={}){
     const average={}
     for(const k of ['ms',...stages,'syncMs','reads','waterDraws','mainPasses','shadowPasses'])
       average[k]=round(rows.reduce((sum,r)=>sum+r[k],0)/n)
+    if(diagnose)for(const k of ['quest','labels','map','painted','floatUploads','otherUploads','uploadMs','builds','buildMs'])
+      average[k]=round(rows.reduce((sum,r)=>sum+r[k],0)/n)
     const slowest=sorted.slice(0,10).map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,typeof v==='number'?round(v):v])))
     const stats={average,slowest,p99:round(sorted[Math.floor(n/100)].ms),max:round(sorted[0].ms)}
     Object.assign(result,stats,{status:'done'})
@@ -152,6 +185,11 @@ export function run(n=240,{warm=10,split=true,dt=1/60}={}){
   }finally{
     if(scratch)gl.deleteFramebuffer(scratch)
     if(color)gl.deleteRenderbuffer(color)
+    for(const [name,descriptor] of saved){
+      if(descriptor)Object.defineProperty(gl,name,descriptor)
+      else delete gl[name]
+    }
+    if(diagnose)delete d.ui188i
     delete d.stage188h
     r.shadowMap.render=shadow
     r.render=render

@@ -121,3 +121,29 @@ test('直接讀雲和影圖，多重採樣獨立解析並還原讀寫綁定',t=>
   run(2,{warm:0})
   check()
 })
+
+test('診斷將骨架與其他貼圖分開，記錄編譯與小地圖並還原原方法',t=>{
+  const check=setup(t)
+  const d=window.__dbg,gl=d.renderer.getContext()
+  const upload=()=>{},build=()=>{}
+  Object.assign(gl,{FLOAT:5126,texImage2D:upload,compileShader:build})
+  const frame=d.frame
+  d.frame=function(n){
+    if(this.ui188i){
+      gl.texImage2D(0,0,0,0,0,0,0,gl.FLOAT,null)
+      gl.texImage2D(0,0,0,0,0,0,0,5121,null)
+      gl.compileShader()
+    }
+    frame.call(this,n)
+    if(this.ui188i)this.ui188i('map',true)
+  }
+  const {average}=run(2,{diagnose:true,warm:0,split:false})
+  assert.equal(average.painted,1)
+  assert.equal(average.floatUploads,1)
+  assert.equal(average.otherUploads,1)
+  assert.equal(average.builds,1)
+  assert.equal(gl.texImage2D,upload)
+  assert.equal(gl.compileShader,build)
+  assert.equal(d.ui188i,undefined)
+  check()
+})

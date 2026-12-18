@@ -59,6 +59,15 @@ export function createDetail(T, scene, items) {
     vp = new T.Matrix4()
   let dirty = true,
     active = false
+  // 串流換上近模前留下高畫質的原網格。重複民居共用同一批和原貼圖。
+  const middle = new WeakMap()
+  function remember(mesh) {
+    const m=mesh.material
+    if(middle.has(m))return
+    const material=m.clone()
+    material.onBeforeCompile=m.onBeforeCompile
+    middle.set(m,{geometry:mesh.geometry,material,name:'中景民居'})
+  }
   // 只把相鄰的靜態來源收進同一層，維持 r128 主畫面和陰影的走訪次序。
   // 不用 Group，避免重設物件的 groupOrder。低畫質直接顯示來源。
   const sources = []
@@ -143,12 +152,23 @@ export function createDetail(T, scene, items) {
       if (item.parts && !lod.userData.changed) continue
       lod.userData.changed = false
       if (item.parts) for (const layer of item.parts) for (const part of layer) part.b.cap--
+      if(item.mid)for(const p of item.mid)p.b.cap--
+      item.mid=null
       lod.parent.updateWorldMatrix(true, true)
-      item.parts = lod.levels.map((l) => {
+      item.parts = lod.levels.map((l,index) => {
         const list = []
         l.object.traverse((o) => {
           if (!o.isMesh) return
           if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere()
+          const alt=index===0&&middle.get(o.material)
+          if(alt&&alt.geometry!==o.geometry){
+            if(!alt.geometry.boundingSphere)alt.geometry.computeBoundingSphere()
+            const mb=batch(alt)
+            mb.cap++
+            item.mid??=[]
+            item.mid.push({b:mb,matrix:o.matrixWorld,
+              ball:alt.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld)})
+          }
           const b = batch(o)
           b.cap++
           list.push({
@@ -192,7 +212,7 @@ export function createDetail(T, scene, items) {
       }
     }
   }
-  function update(camera, quality) {
+  function update(camera, quality, oldTown=false) {
     const range=quality==='extreme'?120:quality==='ultra'?75:54
     const enabled = quality !== 'low'
     if (enabled !== active) {
@@ -222,6 +242,17 @@ export function createDetail(T, scene, items) {
         levels = item.lod.levels,
         parts = item.parts
       if (d < range) submit(parts[1].length ? parts[1] : parts[0], 1, true)
+      // 陰影仍用原本的遠模。第一圈只在極致使用，第二圈沿用既有切換帶。
+      let first=parts[0]
+      if(!oldTown&&quality==='extreme'&&item.mid&&item.mid.length===first.length&&d>32){
+        if(d<40){
+          const k=(d-32)/8
+          submit(first,-k,false)
+          submit(item.mid,k,false)
+          continue
+        }
+        first=item.mid
+      }
       let i = 0
       for (; i + 1 < levels.length; i++) {
         const edge = levels[i + 1].distance,
@@ -229,13 +260,13 @@ export function createDetail(T, scene, items) {
         if (d >= edge + w) continue
         if (d > edge - w && parts[i].length && parts[i + 1].length) {
           const k = (d - edge + w) / (2 * w)
-          if (k < 1) submit(parts[i], -k, false)
+          if (k < 1) submit(i===0?first:parts[i], -k, false)
           if (k > 0) submit(parts[i + 1], k, false)
           i = -1
         } else if (d >= edge) i++
         break
       }
-      if (i >= 0) submit(parts[i], 1, false)
+      if (i >= 0) submit(i===0?first:parts[i], 1, false)
     }
     for (let i = 0; i < list.length; i++) {
       const b = list[i]
@@ -263,6 +294,7 @@ export function createDetail(T, scene, items) {
   return {
     update,
     addSource,
+    remember,
     changed(lod) {
       if (!lod?.isLOD) return
       lod.userData.refresh = true

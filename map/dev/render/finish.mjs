@@ -153,7 +153,9 @@ export function finishPass(T, renderer, water, waters, trim = '') {
       target.texture.encoding !== renderer.outputEncoding
     ) {
       release()
-      target = new T.WebGLMultisampleRenderTarget(w, h, {
+      // 僅 bench 的 single 對照停用 MSAA。和 water 一樣關閉依賴 MSAA 解析的倒影。
+      const Buffer = trim === 'single' ? T.WebGLRenderTarget : T.WebGLMultisampleRenderTarget
+      target = new Buffer(w, h, {
         depthTexture: new T.DepthTexture(w, h, T.UnsignedIntType),
         encoding: renderer.outputEncoding,
       })
@@ -165,7 +167,7 @@ export function finishPass(T, renderer, water, waters, trim = '') {
     uniforms.clipRange.value.set(view.near, view.far)
     uniforms.extra.value = q === 'extreme' && trim !== 'light' ? 1 : 0
     uniforms.glowEnabled.value = guard?.glow===false ? 0 : uniforms.extra.value
-    if (trim === 'water' || guard?.mirror===false) mirror.release()
+    if (trim === 'water' || trim === 'single' || guard?.mirror===false) mirror.release()
     else mirror.begin(target, view, q === 'extreme' ? 1 : 0)
     const reset = renderer.info.autoReset
     renderer.setRenderTarget(target)
