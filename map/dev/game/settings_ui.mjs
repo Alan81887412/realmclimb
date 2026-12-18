@@ -1,16 +1,16 @@
 // 非正式站和離線測試保留原本的查詢版本章。
 const assetPath = globalThis.rcVersioned ?? (path => path)
+import { setupReport } from './problem_report.mjs'
 import { mouse, saveMouse } from './mouse_view.mjs'
 import { actions, input, keyName, touchControls, valid } from './input.mjs'
 
-export function settingsUI({ account, quality, setQuality, refresh, clearDrag, onPanel = () => {}, qualityInfo = null, modelStatus, retryModels }) {
+export function settingsUI({ reportData, account, quality, setQuality, refresh, clearDrag, onPanel = () => {}, qualityInfo = null, modelStatus, retryModels }) {
   const sheet = document.createElement('link')
   sheet.rel = 'stylesheet'
-  sheet.href = new URL(assetPath('./settings.css?v=a5dc62162b'), import.meta.url).href
+  sheet.href = new URL(assetPath('./settings.css?v=0b3fe59945'), import.meta.url).href
   document.head.append(sheet)
   const dialog = document.createElement('dialog')
   dialog.id = 'rcSettings'
-  new MutationObserver(() => onPanel(dialog.open)).observe(dialog, { attributes: true, attributeFilter: ['open'] })
   dialog.setAttribute('aria-labelledby', 'rcHeading')
   dialog.innerHTML = `
  <header><div><small>登界　／　REALMCLIMB</small><h2 id="rcHeading">遊戲選單</h2></div><button id="rcBack">關閉</button></header>
@@ -29,19 +29,33 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, o
  <label class="rcRow">反轉 Y 軸<input id="rcInvert" type="checkbox"></label>
  <label class="rcRow">音樂音量<input type="range" id="rcVolume" min="0" max="100"><output></output></label>
  <div class="rcRow"><button id="rcMusic"></button><button id="rcSound"></button></div>
- <button id="rcHelp">操作說明 <span>›</span></button>
+ <div class="rcRow rcSupport"><button id="rcHelp">操作說明 <span>›</span></button><button id="rcProblem">回報問題 <span>›</span></button></div>
  <p>選單開啟時，遊戲世界仍會繼續運作。</p></section>
  <section id="rcBindings" hidden>
  <p>點選鍵位，再按下新鍵或滑鼠按鈕。按鍵列可放技能和道具。</p>
  <div class="rcGrid"><b>動作</b><b>主鍵</b><b>副鍵</b></div>
  <div id="rcList"></div>
  <div class="rcRow"><button id="rcDefaults">恢復預設</button><button id="rcDone" class="primary">完成</button></div></section>
+ <section id="rcReport" hidden>
+ <label for="rcDescription">發生了什麼事？</label>
+ <textarea id="rcDescription" rows="2" maxlength="240" spellcheck="false" autocomplete="off" placeholder="例如：在北門打灰狼時，畫面突然停了兩秒。"></textarea>
+ <p>請勿填寫姓名、帳號或聯絡方式。內容只會複製到剪貼簿，不會自動送出。</p>
+ <label for="rcDetails">一併附上的遊戲資訊</label>
+ <textarea id="rcDetails" readonly spellcheck="false"></textarea>
+ <button class="primary" id="rcCopy">複製回報內容</button>
+ <p>複製後，請貼到 LINE 或 Discord 給製作人。</p>
+ </section>
  <section id="rcGuide" hidden></section>
  <div id="rcCapture" hidden><article><strong></strong><p></p><div class="rcRow"><button id="rcCancel">取消</button><button id="rcClear">清除鍵位</button><button id="rcSwap" class="primary">交換</button></div></article></div>
  <div id="rcNotice" role="status"></div>`
   document.body.append(dialog)
   account?.mount(dialog)
   const $ = (id) => dialog.querySelector('#rc' + id)
+  const report = setupReport($, reportData)
+  new MutationObserver(() => {
+    if (!dialog.open) report.reset()
+    onPanel(dialog.open)
+  }).observe(dialog, { attributes: true, attributeFilter: ['open'] })
   const launcher = document.createElement('button')
   launcher.id = 'rcLauncher'
   launcher.textContent = '☰'
@@ -232,10 +246,11 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, o
   $('Cancel').onclick = cancel
   $('Defaults').onclick = () => done(input.restore())
   function show(name) {
+    if (page === 'Report' && name !== page) report.reset()
     page = name
     cancel()
     const skills = page === 'Skills'
-    for (const key of ['Home', 'Bindings', 'Guide']) $(key).hidden = key !== (skills ? 'Bindings' : page)
+    for (const key of ['Home', 'Bindings', 'Guide', 'Report']) $(key).hidden = key !== (skills ? 'Bindings' : page)
     for (const row of $('List').children) row.hidden = skills && row.dataset.skill !== '1'
     $('Defaults').hidden = skills
     $('List').scrollTop = 0
@@ -244,17 +259,21 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, o
       Bindings: '按鍵設定',
       Skills: '按鍵列設定',
       Guide: '操作說明',
+      Report: '回報問題',
     }[page]
     $('Back').textContent = page === 'Home' || skills ? '關閉' : '返回'
     $('Notice').textContent = ''
     $('Equip').hidden = !touchControls()
     if (page === 'Home') paintQuality()
     if (!dialog.open) {
+      report.capture()
       input.reset()
       clearDrag()
       audio()
       dialog.showModal()
     }
+    if (page === 'Report') report.open()
+    dialog.scrollTop = 0
   }
   function back() {
     if (waiting) cancel()
@@ -267,6 +286,7 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, o
   }
   dialog.oncontextmenu = (e) => e.preventDefault()
   $('Keys').onclick = () => show('Bindings')
+  $('Problem').onclick = () => show('Report')
   $('Help').onclick = () => show('Guide')
   $('Back').onclick = back
   $('Resume').onclick = () => dialog.close()
@@ -281,6 +301,7 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, o
   labels()
   audio()
   return {
+    frame: report.frame,
     skills() {
       show('Skills')
     },
@@ -304,7 +325,7 @@ export function settingsUI({ account, quality, setQuality, refresh, clearDrag, o
       }
       if (
         code === 'Escape' ||
-        (!waiting && input.action(code) === 'menu' && !document.activeElement.matches('input'))
+        (!waiting && input.action(code) === 'menu' && !document.activeElement.matches('input,textarea'))
       ) {
         if (!repeat) back()
         return true
