@@ -212,7 +212,7 @@ function riverDist(){const now=performance.now();if(now-RIVD.t<400)return RIVD.d
  return RIVD.d=best}
 // 12-18 主角受傷的人聲：女角用製作人 ElevenLabs 第二版四段；男角暫用音效庫原本的男聲（之後再換 ElevenLabs 版）。0.8 秒內只叫一次
 let HERO_OUCH=-Infinity;
-function heroOuch(){const now=performance.now();if(now-HERO_OUCH<800)return;HERO_OUCH=now;rca(CCH?.api?.S?.sex==='f'?'voice/hurt/f':'ouch/m',.8)}
+function heroOuch(){const now=performance.now();if(now-HERO_OUCH<800)return;HERO_OUCH=now;if(CCH?.api?.S?.sex==='f')rca('voice/hurt/f',.8);else rca('voice/hurt/m',.8)||rca('ouch/m',.8)}
 const CAST_SFX={fire:'cast/fire',blink:'cast/blink',missile:'cast',nova:'boom/magic'};
 // 腳步：每走約 1.3 m 一步，依地面換聲音（城內石板、橋與碼頭木板、淺水、其他草地）；跳躍、游泳、瞬移時不響
 const STP={d:0,x:null,y:null};

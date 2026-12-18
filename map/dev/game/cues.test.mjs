@@ -830,7 +830,7 @@ test('T173 第一聲不被吞，受傷與驚逃分別限頻，流水 400 毫秒�
   ouch()
   now = 1200
   voice(deer, 'flee')
-  assert.deepEqual(calls.slice(3), [['voice/hurt/tiger', .5], ['ouch/m', .8], ['voice/flee/deer', 1]])
+  assert.deepEqual(calls.slice(3), [['voice/hurt/tiger', .5], ['voice/hurt/m', .8], ['voice/flee/deer', 1]])
 })
 
 test('菁英曲下載未完成，已下載的兩首一般戰鬥曲仍提前解碼一次', async t => {
