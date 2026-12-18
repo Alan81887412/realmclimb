@@ -195,7 +195,7 @@ export function createCloudBanks(T, scene, { renderer, sunDir, horizon, overcast
 
   const start = performance.now()
   return {
-    root,
+    root, lighting: m,
     update(camera, q, weather) {
       const plus = (q === 'ultra' || q === 'extreme') && renderer.capabilities.isWebGL2
       if (plus && !requested) requestVolume()

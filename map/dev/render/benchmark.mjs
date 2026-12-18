@@ -4,7 +4,10 @@ export function summarize(ms) {
   const pct = f => sorted[Math.ceil(sorted.length*f)-1]
   const duration = sorted.reduce((a,b) => a+b,0)
   const frames = sorted.length
-  return { frames, duration, fps: 1000*frames/duration, p50:pct(.5), p95:pct(.95),
+  // 最慢 1% 的幀時間平均後取倒數，保留長幀，不以 P99 代替。
+  const tail = sorted.slice(-Math.ceil(frames/100))
+  const low1 = 1000*tail.length/tail.reduce((a,b)=>a+b,0)
+  return { low1, frames, duration, fps: 1000*frames/duration, p50:pct(.5), p95:pct(.95),
     p99:pct(.99), worst:pct(1), over33:sorted.filter(x=>x>33).length }
 }
 
@@ -36,16 +39,16 @@ export function benchmark(renderer) {
   return (t,q,player,wx,loaded,steps) => {
     if (!request && !active) return
     const width=gl.drawingBufferWidth, height=gl.drawingBufferHeight
-    const target=q==='ultra'?60:q==='extreme'?45:0
+    const target=q==='high'?144:q==='ultra'?100:q==='extreme'?75:0
     if (document.hidden || gl.isContextLost()) return reset('畫面中斷')
-    if (!loaded || (target && !steps)) {
+    if (!loaded || ((q==='ultra'||q==='extreme') && !steps)) {
       if (active) return reset('資產重新載入')
       return show('等待進場、高模與體積雲就緒　F8 取消')
     }
     if (request) {
       request=false
       active=true
-      info={q,width,height,gpu,steps,x:player.X,y:player.Y,weather:wx?.kind}
+      info={q,target,width,height,gpu,steps,x:player.X,y:player.Y,weather:wx?.kind}
       frames=[]
       start=t+5000
       last=next=0
@@ -65,10 +68,11 @@ export function benchmark(renderer) {
     active=false
     const result={...info,...summarize(frames),endX:player.X,endY:player.Y,endWeather:wx?.kind}
     const native=width===1920 && height===1080
-    const verdict=!native?'非 1080p，僅參考':!target?'對照':result.fps>=target?'達標':'未達標'
+    const verdict=!native?'非 1080p，僅參考':!target?'對照':result.fps>=target && result.low1>=60?'達標':'未達標'
+    result.verdict=verdict
     reports.push(result)
     console.table(reports)
-    show(q+' '+width+'×'+height+'　'+result.fps.toFixed(2)+' FPS　'+verdict+'　F8 再測\nP50 / P95 / P99  '+
+    show(q+' '+width+'×'+height+'　'+result.fps.toFixed(2)+' FPS　1% low '+result.low1.toFixed(2)+'　'+verdict+'　F8 再測\nP50 / P95 / P99  '+
       [result.p50,result.p95,result.p99].map(x=>x.toFixed(1)).join(' / ')+' ms　>33ms '+result.over33+' 幀')
   }
 }

@@ -110,12 +110,13 @@ function finish(sh, m, land, level, style, hero, world, sun, kind) {
   } else if (u.tW) {
     s = s
       .replace(
-        'col=mix(col,sRGBToLinear(vec4(.80,.89,.95,1.)).rgb,F*.55);',
+        'col=mix(col,mix(sRGBToLinear(vec4(.80,.89,.95,1.)).rgb,vec3(.52,.57,.6),uWc),F*.55);',
         `
     vec3 reflected=reflect(-V,N);
     vec3 sky79=mix(vec3(.59,.75,.88),vec3(.07,.28,.63),sqrt(clamp(reflected.y,0.,1.)));
+    sky79=mix(sky79,vec3(.225,.28,.34),uWc);
     col=mix(col*vec3(.72,1.07,1.09),sky79,.1+.69*F);
-    col+=vec3(1.,.91,.7)*1.7*pow(max(dot(reflected,uSun),0.),130.);
+    col+=vec3(1.,.91,.7)*1.7*(1.-uWc)*pow(max(dot(reflected,uSun),0.),130.);
     `,
       )
       .replace('float foam=', 'float crest=dist-.63-.28*sin(uT*2.+fm*5.);float foam=')
