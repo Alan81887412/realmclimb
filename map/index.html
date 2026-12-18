@@ -211,7 +211,7 @@ body.ccm #toast{opacity:0!important;visibility:hidden}
 body.dev #tideNow{display:none}.lb.qmk{border-left-color:#ffd24a!important;color:#ffe9a8;font-weight:700;font-size:14px}</style>
 <link rel="stylesheet" href="./dev/game/theme_parchment.css?v=f95da1ef69"><!-- 12-15 製作人選定：奇幻羊皮紙＋木框介面（放在各模組 CSS 之後覆蓋外觀） -->
 <link rel="stylesheet" href="./dev/game/hud2.css?v=94e0f0a6f0"><!-- 12-16 介面改版：三種風格 ?ui=a/b/c，新 HUD（血魔球、經驗條） -->
-<link rel="stylesheet" href="./dev/game/adventure.css?v=0df3e90184">
+<link rel="stylesheet" href="./dev/game/adventure.css?v=c9f178e188">
 </head>
 <body>
 <script>/* 12-15 試玩版：測試工具（潮汐、叫出生物、傳送、座標面板）只在網址加 ?dev 才出現 */window.RC_DEV=/[?&]dev\b/.test(location.search);if(RC_DEV)document.body.classList.add('dev')</script>
@@ -262,7 +262,7 @@ body.dev #tideNow{display:none}.lb.qmk{border-left-color:#ffd24a!important;color
   <div class="grp"><span>傳送</span><select id="tp"></select></div>
   <div class="grp"><span>標示</span><div class="chk" id="cats"></div></div>
 </div>
-<div id="mm" class="pn"><div class="t"><span id="mmT">小地圖</span><button id="bMm" style="min-height:24px;padding:0 6px">放大</button></div><canvas id="mmc" width="480" height="440"></canvas></div>
+<div id="mm" class="pn"><div class="t"><span id="mmT">小地圖</span><button id="bLeg" type="button" aria-pressed="false" hidden>圖例</button><button id="bMm" style="min-height:24px;padding:0 6px">放大</button></div><canvas id="mmc" width="480" height="440"></canvas></div>
 <div id="help" class="pn"></div>
 <div id="toast"></div>
 <div id="prompt"></div>
@@ -6958,7 +6958,9 @@ function mmRegionLabels(px,py,k){
  }
  mx.restore()
 }
-/* 大地圖圖例（左上，原本固定的城內放大框拿掉了） */
+/* 大地圖圖例（左上，原本固定的城內放大框拿掉了）。12-18 製作人：圖例遮住地圖左上 → 預設收起，按標題旁的「圖例」才展開 */
+let MMLEG=false;
+function toggleLegend(){MMLEG=!MMLEG;BEASTL=null;const b=document.getElementById('bLeg');if(b){b.setAttribute('aria-pressed',MMLEG);b.textContent=MMLEG?'收起圖例':'圖例'}panelSound(MMLEG)}
 const mmLegendItems=Object.values(KEYNPC);
 const mmLegendX=36,mmLegendY=26,mmLegendW=178,mmLegendH=51+(mmLegendItems.length-1)*32+21;
 function mmLegend(){const items=mmLegendItems;
@@ -6969,11 +6971,11 @@ function mmLegend(){const items=mmLegendItems;
 
 function mmBeasts(){if(!BEASTL){const NM={wolf:'灰狼',boar:'野豬',deer:'野鹿',lynx:'夜鉤猞'};const cl=[];
   // 同一區、同一種只寫一次（寫在該區出生點的加權中心），標示才不會擠成一團
-  for(const s of SPAWN){const nm=NM[s[0]];if(!nm||!MOBCB[s[0]])continue;const rg=regionAt(s[1],s[2]).n;let c=cl.find(c=>c.sp===s[0]&&c.rg===rg);
+  for(const s of SPAWN){const nm=NM[s[0]];if(!nm||!MOBCB[s[0]]||s[0]==='lynx'&&!LYNXFREE)continue;const rg=regionAt(s[1],s[2]).n;let c=cl.find(c=>c.sp===s[0]&&c.rg===rg);
    if(!c){c={sp:s[0],nm,rg,x:s[1],y:s[2],n:0};cl.push(c)}const n=c.n+s[3];c.x=(c.x*c.n+s[1]*s[3])/n;c.y=(c.y*c.n+s[2]*s[3])/n;c.n=n}
   // 只在建圖或字型改變時排版。每個障礙記錄中心、半寬、半高，含外框與描邊。
-  mx.save();mx.font='700 22px '+MAPF;
-  const box=[[mmLegendX+mmLegendW/2,mmLegendY+mmLegendH/2,mmLegendW/2,mmLegendH/2],[MAPTB[0]+MAPTB[2]/2,MAPTB[1]+MAPTB[3]/2,MAPTB[2]/2+10,MAPTB[3]/2+5],[561,854,78,82]];
+  mx.save();mx.font='700 17px '+MAPF;
+  const box=[...(MMLEG?[[mmLegendX+mmLegendW/2,mmLegendY+mmLegendH/2,mmLegendW/2,mmLegendH/2]]:[]),[MAPTB[0]+MAPTB[2]/2,MAPTB[1]+MAPTB[3]/2,MAPTB[2]/2+10,MAPTB[3]/2+5],[561,854,78,82]];
   for(const r of REG){
    const rx=r.cx+bigOffsetX(r),ry=1100-r.cy+bigOffsetY(r);
    box.push([rx,ry,85,22]);if(/\d/.test(r.lv))box.push([rx,ry+30,60,14])
@@ -6981,7 +6983,7 @@ function mmBeasts(){if(!BEASTL){const NM={wolf:'灰狼',boar:'野豬',deer:'野�
   if(MINEM)for(const c of MINEM.CLUSTERS)box.push([c.X,1100-c.Y,24,24]);
   for(const [ax,ay,bx,by] of BRSEG)box.push([(ax+bx)/2,1100-(ay+by)/2,Math.abs(ax-bx)/2+6,Math.abs(ay-by)/2+6]);
   for(const c of cl){
-   c.t=c.nm+(c.sp==='lynx'?'出沒（主線）':'出沒');
+   c.t=c.nm;   /* 12-18 製作人：只寫名字，不寫「出沒」「主線」 */
    const hw=mx.measureText(c.t).width/2+5;
    c.lx=c.x;c.ly=1100-c.y-14;
    for(let k=0;k<mmOffsets.length;k+=2){
@@ -6989,11 +6991,11 @@ function mmBeasts(){if(!BEASTL){const NM={wolf:'灰狼',boar:'野豬',deer:'野�
     if(x-hw<18||x+hw>1182||y<34||y>1066||box.some(b=>Math.abs(b[0]-x)<b[2]+hw&&Math.abs(b[1]-y)<b[3]+16))continue;
     c.lx=x;c.ly=y;break
    }
-   box.push([c.lx,c.ly,hw,15])
+   box.push([c.lx,c.ly,hw,12])
   }
   mx.restore();
   BEASTL=cl}
- mx.save();mx.textAlign='center';mx.textBaseline='middle';mx.font='700 22px '+MAPF;mx.lineWidth=4;mx.strokeStyle='rgba(240,226,190,.95)';
+ mx.save();mx.textAlign='center';mx.textBaseline='middle';mx.font='700 17px '+MAPF;mx.lineWidth=3.5;mx.strokeStyle='rgba(240,226,190,.95)';
  for(const c of BEASTL){mx.strokeText(c.t,c.lx,c.ly);mx.fillStyle='#7a2414';mx.fillText(c.t,c.lx,c.ly)}
  mx.restore()}
 function mmBridges(x,map,sc,lw){for(const b of BRSEG){const[ax,ay,bx,by,wd]=b;const[a0,a1]=map(ax,ay),[b0,b1]=map(bx,by);
@@ -7013,8 +7015,8 @@ function mmRift(x,y,s){mx.save();
 function mobOnMap(m){return !m.hide&&!m.dead&&!(m.cb&&(m.cb.st==='dead'||m.cb.hp<=0))}
 function drawMinimap(){
  if(mmBig&&mmBig2){mx.setTransform(1,0,0,1,0,0);mx.drawImage(mmBig2,0,0);
-  mx.fillStyle='#8e2a1a';for(const m of MOBS){if(!mobOnMap(m))continue;const qx=m.X,qy=1100-m.Y;if(qx>MAPTB[0]&&qx<MAPTB[0]+MAPTB[2]&&qy>MAPTB[1]&&qy<MAPTB[1]+MAPTB[3]||qx<mmLegendX+mmLegendW&&qy<mmLegendY+mmLegendH)continue;mx.beginPath();mx.arc(qx,qy,3,0,7);mx.fill()}   /* 標題框內不畫野獸紅點 */
-  mmTarget(1,false);if(TPMAP)tpFog(1);else{mmBeasts();mmRift(925,1100-1092,1);mmKeyNpcs(1,10);mmOres((X,Y)=>[X,1100-Y],2.8);mmLegend()}{const b=mmBagGet();if(b)mmBag(b.x,1100-b.y,2.4,b)}if(qMX===qMX){mmQuestRing(mmQx,mmQy,2.4);mmQuest(mmQx,mmQy,2.4)}mmArrow(P.X,1100-P.Y,2.4);return}
+  mx.fillStyle='#8e2a1a';for(const m of MOBS){if(!mobOnMap(m))continue;const qx=m.X,qy=1100-m.Y;if(qx>MAPTB[0]&&qx<MAPTB[0]+MAPTB[2]&&qy>MAPTB[1]&&qy<MAPTB[1]+MAPTB[3]||MMLEG&&qx<mmLegendX+mmLegendW&&qy<mmLegendY+mmLegendH)continue;mx.beginPath();mx.arc(qx,qy,3,0,7);mx.fill()}   /* 標題框內不畫野獸紅點 */
+  mmTarget(1,false);if(TPMAP)tpFog(1);else{mmBeasts();mmRift(925,1100-1092,1);mmKeyNpcs(1,10);mmOres((X,Y)=>[X,1100-Y],2.8);if(MMLEG)mmLegend()}{const b=mmBagGet();if(b)mmBag(b.x,1100-b.y,2.4,b)}if(qMX===qMX){mmQuestRing(mmQx,mmQy,2.4);mmQuest(mmQx,mmQy,2.4)}mmArrow(P.X,1100-P.Y,2.4);return}
  if(mmBig){mx.setTransform(1,0,0,1,0,0);mx.drawImage(mmBase,0,0,480,440);
   mx.fillStyle='#8e2a1a';for(const m of MOBS){if(!mobOnMap(m))continue;mx.fillRect(m.X*MS-1,(1100-m.Y)*MS-1,2,2)}
   if(TPMAP)tpFog(MS);else{mmKeyNpcs(MS,6);mmOres((X,Y)=>[X*MS,(1100-Y)*MS],1.5)}{const b=mmBagGet();if(b)mmBag(b.x*MS,(1100-b.y)*MS,1,b)}if(qMX===qMX)mmQuest(qMX*MS,(1100-qMY)*MS,1);mmArrow(P.X*MS,(1100-P.Y)*MS,1);return}
@@ -7188,7 +7190,8 @@ function toggleMm(){
  document.body.classList.toggle('mmbig',big);
  mmSize(big);panelSound(big);
  document.getElementById('mmT').textContent=big?(window.RC_DEV?'大地圖（點一下傳送）':'大地圖'):'小地圖';
- document.getElementById('bMm').textContent=big?'縮小':'放大'
+ document.getElementById('bMm').textContent=big?'縮小':'放大';
+ document.getElementById('bLeg').hidden=!big
 }
 function teleport(X,Y){jam.t=jam.glide=0;jam.side=1;if(heroContact)heroContact.reset();P.X=CL(X,5,1195);P.Y=CL(Y,5,1095);P.y=walkTop(P.X,P.Y,999);P.vy=0;P.onG=true;P.climb=null;
  for(let k=0;k<40&&blocked(P.X,P.Y,P.y);k++){P.X+=Math.cos(k)*k*.5;P.Y+=Math.sin(k)*k*.5;P.y=walkTop(P.X,P.Y,999)}}
@@ -7199,7 +7202,7 @@ const tpSel=document.getElementById('tp');tpSel.innerHTML='<option value="">選�
 tpSel.addEventListener('change',()=>{const t=TP[+tpSel.value];if(t){teleport(t[1],t[2]);cam.yaw=t[3]*Math.PI/180;P.head=cam.yaw}tpSel.blur()});
 document.getElementById('tide').addEventListener('click',e=>{if(e.target.dataset.t)setTide(e.target.dataset.t)});
 document.getElementById('spdSel').addEventListener('click',e=>{if(!e.target.dataset.s)return;speed=+e.target.dataset.s;document.querySelectorAll('#spdSel button').forEach(b=>b.classList.toggle('on',b===e.target))});
-document.getElementById('bOver').onclick=toggleOver;document.getElementById('bSw').onclick=toggleSw;document.getElementById('bMm').onclick=toggleMm;
+document.getElementById('bOver').onclick=toggleOver;document.getElementById('bSw').onclick=toggleSw;document.getElementById('bMm').onclick=toggleMm;document.getElementById('bLeg').onclick=toggleLegend;
 document.getElementById('bFog').onclick=e=>{scene.fog=scene.fog?null:FOG;e.target.classList.toggle('on',!!scene.fog);for(const m of ringMats)m.uniforms.fogK.value=scene.fog?.42*(m.k??1):0};
 document.getElementById('bShadow').onclick=e=>{sun.castShadow=e.target.classList.toggle('on')};
 document.getElementById('bZone').onclick=e=>{const on=e.target.classList.toggle('on');terrain.geometry.attributes.color.array.set(on?colZone:colNat);terrain.geometry.attributes.color.needsUpdate=true;UZONE.value=on?1:0};
@@ -7452,7 +7455,7 @@ function qMarker(m){qFocusMob=null;qFocusWait=0;qLab.suppressed=false;qLab.occ=u
  // 對話目標是地圖上的 NPC → 走近按互動鍵（rc:talk）；不是 NPC 的對話點（巡守哨）和調查目標 → 登記成互動點
  if(qMk.on==='interact'||(qMk.on==='talk'&&!qIsNpc(qMk.target))){qMk.reg='q:'+qMk.target;const qi=QINT[qMk.target],v=QST?.view();window.__demo.addInteract(qMk.reg,qi?qi[0]:qMk.x,qi?qi[1]:qMk.y,(qMk.on==='talk'||qMk.speaker?'對話（':v?.canRub?'拓印（':v?.waitTide?'查看潮況（':'調查（')+qMk.name+'）',qReach(qMk))}
  qLab.d.textContent=(qMk.on==='talk'?qMk.icon+' ':'◆ ')+qMk.name;qPin.visible=qMk.on!=='talk'||!qIsNpc(qMk.target)}
-function qEvent(e){try{
+function qEvent(e){setTimeout(lynxSync,0);try{
  if(e.type==='setMarker')qMarker(e.marker);
  else if(e.type==='giveXP')window.__grow&&window.__grow.exp(e.amount,'quest');
  else if(e.type==='completed'){toast('任務完成：'+(e.title||''));window.RC_AUDIO?.play('quest/done',1)}
@@ -7495,9 +7498,27 @@ function qPlay(e){const id=e.id;
   toast('菁英「夜鉤猞」現身！');setTimeout(()=>{const h=window.__healAdvice?window.__healAdvice():[];toast('提示：地面出現預警時翻滾閃開；牠撲空後有破綻。'+(h.length?'生命不足時'+h.join('，或')+'。':(gameInput?.label('guard')==='—'?'':'按住 '+(gameInput?.label('guard')||'右鍵')+' 格擋，')+'生命不足時先拉開距離。'))},2500)   /* 12-17 T119 A1／A12：只提示真的能用的回復（按鍵列上的治癒之光、背包裡的藥水），舊的「切技能組」已移除 */   /* 12-16 Astra T84 P2：治療要 Lv.4 才學會，依等級提示 */}   /* T36 建議：打菁英前提示閃避與治療 */
  else if(id==='lumiTakesGavin')toast('露米扶著蓋文回城了。你先走北門，去藥草屋報信。')
  else if(id==='act1Complete'){QLYNX=false;window.RC_AUDIO?.story?.('ending');setTimeout(()=>toast('第一幕〈信落艾柏〉完成，感謝試玩！'),1500)}}   /* 12-17 第一幕結尾曲播一次 */
+// 12-18 製作人：夜鉤猞依任務進度出現。還沒打到夜鉤猞：大地圖不標、野外不生成；任務中照劇情登場（QLYNX）；
+// 打倒之後（主線 04 擊倒步驟已過，或主線 04 已完成）常駐在原出生地遊走，死後照一般規則重生，大地圖也標出來。
+// 夜鉤猞不在多人野獸同步名單（mobsync 只同步狼、豬、鹿），每個玩家各自一隻，所以只看自己的進度就好。
+const LYNX_HOME=SPAWN.find(s=>s[0]==='lynx');
+let LYNXFREE=false;
+function lynxDone(){if(!QST)return false;const v=QST.view();return v.completed.includes('04')||v.quest==='04'&&v.step>=5}
+function lynxSync(){
+ const free=!QLYNX&&lynxDone();
+ if(free!==LYNXFREE){LYNXFREE=free;BEASTL=null}
+ if(!free||!LYNX_HOME)return;
+ // 任務資料和野獸模型誰先載好不一定，每次都補上還沒放出來的夜鉤猞
+ for(const m of MOBS){if(m.sp!=='lynx'||m.lynxFree)continue;
+  m.lynxFree=true;m.hide=false;m.hx=LYNX_HOME[1];m.hy=LYNX_HOME[2];m.rad=LYNX_HOME[4];
+  const c=m.cb;if(!c)continue;
+  c.noRespawn=0;c.introT=0;
+  // 還活著又離家很遠、玩家也不在附近時，直接放回出生地（重生本來就會回到出生地）
+  if(c.st!=='dead'&&Math.hypot(m.X-m.hx,m.Y-m.hy)>40&&Math.hypot(P.X-m.X,P.Y-m.Y)>60){m.X=m.hx;m.Y=m.hy;m.y=mobSupport(m.X,m.Y,m,gridH(m.X,m.Y)+.05);c.st='roam';c.agg=false;m.st='idle';m.t=1}}
+}
 // 讀檔還原：觀測台撞壞、任務菁英
 function qRestore(){sigSync(true);const v=QST.view();if(v.flags&&v.flags.obsBroken){const t=setInterval(()=>{if(window.__act1&&ACT1.obs){__act1.obsBroken(true);clearInterval(t)}},1000)}
- const m=v.marker;if(m&&m.on==='kill'){QLYNX=true;window.__demo.lynx(true,592,343)}}
+ const m=v.marker;if(m&&m.on==='kill'){QLYNX=true;window.__demo.lynx(true,592,343)}lynxSync()}
 async function questInit(){try{
  const[{createQuestEngine},{mountQuestUI},data]=await Promise.all([import('./dev/game/quest.mjs'),import('./dev/game/quest_ui.mjs'),fetch('./dev/game/quests_act1.json?v=af9d63decc').then(r=>{if(!r.ok)throw Error('任務資料 '+r.status);return r.json()})]);
  let cid=localStorage.getItem('rc_cid');if(!cid){cid=Math.random().toString(36).slice(2,10);try{localStorage.setItem('rc_cid',cid)}catch(e){}}
@@ -7781,7 +7802,7 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
  if(deferWater)waterside();
  scenery().then(()=>{entryModels=null;window.__dbg.sceneryReady=true});
  loadNPCs().then(()=>console.log('npc ok',NPCMIX.length));loadCover();for(const t in TREE_T)if(!S1T[t])loadGLB('g/'+TREE_T[t].f+'.json').then(gl=>{let geo=null;gl.scene.traverse(o=>{if(o.isMesh&&!geo)geo=o.geometry});if(geo)setTreeGLB(t,geo)}).catch(e=>console.log('tree fail',t));loadS1Trees();
- loadCreatures().then(()=>window.__dbg.creaturesReady=true);
+ loadCreatures().then(()=>{window.__dbg.creaturesReady=true;lynxSync()});
  }
 })();
 }
