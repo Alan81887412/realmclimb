@@ -90,7 +90,7 @@ export const cues = {
   qpot: { g: 'drink-a', n: 0, rate: 1.38, vol: .74, gap: .4 },
   potion: { g: 'drink-a', n: 1, rate: .86, vol: .75, gap: .6 },
   forge: { g: 'forge-z', n: 0, vol: .72, gap: .55 },
-  bagReturn: { g: 'coin', vol: .88, gap: .3 },
+  bagReturn: { file: '~/sfx/coin_pickup.mp3', vol: .66, gap: .3 },   // 12-18 撿回錢袋改用製作人挑的新金幣聲
   panelOpen: { g: 'ui-open', vol: .68, gap: .12, layers: [{ g: 'ui-click', vol: .21 }] },
   panelClose: { g: 'ui-close', vol: .68, gap: .12, layers: [{ g: 'ui-click', vol: .18 }] },
   heroDown: { g: 'jingle-fall', vol: .84, gap: 2 },

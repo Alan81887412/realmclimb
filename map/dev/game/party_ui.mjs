@@ -95,7 +95,7 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
         </section>
         ${msg ? `<p class="msg">${esc(msg)}</p>` : ''}
       </div>
-      <footer>${st.id ? `<button data-leave>${st.isLeader ? '解散隊伍' : '離開隊伍'}</button>` : '<span></span>'}<small>隊伍上限 6 人。隊友擊倒灰狼、野豬或野鹿時，40 公尺內共享全額一般經驗。首殺加成與掉落需自己出傷。</small></footer>`
+      <footer>${st.id ? `<button data-leave>${st.isLeader ? '解散隊伍' : '離開隊伍'}</button>` : '<span></span>'}<small>隊伍上限 6 人。隊友擊倒灰狼、野豬或野鹿時，距野獸倒下處 40 公尺內共享全額一般經驗。首殺加成與掉落需自己出傷。</small></footer>`
     } else {
       const groups = Array.from({ length: RAID_GROUPS }, (_, g) => `<div class="grp"><em>${g + 1}</em>${Array.from({ length: RAID_SIZE }, () => '<i></i>').join('')}</div>`).join('')
       body = `<div class="body raid">
@@ -133,12 +133,18 @@ export function mountParty({ toast = () => {}, onModal = () => {}, keyLabel = ()
     inv.dataset.k = key
     inv.innerHTML = list.map((v) => `<div class="card" data-p="${esc(v.peer)}"><i class="seal"></i><div><b>${esc(v.name)}</b> 邀請你加入隊伍<small>${v.size > 1 ? '目前 ' + v.size + ' 人' : '新隊伍'}・60 秒內回覆</small></div><button data-acc>接受</button><button data-dec>婉拒</button></div>`).join('')
   }
+  function rangeHint(m) {
+    if (m.me || touch) return ''
+    const d = P()?.distance?.(m.peer)
+    if (!Number.isFinite(d)) return '<small>位置未知</small>'
+    return d > 40 ? '<small>較遠・約 ' + Math.ceil(d) + ' m</small>' : ''
+  }
   function renderFrame() {
     const st = P()?.state()
     const on = !!(st && st.id && st.members.length > 1)
     frame.hidden = !on
     if (!on) return
-    const html = '<em>隊伍</em>' + st.members.map((m) => `<div class="${m.me ? 'me' : ''}"><i class="crown${m.leader ? ' on' : ''}"></i>${m.lv ? `Lv.${m.lv} ` : ''}${esc(m.name)}</div>`).join('')
+    const html = '<em>隊伍</em>' + st.members.map((m) => `<div class="${m.me ? 'me' : ''}"><i class="crown${m.leader ? ' on' : ''}"></i>${m.lv ? `Lv.${m.lv} ` : ''}${esc(m.name)}${rangeHint(m)}</div>`).join('')
     if (frame.innerHTML !== html) frame.innerHTML = html
   }
 

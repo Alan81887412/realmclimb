@@ -1,0 +1,75 @@
+--- a/map/dev/game/cloak_fit.c
++++ b/map/dev/game/cloak_fit.c
+@@ -326 +326 @@
+-API(solve) int solve(int nf, float amount) {
++static int project(int nf, float amount) {
+@@ -429,0 +430,69 @@
++  }
++  return 1;
++}
++
++// 內緣只計離身，毛尖可以向外伸。只檢查末輪仍在調整的點，
++// 區分正常的邊長鬆弛和兩端卡在手臂不同側的情形。
++static float residual(int *id, int *gap, int dirtyOnly) {
++  float score = 0;
++  for (int i = 0; i < N; i++) {
++    if (dirtyOnly && dirty[i] < 18) continue;
++    V p = out[i];
++    int in = ray(p.x, p.y, p.z);
++    if (!in && !inner[i]) continue;
++    if (!in) {
++      int close = 0;
++      for (int k = 0; k < count; k++)
++        if (ab(z[k] - p.z) < .022f) close = 1;
++      if (close) continue;
++    }
++    float d = __builtin_sqrtf(len(surface(p, in ? 4 : 5)));
++    if (d > 1) d = __builtin_sqrtf(len(nearby(p)));
++    float e = in ? d : d - .022f;
++    if (e > score) {
++      *id = i;
++      *gap = !in;
++      score = e;
++    }
++  }
++  return score;
++}
++// 最近出口方向相反時，單純增加迭代次數會在兩面來回。
++// 從原始插值重新開始，讓一整片先往同側退開，再依實際身體投影。
++// 工作區與主解共用，不依賴上一幀、動作名稱或角色。
++static int soft;
++API(soft) void setSoft(int on) { soft=on; }
++static V original[N], bestPose[N];
++API(solve) int solve(int nf, float amount) {
++  if (!project(nf, amount)) return 0;
++  int id = 0, gap = 0;
++  float best = residual(&id, &gap, 1);
++  if (best < .001f) return 1;
++  for (int i = 0; i < N; i++) {
++    original[i] = cloak[i];
++    bestPose[i] = out[i];
++  }
++  V center = original[id];
++  float side = center.x < ox ? 1.f : -1.f;
++  V dirs[] = {{side * .062f, 0, 0}, {-.068f, .006f, -.042f},
++              {.068f, -.012f, .038f}, {0, -.062f, 0}, {-side * .062f, 0, 0}};
++  if (soft) dirs[1] = (V){-.005f, 0, 0};
++  for (int k = 0; k < 5; k++) {
++    int j = gap ? k : (k + 1) % 5;
++    float radius = soft || j == 0 || j >= 3 ? .115f : .135f;
++    for (int i = 0; i < N; i++) {
++      float t = hi(0, 1 - len(sub(original[i], center)) / sq(radius));
++      cloak[i] = add(original[i], mul(dirs[j], t*t*(3-2*t)));
++    }
++    if (!project(nf, amount)) continue;
++    int unused;
++    float e = residual(&unused, &unused, 0);
++    if (e < best) {
++      for (int i = 0; i < N; i++) bestPose[i] = out[i];
++      best = e;
++      if (best < .0008f) break;
++    }
++  }
++  for (int i = 0; i < N; i++) {
++    cloak[i] = original[i];
++    out[i] = bestPose[i];

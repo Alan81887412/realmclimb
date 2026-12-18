@@ -236,9 +236,10 @@ export function createRefiner(T, track, changed) {
       changed(s.lod)
     }
   }
-  function request(s) {
+  function request(s, retryFailed = false) {
     const level = selected
-    if (!level || level in s.levels) return
+    if (!level || (level in s.levels && !(retryFailed && s.levels[level] === false))) return
+    const retry = s.levels[level] === false
     s.levels[level] = null
     const task = tail
       .then(() => compute(s.original, level))
@@ -249,7 +250,8 @@ export function createRefiner(T, track, changed) {
         s.levels[level] = attrs
         if (selected === level) for (const [m, rec] of meshes) if (rec.levels === s.levels) install(m, rec)
       })
-    tail = track(task).catch((e) => {
+    tail = track(task, retry).catch((e) => {
+      s.levels[level] = false
       console.warn('細分失敗，沿用高模', e)
     })
   }
@@ -264,10 +266,16 @@ export function createRefiner(T, track, changed) {
       request(s)
       install(m, s)
     },
-    select(level) {
+    get failed() {
+      let count = 0
+      if (selected) for (const levels of sources.values()) if (levels[selected] === false) count++
+      return count
+    },
+    select(level, retryFailed = false) {
+      retryFailed ||= level !== selected
       selected = level
       for (const [m, s] of meshes) {
-        request(s)
+        request(s, retryFailed)
         install(m, s)
       }
     },

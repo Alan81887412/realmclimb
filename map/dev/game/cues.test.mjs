@@ -183,7 +183,7 @@ test('入隊音從角色進場計時，靜音期也更新名單，離隊與重�
   assert.deepEqual(played, ['partyInvite', 'partyJoin', 'partyJoin'])
 })
 
-async function musicFixture(t, options, onFirstTrack, beforeDecode) {
+async function musicFixture(t, options, onFirstTrack, beforeDecode, beforeFetch) {
   let now = 0, tick
   const starts = []
   const node = () => ({ connect(next) { return next }, disconnect() { this.disconnected = true } })
@@ -201,7 +201,7 @@ async function musicFixture(t, options, onFirstTrack, beforeDecode) {
   t.mock.method(performance, 'now', () => now)
   t.mock.method(globalThis, 'setInterval', fn => { tick = fn })
   t.mock.method(globalThis, 'setTimeout', () => 0)
-  t.mock.method(globalThis, 'fetch', async u => ({ ok: true, json: () => index, arrayBuffer: () => String(u) }))
+  t.mock.method(globalThis, 'fetch', async u => { await beforeFetch?.(String(u)); return { ok: true, json: () => index, arrayBuffer: () => String(u) } })
   const audio = createAudio({ ctx: () => ctx, musicOn: () => true, combat: () => false, ...options })
   assert.ok(await audio.init())
   audio.startMusic(onFirstTrack)
@@ -831,4 +831,18 @@ test('T173 第一聲不被吞，受傷與驚逃分別限頻，流水 400 毫秒�
   now = 1200
   voice(deer, 'flee')
   assert.deepEqual(calls.slice(3), [['voice/hurt/tiger', .5], ['ouch/m', .8], ['voice/flee/deer', 1]])
+})
+
+test('菁英曲下載未完成，已下載的兩首一般戰鬥曲仍提前解碼一次', async t => {
+  const decoded = []
+  let release
+  const wait = new Promise(resolve => { release = resolve })
+  const { at } = await musicFixture(t, { zone: () => '梅朵原' }, null,
+    file => { if (file.includes('/battle_')) decoded.push(file) },
+    file => file.includes('/elite_') ? wait : null)
+  await at(0)
+  release()
+  assert.equal(new Set(decoded).size, 2)
+  await at(100)
+  assert.equal(decoded.length, 2)
 })

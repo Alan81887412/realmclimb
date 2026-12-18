@@ -30,7 +30,11 @@ window.partyUIReady=()=>{
   if(members.length<2)return frame.hidden
   const rows=frame.querySelectorAll('div')
   return !frame.hidden && rows.length===members.length &&
-    members.every((m,i)=>rows[i].textContent===m.name && !!rows[i].querySelector('.crown.on')===m.leader)
+    members.every((m,i)=>{
+      const crown=rows[i].querySelector('.crown')
+      const label=(m.lv?'Lv.'+m.lv+' ':'')+m.name
+      return crown?.nextSibling?.textContent===label && crown.classList.contains('on')===m.leader
+    })
 }
 """
 
@@ -174,11 +178,18 @@ def check(pages, relay):
     order = [next(p for p in pages if ids[p] == m['peer']) for m in a.evaluate('state().members')]
     agree(*order)
     print('通過 三人接受及名單')
+    # 遠端最後座標不再有效時，不沿用舊的距離。站著不動則仍應顯示。
+    for x, hint in [(601, '較遠・約 41 m'), ('?', '位置未知'), (601, '較遠・約 41 m')]:
+        c.evaluate("x=>__mpRoom.presence({s:[x,240,1,0,'Idle',0,1,0,0]})", x)
+        a.wait_for_function("t=>document.querySelector('#rcPartyFrame small')?.textContent===t", arg=hint)
+
     cut(c, 3000)
     agree(a, b)
     ready()
     agree(a, b)
     assert c.evaluate("notes.includes('連線中斷，已離開隊伍')")
+    assert a.evaluate("!document.querySelector('#rcPartyFrame small')")
+    c.evaluate("__mpRoom.presence({s:[565,240,1,0,'Idle',0,1,0,0]})")
     invite(a, c)
     card(c, a)
     act(c, 'accept', a)
