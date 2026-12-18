@@ -22,7 +22,7 @@ import { swordStyle } from '../dev/game/sword_styles.mjs';
 import { createSaver, decide, KEY as SAVE_KEY, PKEY, K } from './save.js';   /* 事件式存檔佇列（版本、合併、重試、防過期覆蓋） */
 
 const Q = new URLSearchParams(location.search);
-const OFF = Q.get('mp') === '0' || (navigator.webdriver && !Q.has('mp'));
+const OFF = window.RC_BAL_TRIAL === true || Q.get('mp') === '0' || (navigator.webdriver && !Q.has('mp'));
 const GAME = 'm1', POS_KEY = 'mp_pos', GUEST_KEY = 'mp_guest';
 const SEND_MS = 100;            /* 自己狀態最多每秒 10 次（只在有變化時送） */
 const INTERP_MS = 150;          /* 其他玩家：畫面落後 0.15 秒做內插，網路抖動也平順 */
