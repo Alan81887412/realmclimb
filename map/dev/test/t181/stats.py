@@ -15,7 +15,9 @@ def summary(d):
     s = sorted(d)
     return [
         len(d),
-        *["%.3f" % s[ceil(p * len(s)) - 1] for p in [0.5, 0.95, 1]],
+        "%.3f" % median(s),
+        *["%.3f" % s[ceil(p * len(s)) - 1] for p in [0.90, 0.95, 1]],
+        sum(x >= 4 for x in s),
         sum(x > 4 for x in s),
     ]
 
@@ -29,7 +31,9 @@ def add(pool, area, sp, hour, mode, ident, start, frames, states, x, y, cut):
     groups[(pool, "全體")].append(d)
     for tag in [area, mode, sp, str(hour)]:
         groups[(pool, tag)].append(d)
-    if frames > 120:
+    if set(states) <= {"idle", "turn", "blocked", "agg"}:
+        groups[(pool, "遊走")].append(d)
+    if frames >= 120:
         long.append(
             [
                 pool,
@@ -61,8 +65,19 @@ def add(pool, area, sp, hour, mode, ident, start, frames, states, x, y, cut):
         )
 
 
-for suffix, label in [("-before", "前"), ("", "後")]:
+for suffix, label in [
+    ("-before", "原版"),
+    ("-stable", "解卡"),
+    ("-trial", "首輪錯峰"),
+    ("", "錯峰"),
+]:
     m = read("mob" + suffix)
+    if "packs" in m:
+        print(
+            label,
+            "群組幀、全休、至少兩隻休、全體零位移",
+            [sum(r[k] for r in m["packs"]) for k in range(5, 9)],
+        )
     for h, mode, i, j, n, x, y, states, cut in m["rows"]:
         _, sp, area, *_ = m["records"][i]
         add("原生" + label, area, sp, h, mode, i, j, n, states, x, y, cut)
@@ -77,7 +92,9 @@ with (D / "stops.csv").open("w", encoding="utf-8-sig") as f:
     w.writerows(sorted(long, key=lambda x: -x[7]))
 with (D / "distribution.csv").open("w", encoding="utf-8-sig") as f:
     w = csv.writer(f, lineterminator="\n")
-    w.writerow("組別 條件 段數 中位秒 P95秒 最長秒 超過四秒段數".split())
+    w.writerow(
+        "組別 條件 段數 中位秒 P90秒 P95秒 最長秒 至少四秒段數 超過四秒段數".split()
+    )
     for k, d in groups.items():
         w.writerow([*k, *summary(d)])
         print(*k, *summary(d))

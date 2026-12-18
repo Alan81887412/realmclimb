@@ -55,6 +55,8 @@ for (const [zone, X, Y] of [
           back: 0,
           uT: undefined,
           turnBlocked: false,
+          restFor: 0,
+          stillT: 0,
           avoid: false,
         })
         Object.assign(c, {

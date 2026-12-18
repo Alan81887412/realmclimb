@@ -96,9 +96,15 @@ AudioContext.prototype.decodeAudioData=async function(data){const key=sizes.get(
         if not path.is_file():
             return r.fulfill(status=404, body="")
         if path == M / "index.html":
+            page = path.read_text()
+            if os.getenv("PRE_PAUSE") and kind in ("mob", "terrain"):
+                import subprocess
+
+                page = subprocess.check_output(
+                    ["git", "show", "9e00895:map/index.html"], cwd=M, text=True
+                )
             s = (
-                path.read_text()
-                .replace(
+                page.replace(
                     "await titleGate(()=>{",
                     """window.run=code=>eval(code);
    if(!['#mob','#edge','#terrain','#corner'].includes(location.hash))return;
@@ -143,6 +149,9 @@ if __name__ == "__main__":
         if sys.argv[1] not in ("mob", "terrain", "edge", "corner"):
             raise ValueError("請指定野獸量測情境")
         data = go(a, Path(sys.argv[1] + ".js").read_text())
-        (D / (sys.argv[1] + ".json")).write_text(json.dumps(data, ensure_ascii=False))
+        suffix = "-stable" if os.getenv("PRE_PAUSE") else ""
+        (D / (sys.argv[1] + suffix + ".json")).write_text(
+            json.dumps(data, ensure_ascii=False)
+        )
         print(str(data)[:400])
         b.close()

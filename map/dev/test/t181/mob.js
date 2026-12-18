@@ -4,6 +4,7 @@ window.RC_SAFE = false
 const all = MOBS.slice(),
   rows = [],
   records = [],
+  packs = [],
   dt = 1 / 30
 let seed = 181
 Math.random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -66,10 +67,26 @@ for (const hour of [12, 23]) {
           ])
         runs.delete(m)
       }
+      let samples = 0,
+        allIdle = 0,
+        pair = 0,
+        still = 0,
+        overlap = 0
       const frames = mode === 'spawn' ? 1800 : 900
       for (let j = 0; j < frames; j++) {
         const xy = group.map((m) => [m.X, m.Y, m.head])
         step()
+        if (
+          group.length > 1 &&
+          group.every((m) => !m.cb || (m.cb.st === 'roam' && !m.cb.agg && !m.cb.returning))
+        ) {
+          samples++
+          if (group.filter((m) => m.st === 'idle' && m.restFor > 0).length > 1) overlap++
+          const idle = group.filter((m) => m.st === 'idle' && m.t > 0).length
+          if (idle === group.length) allIdle++
+          if (idle > 1) pair++
+          if (group.every((m, k) => Math.hypot(m.X - xy[k][0], m.Y - xy[k][1]) <= 0.0001)) still++
+        }
         for (const [k, m] of group.entries()) {
           const [x, y, h] = xy[k],
             c = m.cb
@@ -93,8 +110,9 @@ for (const hour of [12, 23]) {
           counts[key] = (counts[key] || 0) + 1
         }
       }
+      packs.push([hour, mode, hx, hy, group.length, samples, allIdle, pair, still, overlap])
       for (const m of group) end(m, frames)
     }
   }
 }
-return { records, rows }
+return { records, rows, packs }
