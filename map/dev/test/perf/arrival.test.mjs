@@ -173,7 +173,7 @@ test('近景按位置追加，換檔不遺漏已下載的檔案，也不再等�
   assert.equal(l.snapshot().percent, 100)
 })
 
-test('低中檔首批涵蓋創角轉向後的前方預取，離開出生點仍依鏡頭方向篩選', () => {
+test('首批只等切換半徑加鏡頭餘量，進場後仍依鏡頭方向預取', () => {
   const html = read('index.html')
   const body = html.slice(html.indexOf('function updLazy('), html.indexOf('let MODEL_PROPS='))
   const run = new Function(
@@ -188,7 +188,9 @@ test('低中檔首批涵蓋創角轉向後的前方預取，離開出生點仍�
     return hit`,
   )
   for (const [q, lead] of [['low', 30], ['mid', 40]]) {
-    assert.equal(run(q, true, lead + 15, Math.PI), true)
+    assert.equal(run(q, true, 9, Math.PI), true)
+    assert.equal(run(q, true, 10, 0), false)
+    assert.equal(run(q, true, lead + 15, 0), false)
     assert.equal(run(q, true, lead + 21, 0), false)
     assert.equal(run(q, false, lead + 15, Math.PI), false)
     assert.equal(run(q, false, lead + 15, 0), true)
@@ -226,4 +228,86 @@ test('HTTP 快取與實際下載分開，忽略跨版本與後續重讀，結束
   assert.equal(l.snapshot().downloaded, 80)
   l.stop()
   assert(stopped)
+})
+
+test('揭幕清單排除標題預取和遠景，距離判定前後取得的近景都能計入', () => {
+  const sizes = { 'tex/a': 10, 'm/a': 20, 'm/b': 30, 'm/c': 40, 'g/mob': 50, 'm/hqx/a': 60 }
+  const l = ledger({ sizes, tiers: { mid: [0,1,2,3,4], ultra: [0,1,2,3,4,5] } })
+  l.record('m/c', 40)
+  l.record('m/a', 20)
+  l.focus('mid')
+  l.include('m/a')
+  l.include('m/b')
+  l.record('tex/a', 10)
+  l.record('g/mob', 7)
+  assert.equal(l.snapshot().total, 60)
+  l.record('m/b', 30, true)
+  assert.equal(l.snapshot().percent, 100)
+  l.focus('ultra')
+  assert.equal(l.snapshot().left, 60)
+  l.focus('mid')
+  assert.equal(l.snapshot().left, 0)
+})
+
+test('六個永不回呼的模型工作逾時後，排隊工作仍能執行且名額全數歸還', async () => {
+  const html = read('index.html')
+  const source = html.slice(html.indexOf('const LQ=[];'), html.indexOf('// 模型只解析一次'))
+  const timers = new Set()
+  const api = new Function('window', 'setTimeout', 'clearTimeout',
+    `let streamStarted=false; ${source};return {gate,inspect:window.__gate}`)({},
+    (f,ms) => { assert.equal(ms,60000); timers.add(f); return f }, f => timers.delete(f))
+  const stuck = Array.from({ length: 6 }, (_, i) =>
+    assert.rejects(api.gate(() => new Promise(() => {}), '卡住' + i), /載入逾時/))
+  const next = api.gate(() => 7, '下一件')
+  assert.equal(api.inspect().LQ, 1)
+  for (const fire of [...timers]) fire()
+  await Promise.all(stuck)
+  assert.equal(await next, 7)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(api.inspect(), { LN: 0, LQ: 0, fly: [] })
+  assert.equal(timers.size, 0)
+})
+
+test('中檔近景民居清單較晚回來，仍先於背景植被取得空位', async () => {
+  const html = read('index.html')
+  const source = html.slice(html.indexOf('const LQ=[];'), html.indexOf('// 模型只解析一次'))
+  const gate = new Function('window', `let streamStarted=false, QN='mid'; ${source};return gate`)({})
+  const order = []
+  let release
+  const current = new Promise(resolve => { release = resolve })
+  const tasks = Array.from({ length: 6 }, () => gate(() => current, '忙碌'))
+  tasks.push(gate(() => order.push('植被'), 'm/FR'))
+  tasks.push(gate(() => order.push('民居'), 'm/hq/A21A.json'))
+  release()
+  await Promise.all(tasks)
+  assert.deepEqual(order, ['民居', '植被'])
+})
+
+test('腳本兩次都卡在回應本文時會結束等待，通知具體檔名', async () => {
+  const html = read('index.html')
+  const source = html.slice(html.indexOf('async function bootFile('), html.indexOf('async function bootScript('))
+  const timers = new Map(), intervals = [], urls = []
+  const readFile = new Function('document','fetch','setTimeout','clearTimeout','console',
+    `const bootPending=new Set(); ${source};return bootFile`)(
+      { baseURI: 'https://example.org/map/' },
+      async (url, {signal}) => {
+        urls.push(url.search)
+        return {
+          ok: true, headers: { get: () => 'text/javascript' },
+          blob: () => new Promise((resolve, reject) =>
+            signal.addEventListener('abort', () => reject(signal.reason), {once:true})),
+        }
+      },
+      (f,ms) => { intervals.push(ms); timers.set(f,ms); return f },
+      f => timers.delete(f), { warn() {} })
+  const done = assert.rejects(readFile({getAttribute: () => 'cc/cc.js?v=123'}), /cc\.js 無法載入/)
+  for (let i=0; i<2; i++) {
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(timers.size, 1)
+    timers.keys().next().value()
+  }
+  await done
+  assert.deepEqual(intervals, [15000, 30000])
+  assert.deepEqual(urls, ['?v=123', '?v=123&retry=1'])
+  assert.equal(timers.size, 0)
 })

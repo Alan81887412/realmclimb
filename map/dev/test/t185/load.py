@@ -20,7 +20,7 @@ let seed=185;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294
 const now=()=>performance.now()
 const t=window.times={}
 addEventListener('pointerdown',()=>{t.firstPress??=now()},true)
-window.progress185=[]
+window.progress185=[];window.swaps185=[]
 new PerformanceObserver(list=>{for(const e of list.getEntries())if(e.identifier==='rc-title')t.image=e.renderTime}).observe({type:'element',buffered:true})
 setInterval(()=>{const el=document.querySelector('#load:not(.out) #lstats');if(el?.textContent){
  t.stats=el.textContent
@@ -97,6 +97,26 @@ def run(ctx, case, cache):
         f"http://127.0.0.1:{srv.server_port}/map/index.html?mp=0&q={q}",
         wait_until="commit" if os.getenv("TITLE") else "domcontentloaded",
     )
+    if os.getenv("BLOCK6"):
+        # 重播舊快取索引缺少的六筆。舊版只在釋放第一支主程式及全部相依腳本後恢復。
+        try:
+            p.wait_for_timeout(11000)
+            state = "()=>({ms:performance.now(),button:!bStart.disabled,gate:typeof window.__gate,three:!!window.THREE,cc:!!window.CCEMBED,done:performance.getEntriesByType('resource').filter(e=>e.decodedBodySize).map(e=>new URL(e.name).pathname)})"
+            print("阻塞中", p.evaluate(state), sorted(pending), flush=True)
+            assert p.is_disabled("#bStart") and not p.evaluate("!!window.__gate")
+            if os.getenv("VERIFY"):
+                p.wait_for_function("!bStart.disabled",timeout=47000)
+                print("自動恢復",p.evaluate(state),sorted(retried),flush=True)
+                assert retried == held and not errors
+            else:
+                p.wait_for_timeout(7000)
+                assert p.is_disabled("#bStart")
+        finally:
+            release.set()
+        p.wait_for_function("!bStart.disabled")
+        print("解除阻塞",p.evaluate(state),flush=True)
+        p.close()
+        return
     if os.getenv("STALL"):
         try:
             p.wait_for_selector("#bootRetry:visible", timeout=60000)
@@ -183,6 +203,7 @@ def run(ctx, case, cache):
         a=a,
         b=b,
         errors=errors,
+        swaps=p.evaluate("swaps185"),
         progress=p.evaluate("progress185"),
         after=after,
         files=[[u, round((t - t0) * 1000), z] for u, t, wall, z in rows.values()],
@@ -194,6 +215,8 @@ def run(ctx, case, cache):
         if not os.getenv("SKIP"):
             assert a["hq"]["ready"] and not a["hq"]["failed"]
             assert a["last"]["left"] == 0, a["last"]
+            if q in ("high", "ultra", "extreme"):
+                assert not [row for row in data["swaps"] if 0 < row[0]-a["play"] <= 30000 and row[2] <= 0]
             if q == "auto":
                 assert a["probe"]["finished"] and a["tier"] in ("low", "mid", "high")
             if q in ("ultra", "extreme"):
@@ -233,6 +256,10 @@ with ThreadingHTTPServer(
         )
     )
     s = s.replace("arrivalMeter?.stop()", "times.last=arrivalMeter?.snapshot();times.uncover=performance.now();arrivalMeter?.stop()")
+    # 記錄所有換模，以主角和實際鏡頭至近模切換半徑的差判斷是否已在展示範圍。
+    s = s.replace("z.st=2;z.fails=0", """camera.getWorldPosition(camW);
+    swaps185.push([performance.now(),z.n,Math.min(...z.slots.map(sl=>Math.hypot(sl.X-camW.x-600,sl.Y+camW.z-550,sl.y-camW.y)-nearDist(QN==='low'?z.d:sl.d)))]);
+    z.st=2;z.fails=0""").replace("h.lod.remove(near.object,far.object)", "swaps185.push([performance.now(),'house/'+h.name,0]);h.lod.remove(near.object,far.object)").replace("b.installed.add(level);","swaps185.push([performance.now(),'plant/'+K+level,0]);b.installed.add(level);")
     # 保留實際網路、解碼、組裝與遊戲迴圈，分離雲端軟體光柵化的干擾。
     if not os.getenv("DRAW"):
         s = s.replace(
@@ -243,8 +270,18 @@ with ThreadingHTTPServer(
 
     release = threading.Event()
 
+    held = {"/vendor/three.min.js", "/map/cc/meshopt_decoder.js", "/map/cc/f1/f1sway.js", "/map/cc/cc.js"}
+    pending, retried = set(), set()
+
     class Local(Server):
         def do_GET(self):
+            path = urlsplit(self.path).path
+            if os.getenv("BLOCK6") and path in held | {"/map/ui/load3.jpg","/map/bgm/title_theme_full.mp3"}:
+                if "retry=1" in urlsplit(self.path).query:
+                    retried.add(path)
+                else:
+                    pending.add(path)
+                    release.wait(90)
             if os.getenv("STALL") and urlsplit(self.path).path == "/map/cc/cc.js":
                 release.wait(80)
             if urlsplit(self.path).path == "/map/dev/render/hqx.mjs":
@@ -253,7 +290,7 @@ with ThreadingHTTPServer(
                     path.read_text()
                     .replace(
                         "source.current = model",
-                        "source.current = model; if(model)(window.__installed??=new Set()).add(source.name)",
+                        "source.current = model; if(model)(window.__installed??=new Set()).add(source.name);if(model)swaps185.push([performance.now(),'hqx/'+source.name,0])",
                     )
                     .encode()
                 )

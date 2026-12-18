@@ -29,11 +29,29 @@ export function ledger(manifest, now = () => performance.now()) {
     }
   }
   const requested = new Set()
+  // 預取清單可以比揭幕清單大。分母只列角色、動作、地表、當檔高模與場景登記的近景。
+  let focused = false, active = false
+  function focus(q) {
+    focused = true
+    select(q)
+  }
+  function include(path) {
+    if (stopped || !sizes[path]) return
+    allocate(path)
+    plan?.add(path)
+    requested.add(path)
+  }
   function select(q) {
     const ids = manifest.tiers?.[q]
     if (!ids || stopped) return
     const keys = Object.keys(sizes)
     plan = new Set(ids.map((i) => keys[i]))
+    if (focused) {
+      for (const path of plan)
+        if (!/^(tex\/|c\/hero|cc\/|m\/hqx?\/)/.test(path)) plan.delete(path)
+      if (!active) requested.clear()
+      active = true
+    }
     for (const path of plan) allocate(path)
     for (const path of requested) plan.add(path)
   }
@@ -45,8 +63,7 @@ export function ledger(manifest, now = () => performance.now()) {
   // 換檔只移除原畫質尚未請求的項目。依位置追加的近景及已產生的流量仍計入。
   function reserve(path) {
     if (stopped || !(sizes[path] > 0)) return
-    requested.add(path)
-    plan?.add(path)
+    if (!focused) return include(path)
     allocate(path)
   }
   function allocate(path) {
@@ -110,6 +127,8 @@ export function ledger(manifest, now = () => performance.now()) {
   }
   return {
     observe,
+    focus,
+    include,
     reserve,
     record,
     read,
