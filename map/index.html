@@ -6960,6 +6960,8 @@ function step(dt){
  let cx=tx-Math.sin(vyaw)*dist*cp,cy=ty-Math.cos(vyaw)*dist*cp,cz=Math.max(tz+dist*sp,gridH(CL(cx,0,1200),CL(cy,0,1100))+.6);
  camera.position.copy(E(cx,cy,cz));camera.lookAt(E(tx,ty,tz));sky.position.copy(camera.position)}
  talkCam(dt);
+ // 12-18 拍片鏡頭：__dbg.shot={p:[X,Y,z],t:[X,Y,z],fov} 時鏡頭完全照設定走，不經過遊戲鏡頭的防穿牆與跟隨（宣傳片用，玩家不會觸發）
+ {const S=window.__dbg&&window.__dbg.shot;if(S){camera.position.copy(E(S.p[0],S.p[1],S.p[2]));camera.lookAt(E(S.t[0],S.t[1],S.t[2]));if(S.fov&&camera.fov!==S.fov){camera.fov=S.fov;camera.updateProjectionMatrix()}sky.position.copy(camera.position)}}
  // 過場鏡頭離開眼點才顯示全身，回到眼點前切回手臂。保留視角選項。
  if(first&&heroRoot){
   const full=(TALKC.k>0||CINE.t<CINE.dur)&&Math.hypot(camera.position.x-tx+600,camera.position.z+ty-550)>.72;
