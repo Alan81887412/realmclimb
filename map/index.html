@@ -1293,25 +1293,67 @@ function downshift(){
  qFinished=true;qNotice=true;applyQuality('mid');settleFirst()
 }
 function showShift(){
- qNotice=false;
+ qNotice=false;qualityTip('已自動調成中畫質，可在選單改回',6500)
+}
+// 12-18 製作人決定（第一幕改進清單 10）：玩家用各自的電腦玩，第一次進遊戲在創角畫面自動測速選畫質，
+// 遊戲中不自動換檔（首領戰不會突然換模型），保留手動；進遊戲後持續卡頓只提示，由玩家自己決定。
+//   創角時量 rAF 間隔：換檔或剛進創角的前 2 秒不算（著色器編譯、貼圖上傳），之後至少 4 秒、60 格。
+//   創角鏡頭比野外輕，所以門檻留餘裕：75% 的幀在 22 ms 內（約 45 FPS）才保留該檔，否則降一檔再量。
+//   中檔（顯示卡名稱推測為內顯）若完全沒掉幀，就試一次高檔。超高、極限要下載約 70 MB 高模，不自動切，只在高檔很順時提示。
+const QPROBE={t0:-1,ms:[],tried:{},room:false};
+const QSTEP={high:'mid',mid:'low'};
+const probing=()=>CCMODE&&entered&&!qFinished&&!preference&&!qLost;
+function probeFinish(){qFinished=true;settleFirst()}
+function probeTick(t,raw){
+ if(qFinished)return;
+ if(QPROBE.t0<0){QPROBE.t0=t;QPROBE.ms.length=0;return}
+ if(t-QPROBE.t0<2000)return;
+ if(raw>0&&raw<5000)QPROBE.ms.push(raw);
+ // 太慢的電腦 4 秒內湊不到 60 格，最多等 10 秒就用已量到的判斷（幾乎一定是降檔）
+ if(t-QPROBE.t0<6000||QPROBE.ms.length<60&&t-QPROBE.t0<12000||!QPROBE.ms.length)return;
+ const s=QPROBE.ms.slice().sort((a,b)=>a-b),p75=s[Math.floor(s.length*.75)],p99=s[Math.min(s.length-1,Math.floor(s.length*.99))];
+ QPROBE.tried[QN]=+p75.toFixed(1);
+ const smooth=p75<=17.5&&p99<=19;
+ let next=null;
+ if(p75>22&&QSTEP[QN])next=QSTEP[QN];
+ else if(QN==='mid'&&smooth&&!qUnsafe&&!('high' in QPROBE.tried))next='high';
+ else if(QN==='high'&&smooth)QPROBE.room=true;
+ if(next){
+  applyQuality(next);if(QUAL[next].hq)prepareTextures();
+  if(next in QPROBE.tried){probeFinish();return}
+  QPROBE.t0=-1;return
+ }
+ probeFinish()
+}
+// 遊戲中：連續 20 秒平均不到 24 FPS 才提示一次（每次開頁最多一次），對話、選單開著時不算。
+const SLOW={t0:-1,n:0,shown:false};
+function slowTick(t){
+ if(SLOW.shown||QN==='low'||window.RC_MODAL){SLOW.t0=-1;return}
+ if(SLOW.t0<0){SLOW.t0=t;SLOW.n=0;return}
+ SLOW.n++;
+ if(t-SLOW.t0<20000)return;
+ const fps=SLOW.n*1000/(t-SLOW.t0);SLOW.t0=-1;
+ if(fps<24){SLOW.shown=true;qualityTip('畫面不太順：可按 '+(gameInput?.label('menu')||'Esc')+' 開選單，把畫質降一級',9000)}
+}
+function qualityTip(text,ms){
+ document.getElementById('rcAutoQuality')?.remove();
  const el=document.createElement('div');el.id='rcAutoQuality';el.setAttribute('role','status');
  el.style.cssText='position:fixed;right:16px;bottom:24px;z-index:85;background:#ffedc9;color:#382313;border:2px solid #996826;border-radius:6px;padding:9px 13px;box-shadow:0 3px 10px #20150566;pointer-events:none;font:bold 15px serif';
- el.textContent='已自動調成中畫質，可在選單改回';document.body.appendChild(el);setTimeout(()=>el.remove(),6500)
+ el.textContent=text;document.body.appendChild(el);setTimeout(()=>el.remove(),ms)
 }
-function qualityTick(t){
- if(!entered||CCMODE||document.hidden||qLost){qStart=-1;qFrames=0;return}
+function qualityTick(t,raw=0){
+ if(!entered||document.hidden||qLost){QPROBE.t0=SLOW.t0=-1;return}
  if(qNotice)showShift();
- if(qFinished||qualityChoice()!=='auto')return;
- if(QN!=='high'){settleFirst();qFinished=true;return}
- if(qStart<0){qStart=t;return}
- qFrames++;
- if(t-qStart>=15000){
-  qFinished=true;
-  if(qFrames*1000<35*(t-qStart))downshift();
-  settleFirst()
+ if(CCMODE){if(probing())probeTick(t,raw);return}
+ // 沒經過創角（已有角色）就沿用原本的選擇；第一次又沒創角時，記住顯示卡推測的檔位。
+ if(!qFinished){qFinished=true;settleFirst()}
+ if(QPROBE.room&&QN==='high'){
+  QPROBE.room=false;
+  try{if(!localStorage.getItem('rc_qroom')){localStorage.setItem('rc_qroom','1');setTimeout(()=>qualityTip('這台電腦跑高畫質很順，可在選單試試「超高」（第一次要多下載約 70 MB）',9000),4000)}}catch{}
  }
+ slowTick(t)
 }
-document.addEventListener('visibilitychange',()=>{qStart=-1;qFrames=0;fpsT=-1;fpsN=0});
+document.addEventListener('visibilitychange',()=>{qStart=-1;qFrames=0;fpsT=-1;fpsN=0;QPROBE.t0=SLOW.t0=-1});
 renderer.domElement.addEventListener('webglcontextlost',e=>{
  e.preventDefault();qLost=true;downshift()
 });
@@ -1320,7 +1362,7 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{qLost=false;fps
 renderer.setPixelRatio(Math.min(devicePixelRatio,Q.pr));sun.shadow.mapSize.set(Q.sm,Q.sm);
 // 12-13 動態解析度：幀數持續低於 50 就把渲染解析度降一級（每級 ×0.88，最低到畫質設定的 60%），持續高於 57 再慢慢升回；逐格錄影時不動
 const DRS={k:1,ema:16.7,t:0};
-function drsTick(ms){if(!(ms>0&&ms<500))return;DRS.ema+=(ms-DRS.ema)*.05;DRS.t+=ms;if(DRS.t<1200)return;const fps=1000/DRS.ema;let k=DRS.k;
+function drsTick(ms){if(!(ms>0&&ms<500))return;if(probing()){if(DRS.k!==1){DRS.k=1;renderer.setPixelRatio(Math.min(devicePixelRatio,Q.pr))}DRS.ema=16.7;DRS.t=0;return}   /* 創角測速時固定解析度，量到的才是這一檔的真實速度 */DRS.ema+=(ms-DRS.ema)*.05;DRS.t+=ms;if(DRS.t<1200)return;const fps=1000/DRS.ema;let k=DRS.k;
  if(fps<50&&k>.6)k=Math.max(.6,k*.88);else if(fps>57&&k<1)k=Math.min(1,k/.94);if(k!==DRS.k){DRS.k=k;DRS.t=0;renderer.setPixelRatio(Math.min(devicePixelRatio,Q.pr)*k)}else DRS.t=600}
 // 精模預載、卸載和顯示共用 nearDist。道具只延長最後一層簡模，低畫質維持原值。
 const modelLevels=[];
@@ -7666,7 +7708,7 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
  try{LOOK?.warm(camera)}catch(e){console.warn('材質改由首幀初始化',e)}
 }}
  if(CCMODE)msg('準備創角…',95);else{loadOut();rcPlayerSaved()}   /* 12-15 創角：等主角載好、面板就緒才拿掉載入畫面 */
- window.__ok=true;window.__dbg={get ringMats(){return ringMats},heroDie,get quality(){return QN},lookSet,get qM(){return [qMX,qMY]},get CCH(){return CCH},get CCM(){return CCM},ccmEnter,get camTZ(){return camTZ},get heroRoot(){return heroRoot},heroSet,lookSet,tryMove,PLACE,whoBlocks:(X,Y)=>{const y=walkTop(X,Y,999);const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL))||[];return {y,g:gridH(X,Y),c:a.filter(c=>!(y>=c.top-.3)&&(c.circle?Math.hypot(X-c.x,Y-c.y)<c.r+PR:Math.abs((X-c.x)*c.c+(Y-c.y)*c.s)<c.hl+PR&&Math.abs(-(X-c.x)*c.s+(Y-c.y)*c.c)<c.hw+PR)).map(c=>({x:c.x|0,y:c.y|0,r:c.r,hl:c.hl,hw:c.hw,top:c.top,bot:c.bot}))}},P,cam,renderer,scene,camera,setTide,teleport,walkTop,waterAt,gridH,ROUTES,plen,toggleOver,checkRoute,MOBS,blocked,keys,ROPES,useRope,hero,s1M,TREES,COLS,CELL,treeGeo,treeHit,treeBlocked,scene,COVER,cvM,CB,M1H,MOBCB,SK,cbPress,cbSpawnWolves,tryAttack,tryHeavy,tryDodge,releaseHeavy,trySkill,lockToggle,get heroActs(){return heroActs},get heroCur(){return heroCur},get hero(){return hero},pickTarget,heroPlayCB};
+ window.__ok=true;window.__dbg={get qProbe(){return {...QPROBE,ms:QPROBE.ms.length,finished:qFinished,preference}},get ringMats(){return ringMats},heroDie,get quality(){return QN},lookSet,get qM(){return [qMX,qMY]},get CCH(){return CCH},get CCM(){return CCM},ccmEnter,get camTZ(){return camTZ},get heroRoot(){return heroRoot},heroSet,lookSet,tryMove,PLACE,whoBlocks:(X,Y)=>{const y=walkTop(X,Y,999);const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL))||[];return {y,g:gridH(X,Y),c:a.filter(c=>!(y>=c.top-.3)&&(c.circle?Math.hypot(X-c.x,Y-c.y)<c.r+PR:Math.abs((X-c.x)*c.c+(Y-c.y)*c.s)<c.hl+PR&&Math.abs(-(X-c.x)*c.s+(Y-c.y)*c.c)<c.hw+PR)).map(c=>({x:c.x|0,y:c.y|0,r:c.r,hl:c.hl,hw:c.hw,top:c.top,bot:c.bot}))}},P,cam,renderer,scene,camera,setTide,teleport,walkTop,waterAt,gridH,ROUTES,plen,toggleOver,checkRoute,MOBS,blocked,keys,ROPES,useRope,hero,s1M,TREES,COLS,CELL,treeGeo,treeHit,treeBlocked,scene,COVER,cvM,CB,M1H,MOBCB,SK,cbPress,cbSpawnWolves,tryAttack,tryHeavy,tryDodge,releaseHeavy,trySkill,lockToggle,get heroActs(){return heroActs},get heroCur(){return heroCur},get hero(){return hero},pickTarget,heroPlayCB};
  /* 12-15 多人連線＋雲端存檔（mp/mp.js）用的接口：遠端位置只讀，本機推擠走 tryMove */
  window.__mpHost={swordRig,swordMeshFor,gripTick,get balanceArms(){return HCM?.balanceArms},get ccMode(){return CCMODE},get ccNew(){return CCNEW},THREE,scene,camera,renderer,sun,P,CB,walkTop,blocked,teleport,addLabel,LB,catOn,ccSRGB,rtClip,RTC,MHMAP,prepareWalk,alignRoll,travelRate,get HCJ(){return HCJ},get MHJ(){return MHJ},get MHF(){return MHF},get hero(){return hero},get heroActs(){return heroActs},get heroCur(){return heroCur},get splitN(){return SPL&&SPL.cur?(SPL.cur==='U_Chop'?SPL.hc:'Sword_Block'):''},get splitA(){return SPL&&SPL.cur?SPL[SPL.cur]:null}};   /* 上下半身分開播時：上半身的原始片段名稱與動作 */
  let last=performance.now();const clock=()=>{};
@@ -7683,7 +7725,7 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
  (function loop(t){
   if(!MANUAL&&(!preview||entered)){
    const raw=running?t-last:0,dt=Math.min(.05,raw/1000);
-   last=t;preview=true;running=entered;qualityTick(t);drsTick(raw);frame(dt,t)
+   last=t;preview=true;running=entered;qualityTick(t,raw);drsTick(raw);frame(dt,t)
   }
   requestAnimationFrame(loop)
  })(last);

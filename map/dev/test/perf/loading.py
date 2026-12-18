@@ -30,7 +30,7 @@ class Broadband(Local):
 def guard(page, case):
     # 測試回應才指定初選 high，保留正式版的畫質判斷與切換。
     html=(ROOT/'map/index.html').read_text().replace('function deviceQuality(){','function deviceQuality(){return "high";')
-    html=html.replace('window.__dbg={','window.__dbg={qualityTick,setQual,')
+    html=html.replace('window.__dbg={','window.__dbg={qualityTick,setQual,probeTick,QPROBE,')
     page.route('**/map/index.html*',lambda r:r.fulfill(body=html,content_type='text/html; charset=utf-8'))
     if case==2:
         page.add_init_script("""localStorage.rc_qual='auto';CacheStorage.prototype.open=async()=>{throw Error('denied')}""")
@@ -56,13 +56,16 @@ def check_guard(page, case):
         test("__dbg.quality==='mid' && !RC_HQ.packed && localStorage.rc_qual==='auto'")
         test("(__dbg.qualityTick(0),!!document.getElementById('rcAutoQuality'))")
         return
-    page.evaluate("""window.sample=fps=>{for(let i=0;i<=15*fps;i++)__dbg.qualityTick(i*1000/fps)};void 0""")
-    test("(__dbg.qualityTick(0),__dbg.qualityTick(14999),__dbg.quality==='high')")
-    test("(__dbg.qualityTick(15000),__dbg.qualityTick(15040),__dbg.quality==='mid' && localStorage.rc_qual==='mid' && !!document.getElementById('rcAutoQuality'))")
-    test("(__dbg.setQual('high'),sample(20),__dbg.quality==='high' && localStorage.rc_qual==='high')")
-    test("(__dbg.setQual('auto'),sample(35),__dbg.quality==='high')")
-    test("(__dbg.setQual('auto'),sample(34),__dbg.quality==='mid')")
-    test("(__dbg.setQual('auto'),sample(60),__dbg.quality==='high')")
+    # 12-18 第 10 項：創角時測速選檔；遊戲中不自動換檔，只提示。
+    page.evaluate("""window.feed=(ms,sec)=>{__dbg.QPROBE.t0=-1;let t=0;__dbg.probeTick(t,0);while(t<sec*1000){t+=ms;__dbg.probeTick(t,ms)}};
+      window.sample=(fps,sec=21)=>{for(let i=0;i<=sec*fps;i++)__dbg.qualityTick(1e6+i*1000/fps,1000/fps)};void 0""")
+    test("(__dbg.setQual('high'),__dbg.QPROBE.tried={},__dbg.QPROBE.room=false,feed(16.7,7),__dbg.quality==='high' && __dbg.QPROBE.room)")
+    test("(__dbg.setQual('high'),__dbg.QPROBE.tried={},__dbg.QPROBE.room=false,feed(30,7),__dbg.quality==='mid' && __dbg.QPROBE.tried.high===30)")
+    test("(feed(30,7),__dbg.quality==='low')")
+    test("(__dbg.QPROBE.tried={},__dbg.setQual('mid'),feed(16.7,7),__dbg.quality==='high')")
+    test("(feed(25,7),__dbg.quality==='mid')")
+    test("(document.getElementById('rcAutoQuality')?.remove(),__dbg.setQual('high'),sample(20),__dbg.quality==='high' && !!document.getElementById('rcAutoQuality'))")
+    test("(__dbg.setQual('auto'),__dbg.quality==='high')")
     page.evaluate("""window.ext=__dbg.renderer.getContext().getExtension('WEBGL_lose_context')
       window.restored=false
       __dbg.renderer.domElement.addEventListener('webglcontextrestored',()=>window.restored=true)
