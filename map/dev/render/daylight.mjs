@@ -9,6 +9,20 @@ uniform mat3 world;
 uniform vec2 lens, clipRange, drift, azimuth;
 uniform float solar, texel, cover, ready;
 uniform vec3 origin, sunlight;
+uniform vec2 front;
+uniform float rain188;
+// 同一座標採兩個尺度，連續內插。不重用上幀，轉鏡沒有歷史殘影。
+float mistSeed(vec2 p){
+ vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
+ a+=dot(a,a.yzx+33.33);
+ return fract((a.x+a.y)*a.z);
+}
+float curtain(vec2 p){
+ vec2 ij=floor(p),f=fract(p);
+ f=f*f*(3.-2.*f);
+ return mix(mix(mistSeed(ij),mistSeed(ij+vec2(1.,0.)),f.x),
+            mix(mistSeed(ij+vec2(0.,1.)),mistSeed(ij+1.),f.x),f.y);
+}
 varying vec2 coord;
 float visibleAt(vec3 p){
  return step(p.z,unpackRGBAToDepth(texture2D(sunZ,p.xy)));
@@ -44,7 +58,17 @@ void main(){
   vec3 offset=vec3(1.85*texel,1.85*texel,0.);
   light=.25*(visibleAt(pos+offset.xzz)+visibleAt(pos-offset.xzz)+visibleAt(pos+offset.zyz)+visibleAt(pos-offset.zyz));
  }
- gl_FragColor=vec4(rays*solar,light,cloudAt(origin+dir*min(110.,z)),z/(z+12.));
+ float sunThrough=cloudAt(origin+dir*min(110.,z));
+ float veil=0.;
+ if(rain188>.001){
+   vec3 p=origin+dir*min(38.,z);
+   vec2 xz=p.xz-front;
+   float folds=curtain(xz*.133)+.42*curtain(xz*.54+front*.13);
+   veil=rain188*smoothstep(8.,60.,z)*(.18+.33*folds);
+ }
+ gl_FragColor=vec4(rays*solar,light,sunThrough,z/(z+12.));
+ // 雨時雲影交給陰天照明，B 改存雨幕。
+ if(rain188>.001)gl_FragColor.b=veil;
 }`
 
 // 極致的廣域光暈。亮部先濾出再擴散，避免單一高亮像素閃動。
@@ -70,6 +94,7 @@ void main(){
 export function daylight(T, renderer, u, vertexShader) {
   const stage = new T.Scene(), camera = new T.Camera()
   const f = {
+    rain188:u.rain188,front:{value:new T.Vector2()},
     depth:u.depth, clipRange:u.clipRange, solar:u.solar,
     sunZ:{ value:null }, clouds:{ value:null }, ready:{ value:0 }, cover:{ value:0 },
     drift:{ value:new T.Vector2() }, azimuth:{ value:new T.Vector2(1,0) },
@@ -99,6 +124,7 @@ export function daylight(T, renderer, u, vertexShader) {
     while(buffers.length>n)buffers.pop().dispose()
     b.image.value=u.glowNear.value=u.glowFar.value=null
   }
+  let lastTime=0
   function draw(view,sun,cloud,wx,width,height,extra){
     const w=Math.ceil(width/4), h=Math.ceil(height/4)
     const p=view.projectionMatrix.elements
@@ -115,6 +141,15 @@ export function daylight(T, renderer, u, vertexShader) {
       f.drift.value.copy(cloud.drift.value)
       f.azimuth.value.copy(cloud.azimuth.value)
       f.cover.value=cloud.cover.value
+    }
+    u.rain188.value=wx?.rain??0
+    u.rainTint.value.set(.46,.56,.67).multiplyScalar(Math.min(1,(sun.intensity+.48)*1.22)+.75*(wx?.flash??0))
+    if(wx?.wind){
+      const dt=Math.min(.1,Math.max(0,wx.time-lastTime))
+      lastTime=wx.time
+      const v=dt*wx.wind.strength*(3.8+wx.wind.gust)
+      f.front.value.x+=wx.wind.x*v
+      f.front.value.y-=wx.wind.y*v
     }
     u.solar.value=f.sunZ.value?(1-(wx?.rain??0))*(1-f.cover.value):0
     try {

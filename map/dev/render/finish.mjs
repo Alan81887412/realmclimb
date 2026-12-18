@@ -9,7 +9,8 @@ uniform sampler2D image;
 // 斜面相鄰像素的深度差小，低精度取樣會把石板量化成一排排暗紋。
 uniform highp sampler2D depth;
 uniform vec2 pixel,clipRange;
-uniform float extra, solar, hasLight;
+uniform float extra, solar, hasLight, rain188;
+uniform vec3 rainTint;
 uniform sampler2D lightField, glowNear, glowFar;
 varying vec2 coord;
 float eye(vec2 p){
@@ -49,7 +50,7 @@ void main(){
  float shadow=1.-lit;
  // 低解析陰影只補寬半影與雲隙對比，原本的全解析 PCF 保留接觸細節。
  float direct=solar*nearby;
- c*=1.+direct*(mix(-.145,.107,lit)-.26*(1.-light.b));
+ c*=1.+direct*(mix(-.145,.107,lit)-.26*(rain188>.001?0.:1.-light.b));
  c*=mix(vec3(1.),vec3(.80,.93,1.10),shadow*direct);
  vec3 bloom=vec3(0.);
  if(extra>.5){
@@ -90,6 +91,7 @@ void main(){
  }
  vec3 shafts=vec3(1.,.826,.51)*light.r*(.74+.13*extra)*smoothstep(1.,9.,z);
  scene+=(1.-scene)*(bloom+shafts);
+ if(rain188>.001)scene=mix(scene,rainTint,light.b*smoothstep(8.,45.,z)*(.86+.14*extra));
  gl_FragColor=vec4(clamp(scene,0.,1.),1.);
 }`
 export function finishPass(T, renderer, water, waters) {
@@ -103,7 +105,7 @@ export function finishPass(T, renderer, water, waters) {
     pixel: { value: new T.Vector2() },
     clipRange: { value: new T.Vector2() },
     extra: { value: 0 },
-    solar: { value:0 },
+    solar: { value:0 }, rain188:{value:0}, rainTint:{value:new T.Vector3()},
     hasLight: { value:0 },
     lightField: { value:null },
     glowNear: { value:null },
