@@ -1,5 +1,7 @@
 # T188 第一段 · 整片天空的積雲
 
+[T188b 最新光影、雨景、五檔對照與幀率驗收](b/tiers.md)
+
 [第二段五景對照與 RTX 4060 Ti 量測操作](quality.md)
 
 PC、three.js r128，實景基線 `claude-wx@a050887`，提交前已對齊雨聲更新 `e34af6b`。移除 look.mjs 的 skyNoise 和 surfaces.mjs 的第二層平面投影。天空球只畫漸層、日光、天氣與閃光。積雲由 cloud_banks.mjs 一次合成，不再用 14～24 張圓筒切片。熄燈之塔的環雲及月環另有劇情用途，保持原樣。
