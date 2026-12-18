@@ -22,7 +22,7 @@ void main(){
 
 const FS = `
 uniform sampler2D noiseMap;
-uniform float clock,seed,far;
+uniform float clock,seed,far,overcast;
 uniform vec3 hz;
 varying vec2 p;
 varying float side;
@@ -77,10 +77,12 @@ void main(){
   color+=.14*slope+.16*f+.18*rim*vec3(1.,.93,.80);
   // 遠的雲帶、雲底往地平線色混
   color=mix(color,hz,clamp(far*.55+(1.-smoothstep(bottom,bottom+200.,y))*.18,0.,.7));
+  // 12-18 天氣：陰天雲帶轉灰、沒有逆光亮邊（overcast 0～1，dev/game/weather.mjs 寫入）
+  color=mix(color,mix(vec3(.46,.5,.55),vec3(.66,.69,.72),light)-.06*rim,overcast);
   gl_FragColor=vec4(color,a*.97*edge);
 }`
 
-export function createCloudBanks(T, scene, { sunDir, horizon, quality }) {
+export function createCloudBanks(T, scene, { sunDir, horizon, quality, overcast = { value: 0 } }) {
   const data = new Uint8Array(128 * 128)
   let s = 24681
   for (let i = 0; i < data.length; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; data[i] = s >>> 24 }
@@ -102,7 +104,7 @@ export function createCloudBanks(T, scene, { sunDir, horizon, quality }) {
       const th0 = (i<N ? i/N : (i-N)*.618034+.035) * Math.PI * 2 + rnd() * .3
       const g = new T.CylinderGeometry(R, R, H, 24, 1, true, th0, span)
       const m = new T.ShaderMaterial({
-        uniforms: { noiseMap: { value: noiseMap }, clock, seed: { value: rnd() * 10 }, far: { value: (R - 2700) / 1500 }, hz: { value: horizon }, sunDir: { value: sunDir } },
+        uniforms: { overcast, noiseMap: { value: noiseMap }, clock, seed: { value: rnd() * 10 }, far: { value: (R - 2700) / 1500 }, hz: { value: horizon }, sunDir: { value: sunDir } },
         vertexShader: VS.replace('${W}', W.toFixed(1)).replace('${H}', H.toFixed(1)),
         fragmentShader: FS.replaceAll('${W}', W.toFixed(1)),
         transparent: true, depthWrite: false, toneMapped: false, fog: false, side: T.BackSide,
