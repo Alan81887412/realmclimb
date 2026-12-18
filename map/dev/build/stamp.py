@@ -45,6 +45,7 @@ revise('dev/render/basis/worker.js',[
     for ext in ('js','wasm')])
 revise('dev/render/packed.mjs',[tagged('./basis/worker.js','dev/render/basis/worker.js')])
 revise('dev/game/settings_ui.mjs',[tagged('./settings.css','dev/game/settings.css')])
+revise('dev/game/tutorial.mjs',[tagged('./tutorial.css','dev/game/tutorial.css')])
 revise('dev/game/cloak_shapes.mjs',[
     (r"(\b"+sex+r": ')[\w.-]+",'m/wolf_'+sex+'.dat') for sex in ('m','f')])
 # 12-18 Claude：adventure.css 原本手寫版本，v0.3 內容已改但版本章沒動（T179 pages 檢查抓到），改為自動蓋章。

@@ -70,6 +70,8 @@ export const cues = {
   'voice/die/wolf': { file: '~/sfx/wolf_die.mp3', vol: .75, gap: .3 },
   'voice/die/tiger': { gap: 1, pick: [1, 2, 3].map(i => ({ file: `~/sfx/lynx_die_${i}.mp3`, vol: .85 })) },
   // 女角受傷＝第二版四段隨機（「克制、偏動畫遊戲風」的短促吃痛聲）
+  // 12-18 08:49 製作人選男角受擊 #1。後製比照女角（去開頭靜音、高通 80 Hz、2:1 壓縮），響度對齊女角平均約 −17.5 LUFS；只有一段，用小幅音高變化避免重複感
+  'voice/hurt/m': { file: '~/sfx/hurt_m_1.mp3', vol: .6, rj: .05, gap: .5 },
   'voice/hurt/f': { gap: .5, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/hurt_f_${i}.mp3`, vol: .6, rj: .03 })) },
   // 野鹿受驚逃跑的警戒叫聲＝四段全用
   'voice/flee/deer': { gap: .6, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/deer_alarm_${i}.mp3`, vol: .62, rj: .04 })) },

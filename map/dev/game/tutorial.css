@@ -21,6 +21,14 @@
 body:has(dialog[open], #load, #chPanel:not([hidden])) .rc-tut {
   display: none;
 }
+/* 12-18 第一幕改進 04 A：對話、演出、選單時收起；戰鬥中只留戰鬥類教學（遇敵、技能、倒下代價）。收起時不計秒數。 */
+body.rc-talk .rc-tut,
+body.rc-cine .rc-tut,
+body.rc-modal .rc-tut,
+body:has(#rcQuest .rcq-modal[open]) .rc-tut,
+body.rc-fight .rc-tut:not([data-step='combat'], [data-step='skills'], [data-step='risk']) {
+  display: none;
+}
 .rc-tut strong {
   color: #ffda8c;
   letter-spacing: 0.05em;
