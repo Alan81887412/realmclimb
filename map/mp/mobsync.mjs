@@ -21,6 +21,7 @@ export function createMobSync(room, world) {
     me = room.peerId
   const mobs = [],
     players = [],
+    yielded = [],
     peers = new Map(),
     events = []
   const self = {
@@ -80,12 +81,22 @@ export function createMobSync(room, world) {
     if (!connected || doc?.hidden || !room.connected() || now - lastTick >= HEARTBEAT_TIMEOUT) return
     if (now - lastTick >= 900 && now - beat > 900) room.presence({ b72: heartbeat(now) })
   }
+  function syncDamage() {
+    const rows = []
+    for (const m of mobs) {
+      if (!m) continue
+      m.net.follow = host !== me
+      if (m.net.mine) rows.push([m.net.id, m.net.gen, m.net.mine])
+    }
+    return rows
+  }
   // 背景分頁的動畫會暫停。立即讓出資格，回前景後沿用接手者的帳本。
   doc?.addEventListener('visibilitychange', () => {
     if (!connected) return
     if (doc.hidden) {
       rejoining = true
-      room.presence({ b72: null, w72: null })
+      // 最後一擊可能還沒等到下一次同步，交棒時一併交出累計傷害。
+      room.presence({ b72: null, w72: null, d72: syncDamage() })
     } else tick(0.1)
   })
   function disconnect() {
@@ -464,6 +475,7 @@ export function createMobSync(room, world) {
   // 收到房間心跳不代表遊戲還在更新。只讓有送遊戲心跳的人接手。
   // 三秒內若還沒有合格主控，先由最早的 peer 暫代，避免同時開房各跑一套。
   function elect(now) {
+    yielded.length = 0
     players.length = 0
     players.push(self)
     let low = me,
@@ -481,8 +493,15 @@ export function createMobSync(room, world) {
         }
         continue
       }
-      if (!Array.isArray(b) || !Array.isArray(s) || !coord(s[0]) || !coord(s[1])) continue
+      if (!Array.isArray(s) || !coord(s[0]) || !coord(s[1])) continue
+      // 撤回心跳後只讀同房同版的傷害，不參與選主、仇恨或舊快照回放。
       let a = peers.get(p.peer)
+      if (!Array.isArray(b)) {
+        // 剛進房不能把陌生背景分頁的舊傷害套到新世界。
+        if (a && now - a.present <= HEARTBEAT_TIMEOUT && b === null && pr.w72 === null && Array.isArray(pr.d72))
+          yielded.push(p)
+        continue
+      }
       if (!a) {
         a = { id: p.peer, remote: true, last: null, at: now }
         peers.set(p.peer, a)
@@ -564,14 +583,10 @@ export function createMobSync(room, world) {
         for (const r of lastFrame) apply(r)
       }
     }
-    const dmg = [],
+    const dmg = syncDamage(),
       rows = []
-    for (const m of mobs)
-      if (m) {
-        m.net.follow = host !== me
-        if (m.net.mine) dmg.push([m.net.id, m.net.gen, m.net.mine])
-      }
     if (host === me) {
+      for (const p of yielded) ledger(p.peer, p.presence.d72)
       ledger(me, dmg)
       for (let i = 1; i < players.length; i++) ledger(players[i].id, players[i].pr.d72)
       if (players.length > 1) for (const m of mobs) if (m) rows.push(pack(m))
