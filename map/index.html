@@ -5276,20 +5276,29 @@ const LAZY={};let lazyT=0;const camW=new THREE.Vector3();
    每格把「外框球最近點的鏡頭深度」> 560 m 的靜態網格移到第 2 層（主鏡頭、陰影都不畫），回到範圍內馬上移回第 0 層；關掉霧或切俯瞰時全部還原。
    用深度不用直線距離（Codex #60：寬螢幕畫面邊緣同樣距離的物件霧較淡）；每格判斷，轉鏡頭不會延遲。
    只動「原本只在第 0 層、可裁切、非蒙皮、材質吃霧」的網格；不碰 visible。候選清單每 10 秒重建，順便清掉已離開場景的（Codex #60：避免卸載模型仍被引用）。 */
-const FCULL={list:[],rb:0,hid:new Set(),D:560};
+// 12-18 T182 稽核：返城時單步 100～240 ms，CPU 取樣近四成落在這裡。每 10 秒一次的整個場景走訪（約 1.36 萬個節點、3～6 ms）
+// 改成分批走訪：每格最多看 1500 個節點，走完才換上新清單；走訪期間沿用舊清單繼續裁切，畫面行為不變。
+const FCULL={list:[],rb:0,hid:new Set(),D:560,walk:null,next:[]};
 function fogCandidate(o){
- if(!o.isMesh||o.isSkinnedMesh||!o.frustumCulled||(o.layers.mask!==1&&!FCULL.hid.has(o)))return
+ if(!o.isMesh||o.isSkinnedMesh||!o.frustumCulled||(o.layers.mask!==1&&!FCULL.hid.has(o)))return false
  const m=o.material
  if(Array.isArray(m)){
-  for(let i=0;i<m.length;i++)if(!m[i]||m[i].fog===false)return
- }else if(!m||m.fog===false)return
- FCULL.list.push(o)
+  for(let i=0;i<m.length;i++)if(!m[i]||m[i].fog===false)return false
+ }else if(!m||m.fog===false)return false
+ return true
+}
+function fogWalk(){
+ const W=FCULL.walk;let n=0;
+ while(W.length&&n<1500){const o=W.pop();n++;if(fogCandidate(o))FCULL.next.push(o);const c=o.children;for(let i=0;i<c.length;i++)W.push(c[i])}
+ if(W.length)return;
+ FCULL.walk=null;const old=FCULL.list;FCULL.list=FCULL.next;FCULL.next=old;old.length=0;
+ for(const o of FCULL.hid)if(!inScene(o)){o.layers.set(0);FCULL.hid.delete(o)}
 }
 const inScene=o=>{while(o){if(o===scene)return true;o=o.parent}return false};
 function fogCull(dt){const on=scene.fog===FOG;
  if(!on){if(FCULL.hid.size){for(const o of FCULL.hid)o.layers.set(0);FCULL.hid.clear()}return}
- if((FCULL.rb-=dt)<=0){FCULL.rb=10;for(const o of FCULL.hid)if(!inScene(o)){o.layers.set(0);FCULL.hid.delete(o)}
-  FCULL.list.length=0;scene.traverse(fogCandidate)}
+ if(FCULL.walk)fogWalk();
+ else if((FCULL.rb-=dt)<=0){FCULL.rb=10;FCULL.next.length=0;FCULL.walk=[scene];fogWalk()}
  const view=camera.matrixWorldInverse.elements
  let fresh=0
  for(let i=0;i<FCULL.list.length;i++){
@@ -6931,7 +6940,7 @@ function mmRegionLabels(px,py,k){
  for(const r of REG){
   const sx=(r.cx*MS-px)*k,sy=((1100-r.cy)*MS-py)*k;
   if(sx*sx+sy*sy>180*180)continue;
-  const t=r.mmN||(r.mmN=r.n.split('・')[0]),hw=mx.measureText(t).width/2+6;
+  const t=r.mmN||(r.mmN=r.n.split('・')[0]);if(r.mmF!==mx.font){r.mmF=mx.font;r.mmW=mx.measureText(t).width}const hw=r.mmW/2+6;   /* 12-18 T182：字寬只在字型變動時重量 */
   const limit=Math.sqrt(Math.max(0,192**2-hw**2))-24,cy=CL(sy-(r===REG[0]?84:0),-limit,limit);
   search:for(let j=0;j<85;j++){
    const y=cy+(j%2?-(j+1):j)*4;
@@ -7727,7 +7736,7 @@ let LOOK=null,lookTok=0;function lookSet(k){k=String(k||'A').toUpperCase();const
  try{LOOK?.warm(camera)}catch(e){console.warn('材質改由首幀初始化',e)}
 }}
  if(CCMODE)msg('準備創角…',95);else{loadOut();rcPlayerSaved()}   /* 12-15 創角：等主角載好、面板就緒才拿掉載入畫面 */
- window.__ok=true;window.__dbg={solidAt,gridH,cam,get qProbe(){return {...QPROBE,ms:QPROBE.ms.length,finished:qFinished,preference}},get ringMats(){return ringMats},heroDie,get quality(){return QN},lookSet,get qM(){return [qMX,qMY]},get CCH(){return CCH},get CCM(){return CCM},ccmEnter,get camTZ(){return camTZ},get heroRoot(){return heroRoot},heroSet,lookSet,tryMove,PLACE,whoBlocks:(X,Y)=>{const y=walkTop(X,Y,999);const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL))||[];return {y,g:gridH(X,Y),c:a.filter(c=>!(y>=c.top-.3)&&(c.circle?Math.hypot(X-c.x,Y-c.y)<c.r+PR:Math.abs((X-c.x)*c.c+(Y-c.y)*c.s)<c.hl+PR&&Math.abs(-(X-c.x)*c.s+(Y-c.y)*c.c)<c.hw+PR)).map(c=>({x:c.x|0,y:c.y|0,r:c.r,hl:c.hl,hw:c.hw,top:c.top,bot:c.bot}))}},P,cam,renderer,scene,camera,setTide,teleport,walkTop,waterAt,gridH,ROUTES,plen,toggleOver,checkRoute,MOBS,blocked,keys,ROPES,useRope,hero,s1M,TREES,COLS,CELL,treeGeo,treeHit,treeBlocked,scene,COVER,cvM,CB,M1H,MOBCB,SK,cbPress,cbSpawnWolves,tryAttack,tryHeavy,tryDodge,releaseHeavy,trySkill,lockToggle,get heroActs(){return heroActs},get heroCur(){return heroCur},get hero(){return hero},pickTarget,heroPlayCB};
+ window.__ok=true;window.__dbg={solidAt,gridH,cam,FCULL,fogCull,drawMinimap,mmRegionLabels,get qProbe(){return {...QPROBE,ms:QPROBE.ms.length,finished:qFinished,preference}},get ringMats(){return ringMats},heroDie,get quality(){return QN},lookSet,get qM(){return [qMX,qMY]},get CCH(){return CCH},get CCM(){return CCM},ccmEnter,get camTZ(){return camTZ},get heroRoot(){return heroRoot},heroSet,lookSet,tryMove,PLACE,whoBlocks:(X,Y)=>{const y=walkTop(X,Y,999);const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL))||[];return {y,g:gridH(X,Y),c:a.filter(c=>!(y>=c.top-.3)&&(c.circle?Math.hypot(X-c.x,Y-c.y)<c.r+PR:Math.abs((X-c.x)*c.c+(Y-c.y)*c.s)<c.hl+PR&&Math.abs(-(X-c.x)*c.s+(Y-c.y)*c.c)<c.hw+PR)).map(c=>({x:c.x|0,y:c.y|0,r:c.r,hl:c.hl,hw:c.hw,top:c.top,bot:c.bot}))}},P,cam,renderer,scene,camera,setTide,teleport,walkTop,waterAt,gridH,ROUTES,plen,toggleOver,checkRoute,MOBS,blocked,keys,ROPES,useRope,hero,s1M,TREES,COLS,CELL,treeGeo,treeHit,treeBlocked,scene,COVER,cvM,CB,M1H,MOBCB,SK,cbPress,cbSpawnWolves,tryAttack,tryHeavy,tryDodge,releaseHeavy,trySkill,lockToggle,get heroActs(){return heroActs},get heroCur(){return heroCur},get hero(){return hero},pickTarget,heroPlayCB};
  /* 12-15 多人連線＋雲端存檔（mp/mp.js）用的接口：遠端位置只讀，本機推擠走 tryMove */
  window.__mpHost={swordRig,swordMeshFor,gripTick,get balanceArms(){return HCM?.balanceArms},get ccMode(){return CCMODE},get ccNew(){return CCNEW},THREE,scene,camera,renderer,sun,P,CB,walkTop,blocked,teleport,addLabel,LB,catOn,ccSRGB,rtClip,RTC,MHMAP,prepareWalk,alignRoll,travelRate,get HCJ(){return HCJ},get MHJ(){return MHJ},get MHF(){return MHF},get hero(){return hero},get heroActs(){return heroActs},get heroCur(){return heroCur},get splitN(){return SPL&&SPL.cur?(SPL.cur==='U_Chop'?SPL.hc:'Sword_Block'):''},get splitA(){return SPL&&SPL.cur?SPL[SPL.cur]:null}};   /* 上下半身分開播時：上半身的原始片段名稱與動作 */
  let last=performance.now();const clock=()=>{};
