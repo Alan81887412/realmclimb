@@ -83,7 +83,7 @@ const BY_ID = {
 // 其他道具：依字分類
 const BY_GLYPH = { 皮: 'pelt', 牙: 'tusk', 角: 'horn', 徽: 'medal', 膽: 'gall', 飾: 'charm', 劑: 'vial', 藥: 'potion', 箱: 'chest', 鐵: 'ingot', 圈: 'collar', 刺: 'quill', 肉: 'meat', 傳: 'scroll' }
 
-export function itemIcon(id, it) {
+function oldItemIcon(id, it) {
   if (!it) return ''
   const own = BY_ID[id]
   if (own) return svg(P[own[0]], own[1])
@@ -94,6 +94,25 @@ export function itemIcon(id, it) {
 }
 
 // 12-17 武器圖示（裝備欄、鐵匠鋪）：目前只有單手劍
-export function weaponIcon(kind = 'sword', color = '#dfe6ee') {
+function oldWeaponIcon(kind = 'sword', color = '#dfe6ee') {
   return svg(P[kind] || P.sword, color)
 }
+
+// T189 圖集開始
+const iconSlots = {"i:charm_antler": 5, "i:charm_fang": 6, "i:charm_tusk": 4, "i:cloak_wolf": 7, "i:meat": 11, "i:ore_iron": 15, "i:pelt_deer": 13, "i:pelt_wolf": 12, "i:pickaxe": 3, "i:potion": 8, "i:qpot": 9, "i:tpscroll": 10, "i:tusk": 14, "w:sword": 0, "w:sword_copper": 2, "w:sword_steel": 1}
+const iconSheet = 'ui/items.png?v=e5880282e3'
+
+// 有原畫的項目使用圖集，其餘沿用原本圖示或文字。保留 SVG 讓快捷列沿用既有尺寸。
+function paintedIcon(key) {
+  const n = iconSlots[key]
+  if (n === undefined) return ''
+  return `<svg class="rcIco" aria-hidden="true" style="overflow:hidden;width:90%;height:90%;pointer-events:none" viewBox="${n%10*96} ${Math.floor(n/10)*96} 96 96"><image href="${iconSheet}" width="960" height="960"/></svg>`
+}
+
+export function itemIcon(id, it) {
+  return it ? paintedIcon('i:'+id) || oldItemIcon(id, it) : ''
+}
+export function weaponIcon(kind = 'sword', color) {
+  return paintedIcon('w:'+kind) || oldWeaponIcon(kind, color)
+}
+// T189 圖集結束
