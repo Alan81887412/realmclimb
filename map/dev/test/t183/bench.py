@@ -1,6 +1,6 @@
-"""用 Chromium 逐一比較全部變更的幾何和 JPEG。舊版目錄請指向 7c30b4b 的 map。"""
+"""用 Chromium 逐一比較全部變更的幾何和 JPEG。舊版目錄請指向 abeba2e 或 7c30b4b 的 map。"""
 
-import os, sys, csv, hashlib, json
+import os, sys, csv
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright

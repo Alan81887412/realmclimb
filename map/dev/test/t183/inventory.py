@@ -100,7 +100,7 @@ for folder in (pre, post):
     for tier in tiers:
         file = folder / (tier + "-1000-cold.json")
         if not file.exists():
-            continue
+            raise FileNotFoundError(file)
         data = json.loads(file.read_text())
         assert not data["errors"] and not data["hq"]["failed"] and data["q"] == tier
         z = Counter()
@@ -116,6 +116,11 @@ for folder in (pre, post):
             requests[p][len(results)] += r["size"]
             z[group(p)] += r["size"]
         assert sum("/bgm/" in r["url"] for r in data["rows"]) == 9
+        assert data["hq"]["ready"] and not data["hq"]["fallback"]
+        count = sum(
+            "/m/hqx/" in r["url"] and r["url"].endswith(".bin") for r in data["rows"]
+        )
+        assert count == (9 if tier in ("ultra", "extreme") else 0)
         print(folder.name, tier, sum(z.values()), z["m/hqx"])
         results.append(z)
 if len(results) == 10:
@@ -170,6 +175,8 @@ if len(results) == 10:
             kind = "製作工具或原稿"
         elif p.startswith("assets/model/"):
             kind = "共用模型，須另查其他入口"
+        elif p.startswith(("assets/", "sfx/")):
+            kind = "共用資源或動態音效，須查其他入口及場景"
         elif p.startswith(("m/", "g/", "cc/")):
             continue
         elif (

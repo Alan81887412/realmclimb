@@ -246,22 +246,23 @@ test('同批優先處理可見近景小檔，空位依新視野補上，最多�
   assert.deepEqual(names, ['SBc', 'HTc', 'FRc', 'TAc'])
 })
 
-for (const path of ['m/hqx/SBc_u.json', 'm/hq/SBc.json', 'm/hq/SBc.bin'])
-test(path + ' 長度正確但版本錯誤時重新取檔，連錯兩次回退，不能混用舊索引', async (t) => {
-  const { modelCache } = await import('../../render/model_cache.mjs')
-  const data = read(path), stale = Buffer.from(data)
-  stale[3] ^= 1
-  const versions = json('dev/render/model_versions.json')
-  const requests = []
-  t.mock.method(globalThis, 'fetch', async (url, opts) => {
-    requests.push(opts.cache)
-    return new Response(requests.length === 2 ? data : stale)
+for (const path of ['m/hqx/SBc_u.json', 'm/hq/SBc.json', 'm/hq/SBc.bin']) {
+  test(path + ' 長度正確但版本錯誤時重新取檔，連錯兩次回退，不能混用舊索引', async (t) => {
+    const { modelCache } = await import('../../render/model_cache.mjs')
+    const data = read(path), stale = Buffer.from(data)
+    stale[3] ^= 1
+    const versions = json('dev/render/model_versions.json')
+    const requests = []
+    t.mock.method(globalThis, 'fetch', async (url, opts) => {
+      requests.push(opts.cache)
+      return new Response(requests.length === 2 ? data : stale)
+    })
+    const cache = await modelCache(versions)
+    assert(Buffer.from(await (await cache.request(path)).arrayBuffer()).equals(data))
+    await assert.rejects(cache.request(path), /版本不符/)
+    assert.deepEqual(requests, ['default', 'reload', 'default', 'reload'])
   })
-  const cache = await modelCache(versions)
-  assert(Buffer.from(await (await cache.request(path)).arrayBuffer()).equals(data))
-  await assert.rejects(cache.request(path), /版本不符/)
-  assert.deepEqual(requests, ['default', 'reload', 'default', 'reload'])
-})
+}
 
 test('近景暫時性錯誤（503）稍等重抓，確定錯誤（404）不重抓', async (t) => {
   const { modelCache } = await import('../../render/model_cache.mjs')

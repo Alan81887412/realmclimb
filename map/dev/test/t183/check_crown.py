@@ -1,7 +1,7 @@
 """逐姿勢找出參考姿勢 744 參與插值的幀，重測這些幀與整段騰空。"""
 
 from pathlib import Path
-import sys, json, base64
+import sys, json
 
 root = Path(__file__).resolve().parent
 sys.path.insert(0, str(root.parent / "t181"))
@@ -35,6 +35,8 @@ with sync_playwright() as pw:
         )
         data = go(a, src)
         assert any(x[0] == "MH_JUMP_AIR" and x[1] == 11 for x in data)
+        assert len(data) == 14 and max(x[7] for x in data) < 23
+        assert min(x[2] for x in data) > -1
         (out / f"crown-{h}.json").write_text(json.dumps(data))
         print(
             h,

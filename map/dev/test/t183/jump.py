@@ -15,7 +15,7 @@ src = (
 )
 with sync_playwright() as pw:
     for label in ("after", "before"):
-        for h in (10, 0, None):
+        for h in ((None,) if "--photo" in sys.argv else (10, 0, None)):
             b, a = launch(pw, "hero", "extreme")
             if label == "before":
                 data = subprocess.check_output(
@@ -39,7 +39,7 @@ with sync_playwright() as pw:
                 a,
                 src.replace(
                     "camera.position.copy(pos).sub(at).normalize().multiplyScalar(1.02).add(at)",
-                    "if(C.hairObj)C.hairObj.visible=false;camera.position.copy(at).add(new T.Vector3(-.45,.22,-.71))",
+                    "root.traverse(o=>{if(o.userData.swGen)o.visible=false});if(C.hairObj)C.hairObj.visible=false;camera.position.copy(at).add(new T.Vector3(-.45,.22,-.71))",
                 ),
             )
             if h is None:
@@ -47,6 +47,9 @@ with sync_playwright() as pw:
                     base64.b64decode(res[0][2].split(",")[1])
                 )
             else:
+                assert len(res) == 27 and min(x[2] for x in res) > -1
+                if label == "after":
+                    assert max(x[7] for x in res) < 23
                 (out / f"{label}-{h}.json").write_text(json.dumps(res))
                 print(
                     label,
