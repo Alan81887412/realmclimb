@@ -1,0 +1,159 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, statSync } from 'node:fs'
+import { ledger, firstBatch, prefetch } from '../../render/arrival.mjs'
+import { modelCache } from '../../render/model_cache.mjs'
+import { createHash } from 'node:crypto'
+
+const map = new URL('../../../', import.meta.url)
+const read = (p) => readFileSync(new URL(p, map), 'utf8')
+const manifest = JSON.parse(read('dev/render/arrival_sizes.json'))
+const { sizes, tiers } = manifest
+test('進場容量清單與模型版本一一對應，使用實際檔案長度', () => {
+  assert.deepEqual(
+    Object.keys(sizes).sort(),
+    Object.keys(JSON.parse(read('dev/render/model_versions.json'))).sort(),
+  )
+  for (const [path, size] of Object.entries(sizes))
+    assert.equal(size, statSync(new URL(path, map)).size, path)
+})
+test('畫質只預取所選層級，低中不取高階植被，高檔不用超高／極限原稿', () => {
+  for (const [q, n] of Object.entries({ low: 0, mid: 3, high: 17, ultra: 17, extreme: 17 })) {
+    const list = firstBatch(manifest, q, ['A18', 'A21B'])
+    assert.equal(new Set(list).size, list.length)
+    for (const p of ['tex/grass.jpg', 'c/hero_combat.json', 'cc/face.json', 'm/A18.bin'])
+      assert(list.includes(p), p)
+    assert.equal(list.filter((p) => p.startsWith('m/hq/') && p.endsWith('.bin')).length, n)
+    const extra = list.filter((p) => p.startsWith('m/hqx/'))
+    assert.equal(extra.length, q === 'ultra' || q === 'extreme' ? 36 : 0)
+    assert.equal(extra.filter((p) => p.endsWith('_u.bin')).length, q === 'ultra' ? 9 : 0)
+    assert.equal(extra.filter((p) => p.endsWith('_x.bin')).length, q === 'extreme' ? 9 : 0)
+  }
+})
+test('串流以實收位元組更新，重試不疊加，快取獨立計量且釋放後不再追蹤', async () => {
+  let t = 0
+  const l = ledger({ a: 40, b: 60 }, () => t)
+  l.reserve('a')
+  l.reserve('b')
+  l.reserve('a')
+  assert.equal(l.snapshot().seconds, null)
+  l.record('a', 40, true)
+  l.record('b', 15)
+  t = 3000
+  assert.deepEqual(l.snapshot(), {
+    total: 100,
+    cached: 40,
+    downloaded: 15,
+    percent: 55,
+    seconds: 9,
+    left: 45,
+  })
+  let stream
+  const pending = l.read(
+    new Response(
+      new ReadableStream({
+        start(c) {
+          stream = c
+        },
+      }),
+    ),
+    'b',
+  )
+  stream.enqueue(new Uint8Array(21))
+  await new Promise((ok) => setImmediate(ok))
+  assert.equal(l.snapshot().percent, 61)
+  stream.enqueue(new Uint8Array(39))
+  stream.close()
+  assert.equal((await pending).size, 60)
+  assert.equal(l.snapshot().seconds, 0)
+  l.stop()
+  l.record('b', 0)
+  assert.equal(l.snapshot().percent, 100)
+})
+test('標題預抓與開始共用進行中請求，點開始後不派下一筆', async (t) => {
+  const path = 'm/TA.bin',
+    data = Buffer.from('模型')
+  let requests = 0,
+    stopped = false,
+    release
+  const wait = new Promise((ok) => {
+    release = ok
+  })
+  const old = globalThis.caches
+  t.after(() => {
+    if (old) globalThis.caches = old
+    else delete globalThis.caches
+  })
+  globalThis.caches = {
+    open: async () => ({ keys: async () => [], match: async () => null, put: async () => {} }),
+  }
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    assert.equal(opts.priority, 'low')
+    requests++
+    await wait
+    return new Response(data)
+  })
+  const cache = await modelCache(
+    { [path]: createHash('sha256').update(data).digest('hex').slice(0, 16) },
+    ledger({ [path]: data.length }),
+  )
+  const job = prefetch(cache, [path, path, 'm/FR.bin'], () => stopped)
+  const model = cache.request(path)
+  stopped = true
+  release()
+  await job
+  assert.equal(await (await model).text(), '模型')
+  assert.equal(requests, 1)
+})
+
+test('自動測速前只取低中高共同資源，測速後換用目標清單，不以舊版本湊滿進度', () => {
+  const paths = Object.keys(sizes)
+  const core = (q) => new Set(tiers[q].map((i) => paths[i]))
+  for (const p of firstBatch(manifest, 'auto', ['A18']))
+    for (const q of ['low', 'mid', 'high']) assert(core(q).has(p), p)
+  const l = ledger(manifest)
+  l.select('low')
+  for (const p of core('low')) l.record(p, sizes[p], true)
+  assert.equal(l.snapshot().percent, 100)
+  l.select('high')
+  assert(l.snapshot().left > 0)
+  assert(!core('high').has('m/hq/TA.bin'))
+  for (const p of core('high')) l.record(p, sizes[p])
+  assert.equal(l.snapshot().percent, 100)
+  l.select('extreme')
+  assert.equal(
+    l.snapshot().left,
+    [...core('extreme')].filter((p) => !core('high').has(p)).reduce((s, p) => s + sizes[p], 0),
+  )
+  assert.equal([...core('extreme')].filter((p) => p.endsWith('_x.bin')).length, 9)
+})
+
+test('創角保留連線，確認後立即補滿六路，拒絕的工作也會歸還名額', async () => {
+  const html = read('index.html')
+  const source = html.slice(html.indexOf('const LQ=[];'), html.indexOf('// 模型只解析一次'))
+  const api = new Function(
+    'window',
+    `let streamStarted=true,CCM={},arrivalWaiting=false;
+ ${source}
+ return {gate,inspect:window.__gate,confirm(){arrivalWaiting=true;pumpModels()}}`,
+  )({})
+  const jobs = []
+  let releases = []
+  for (let n = 0; n < 8; n++)
+    jobs.push(
+      api.gate(() => new Promise((ok, no) => releases.push(n === 0 ? no : ok)), String(n)).catch(() => null),
+    )
+  assert.equal(api.inspect().LN, 3)
+  assert.equal(api.inspect().LQ, 5)
+  api.confirm()
+  assert.equal(api.inspect().LN, 6)
+  releases.shift()()
+  await new Promise((ok) => setImmediate(ok))
+  assert.equal(api.inspect().LN, 6)
+  while (releases.length) {
+    releases.splice(0).forEach((f) => f())
+    await new Promise((ok) => setImmediate(ok))
+  }
+  await Promise.all(jobs)
+  assert.deepEqual(api.inspect(), { LN: 0, LQ: 0, fly: [] })
+})

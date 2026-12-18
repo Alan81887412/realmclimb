@@ -1,0 +1,259 @@
+"""PC 首次創角，熱快取保留 HTTP 與 Cache Storage，清除角色資料。"""
+
+import sys, os, json, threading
+from pathlib import Path
+from functools import partial
+from http.server import ThreadingHTTPServer
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "perf"))
+from startup import Server, configure
+from quality import software_gl
+from playwright.sync_api import sync_playwright
+
+root, out = map(lambda p: Path(p).resolve(), sys.argv[1:3])
+out.mkdir(exist_ok=True, parents=True)
+init = """(()=>{
+localStorage.clear()
+let seed=185;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+const now=()=>performance.now()
+const t=window.times={}
+addEventListener('pointerdown',()=>{t.firstPress??=now()},true)
+window.progress185=[]
+new PerformanceObserver(list=>{for(const e of list.getEntries())if(e.identifier==='rc-title')t.image=e.renderTime}).observe({type:'element',buffered:true})
+setInterval(()=>{const el=document.querySelector('#load:not(.out) #lstats');if(el?.textContent){
+ t.stats=el.textContent
+ if(progress185.at(-1)?.[1]!==t.stats)progress185.push([now(),t.stats])
+ if(!document.querySelector('#lskip')?.hidden)t.offered??=now()
+}},150)
+addEventListener('playing',e=>{if(e.target.id==='bgmA')t.song??=now()},true)
+addEventListener('click',e=>{if(e.target.id==='bStart')t.click=now();if(e.target.id==='ccGo')t.create=now()},true)
+addEventListener('load',e=>{if(e.target.id==='lbgT')requestAnimationFrame(()=>requestAnimationFrame(()=>t.title=now()))},true)
+})()"""
+
+
+def run(ctx, case, cache):
+    q, rate = case.split("-")
+    name = case + "-" + cache
+    p = ctx.new_page()
+    p.set_default_timeout(320000)
+    p.add_init_script(
+        init
+        + (
+            ";localStorage.setItem('rc_name','測試旅人');localStorage.setItem('rc_look',btoa(JSON.stringify({sex:'m',hair:0})))"
+            if os.getenv("SAVED")
+            else ""
+        )
+    )
+    errors = []
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.on("pageerror", lambda e: print(name, "錯誤", str(e)[:160], flush=True))
+    p.on(
+        "console",
+        lambda e: (
+            print(name, e.text[:120], flush=True)
+            if ("fail" in e.text or "回退" in e.text or e.type == "error")
+            else None
+        ),
+    )
+    cd = p.context.new_cdp_session(p)
+    cd.send("Network.enable")
+    cd.send(
+        "Network.emulateNetworkConditions",
+        dict(
+            offline=False,
+            latency=60,
+            downloadThroughput=int(rate) * 125000,
+            uploadThroughput=625000,
+        ),
+    )
+    rows = {}
+    chunks = []
+
+    def start(e):
+        u = urlsplit(e["request"]["url"])
+        if u.scheme == "http":
+            rows[e["requestId"]] = [u.path, e["timestamp"], e["wallTime"], 0]
+
+    def chunk(e):
+        if e["requestId"] in rows and e["encodedDataLength"]:
+            chunks.append((e["timestamp"], e["encodedDataLength"]))
+
+    def end(e):
+        if e["requestId"] in rows:
+            rows[e["requestId"]][3] = e["encodedDataLength"]
+
+    cd.on("Network.requestWillBeSent", start)
+    cd.on("Network.dataReceived", chunk)
+    cd.on("Network.loadingFinished", end)
+    cd.on(
+        "Network.loadingFailed",
+        lambda e: print(name, e["errorText"], rows.get(e["requestId"]), flush=True),
+    )
+    p.goto(
+        f"http://127.0.0.1:{srv.server_port}/map/index.html?mp=0&q={q}",
+        wait_until="domcontentloaded",
+    )
+    if os.getenv("TITLE"):
+        p.wait_for_function("!!times.image", timeout=25000)
+        p.wait_for_timeout(100)
+
+        p.mouse.click(5, 5)
+        p.wait_for_function("times.song||!document.querySelector('#bStart').disabled")
+        if not p.evaluate("!!times.song"):
+            p.mouse.click(6, 6)
+        p.wait_for_function("!!times.song", timeout=20000)
+        v = p.evaluate("times")
+        v["first"] = [r[0] for r in list(rows.values())[1:4]]
+        if os.getenv("VERIFY"):
+            assert v["first"] == [
+                "/map/ui/title.jpg",
+                "/map/bgm/title_theme_full.mp3",
+                "/map/ui/load3.jpg",
+            ], v
+        print(name, v, [r[0] for r in list(rows.values())[:14]], flush=True)
+        (out / (name + ".json")).write_text(json.dumps(v))
+        p.close()
+        return
+    if os.getenv("IDLE"):
+        p.wait_for_function("!document.querySelector('#bStart').disabled")
+        p.wait_for_timeout(8000)
+        print(
+            name,
+            "標題預取",
+            len(
+                [
+                    1
+                    for r in rows.values()
+                    if r[0].startswith(("/map/m/", "/map/tex/", "/map/c/"))
+                ]
+            ),
+            flush=True,
+        )
+    p.click("#bStart")
+    if not os.getenv("SAVED"):
+        p.wait_for_function(
+            "window.__dbg?.CCM && document.getElementById('load')?.classList.contains('out') || window.__dbg?.CCM && !document.getElementById('load')"
+        )
+        p.evaluate("times.cc=performance.now()")
+        p.fill("#ccName", "黎明旅人")
+        p.wait_for_timeout(2000)
+        p.click("#ccGo")
+    if os.getenv("SKIP"):
+        p.wait_for_selector("#lskip:visible")
+        p.screenshot(path=str(out / (name + "-skip.jpg")))
+        p.click("#lskip")
+    p.wait_for_function(
+        "window.__dbg && !__dbg.CCM && !document.querySelector('#load:not(.out)') && !document.body.classList.contains('ccm') && !window.RC_MODAL"
+    )
+    if os.getenv("SAVED"):
+        p.wait_for_function("!document.querySelector('#load')")
+    a = p.evaluate(
+        """()=>({...times,origin:performance.timeOrigin,quality:__dbg.quality,probe:__dbg.qProbe,play:performance.now(),hq:{...RC_HQ},near:window.inspect185()})"""
+    )
+    print(name, a, flush=True)
+    if os.getenv("DRAW"):
+        p.screenshot(path=str(out / (name + ".jpg")))
+    p.wait_for_timeout(30000)
+    b = p.evaluate(
+        """()=>({hq:{...RC_HQ},near:window.inspect185(),mobs:__dbg.creaturesReady,world:__dbg.sceneryReady})"""
+    )
+    nav = next(iter(rows.values()))
+    t0 = nav[1] + a["origin"] / 1000 - nav[2]
+    after = sum(n for t, n in chunks if 0 < (t - t0) * 1000 - a["play"] <= 30000)
+    data = dict(
+        a=a,
+        b=b,
+        errors=errors,
+        progress=p.evaluate("progress185"),
+        after=after,
+        files=[[u, round((t - t0) * 1000), z] for u, t, wall, z in rows.values()],
+    )
+    (out / (name + ".json")).write_text(json.dumps(data))
+    print(name, "完成", after, b, flush=True)
+    assert not errors, errors
+    if os.getenv("VERIFY"):
+        if not os.getenv("SKIP"):
+            assert a["hq"]["ready"] and not a["hq"]["failed"]
+            if q in ("ultra", "extreme"):
+                assert a["near"] == 9
+        else:
+            assert a["offered"] - a["click"] >= 30000
+            p.wait_for_function(
+                "RC_HQ.ready && __dbg.creaturesReady && __dbg.sceneryReady && !__gate().LN && !__gate().LQ"
+            )
+            print(
+                name,
+                "背景補完",
+                p.evaluate("({near:inspect185(),hq:RC_HQ})"),
+                flush=True,
+            )
+    if cache == "cold" and not os.getenv("ONCE"):
+        p.wait_for_function(
+            "RC_HQ.ready && !__gate().LN && !__gate().LQ && __dbg.sceneryReady && __dbg.creaturesReady"
+        )
+        p.wait_for_timeout(2000)
+    p.close()
+
+
+with ThreadingHTTPServer(
+    ("127.0.0.1", 0), partial(Server, directory=str(root))
+) as srv, sync_playwright() as pw:
+    configure(srv, root / "map/index.html")
+    s = (
+        srv.html.decode()
+        .replace(
+            "const loadingPicture=1+Math.floor(Math.random()*9)",
+            "const loadingPicture=3",
+        )
+        .replace(
+            "window.RC_HQ=hqLoad;",
+            """window.RC_HQ=hqLoad;window.inspect185=()=>window.__installed?.size||0;""",
+        )
+    )
+    # 保留實際網路、解碼、組裝與遊戲迴圈，分離雲端軟體光柵化的干擾。
+    if not os.getenv("DRAW"):
+        s = s.replace(
+            "let MANUAL=false;", "let MANUAL=false;renderer.render=()=>{};"
+        ).replace("if(Q.plus&&post)post.draw", "if(false&&Q.plus&&post)post.draw")
+    s = s.replace('id="lbgT" src=', 'id="lbgT" elementtiming="rc-title" src=')
+    srv.html = s.encode()
+
+    class Local(Server):
+        def do_GET(self):
+            if urlsplit(self.path).path == "/map/dev/render/hqx.mjs":
+                path = root / "map/dev/render/hqx.mjs"
+                raw = (
+                    path.read_text()
+                    .replace(
+                        "source.current = model",
+                        "source.current = model; if(model)(window.__installed??=new Set()).add(source.name)",
+                    )
+                    .encode()
+                )
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "max-age=600")
+                self.end_headers()
+                self.wfile.write(raw)
+            else:
+                super().do_GET()
+
+    srv.RequestHandlerClass = partial(Local, directory=str(root))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    for case in sys.argv[3:]:
+        with TemporaryDirectory(dir=out, ignore_cleanup_errors=True) as d:
+            ctx = pw.chromium.launch_persistent_context(
+                d,
+                executable_path="/usr/bin/chromium",
+                viewport={"width": 1366, "height": 768},
+                **software_gl(),
+            )
+            for c in ("cold", "warm"):
+                if not (out / (case + "-" + c + ".json")).exists() or c == "cold":
+                    run(ctx, case, c)
+                if os.getenv("ONCE"):
+                    break
+            ctx.close()

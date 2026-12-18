@@ -86,5 +86,7 @@ export function qualityTextures(T, renderer, loader, request, gate, quality) {
     bind,
     forget(t) { entries.delete(t) },
     select() { for (const e of entries.values()) select(e) },
+    // 自動測速跨檔後，在交還控制權前排好已經裝入場景的貼圖。
+    prepare() { for (const e of entries.values()) select(e, true) },
   }
 }
