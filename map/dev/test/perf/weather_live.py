@@ -3,7 +3,6 @@ from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from shutil import which
-import subprocess
 import sys
 import threading
 
@@ -11,41 +10,84 @@ from quality import ROOT, Local, scripts, software_gl, sync_playwright
 
 SITES = [
     ('low', 470, 243, -22, 'west'),
-    ('mid', 604, 285, 0, 'forge'),
-    ('high', 635, 224, 70, 'river'),
+    ('mid', 604, 287, 0, 'forge'),
+    ('mid', 604, 287, 0, 'eaves'),
+    ('high', 675, 262, -90, 'deck'),
+    ('high', 675, 262, -90, 'under'),
+    ('ultra', 635, 224, 70, 'river'),
     ('ultra', 635, 224, 70, 'arc'),
     ('extreme', 470, 243, -22, 'city'),
-    ('low', 470, 243, -22, 'dry'),
+    ('low', 470, 243, -22, 'clear'),
 ]
 START = """()=>{
  if(!window.__dbg?.manual)return false
  __dbg.manual(true)
- return !!__dbg.heroActs?.Idle&&!document.querySelector('#load')
+ return !!__dbg.heroActs?.Idle&&!document.querySelector('#load')&&window.RC_WEATHERFX?.ready
 }"""
-ROOF = """()=>{
+INIT = """()=>{
  window.d=__dbg
  window.rain=d.scene.getObjectByName('鏡頭雨絲')
- let n=0
- for(let x=599;x<609;x+=.15)for(let y=285;y<296;y+=.15){
-   let z=d.gridH(x,y)
-   if(!d.blocked(x,y,z,true)&&weatherFX.shelter(x,y,z+1.6)===1)n++
+ window.arc=d.scene.getObjectByName('閃電')
+ window.w=RC_WEATHER
+ window.fx=RC_WEATHERFX
+ window.cover=()=>fx.shelter(d.P.X,d.P.Y,d.P.y+1)
+ // 僅跳過換點後的鏡頭追趕及等雷時間。所有取樣幀都用完整的場景與材質。
+ window.advance=(n,dt=1/30,until=()=>false)=>{
+   const r=d.renderer,draw=r.render
+   r.render=()=>{}
+   try{for(let i=0;i<n&&!until();i++)d.frame(1,dt)}finally{r.render=draw}
  }
- return [weatherFX.ready,n,weatherFX.shelter(470,243,d.gridH(470,243)+1.6)]
+ if(w!==__wx.W||__wx.forced!=='storm')throw Error('未啟用天氣核心')
 }"""
-SITE = """([q,x,y,yaw])=>{
- document.querySelector('#qSel [data-q='+q+']').click()
- d.teleport(x,y);d.cam.yaw=d.P.head=yaw*Math.PI/180;d.cam.pitch=.19
- const r=d.renderer,draw=r.render;r.render=()=>{}
- try{d.frame(12)}finally{r.render=draw}
+SITE = """([q,x,y,yaw,shot])=>{
+ if(q!==d.quality)document.querySelector('#qSel [data-q='+q+']').click()
+ if(shot==='eaves')return
+ if(shot==='clear')__wx.force('clear')
+ d.teleport(x,y)
+ if(shot==='under')d.P.y=d.gridH(x,y)
+ d.cam.dist=shot==='under'?2.6:shot==='forge'?4:7
+ d.cam.yaw=d.P.head=yaw*Math.PI/180;d.cam.pitch=shot==='under'?.06:.19
+ advance(15)
+ if(shot==='arc'){
+   const id=w.lightning.id
+   advance(700,.05,()=>w.lightning.id>id)
+   if(w.lightning.id===id)throw Error('核心未派發閃電')
+   d.cam.yaw=Math.atan2(w.lightning.x-d.P.X,w.lightning.y-d.P.Y)
+   d.cam.pitch=-.07
+   advance(2,.01)
+ }
 }"""
 DRAW = """shot=>{
- const w=RC_WEATHER
- if(shot==='arc'){w.flash=.94;w.lightning={id:1,x:690,y:244,h:0}}
- if(shot==='dry'){w.flash=w.rain=w.wet=0}
- for(let i=0;i<150;i++)weatherFX.update(.0001,d.camera,d.P,w)
- d.frame(1)
- return [rain.visible,rain.geometry.instanceCount,d.quality,d.renderer.getContext().getError(),
-         d.scene.getObjectByName('閃電').visible]
+ // 模擬遊戲實際更新直到分幀製作的局部圖可用，閃電期間只推進極小時間。
+ advance(180,.0001,()=>{
+   const o=rain.material.uniforms.wxOrigin.value
+   return o.z>0&&Math.abs((d.camera.position.x+600-o.x)*o.z-.5)<.125&&
+     Math.abs((550-d.camera.position.z-o.y)*o.z-.5)<.125
+ })
+ d.frame(1,1/60)
+ const r=d.renderer,gl=r.getContext(),u=rain.material.uniforms
+ if(w!==RC_WEATHER||w!==__wx.W||fx!==RC_WEATHERFX||u.wxRain.value!==w.rain||u.wxWet.value!==w.wet)
+   throw Error('共用狀態未同步')
+ if(shot==='arc'&&(!arc.visible||arc.material.uniforms.power.value!==w.flash))throw Error('電弧與照明不同幀')
+ if(shot==='river'||shot==='deck'){
+   const m=d.scene.children.find(o=>o.material?.uniforms?.tW).material
+   const prog=r.properties.get(m).currentProgram.program
+   for(const k of ['wxRain','uWc']){
+      const loc=gl.getUniformLocation(prog,k)
+      if(!loc||gl.getUniform(prog,loc)!==1)throw Error('水面缺少 '+k)
+   }
+ }
+ const h=cover(),p=d.P
+ if(['deck','under','eaves','forge'].includes(shot)){
+   if(!p.onG||p.swim||h!==Number(['under','eaves'].includes(shot)))throw Error('站位錯誤 '+JSON.stringify([shot,p.X,p.Y,p.y,h,p.swim,p.onG]))
+   if((shot==='under'||shot==='deck')&&Math.abs(p.X-675)+Math.abs(p.Y-262)>.01)throw Error('橋面位移')
+   const o=u.wxOrigin.value,t=u.wxRoof.value.image
+   const i=Math.floor((p.X-o.x)*o.z*t.width),j=Math.floor((p.Y-o.y)*o.z*t.height),k=(j*t.width+i)*4
+   const top=(256*t.data[k]+t.data[k+1])/100-128
+   if((top>p.y+1.12)!==!!h)throw Error('高度圖與查詢不符 '+top)
+ }
+ return [rain.visible,rain.geometry.instanceCount,d.quality,gl.getError(),arc.visible,
+   [p.X,p.Y,p.y,h,w.kind,w.flash,__wx.wind.why]]
 }"""
 
 
@@ -55,30 +97,36 @@ def run(browser, port, out):
     for src in files:
         page.route(src, lambda r: r.fulfill(path=files[r.request.url], content_type='application/javascript'))
     page.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
-    # 分工中的接線草稿只套在 HTTP 回應，原始檔不動。
-    home = ROOT / 'map/index.html'
-    if 'createWeatherFX(' not in home.read_text():
-        diff = ROOT / 'map/dev/docs/t186/wiring.patch'
-        body = subprocess.check_output(['patch', '-s', '-o', '-', str(home)], input=diff.read_bytes())
-        page.route('**/map/index.html?*', lambda r: r.fulfill(body=body, content_type='text/html'))
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-    page.add_init_script("""window.RC_WEATHER={rain:1,wet:1,wind:{x:1,y:0,strength:.7,gust:.9},
-        flash:0,lightning:{id:0}}""")
-    page.goto(f'http://127.0.0.1:{port}/map/index.html?go&q=low&mp=0', wait_until='domcontentloaded')
+    page.goto(f'http://127.0.0.1:{port}/map/index.html?go&q=low&mp=0&wx=storm', wait_until='domcontentloaded')
     page.wait_for_function(START, timeout=180000)
-    ready, points, outside = page.evaluate(ROOF)
-    print('遮雨就緒、鐵匠鋪完全遮雨樣點、西門空地', ready, points, outside)
-    assert ready and points > 0 and outside == 0
+    page.evaluate(INIT)
     for q, x, y, yaw, shot in SITES:
-        page.evaluate(SITE, [q, x, y, yaw])
+        page.evaluate(SITE, [q, x, y, yaw, shot])
+        if shot == 'eaves':
+            page.keyboard.down('w')
+            trace = page.evaluate("""()=>{
+              const a=[cover()]
+              for(let i=0;i<80&&cover()<1;i++){advance(1,1/60);a.push(cover())}
+              return [...new Set(a)]
+            }""")
+            page.keyboard.up('w')
+            print('走進屋簷', trace, flush=True)
+            assert trace[0] == 0 and trace[-1] == 1 and len(trace) >= 3
+            page.evaluate('__wx.story(true)')
+            page.wait_for_timeout(2200)
+        if shot == 'deck':
+            page.evaluate('__wx.story(false)')
         page.wait_for_timeout(1600)
-        visible, count, tier, error, bolt = page.evaluate(DRAW, shot)
-        print(q, shot, visible, count, error, bolt, flush=True)
-        assert tier == q and visible == (shot != 'dry') and not error and not errors, errors
+        visible, count, tier, error, bolt, state = page.evaluate(DRAW, shot)
+        print(q, shot, visible, count, error, bolt, state, flush=True)
+        assert tier == q and visible == (shot != 'clear') and not error and not errors, errors
         assert (count > 0) == visible
-        if shot in ('arc', 'dry'):
+        if shot == 'eaves':
+            assert state[-1] == '遮雨', state
+        if shot in ('arc', 'clear'):
             assert bolt == (shot == 'arc')
         page.screenshot(path=str(out / (shot + '.jpg')), quality=94)
     page.close()
