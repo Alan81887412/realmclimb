@@ -13,7 +13,7 @@ const BASE = new URL('../../../assets/audio/', import.meta.url).href
 const MAP = new URL('../../', import.meta.url).href
 const url = (file) => (file.startsWith('~/') ? MAP + file.slice(2) : BASE + file)
 
-export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => false, pursued = () => false, spot = () => null, calm = () => false, pos = () => null, riverDist = () => Infinity }) {
+export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => false, pursued = () => false, spot = () => null, calm = () => false, pos = () => null, riverDist = () => Infinity, weather = () => null, shelter = () => 0 }) {
   let idx = null
   const bufs = {}
   const last = {}
@@ -577,6 +577,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     ambNext(joining, a)
   }
 
+  // 雨聲檔（ElevenLabs 做好後填入，例：['~/sfx/amb_rain_light_1.mp3']）
+  const RAIN = { light: [], heavy: [] }
   // ---------- 定點環境音（12-18）----------
   // 有位置的循環聲：走進半徑內才淡入，越近越大聲（距離比例的 1.6 次方，邊緣很淡、靠近才明顯）；離開半徑淡出後停掉、不佔解碼。
   // 鐵匠鋪打鐵（製作人 ElevenLabs #1，艾柏城布洛克的鋪子）、界門光縫的嗡鳴（#3，製作人偏好；界門谷北端光縫正下方）。
@@ -587,6 +589,11 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     // 12-18 艾柏河流水（製作人第二版提示詞四段；Claude 頻譜分析挑 #3、#4：低頻最多、汩汩起伏最明顯、高頻嘶聲最少，不像雨聲）。
     // 沒有固定位置：距離改用「離最近的水面多遠」（combat.js riverDist，每 0.4 秒在主角周圍取樣），站在河邊最清楚，離開 32 m 淡出。兩段隨機接、不連續同一段
     { name: 'river', files: [1, 2].map(i => `~/sfx/amb_river_${i}.mp3`), dist: () => riverDist(), r: 32, vol: 1.25 },
+    // 12-18 天氣：雨聲（小雨、大雨兩層，依 RC_WEATHER.rain 交叉淡化）。沒有位置，k() 直接給 0～1；
+    // 站到屋簷、橋下（Astra 的遮雨查詢）時雨聲轉悶、小一點，0.4 秒滑過去，屋外的雨仍聽得到。
+    // 檔案等製作人用 ElevenLabs 做好再填進 RAIN；空的就不播（不會一直重試載入）。
+    ...['light', 'heavy'].map(kind => ({ name: 'rain_' + kind, files: RAIN[kind], vol: kind === 'heavy' ? 1.5 : 1.1, muffle: () => shelter(),
+      k: () => { const r = weather()?.rain || 0; return kind === 'light' ? Math.min(1, r / .3) * (1 - Math.max(0, (r - .5) / .5)) : Math.max(0, (r - .35) / .65) } })),
   ]
   const SPOT_XF = 1.5
   async function spotNext(sp, a) {
@@ -630,6 +637,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     fadeGain(gain, 0, a.currentTime, d)
     for (const s of sources) s.stop(a.currentTime + d)
     if (!sources.size) gain.disconnect()
+    const lp = sp.lp
+    sp.lp = null
+    if (lp) setTimeout(() => lp.disconnect(), d * 1000 + 60)
     sp.sources = null
     sp.leave = sp.loading = false
     sp.gain = null
@@ -640,8 +650,12 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     const p = started && effectsOn() ? pos() : null
     const base = ambLevel() * (combat?.() ? AMB_DUCK : 1)
     for (const sp of SPOTS) {
-      const d = !p ? Infinity : sp.dist ? sp.dist() : Math.hypot((p.X ?? p[0]) - sp.x, (p.Y ?? p[1]) - sp.y)
-      const k = d < sp.r ? Math.pow(1 - d / sp.r, 1.6) : 0
+      let k
+      if (sp.k) k = p && sp.files.length ? sp.k() : 0
+      else {
+        const d = !p ? Infinity : sp.dist ? sp.dist() : Math.hypot((p.X ?? p[0]) - sp.x, (p.Y ?? p[1]) - sp.y)
+        k = d < sp.r ? Math.pow(1 - d / sp.r, 1.6) : 0
+      }
       if (!k) {
         // 邊界折返沿用淡出中的同一組，避免雙播。靜音不等下一輪計時器。
         if (!sp.gain) continue
@@ -655,11 +669,22 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
       if (!sp.gain) {
         sp.gain = a.createGain()
         sp.gain.gain.value = 0
-        sp.gain.connect(output(a))
+        if (sp.muffle) {
+          // 屋簷下：低通把雨聲變悶（屋外 16 kHz → 屋內 1.2 kHz）
+          sp.lp = a.createBiquadFilter()
+          sp.lp.type = 'lowpass'
+          sp.lp.frequency.value = 16000
+          sp.gain.connect(sp.lp).connect(output(a))
+        } else sp.gain.connect(output(a))
         sp.sources = new Set()
         sp.level = sp.next = sp.retry = 0
       }
-      const level = base * sp.vol * k
+      let level = base * sp.vol * k
+      if (sp.lp) {
+        const m = Math.min(1, Math.max(0, sp.muffle() || 0))
+        sp.lp.frequency.setTargetAtTime(16000 * Math.pow(1200 / 16000, m), a.currentTime, .15)
+        level *= 1 - .45 * m
+      }
       if (sp.leave || sp.level !== level) {
         if (sp.leave) fadeGain(sp.gain, sp.gain.gain.value, a.currentTime, 0)
         sp.gain.gain.setTargetAtTime(level, a.currentTime, .25)
