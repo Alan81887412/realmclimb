@@ -1,24 +1,27 @@
-// r128。兩個不透明層共用相同的螢幕點陣，一層留小於門檻的像素，另一層取其餘部分。
-// 1 表示全畫。只有交接帶內會把同一個實例送進兩個批次。
-export function dissolve(m, plant) {
+// r128。不透明層共用螢幕點陣，按門檻分配互補像素。1 表示全畫。
+// 一般交接帶用兩層，闊葉樹的兩道交接帶重疊時最多用三層。
+export function dissolve(m, plant, band=false) {
   const hook = m.onBeforeCompile,
     key = m.customProgramCacheKey()
-  m.customProgramCacheKey = () => key + (plant ? '|植被過渡' : '|建物過渡')
+  m.customProgramCacheKey = () => key + (band ? '|樹冠中段' : plant ? '|植被過渡' : '|建物過渡')
   m.onBeforeCompile = function (sh, r) {
     hook.call(this, sh, r)
     const init = plant ? 'vDetail=detailCut;' : 'vDetail=instanceColor.x;vColor=vec3(1.);'
+    // 中景樹冠只取兩個門檻之間的片段。其他材質不增加屬性。
     sh.vertexShader =
+      (band ? 'attribute float detailMin; varying float vMin;\n' : '') +
       'varying float vDetail;\n' +
       (plant ? 'attribute float detailCut;\n' : '') +
-      sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n' + init)
+      sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n' + init + (band ? 'vMin=detailMin;' : ''))
     sh.fragmentShader =
+      (band ? 'varying float vMin;\n' : '') +
       'varying float vDetail;\n' +
       sh.fragmentShader.replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
-    if(vDetail<1.){
+    if(vDetail<1.${band ? "||vMin>0." : ""}){
       float q=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-      if(vDetail<0.?q< -vDetail:q>=vDetail) discard;
+      if(${band ? 'q<vMin||q>=vDetail' : 'vDetail<0.?q< -vDetail:q>=vDetail'}) discard;
     }`,
       )
   }
@@ -122,6 +125,8 @@ export function createDetail(T, scene, items) {
   }
   function allocate(b, shadow) {
     const im = new T.InstancedMesh(b.src.geometry, shadow ? caster : b.m, b.cap)
+    im.userData.uploaded = 0
+    im.userData.matrixDirty = im.userData.cutDirty = false
     im.name = '分級實例 ' + (b.src.name || b.src.parent.name)
     im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(b.cap * 3), 3)
     im.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -176,8 +181,18 @@ export function createDetail(T, scene, items) {
       if (!shadow && !fr.intersectsSphere(p.ball)) continue
       const im = shadow ? b.shadow || (b.shadow = allocate(b, true)) : b.view || (b.view = allocate(b, false))
       const i = im.count++
-      im.setMatrixAt(i, p.matrix)
-      im.instanceColor.setX(i, cut)
+      // 靜止鏡位仍可能有郵船升降、物件換序和淡入淡出。依實際 Float32 內容分開判斷。
+      const state = im.userData, pos = i * 16, a = im.instanceMatrix.array, e = p.matrix.elements
+      if (!state.matrixDirty && i < state.uploaded) {
+        for (let k = 0; k < 16; k++) {
+          if (a[pos+k] !== Math.fround(e[k])) { state.matrixDirty = true; break }
+        }
+      } else state.matrixDirty = true
+      if (state.matrixDirty) im.setMatrixAt(i, p.matrix)
+      if (i >= state.uploaded || im.instanceColor.getX(i) !== Math.fround(cut)) {
+        state.cutDirty = true
+        im.instanceColor.setX(i, cut)
+      }
     }
   }
   function update(camera, quality) {
@@ -235,9 +250,17 @@ export function createDetail(T, scene, items) {
     if (!im) return
     im.visible = !!im.count
     if (im.visible) {
-      im.instanceMatrix.updateRange.count = im.count * 16
-      im.instanceColor.updateRange.count = im.count * 3
-      im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true
+      const state = im.userData
+      if (state.matrixDirty) {
+        im.instanceMatrix.updateRange.count = im.count * 16
+        im.instanceMatrix.needsUpdate = true
+      }
+      if (state.cutDirty) {
+        im.instanceColor.updateRange.count = im.count * 3
+        im.instanceColor.needsUpdate = true
+      }
+      state.uploaded = im.count
+      state.matrixDirty = state.cutDirty = false
     }
   }
   return {
