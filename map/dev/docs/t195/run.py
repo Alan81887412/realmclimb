@@ -25,6 +25,11 @@ with sync_playwright() as pw:
     p.goto(f'http://127.0.0.1:{server.server_port}/map/index.html?q=low&mp=0&go', wait_until='commit')
     p.wait_for_function("window.__dbg?.creaturesReady&&__dbg.sceneryReady&&!!window.__inv&&!document.querySelector('#load')",polling=300,timeout=150000)
     p.evaluate('__dbg.manual(true);sim195()')
+    if '--grid' in sys.argv:
+        from grid import run
+        run(p, sys.stdout, confirm='--confirm' in sys.argv)
+        b.close()
+        raise SystemExit
     writer = None
     def series(label, sp, lv, n=1, pots=0, expert=False, hp=1, atk=1):
         global writer
