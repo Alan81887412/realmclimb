@@ -41,7 +41,13 @@ export function ledger(manifest, now = () => performance.now()) {
     plan?.add(path)
     requested.add(path)
   }
+  // 定位後才知道附近模型清單。新檔分享未走完的進度，MB 與 ETA 仍用實際值。
+  let tier, previousTotal = 0, fraction = 0, scale = 0
   function select(q) {
+    if (tier !== q) {
+      tier = q
+      previousTotal = fraction = scale = 0
+    }
     const ids = manifest.tiers?.[q]
     if (!ids || stopped) return
     const keys = Object.keys(sizes)
@@ -101,6 +107,9 @@ export function ledger(manifest, now = () => performance.now()) {
   }
   function snapshot() {
     if (observer) timing(observer.takeRecords())
+    // 標題預抓只佔清單的一部分。開始鍵可能先於 focus 的微任務刷新畫面。
+    if (manifest.tiers && !plan)
+      return { downloaded: 0, cached: 0, total: 0, left: 0, percent: 0, seconds: null }
     let ready = completed,
       hits = cached,
       planned = total
@@ -115,13 +124,23 @@ export function ledger(manifest, now = () => performance.now()) {
     }
     const downloaded = ready - hits,
       left = planned - ready
+    let percent = planned ? Math.floor((ready * 100) / planned) : 0
+    if (focused && planned) {
+      if (planned !== previousTotal || (fraction === 1 && left)) {
+        scale = 1 / planned
+        if (left && fraction < 1) scale = Math.min(scale, (1 - fraction) / left)
+        previousTotal = planned
+      }
+      fraction = Math.max(0, 1 - left * scale)
+      percent = left ? Math.min(99, Math.floor(fraction * 100 + 1e-9)) : 100
+    }
     const elapsed = start === null ? 0 : (now() - start) / 1000
     return {
       downloaded,
       cached: hits,
       total: planned,
       left,
-      percent: planned ? Math.floor((ready * 100) / planned) : 0,
+      percent,
       seconds: !left ? 0 : elapsed < 1 || downloaded <= 0 ? null : Math.ceil((left * elapsed) / downloaded),
     }
   }
