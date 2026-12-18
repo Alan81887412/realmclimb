@@ -99,8 +99,8 @@ function oldWeaponIcon(kind = 'sword', color = '#dfe6ee') {
 }
 
 // T189 圖集開始
-const iconSlots = {"i:antler": 16, "i:berry": 24, "i:charm_antler": 5, "i:charm_fang": 6, "i:charm_tusk": 4, "i:cloak_bear": 19, "i:cloak_tiger": 20, "i:cloak_wolf": 7, "i:cress": 26, "i:fang": 17, "i:gall": 22, "i:ginseng": 29, "i:herb_bleed": 23, "i:meat": 11, "i:moss": 28, "i:mushroom": 27, "i:ore_iron": 15, "i:pelt_bear": 21, "i:pelt_deer": 13, "i:pelt_tiger": 18, "i:pelt_wolf": 12, "i:pickaxe": 3, "i:potion": 8, "i:qpot": 9, "i:salt": 30, "i:scrap": 31, "i:tpscroll": 10, "i:tusk": 14, "i:wheat": 25, "w:sword": 0, "w:sword_copper": 2, "w:sword_steel": 1}
-const iconSheet = 'ui/items.png?v=41c3716ba3'
+const iconSlots = {"i:antler": 16, "i:berry": 24, "i:charm_antler": 5, "i:charm_fang": 6, "i:charm_tusk": 4, "i:cloak_bear": 19, "i:cloak_tiger": 20, "i:cloak_wolf": 7, "i:cress": 26, "i:drink_mint": 44, "i:egg": 34, "i:fang": 17, "i:food_cake": 37, "i:food_feast": 42, "i:food_jerky": 43, "i:food_pie": 40, "i:food_skewer": 35, "i:food_soup": 38, "i:food_steak": 39, "i:food_stew": 36, "i:food_tea": 41, "i:gall": 22, "i:ginseng": 29, "i:herb_bleed": 23, "i:honey": 33, "i:meat": 11, "i:mint": 32, "i:moss": 28, "i:mushroom": 27, "i:ore_iron": 15, "i:pelt_bear": 21, "i:pelt_deer": 13, "i:pelt_tiger": 18, "i:pelt_wolf": 12, "i:pickaxe": 3, "i:potion": 8, "i:potion_mana": 47, "i:potion_strong": 46, "i:qpot": 9, "i:recipe_steak": 45, "i:salt": 30, "i:scrap": 31, "i:tpscroll": 10, "i:tusk": 14, "i:wheat": 25, "w:sword": 0, "w:sword_copper": 2, "w:sword_steel": 1}
+const iconSheet = 'ui/items.png?v=f66cc15f09'
 
 // 有原畫的項目使用圖集，其餘沿用原本圖示或文字。保留 SVG 讓快捷列沿用既有尺寸。
 function paintedIcon(key) {
