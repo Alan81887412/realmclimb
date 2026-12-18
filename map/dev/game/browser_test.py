@@ -217,7 +217,14 @@ def check(p, url, dev=False):
     get("d.CB.cast=null;d.CB.gcd=0;__grow.exp(__grow.get().need,'test')")
     key("c")
     p.wait_for_function('!chPanel.hidden && !document.pointerLockElement')
+    # 配點預覽不可先扣點或套用到已施放的技能。
+    old_stats = get('[__grow.get(), d.CB.skCd.cleave, localStorage.rc_grow]')
+    click('#chPanel [data-k="int"][data-d="1"]', modifiers=['Shift'])
+    assert get("chPanel.querySelector('.predict').innerText.includes('6 → 5.7 秒')")
+    assert get('[__grow.get(), d.CB.skCd.cleave, localStorage.rc_grow]') == old_stats
+    click('#chPanel [data-r]')
     click('#chPanel [data-k="str"][data-d="1"]')
+    assert get("chPanel.querySelector('.skills i.up') !== null")
     p.wait_for_timeout(180)
     key("Escape")
     assert get("!!chPanel.querySelector('[data-giveup]') && !document.pointerLockElement && RC_MODAL")
