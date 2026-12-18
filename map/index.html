@@ -1282,7 +1282,9 @@ function deviceQuality(){
  if('ontouchstart' in window&&Math.min(screen.width,screen.height)<900)return 'low';
  try{const gl=document.createElement('canvas').getContext('webgl'),x=gl&&gl.getExtension('WEBGL_debug_renderer_info'),r=x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):'';if(/Intel|UHD|Iris|Mali|Adreno|PowerVR|SwiftShader|llvmpipe/i.test(r))return 'mid'}catch(e){}return 'high'}
 const qualityChoice=()=>preference||'auto';
-let QN=qualityChoice()==='auto'?deviceQuality():preference,Q=QUAL[QN];
+// 明確選「自動」的玩家：記住上次創角測速的結果（rc_qauto），之後進場直接用，不再只靠顯示卡名稱猜。
+function autoTier(){try{const v=localStorage.getItem('rc_qauto');if(v&&v!=='auto'&&validQ(v))return v}catch{}return deviceQuality()}
+let QN=qualityChoice()==='auto'?autoTier():preference,Q=QUAL[QN];
 let qStart=-1,qFrames=0,qFinished=false,qLost=false,qNotice=false,qUnsafe=false,entered=false;
 function saveQuality(v){if(window.RCMP?.writable===false)return;try{localStorage.setItem('rc_qual',v);window.__save?.now('quality')}catch{}}
 function settleFirst(){
@@ -1303,7 +1305,7 @@ function showShift(){
 const QPROBE={t0:-1,ms:[],tried:{},room:false};
 const QSTEP={high:'mid',mid:'low'};
 const probing=()=>CCMODE&&entered&&!qFinished&&qualityChoice()==='auto'&&!qLost;   // 沒選過或明確選「自動」都會測；選了固定檔位就不測（Codex #256 審查）
-function probeFinish(){qFinished=true;settleFirst()}
+function probeFinish(){qFinished=true;settleFirst();if(preference==='auto')try{localStorage.setItem('rc_qauto',QN)}catch{}}
 function probeTick(t,raw){
  if(qFinished)return;
  if(QPROBE.t0<0){QPROBE.t0=t;QPROBE.ms.length=0;return}
@@ -1404,7 +1406,7 @@ function setQual(n){
  if(!validQ(n))return;
  preference=n;saveQuality(n);qStart=-1;qFrames=0;qFinished=false;qNotice=false;
  document.getElementById('rcAutoQuality')?.remove();
- const next=n==='auto'?deviceQuality():n;
+ const next=n==='auto'?autoTier():n;
  if(n==='auto'&&next==='high'&&qUnsafe){qNotice=true;applyQuality('mid');return}
  applyQuality(next);
  if(QUAL[next].hq)prepareTextures()
@@ -7657,7 +7659,7 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  // 登出清理或 Google 換帳號在首次讀取畫質之後才完成。保留網址的單次覆蓋。
  if(!validQ(urlQ))try{
   const saved=localStorage.getItem('rc_qual'),choice=validQ(saved)?saved:null
-  if(preference!==choice){preference=choice;applyQuality(!choice||choice==='auto'?deviceQuality():choice)}
+  if(preference!==choice){preference=choice;applyQuality(!choice||choice==='auto'?autoTier():choice)}
  }catch{}
  import('./mp/mp.js').catch(e=>console.log('mp 載入失敗',e&&e.message))
  // 按下開始才取地表，利用載入圖淡入的空檔，建圖仍等淡入結束。
