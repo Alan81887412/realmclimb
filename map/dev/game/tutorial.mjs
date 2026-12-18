@@ -75,7 +75,7 @@ export function mountTutorial({
     const link = document.createElement('link')
     link.rel = 'stylesheet'
     link.dataset.rcTutorial = ''
-    link.href = new URL('./tutorial.css?v=bfbc463f6d', import.meta.url).href
+    link.href = new URL('./tutorial.css?v=f85b1b100f', import.meta.url).href
     document.head.append(link)
   }
   const panel = document.createElement('aside')
