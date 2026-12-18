@@ -578,7 +578,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
   }
 
   // 雨聲檔（ElevenLabs 做好後填入，例：['~/sfx/amb_rain_light_1.mp3']）
-  const RAIN = { light: [], heavy: [] }
+  // 12-18 14:36 小雨：製作人 ElevenLabs 第一版（原檔 −49 LUFS，響度拉到環境床 −26.4、高通 60 Hz）；只有一段，跟自己交叉淡化接續
+  const RAIN = { light: ['~/sfx/amb_rain_light_1.mp3'], heavy: [] }
   // ---------- 定點環境音（12-18）----------
   // 有位置的循環聲：走進半徑內才淡入，越近越大聲（距離比例的 1.6 次方，邊緣很淡、靠近才明顯）；離開半徑淡出後停掉、不佔解碼。
   // 鐵匠鋪打鐵（製作人 ElevenLabs #1，艾柏城布洛克的鋪子）、界門光縫的嗡鳴（#3，製作人偏好；界門谷北端光縫正下方）。
@@ -602,7 +603,8 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     sp.loading = true
     try {
       while (sp.gain === gain && !sp.leave && sp.next <= a.currentTime + 20) {
-        const list = sp.files ? sp.files.filter(f => f !== sp.last) : [sp.file]
+        // 只有一段時就接自己（濾掉上一段會變成空清單）
+        const list = sp.files ? (sp.files.length > 1 ? sp.files.filter(f => f !== sp.last) : sp.files) : [sp.file]
         const file = list[Math.floor(Math.random() * list.length)]
         const b = await buf(file)
         if (sp.gain !== gain || sp.leave) return
