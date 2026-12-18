@@ -1,24 +1,27 @@
-// r128。兩個不透明層共用相同的螢幕點陣，一層留小於門檻的像素，另一層取其餘部分。
-// 1 表示全畫。只有交接帶內會把同一個實例送進兩個批次。
-export function dissolve(m, plant) {
+// r128。不透明層共用螢幕點陣，按門檻分配互補像素。1 表示全畫。
+// 一般交接帶用兩層，闊葉樹的兩道交接帶重疊時最多用三層。
+export function dissolve(m, plant, band=false) {
   const hook = m.onBeforeCompile,
     key = m.customProgramCacheKey()
-  m.customProgramCacheKey = () => key + (plant ? '|植被過渡' : '|建物過渡')
+  m.customProgramCacheKey = () => key + (band ? '|樹冠中段' : plant ? '|植被過渡' : '|建物過渡')
   m.onBeforeCompile = function (sh, r) {
     hook.call(this, sh, r)
     const init = plant ? 'vDetail=detailCut;' : 'vDetail=instanceColor.x;vColor=vec3(1.);'
+    // 中景樹冠只取兩個門檻之間的片段。其他材質不增加屬性。
     sh.vertexShader =
+      (band ? 'attribute float detailMin; varying float vMin;\n' : '') +
       'varying float vDetail;\n' +
       (plant ? 'attribute float detailCut;\n' : '') +
-      sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n' + init)
+      sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n' + init + (band ? 'vMin=detailMin;' : ''))
     sh.fragmentShader =
+      (band ? 'varying float vMin;\n' : '') +
       'varying float vDetail;\n' +
       sh.fragmentShader.replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
-    if(vDetail<1.){
+    if(vDetail<1.${band ? "||vMin>0." : ""}){
       float q=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-      if(vDetail<0.?q< -vDetail:q>=vDetail) discard;
+      if(${band ? 'q<vMin||q>=vDetail' : 'vDetail<0.?q< -vDetail:q>=vDetail'}) discard;
     }`,
       )
   }
@@ -59,15 +62,6 @@ export function createDetail(T, scene, items) {
     vp = new T.Matrix4()
   let dirty = true,
     active = false
-  // 串流換上近模前留下高畫質的原網格。重複民居共用同一批和原貼圖。
-  const middle = new WeakMap()
-  function remember(mesh) {
-    const m=mesh.material
-    if(middle.has(m))return
-    const material=m.clone()
-    material.onBeforeCompile=m.onBeforeCompile
-    middle.set(m,{geometry:mesh.geometry,material,name:'中景民居'})
-  }
   // 只把相鄰的靜態來源收進同一層，維持 r128 主畫面和陰影的走訪次序。
   // 不用 Group，避免重設物件的 groupOrder。低畫質直接顯示來源。
   const sources = []
@@ -152,23 +146,12 @@ export function createDetail(T, scene, items) {
       if (item.parts && !lod.userData.changed) continue
       lod.userData.changed = false
       if (item.parts) for (const layer of item.parts) for (const part of layer) part.b.cap--
-      if(item.mid)for(const p of item.mid)p.b.cap--
-      item.mid=null
       lod.parent.updateWorldMatrix(true, true)
-      item.parts = lod.levels.map((l,index) => {
+      item.parts = lod.levels.map((l) => {
         const list = []
         l.object.traverse((o) => {
           if (!o.isMesh) return
           if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere()
-          const alt=index===0&&middle.get(o.material)
-          if(alt&&alt.geometry!==o.geometry){
-            if(!alt.geometry.boundingSphere)alt.geometry.computeBoundingSphere()
-            const mb=batch(alt)
-            mb.cap++
-            item.mid??=[]
-            item.mid.push({b:mb,matrix:o.matrixWorld,
-              ball:alt.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld)})
-          }
           const b = batch(o)
           b.cap++
           list.push({
@@ -212,7 +195,7 @@ export function createDetail(T, scene, items) {
       }
     }
   }
-  function update(camera, quality, oldTown=false) {
+  function update(camera, quality) {
     const range=quality==='extreme'?120:quality==='ultra'?75:54
     const enabled = quality !== 'low'
     if (enabled !== active) {
@@ -242,17 +225,6 @@ export function createDetail(T, scene, items) {
         levels = item.lod.levels,
         parts = item.parts
       if (d < range) submit(parts[1].length ? parts[1] : parts[0], 1, true)
-      // 陰影仍用原本的遠模。第一圈只在極致使用，第二圈沿用既有切換帶。
-      let first=parts[0]
-      if(!oldTown&&quality==='extreme'&&item.mid&&item.mid.length===first.length&&d>32){
-        if(d<40){
-          const k=(d-32)/8
-          submit(first,-k,false)
-          submit(item.mid,k,false)
-          continue
-        }
-        first=item.mid
-      }
       let i = 0
       for (; i + 1 < levels.length; i++) {
         const edge = levels[i + 1].distance,
@@ -260,13 +232,13 @@ export function createDetail(T, scene, items) {
         if (d >= edge + w) continue
         if (d > edge - w && parts[i].length && parts[i + 1].length) {
           const k = (d - edge + w) / (2 * w)
-          if (k < 1) submit(i===0?first:parts[i], -k, false)
+          if (k < 1) submit(parts[i], -k, false)
           if (k > 0) submit(parts[i + 1], k, false)
           i = -1
         } else if (d >= edge) i++
         break
       }
-      if (i >= 0) submit(i===0?first:parts[i], 1, false)
+      if (i >= 0) submit(parts[i], 1, false)
     }
     for (let i = 0; i < list.length; i++) {
       const b = list[i]
@@ -294,7 +266,6 @@ export function createDetail(T, scene, items) {
   return {
     update,
     addSource,
-    remember,
     changed(lod) {
       if (!lod?.isLOD) return
       lod.userData.refresh = true

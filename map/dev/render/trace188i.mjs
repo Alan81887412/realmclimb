@@ -8,7 +8,7 @@ export function compare(n=60,warm=12){
   const tests=[]
   window.__compare188i={tests,status:'running'}
   try{
-    for(const mode of ['new','town','trees','map','old','repeat']){
+    for(const mode of ['new','trees','map','old','repeat']){
       d.compare188i(mode)
       const {average,p99,max}=run(n,{warm,split:false})
       const {rows,view}=window.__t188h
