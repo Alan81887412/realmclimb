@@ -5,7 +5,7 @@ import { createMobView } from './mobview.mjs'
 // 野獸協定獨立於玩家外觀。舊端不檢查版本，只看 b44，所以連心跳也換欄位。
 // v3 才有野鹿 150～154，避免選到不會傳鹿的舊主控。
 // v4 有 48 隻，不能讓只傳 32 隻的 v3 主控接手。
-const MOB_VERSION = 4
+const MOB_VERSION = 5 // 12-18 生物生命 ×2：新舊版本的生命上限不同，不同版本不共用野獸快照
 const round = (x) => Math.round((x || 0) * 100) / 100
 const states = ['roam', 'chase', 'wind', 'strike', 'recover', 'stag', 'dead']
 const valid = (v, max) => Number.isSafeInteger(v) && v >= 0 && v <= max

@@ -215,6 +215,7 @@ window.runChase=async label=>{
    rows.push({name:'密集植被內 '+sp,attack,stall})
   }
  }
+ // 12-18 生物生命 ×2 後，血量一律用最大生命的比例（原本寫死 80＝滿血、43／44＝低血量角頂門檻 55% 兩側）。
  // 野鹿不列入主動追擊排名。在無障礙平面分別測距離、背後反擊與低血量角頂。
  const deer=all.find(o=>o.sp==='deer')
  if(label==='after'&&(!deer?.cb||!deer.acts.D_horse_Sprint||!deer.acts.deer_charge))throw Error('野鹿或動作未載入')
@@ -232,7 +233,7 @@ window.runChase=async label=>{
   }
   const step=()=>{stepMobs(1/60);navTick()}
   // 同一群的三隻鹿，近處跟著跑，出生圈另一端超過 45 m 的仍能遊走。
-  reset(6,Math.PI,80)
+  reset(6,Math.PI,c.max)
   const herd=all.filter(o=>o.sp==='deer'&&o!==deer).slice(0,2)
   herd.forEach((o,i)=>{
    Object.assign(o,{X:base+(i?46:14),Y:base,hx:base,hy:base,net:null,hide:false,st:'idle',t:2})
@@ -241,25 +242,25 @@ window.runChase=async label=>{
   MOBS.push(...herd);step()
   if(!herd[0].cb.agg||herd[1].cb.agg||herd[1].t>=2)throw Error('同群受驚範圍或遊走異常')
   MOBS.length=1
-  reset(11,Math.PI,80);step()
+  reset(11,Math.PI,c.max);step()
   if(c.agg)throw Error('野鹿感知過遠')
   P.Y=base+6
   for(let i=0;i<60;i++)step()
   if(c.st!=='chase'||deer.Y>=base-3||Math.abs(deer.v1-9.4)>.01)throw Error('野鹿未逃離')
-  reset(2,Math.PI,80);step();step()
+  reset(2,Math.PI,c.max);step();step()
   if(c.mv!=='deer_kick'||c.st!=='wind'||c.wind!==.36)throw Error('未向後蹬')
   for(let i=0;i<34;i++)step()
   if(c.st!=='recover'||c.rec!==.45||!c.hitDone||c.miss)throw Error('後蹬未命中')
   if(label==='after'){
-   reset(2,Math.PI,43)
+   reset(2,Math.PI,c.max*43/80)
    CVG.set(Math.floor(P.X/CVS)*1000+Math.floor(P.Y/CVS),[{x:P.X,y:P.Y,t:'sb',s:1.5}])
    for(let i=0;i<36;i++)step()
    if(c.mv!=='deer_kick'||!c.hitDone||c.miss||c.rammed)throw Error('草叢內後蹬失敗')
    CVG.clear()
   }
-  reset(6,0,44);step();step()
+  reset(6,0,c.max*44/80);step();step()
   if(c.st==='wind')throw Error('剛好 55% 不應角頂')
-  reset(6,0,43);step();step()
+  reset(6,0,c.max*43/80);step();step()
   if(c.mv!=='deer_charge'||c.st!=='wind'||c.wind!==.55||!c.rammed)throw Error('低於 55% 未角頂')
   for(let i=0;i<36&&c.st==='wind';i++)step()
   if(c.st!=='strike')throw Error('角頂未進入衝刺')

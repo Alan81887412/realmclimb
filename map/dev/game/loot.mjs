@@ -15,6 +15,8 @@ const ELITE = { lynx: true } // 夜鉤猞一定是菁英（combat.js GMON）
 export const PICK_R = 1.8
 export const LIFE = 15 * 60000
 const MAX = 30
+// 12-18 製作人：擊殺掉落金幣 ×1.5（素材機率不變）
+export const GOLD_K = 1.5
 
 export function rollKill(sp, lv, elite, luck = 1, rand = Math.random) {
   const t = SPECIES[sp],
@@ -22,7 +24,7 @@ export function rollKill(sp, lv, elite, luck = 1, rand = Math.random) {
   if (!Dm) return null
   lv = Math.max(1, lv | 0)
   elite = !!elite || !!ELITE[sp]
-  const gold = Math.round((Dm.gold[0] + rand() * (Dm.gold[1] - Dm.gold[0])) * (1 + (lv - 1) * 0.15) * (elite ? 6 : 1) * luck)
+  const gold = Math.round((Dm.gold[0] + rand() * (Dm.gold[1] - Dm.gold[0])) * (1 + (lv - 1) * 0.15) * (elite ? 6 : 1) * luck * GOLD_K)
   const items = []
   for (const [id, ch] of Dm.drops) if (ITEMS[id] && rand() < ch * luck) items.push([id, 1])
   return { gold, items }

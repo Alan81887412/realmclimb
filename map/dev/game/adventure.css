@@ -1033,3 +1033,12 @@ body.rc-grace:has(#cbHud.v2.liquid) .rc-tut { top: 254px !important }
   pointer-events: none;
 }
 .rcq-track small.rcq-next::before { display:none }
+
+/* 12-18 製作人：大地圖圖例改成按鈕開關。按鈕放在標題旁，外觀比照「縮小」鈕 */
+body[data-ui] #mm #bLeg, #mm #bLeg { margin: 0 auto 0 8px; font: 700 12px var(--pm-serif, serif) !important; color: #2e1c0d !important;
+  background: linear-gradient(#f6e7c2, #d9bd83) !important; border: 2px solid var(--pm-wood, #5a3a1c) !important; border-radius: 12px !important;
+  min-height: 22px !important; padding: 0 10px !important; cursor: pointer }
+#mm.big #bLeg { font-size: 14px !important; min-height: 26px !important }
+#mm #bLeg[aria-pressed="true"] { background: linear-gradient(#d9bd83, #c09a58) !important }
+#mm #bLeg[hidden] { display: none !important }
+.rc-touch #mm.big #bLeg { min-height: 36px !important; padding-inline: 12px !important }

@@ -31,11 +31,14 @@ export function skillPower(id, d, end) {
   return d.dmgMul
 }
 
+// 12-18 製作人：生物防禦 ×1.25（主角打牠的傷害 ÷1.25，見 combat.js MOB_K）。預覽照實際傷害算
+export const MOB_DEF = 1.25
+
 // 同級單一主目標、全段命中。每段各自取整，突進斬鎖定目標必暴擊。
 export function expected(id, S, d, end, gear) {
   if (!S.dmg) return S.heal ?? null
   const p = id === 'dash' ? 1 : Math.min(1, (d.crit + gear.crit) * (id === 'blade' ? 2 : 1))
-  const mul = skillPower(id, d, end) * gear.dmg
+  const mul = (skillPower(id, d, end) * gear.dmg) / MOB_DEF
   const n = S.n || 1
   let sum = 0
   for (let i = 1; i <= n; i++) {
