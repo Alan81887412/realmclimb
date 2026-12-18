@@ -1438,7 +1438,7 @@ function shadowSize(n){
 const QUAL={
  extreme:{hq:true,plus:true,treeSlots:[19,128],undergrowth:.54,close:80,near:185,mid:265,grass:72,spacing:.39,cover:130,cv:[36,58,82],cvFar:105,cvSh:0,npcNear:16,pr:2.5,get sm(){return shadowSize(6144)},radius:108,treeShadow:130,cut:650,depth:1000,house:145,landmark:180,waves:4},
  ultra:{hq:true,plus:true,treeSlots:[16,110],undergrowth:.41,close:55,near:145,mid:205,grass:62,spacing:.44,cover:95,cv:[25,42,60],cvFar:75,cvSh:0,npcNear:16,pr:2,get sm(){return shadowSize(4096)},radius:72,treeShadow:80,cut:520,depth:860,house:100,landmark:125,waves:3},
- high:{hq:true,close:40,near:120,mid:166,grass:60,cover:70,cv:[18,31,44],cvSh:0,npcNear:16,pr:1.75,sm:Math.min(3072,renderer.capabilities.maxTextureSize)},mid:{close:19,near:54,mid:87,grass:46,cover:48,cv:[5,11,25],cvSh:0,npcNear:12,pr:1.4,sm:2048},low:{close:7,near:16,mid:32,grass:28,cover:22,cv:[0,4,10],cvSh:0,npcNear:8,pr:1,sm:1024}};
+ high:{hq:true,treeSlots:[12,72],close:40,near:120,mid:166,grass:60,cover:70,cv:[18,31,44],cvSh:0,npcNear:16,pr:1.75,sm:Math.min(3072,renderer.capabilities.maxTextureSize)},mid:{undergrowth:.30,close:19,near:54,mid:87,grass:46,cover:48,cv:[5,11,25],cvSh:0,npcNear:12,pr:1.4,sm:2048},low:{close:7,near:16,mid:32,grass:28,cover:22,cv:[0,4,10],cvSh:0,npcNear:8,pr:1,sm:1024}};
 if(trim188==='plants'){
  Object.assign(QUAL.high,{close:12,near:32,cv:[9,19,32]});
  Object.assign(QUAL.ultra,{undergrowth:.25,close:15,near:42,cv:[12,23,40]});
@@ -1815,9 +1815,9 @@ const o3=new THREE.Object3D();
 // 12-12 晚 遠景的樹不再整張地圖都畫：霧裡看不到的（>380 m，開霧時）和鏡頭背後 60 m 外的都略過；鏡頭轉超過 12° 也重算
 let treeEyeY=0,plantProj=0;const casterMat=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,toneMapped:false});const camDir=new THREE.Vector3(),treeEye=new Float64Array(5),nf={},nn={},sc={},treeLayers=['h','r','c','n','m','q','f'];
 for(const t in TREE_T)sc[t]={c:0,n:0,m:0,q:0,f:0};
-// T188e 先按全周距離配置樹模，再剔除視錐外的實例。原地轉向不重新分配細節。
-// h 約 35／80 萬面，q 約 4 萬面。第 N+1 棵放在交疊帶外緣，連淡出中的舊模也算名額。
-const treeRanks=new Float64Array(1+Math.max(QUAL.ultra.treeSlots[1],QUAL.extreme.treeSlots[1]));
+// T188e/f 先按全周距離配置樹模，再剔除視錐外的實例。原地轉向不重新分配細節。
+// h 約 20／35／80 萬面，q 約 4 萬面。第 N+1 棵放在交疊帶外緣，連淡出中的舊模也算名額。
+const treeRanks=new Float64Array(1+Math.max(QUAL.high.treeSlots[1],QUAL.ultra.treeSlots[1],QUAL.extreme.treeSlots[1]));
 let closeTree=0,nearTree=0,coverScale=1;
 function budgetTrees(x,y,z){
  closeTree=Q.close;nearTree=Q.near;coverScale=1;
@@ -1841,7 +1841,8 @@ function budgetTrees(x,y,z){
  nearTree=Math.min(Q.near,Math.max(outer-7,outer/1.115));
  closeTree=Math.min(Q.close,Math.max(inner-7,inner/1.115),nearTree*.79);
  // 密林地被提早降面，保留原本的分布、最遠可見距離與貼近玩家的葉片。
- coverScale=Math.max(.55,nearTree/Q.near)
+ // 高檔地被的基準距離較短，密林最低保留 11.7／20.15／28.6 m，介於中與超高之間。
+ coverScale=Math.max(Q.plus?.55:.65,nearTree/Q.near)
 }
 function updTrees(){const CX=camera.position.x+600,CY=550-camera.position.z,CZ=camera.position.y;camera.getWorldDirection(camDir);let fX=camDir.x,fY=-camDir.z;const fl=Math.hypot(fX,fY)||1;fX/=fl;fY/=fl;
  if(lastTreeUpd&&Math.hypot(CX-lastTreeUpd[0],CY-lastTreeUpd[1],CZ-lastTreeUpd[2])<(QN==='low'?4:.35)&&fX*lastTreeUpd[3]+fY*lastTreeUpd[4]>(QN==='low'?.978:.9999)&&Math.abs(camDir.y-treeEyeY)<(QN==='low'?3:.01)&&plantProj===camera.projectionMatrix.elements[0])return;treeEyeY=camDir.y;plantProj=camera.projectionMatrix.elements[0];lastTreeUpd=treeEye;treeEye[0]=CX;treeEye[1]=CY;treeEye[2]=CZ;treeEye[3]=fX;treeEye[4]=fY;if(cards)cards.begin();const rear=Q.treeShadow||60,NR=Q.treeShadow?Q.mid:QN==='low'?85:160,FCUT=scene.fog?(Q.cut||380):1e9,top=CZ>120;
