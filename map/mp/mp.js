@@ -645,10 +645,33 @@ function animTick(r, now) {
   const q = r.aq, rt = now - INTERP_MS;
   while (q.cnt && q.at[q.h] <= rt) {
     const i = q.h, a = r.anim, restart = q.rs[i] !== a.rs;
+    /* 同一段「手動對時」片段（ts=0）的連續兩筆：記下片段時間的前進速度，下一筆還沒到時用它補 */
+    const same = !restart && a.ts === 0 && q.ts[i] === 0 && a.n === q.n[i] && q.at[i] > a.at;
+    a.rate = same ? Math.max(0, Math.min(3, (q.t[i] - a.t) / ((q.at[i] - a.at) / 1000))) : 0;
     a.blade = q.blade[i]; a.at = q.at[i]; a.n = q.n[i]; a.t = q.t[i]; a.ts = q.ts[i]; a.once = q.once[i]; a.rs = q.rs[i];
     q.h = (q.h + 1) % AQ; q.cnt--;
     playAnim(r, restart);
   }
+  scrub(r, rt);
+}
+/* 12-18 製作人：其他玩家攻擊時動作卡卡的。
+   主角的攻擊片段是程式逐格對時（timeScale 0、每格設 time，讓劍掃過正前方的時間對準判定），
+   對方只送得出每秒最多 10 筆片段時間；原本收到一筆才跳一格，看起來像每秒 10 格的定格。
+   改成在相鄰兩筆之間依畫面時間內插片段時間（同一片段、同一次重播）；下一筆還沒到時用前兩筆的速度往前補，最多補 0.15 秒。 */
+function scrub(r, rt) {
+  const a = r.anim, act = r.cur;
+  if (a.ts !== 0 || !act || !a.at) return;
+  const q = r.aq, dur = act.getClip().duration;
+  let t = a.t;
+  for (let k = 0; k < q.cnt; k++) {
+    const j = (q.h + k) % AQ;
+    if (q.n[j] !== a.n || q.rs[j] !== a.rs || q.ts[j] !== 0) break;
+    const span = q.at[j] - a.at;
+    if (span > 0) { const u = Math.max(0, Math.min(1, (rt - a.at) / span)); t = a.t + (q.t[j] - a.t) * u; }
+    break;
+  }
+  if (t === a.t && a.rate) t = a.t + a.rate * Math.min(.15, Math.max(0, (rt - a.at) / 1000));
+  act.time = Math.max(0, Math.min(t, dur - 1e-3));
 }
 function push(r, X, Y, h, f, t) { const i = r.hd; r.tx[i] = X; r.ty[i] = Y; r.th[i] = h; r.tf[i] = f; r.tt[i] = t; r.hd = (i + 1) % NS; if (r.ns < NS) r.ns++; }
 const angLerp = (a, b, k) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };

@@ -600,6 +600,9 @@ export function createAudio({ ctx, sfxOn, musicOn, combat, zone, elite = () => f
     // 檔案等製作人用 ElevenLabs 做好再填進 RAIN；空的就不播（不會一直重試載入）。
     ...['light', 'heavy'].map(kind => ({ name: 'rain_' + kind, files: RAIN[kind], vol: kind === 'heavy' ? 1.5 : 1.1, muffle: () => shelter(),
       k: () => { const r = weather()?.rain || 0; return kind === 'light' ? Math.min(1, r / .3) * (1 - Math.max(0, (r - .5) / .5)) : Math.max(0, (r - .35) / .65) } })),
+    // 12-18 17:15 暴風呼嘯（製作人 ElevenLabs，挑起伏最小的第 1、4 段，−27 LUFS）：只在風力 0.6 以上（主線 09 暴雨）才淡入；屋簷下也轉悶
+    { name: 'storm_wind', files: ['~/sfx/amb_storm_wind_1.mp3', '~/sfx/amb_storm_wind_2.mp3'], vol: 1.3, muffle: () => shelter() * .7,
+      k: () => Math.max(0, ((weather()?.wind?.strength || 0) - .6) / .4) },
   ]
   const SPOT_XF = 1.5
   async function spotNext(sp, a) {

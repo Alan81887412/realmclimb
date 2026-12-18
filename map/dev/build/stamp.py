@@ -12,7 +12,12 @@ table=MAP/'dev/render/model_versions.json'
 assets={p.relative_to(MAP).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()[:16]
         for folder in ('m','g') for p in sorted((MAP/folder).rglob('*')) if p.suffix.lower() in {'.bin','.json','.jpg','.png','.ktx2','.webp'}}
 # 首屏共用的角色、動作和地表也依內容失效，避免只因 HTTP 快取被遠景擠掉就整批重抓。
-for asset in ('cc/face.json','c/hero.json','c/hero_swim.json','c/hero_combat.json','c/hero_meshy.json'):
+for asset in ('cc/base_m.json','cc/base_f.json','cc/face.json','c/hero.json','c/hero_swim.json','c/hero_combat.json','c/hero_meshy.json'):
+    assets[asset]=hashlib.sha256((MAP/asset).read_bytes()).hexdigest()[:16]
+# 進場會讀到的五種野獸與 NPC 動作。開發模式專用片段不列入。
+for name in ('npc_all','wolf','boar','lynx','deer','croc','boar_combat','wolf_combat','deer_combat',
+             'deer_meshy','wolf_meshy','wolf_support','boar_meshy','boar_support','lynx_meshy','lynx_support'):
+    asset='c/'+name+'.json'
     assets[asset]=hashlib.sha256((MAP/asset).read_bytes()).hexdigest()[:16]
 for p in sorted((MAP/'tex').iterdir()):
     if p.suffix in {'.jpg','.png'} and not p.name.startswith('veg_') and p.name!='lily.png':
@@ -69,6 +74,62 @@ if not bundle.exists() or bundle.read_text()!=payload:
     if '--check' in sys.argv:
         sys.exit('進場模型描述需要重新蓋章')
     bundle.write_text(payload)
+# 固定首批清單來自實際模型的 buffer、貼圖對照及畫質選擇。距離觸發的精模另由遊戲佇列驗收。
+def startup_groups():
+    packed=json.loads((MAP/'m/ktx/index.json').read_text())
+    half=json.loads((MAP/'m/low/index.json').read_text())
+    houses=json.loads((MAP/'m/hq/index.json').read_text())
+    plants={kind+level for kind in ('FR','TA','FE','SB','HT') for level in ('c','n','','f')}
+    fixed=names|plants|{'PL1'}|{k+l for k in ('BR1','DK1','WL1','TW1') for l in ('n','','f')}
+    group_files={}
+    for quality in ('low','mid','high','ultra','extreme'):
+        high=quality in ('high','ultra','extreme')
+        files={p for p in assets if p.startswith(('c/','cc/face','cc/base_','tex/'))}
+        def include(folder,name):
+            path=folder+name+'.json'
+            doc=json.loads((MAP/path).read_text())
+            if folder!='m/' or name not in names:
+                files.add(path)
+            for buf in doc.get('buffers',[]):
+                if 'uri' not in buf: continue
+                files.add(folder+buf['uri'])
+            for i,img in enumerate(doc.get('images',[])):
+                if 'uri' not in img: continue
+                key=img['uri']
+                if quality=='low':
+                    key=half.get(path,{}).get(str(i),key)
+                code=packed.get(folder[2:]+key) if high and folder.startswith('m/') else None
+                files.add('m/ktx/'+code+'.ktx2' if code else folder+key)
+        for name in fixed:
+            include('m/',name)
+        for name in houses:
+            if name=='TA': continue  # 主程式保留舊版中距樹幹
+            if high or quality=='mid' and name in ('A21A','A21B','A21C'):
+                include('m/hq/',name)
+        if quality in ('ultra','extreme'):
+            suffix='_u.json' if quality=='ultra' else '_x.json'
+            for p in assets:
+                if p.startswith('m/hqx/') and p.endswith(suffix):
+                    include('m/hqx/',Path(p).stem)
+        for name in ('wolf','boar','deer','lynx','croc','tree_dead'):
+            include('g/',name)
+        for name in set(re.findall(r"\['(\w+)',",s.split('const NPCS=[',1)[1].split('];',1)[0])):
+            if 'g/npc_'+name+'.json' in assets:
+                include('g/','npc_'+name)
+        group_files[quality]=files
+    return group_files
+# 進場顯示原檔 MB，清單必須跟資產同一版。雜湊清單格式保持不變。
+sizes=MAP/'dev/render/arrival_sizes.json'
+keys=list(assets)
+groups=startup_groups()
+weights={k:(MAP/k).stat().st_size for k in keys}
+# 以檔案編號儲存清單，避免五份重複路徑。
+ids={path:i for i,path in enumerate(keys)}
+lengths=json.dumps({'sizes':weights,'tiers':{q:sorted(ids[k] for k in v) for q,v in groups.items()}},separators=(',',':'))+'\n'
+if not sizes.exists() or sizes.read_text()!=lengths:
+    if '--check' in sys.argv:
+        sys.exit('進場容量清單需要重新蓋章')
+    sizes.write_text(lengths)
 mods, seen = [], set()
 def walk(p):
     p = p.resolve()

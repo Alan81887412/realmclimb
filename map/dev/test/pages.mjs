@@ -255,7 +255,7 @@ for (const n of strings(group(/function loadGroundTex[^]*?names=\[([^\]]+)/)))
   check(home, 'tex/' + n + (n.startsWith('mtn') ? '.png' : '.jpg'))
 for (const [, n] of group(/const SZ=\{([^}]+)\};const L=/).matchAll(/(\w+):/g))
   check(home, 'tex/veg_' + n + '.png')
-for (let i = 1; i <= Number(group(/const n=1\+Math.floor\(Math.random\(\)\*(\d+)\);G.src/)); i++)
+for (let i = 1; i <= Number(group(/const loadingPicture=1\+Math.floor\(Math.random\(\)\*(\d+)\)/)); i++)
   check(home, 'ui/load' + i + '.jpg')
 for (const [, id] of group(/const HAIRS=(.*?);window.HAIRS/, text('/cc/cc.js')).matchAll(/\[(\d+),/g)) {
   if (id === '0') continue
