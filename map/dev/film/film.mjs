@@ -102,7 +102,7 @@ export async function render(name, spec, opt = {}) {
           for (const m of d.MOBS || []) {
             if (!m.g || !m.g.visible || (m.cb && m.cb.st === 'dead')) continue
             const t = ((m.X - cx0) * vx + (m.Y - cy0) * vy) / L2
-            if (t < -.15 || t > .9) continue
+            if (t < (spec.avoid.t0 ?? -.15) || t > .9) continue
             const dd = Math.hypot(m.X - (cx0 + vx * t), m.Y - (cy0 + vy * t))
             block = Math.max(block, 1 - dd / (spec.avoid.r || 1.9))
           }
