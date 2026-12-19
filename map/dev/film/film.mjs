@@ -110,7 +110,7 @@ export async function render(name, spec, opt = {}) {
           window.__fb = (window.__fb || 0) + (Math.max(0, block) - (window.__fb || 0)) * kb
           lift = window.__fb * (spec.avoid.up || 2.4)
         }
-        d.shot = { p: [F[0] + ox, F[1] + oy, gz + pp[2] + lift], t: [F[0] + lx, F[1] + ly, gz + ll[2] + lift * .35], fov, clean: !!spec.clean }
+        d.shot = { p: [F[0] + ox, F[1] + oy, gz + pp[2] + lift], t: [F[0] + lx, F[1] + ly, gz + ll[2] + lift * (spec.avoid && spec.avoid.look != null ? spec.avoid.look : -.1)], fov, clean: !!spec.clean }
       } else d.shot = shotAt(tt)
       d.frame(1, gdt)
       cur = tt; st.game = g1
