@@ -49,6 +49,9 @@ export const cues = {
   // 12-19 第五批 A7 主角被打中的身體撞擊聲（製作人 ElevenLabs，製作人挑第 2、3、4 版，三段隨機）。被打中才播（格擋擋下不播），人聲 heroOuch 另外疊。
   // 後製：剪開頭讓悶響在 0.03 秒內到、高通 35 Hz、疊一點泛音（小喇叭聽得到）、2:1 壓縮、0.42 秒收尾、峰值 −2 dB；三段響度不同，音量各自對齊
   heroHit: { gap: .08, pick: [{ file: '~/sfx/hero_hit_a.mp3', vol: .68, rj: .04, vj: .08 }, { file: '~/sfx/hero_hit_b.mp3', vol: .59, rj: .04, vj: .08 }, { file: '~/sfx/hero_hit_c.mp3', vol: .71, rj: .04, vj: .08 }] },
+  // 12-19 第五批 A9 治癒之光（製作人 ElevenLabs，製作人指定第 1 版）：0.4 秒由下往上亮起再慢慢收，對上技能生效時光點聚集上升。
+  // 原檔很小聲（−30 LUFS）且全在高頻：高通 150 Hz、拉到峰值 −2 dB、1.44 秒收尾。只用在技能；吃獸肉的回復聲（heal）不變
+  skillHeal: { file: '~/sfx/skill_heal.mp3', vol: .45, gap: .5 },
   // 12-17 21:00 第二批（製作人 ElevenLabs，製作人指定 OK 的版本，隨機播）：
   // 普通揮劍＝#1、#4；重揮劍＝#1、#3（#3 原本晚 0.1 秒才出聲，已剪掉開頭靜音）。覆蓋音效庫的 swing、swing/strong（技能共用揮劍聲也一起換新）
   swing: { gap: .06, pick: [{ file: '~/sfx/swing_a.mp3', vol: .55 }, { file: '~/sfx/swing_b.mp3', vol: .55 }] },
