@@ -46,6 +46,9 @@ export const cues = {
   // 第 4 段（最重、一開始就到）6 成、第 1 段（尾巴最短）4 成。用在重斬（劍砸地、地面裂開）、震地踏、審判之劍；火球爆炸維持原本的爆裂聲。
   // 後製：剪開頭靜音、高通 35 Hz、2:1 壓縮、0.9 秒收尾、峰值 −2 dB；兩檔響度差 1.1 dB，音量各自對齊
   heroSlam: { gap: .1, pick: [{ file: '~/sfx/slam_a.mp3', vol: .5, w: 6, rj: .04, vj: .08 }, { file: '~/sfx/slam_b.mp3', vol: .56, w: 4, rj: .04, vj: .08 }] },
+  // 12-19 第五批 A7 主角被打中的身體撞擊聲（製作人 ElevenLabs，製作人挑第 2、3、4 版，三段隨機）。被打中才播（格擋擋下不播），人聲 heroOuch 另外疊。
+  // 後製：剪開頭讓悶響在 0.03 秒內到、高通 35 Hz、疊一點泛音（小喇叭聽得到）、2:1 壓縮、0.42 秒收尾、峰值 −2 dB；三段響度不同，音量各自對齊
+  heroHit: { gap: .08, pick: [{ file: '~/sfx/hero_hit_a.mp3', vol: .68, rj: .04, vj: .08 }, { file: '~/sfx/hero_hit_b.mp3', vol: .59, rj: .04, vj: .08 }, { file: '~/sfx/hero_hit_c.mp3', vol: .71, rj: .04, vj: .08 }] },
   // 12-17 21:00 第二批（製作人 ElevenLabs，製作人指定 OK 的版本，隨機播）：
   // 普通揮劍＝#1、#4；重揮劍＝#1、#3（#3 原本晚 0.1 秒才出聲，已剪掉開頭靜音）。覆蓋音效庫的 swing、swing/strong（技能共用揮劍聲也一起換新）
   swing: { gap: .06, pick: [{ file: '~/sfx/swing_a.mp3', vol: .55 }, { file: '~/sfx/swing_b.mp3', vol: .55 }] },
