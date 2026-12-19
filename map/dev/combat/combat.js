@@ -114,7 +114,7 @@ function acx(){if(!ACX){try{ACX=new (window.AudioContext||window.webkitAudioCont
 for(const ev of ['pointerdown','keydown'])addEventListener(ev,()=>{if(ACX&&!document.hidden&&ACX.state!=='running'&&ACX.state!=='closed')ACX.resume().catch(()=>{})},true);
 let NOISE=null;function noiseBuf(a){if(NOISE)return NOISE;const b=a.createBuffer(1,a.sampleRate*.6,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return NOISE=b}
 /* 12-16 真的錄音（萬獸原野音效庫，dev/game/audio.mjs）：對得到的就播錄音，沒有才用下面的合成音；區域音樂與戰鬥音樂也在那邊 */
-const SFX_EV={swing:'swing',swingH:'swing/strong',hit:'hit',slam:'ground-slam',armor:'block/weapon',hitL:'hit',hitH:'hit/strong',hurt:'hurt',dodge:'dodge/roll',roll:'heroRoll',perfect:'perfect',parry:'parry',block:'heroBlock',perfectDodge:'heroPerfect',break:'heroGuardBreak',growl:'growl',ding:'quest/found',down:'kill'};
+const SFX_EV={swing:'swing',swingH:'swing/strong',hit:'hit',slam:'heroSlam',fireBoom:'ground-slam',armor:'block/weapon',hitL:'hit',hitH:'hit/strong',hurt:'hurt',dodge:'dodge/roll',roll:'heroRoll',perfect:'perfect',parry:'parry',block:'heroBlock',perfectDodge:'heroPerfect',break:'heroGuardBreak',growl:'growl',ding:'quest/found',down:'kill'};
 /* 12-16 高畫質模型背景下載進度（Astra T79 的 rc:hq-progress）：載入畫面還在就寫在進度訊息下方；進遊戲後在右下角小字顯示，下載完自動消失 */
 {const hq=document.createElement('div');hq.id='rcHQ';document.body.appendChild(hq);addEventListener('rc:hq-progress',e=>{const d=e.detail||{};if(!d.total)return;const t='高畫質模型 '+(d.done||0)+' / '+d.total+(d.failed?'（'+d.failed+' 個改用一般模型）':'');const L=document.getElementById('load'),m=document.getElementById('lmsg');
  if(L&&!L.classList.contains('out')&&m){let s=document.getElementById('lmsgHQ');if(!s){s=document.createElement('small');s.id='lmsgHQ';s.style.cssText='display:block;opacity:.8;font-size:12px;margin-top:4px';m.insertAdjacentElement('afterend',s)}s.textContent=t}   /* Astra 審 #145：#lmsg 會被 loadOut／msg 整段改寫，進度字放在它後面的獨立節點 */
@@ -2582,7 +2582,7 @@ function stepProj(dt){for(let i=PROJ.length-1;i>=0;i--){const q=PROJ[i],S=q.S;q.
 function explode(x,y,h,S,T=1,magic=null){
  if(magic)magic.cast('fire',x-600,gridH(x,y),550-y,S.r);else{const p=E(x,y,h);flash(p,1.6+.3*T,0xffc070,.2);burst(p,T>=2?36:20,0xffa040,9,.45,2);ringFx(E(x,y,gridH(x,y)+.08),3,0xff9040,true);
  for(let k=0;k<(T>=2?6:3);k++)dust(p.clone(),1,.5,2.2,.9,0x3a2a20,2.5,.55);if(T>=3){rocks(x,y,10,4,4,.6);screenFlash(.3)}crack(x,y,Math.random()*6.28,.01,2.6,0xff8030,.6);}
- for(const m of cbEnemies())if(Math.hypot(m.X-x,m.Y-y)<S.r+bodyR(m))skillHit(m,S.dmg,{magic,kind:'fire',strong:1,G:FEEL.heavy});CB.shake=Math.max(CB.shake,.35*.12);sfx('slam',.75)}
+ for(const m of cbEnemies())if(Math.hypot(m.X-x,m.Y-y)<S.r+bodyR(m))skillHit(m,S.dmg,{magic,kind:'fire',strong:1,G:FEEL.heavy});CB.shake=Math.max(CB.shake,.35*.12);sfx('fireBoom',.75)}   /* 火球爆炸仍用原本的爆裂聲（重斬類換新後不適合火焰） */
 // 鐵壁的護盾、戰吼的氣焰
 const shieldM=new THREE.Mesh(new THREE.IcosahedronGeometry(1.15,2),new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uO:{value:0},uC:{value:new THREE.Color(0xe8c25c)},uT:{value:0}},
  vertexShader:'varying vec3 vn,vp;void main(){vn=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vp=-mv.xyz;gl_Position=projectionMatrix*mv;}',
