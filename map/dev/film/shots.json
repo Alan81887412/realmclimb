@@ -104,7 +104,7 @@
   "smooth": 0.2,
   "clean": true,
   "setup": "d.scene.onBeforeRender=()=>{if(d.shot&&d.shot.clean&&window.__filmHide)window.__filmHide()};d.cbSpawnWolves(3,'wolf');d.frame(12,1/24);d.lockToggle()",
-  "perframe": "d.CB.iframe=Math.max(d.CB.iframe||0,.5);if(d.CB.hp<120)d.CB.hp=400",
+  "perframe": "d.CB.iframe=Math.max(d.CB.iframe||0,.5);d.CB.cwin=0;if(d.CB.hp<120)d.CB.hp=400",
   "acts": [
    {
     "t": 0.6,
@@ -217,6 +217,185 @@
    }
   ]
  },
+ "f4_boar": {
+  "wx": "clear",
+  "hero": [
+   437,
+   567,
+   0.5
+  ],
+  "fps": 24,
+  "dur": 7,
+  "follow": true,
+  "rel": "head",
+  "hsmooth": 0.05,
+  "smooth": 0.2,
+  "clean": true,
+  "setup": "d.scene.onBeforeRender=()=>{if(d.shot&&d.shot.clean&&window.__filmHide)window.__filmHide()};window.__dzG=0;window.__dzA=window.__dzB=window.__dzC=window.__dzD=window.__dzE=0;d.cbSpawnWolves(2,'boar');const B=d.MOBS.filter(m=>m.sp==='boar').slice(0,2),h=d.P.head;B.forEach((m,i)=>{const r=i?19:13,a=h+(i?.45:0);m.X=d.P.X+Math.sin(a)*r;m.Y=d.P.Y+Math.cos(a)*r;m.hx=m.X;m.hy=m.Y});d.frame(2,1/24);d.lockToggle()",
+  "perframe": "d.CB.iframe=Math.max(d.CB.iframe||0,.5);d.CB.cwin=0;if(d.CB.hp<150)d.CB.hp=500;const G=window.__film.game;for(const m of d.MOBS){if(m.sp!=='boar'||m.__dz)continue;if(m.cb.st==='strike'&&Math.hypot(m.X-d.P.X,m.Y-d.P.Y)<12){m.__dz=1;if(!window.__dzG){window.__dzG=G;window.__filmSlowUntil=G+.8}}}const z=window.__dzG;if(z&&!window.__dzD&&G>z+.1){window.__dzD=1;d.keys.right=true;d.tryDodge()}if(z&&!window.__dzE&&G>z+.45){window.__dzE=1;d.keys.right=false}if(z&&!window.__dzA&&G>z+.75){window.__dzA=1;d.tryAttack()}if(z&&!window.__dzB&&G>z+1.1){window.__dzB=1;d.tryAttack()}if(z&&!window.__dzC&&G>z+1.45){window.__dzC=1;d.tryHeavy()}if(z&&window.__dzC===1&&G>z+2.0){window.__dzC=2;d.releaseHeavy()}",
+  "acts": [],
+  "keys": [
+   {
+    "t": 0,
+    "p": [
+     2.2,
+     -3.8,
+     1.8
+    ],
+    "look": [
+     -0.4,
+     6,
+     1.1
+    ],
+    "fov": 42
+   },
+   {
+    "t": 3.5,
+    "p": [
+     2.6,
+     -2.8,
+     1.3
+    ],
+    "look": [
+     -0.6,
+     6,
+     1.2
+    ],
+    "fov": 38
+   },
+   {
+    "t": 7,
+    "p": [
+     -1.2,
+     -4.0,
+     2.0
+    ],
+    "look": [
+     0,
+     6,
+     1.0
+    ],
+    "fov": 42
+   }
+  ]
+ },
+ "f3s_skills": {
+  "wx": "clear",
+  "hero": [
+   430,
+   562,
+   3.4
+  ],
+  "fps": 24,
+  "dur": 9,
+  "follow": true,
+  "rel": "head",
+  "hsmooth": 0.06,
+  "smooth": 0.2,
+  "clean": true,
+  "note": "需要先在 preview 網域的 localStorage rc_grow 放 Lv9、八招全學會（見 README）",
+  "setup": "d.scene.onBeforeRender=()=>{if(d.shot&&d.shot.clean&&window.__filmHide)window.__filmHide()};for(const k of ['cleave','dash','quake','flurry','pierce','kick','judge','reap'])d.CB.skTier[k]=3;d.cbSpawnWolves(3,'wolf');d.frame(12,1/24);d.lockToggle()",
+  "perframe": "d.CB.iframe=Math.max(d.CB.iframe||0,.5);d.CB.cwin=0;if(d.CB.hp<120)d.CB.hp=400;d.CB.mp=999;if(d.CB.skCd)for(const k in d.CB.skCd)d.CB.skCd[k]=0",
+  "acts": [
+   {
+    "t": 0.5,
+    "js": "d.trySkill('dash')"
+   },
+   {
+    "t": 1.2,
+    "js": "d.tryAttack()"
+   },
+   {
+    "t": 1.55,
+    "js": "d.tryAttack()"
+   },
+   {
+    "t": 2.1,
+    "js": "d.trySkill('flurry')"
+   },
+   {
+    "t": 3.3,
+    "js": "d.trySkill('quake')"
+   },
+   {
+    "t": 4.4,
+    "js": "d.trySkill('judge')"
+   },
+   {
+    "t": 6.0,
+    "js": "d.trySkill('reap')"
+   },
+   {
+    "t": 7.3,
+    "js": "d.trySkill('cleave')"
+   }
+  ],
+  "slow": [
+   [
+    4.6,
+    6.2,
+    0.35
+   ]
+  ],
+  "keys": [
+   {
+    "t": 0,
+    "p": [
+     1.2,
+     -3.4,
+     2.0
+    ],
+    "look": [
+     0,
+     4,
+     1.0
+    ],
+    "fov": 42
+   },
+   {
+    "t": 4.3,
+    "p": [
+     1.6,
+     -3.0,
+     1.6
+    ],
+    "look": [
+     0,
+     4,
+     1.2
+    ],
+    "fov": 38
+   },
+   {
+    "t": 5.5,
+    "p": [
+     2.4,
+     -2.2,
+     1.3
+    ],
+    "look": [
+     -0.3,
+     3,
+     1.4
+    ],
+    "fov": 34
+   },
+   {
+    "t": 9,
+    "p": [
+     -1.0,
+     -3.8,
+     2.2
+    ],
+    "look": [
+     0,
+     4,
+     1.0
+    ],
+    "fov": 42
+   }
+  ]
+ },
  "f5_lynx": {
   "wx": "clear",
   "hero": [
@@ -230,7 +409,7 @@
   "smooth": 0.2,
   "clean": true,
   "setup": "d.scene.onBeforeRender=()=>{if(d.shot&&d.shot.clean&&window.__filmHide)window.__filmHide()};window.__demo.lynx(true,d.P.X+7,d.P.Y+7);d.frame(30,1/24);d.lockToggle()",
-  "perframe": "d.CB.iframe=Math.max(d.CB.iframe||0,.5);if(d.CB.hp<150)d.CB.hp=500",
+  "perframe": "d.CB.iframe=Math.max(d.CB.iframe||0,.5);d.CB.cwin=0;if(d.CB.hp<150)d.CB.hp=500",
   "acts": [
    {
     "t": 0.8,
@@ -463,68 +642,6 @@
      230
     ],
     "fov": 30
-   }
-  ]
- },
- "f4_boar": {
-  "wx": "clear",
-  "hero": [
-   430,
-   562,
-   0.5
-  ],
-  "fps": 24,
-  "dur": 7,
-  "follow": true,
-  "rel": "head",
-  "hsmooth": 0.06,
-  "smooth": 0.2,
-  "clean": true,
-  "setup": "d.scene.onBeforeRender=()=>{if(d.shot&&d.shot.clean&&window.__filmHide)window.__filmHide()};window.__dzG=0;window.__dzA=window.__dzB=window.__dzC=window.__dzD=0;d.cbSpawnWolves(2,'boar');const B=d.MOBS.filter(m=>m.sp==='boar').slice(0,2),h=d.P.head;B.forEach((m,i)=>{const r=i?13:9,a=h+(i?.55:-.1);m.X=d.P.X+Math.sin(a)*r;m.Y=d.P.Y+Math.cos(a)*r;m.hx=m.X;m.hy=m.Y});d.frame(2,1/24);d.lockToggle()",
-  "perframe": "d.CB.iframe=Math.max(d.CB.iframe||0,.5);if(d.CB.hp<150)d.CB.hp=500;const G=window.__film.game;for(const m of d.MOBS){if(m.sp!=='boar'||m.__dz)continue;if(m.cb.st==='strike'&&Math.hypot(m.X-d.P.X,m.Y-d.P.Y)<10){m.__dz=1;if(!window.__dzG){window.__dzG=G;window.__filmSlowUntil=G+.75}}}if(window.__dzG&&!window.__dzD&&G>window.__dzG+.12){window.__dzD=1;d.tryDodge()}if(window.__dzG&&!window.__dzA&&G>window.__dzG+.7){window.__dzA=1;d.tryAttack()}if(window.__dzG&&!window.__dzB&&G>window.__dzG+1.05){window.__dzB=1;d.tryAttack()}if(window.__dzG&&!window.__dzC&&G>window.__dzG+1.4){window.__dzC=1;d.tryAttack()}",
-  "acts": [],
-  "keys": [
-   {
-    "t": 0,
-    "p": [
-     1.4,
-     -3.6,
-     1.9
-    ],
-    "look": [
-     0,
-     5,
-     1.0
-    ],
-    "fov": 42
-   },
-   {
-    "t": 3.5,
-    "p": [
-     2.0,
-     -2.6,
-     1.3
-    ],
-    "look": [
-     -0.3,
-     5,
-     1.1
-    ],
-    "fov": 36
-   },
-   {
-    "t": 7,
-    "p": [
-     -0.8,
-     -3.8,
-     2.1
-    ],
-    "look": [
-     0,
-     5,
-     1.0
-    ],
-    "fov": 42
    }
   ]
  }
