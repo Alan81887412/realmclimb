@@ -465,5 +465,67 @@
     "fov": 30
    }
   ]
+ },
+ "f4_boar": {
+  "wx": "clear",
+  "hero": [
+   357,
+   410,
+   2.0
+  ],
+  "fps": 24,
+  "dur": 7,
+  "follow": true,
+  "rel": "head",
+  "hsmooth": 0.06,
+  "smooth": 0.2,
+  "clean": true,
+  "setup": "d.scene.onBeforeRender=()=>{if(d.shot&&d.shot.clean&&window.__filmHide)window.__filmHide()};window.__dzG=0;window.__dzA=window.__dzB=window.__dzC=0;d.cbSpawnWolves(2,'boar');d.frame(12,1/24);d.lockToggle()",
+  "perframe": "d.CB.iframe=Math.max(d.CB.iframe||0,.5);if(d.CB.hp<150)d.CB.hp=500;const G=window.__film.game;for(const m of d.MOBS){if(m.sp!=='boar'||m.__dz)continue;if(m.cb.st==='strike'&&Math.hypot(m.X-d.P.X,m.Y-d.P.Y)<6.5){m.__dz=1;if(!window.__dzG){d.tryDodge();window.__filmSlowUntil=G+.6;window.__dzG=G}}}if(window.__dzG&&!window.__dzA&&G>window.__dzG+.6){window.__dzA=1;d.tryAttack()}if(window.__dzG&&!window.__dzB&&G>window.__dzG+.95){window.__dzB=1;d.tryAttack()}if(window.__dzG&&!window.__dzC&&G>window.__dzG+1.3){window.__dzC=1;d.tryAttack()}",
+  "acts": [],
+  "keys": [
+   {
+    "t": 0,
+    "p": [
+     1.4,
+     -3.6,
+     1.9
+    ],
+    "look": [
+     0,
+     5,
+     1.0
+    ],
+    "fov": 42
+   },
+   {
+    "t": 3.5,
+    "p": [
+     2.0,
+     -2.6,
+     1.3
+    ],
+    "look": [
+     -0.3,
+     5,
+     1.1
+    ],
+    "fov": 36
+   },
+   {
+    "t": 7,
+    "p": [
+     -0.8,
+     -3.8,
+     2.1
+    ],
+    "look": [
+     0,
+     5,
+     1.0
+    ],
+    "fov": 42
+   }
+  ]
  }
 }

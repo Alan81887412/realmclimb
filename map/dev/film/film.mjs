@@ -54,7 +54,6 @@ export async function render(name, spec, opt = {}) {
     const acts = (spec.acts || []).slice().sort((a, b) => a.t - b.t).map(a => ({ t: a.t, f: new Function('d', a.js), done: false }))
     const per = spec.perframe ? new Function('d', spec.perframe) : null
     const SLOW = spec.slow || []
-    const gameT = t => { let x = t; for (const [a, b, k] of SLOW) if (t > a) x -= (Math.min(t, b) - a) * (1 - k); return x }
     const shotAt = t => { const [p, l, fov] = camAt(spec.keys, t); return { p: [p[0], p[1], p[2] + g], t: [l[0], l[1], l[2] + g], fov, clean: !!spec.clean } }
     if (spec.follow) { d.shot = null; d.frame(6, 1 / fps) } else { d.shot = shotAt(0); d.frame(4, 1 / fps) }
 
@@ -72,9 +71,15 @@ export async function render(name, spec, opt = {}) {
     st.status = 'render'; st.canvas = real
     // 動態模糊：每格在快門打開的時間內渲染 SUB 張再平均（SUB=1 就是一般逐格）
     const SUB = opt.sub || 1, SHUT = opt.shutter ?? .5
-    let cur = -1 / fps, game = gameT(cur), k0 = spec.smooth ?? .12
+    // 慢動作：固定段落（spec.slow）乘上臨時慢動作（perframe 設 window.__filmSlowUntil＝遊戲秒數），速度變化平滑過渡
+    const slowK = t => { for (const [a, b, k] of SLOW) if (a <= t && t < b) return k; return 1 }
+    let cur = -1 / fps, k0 = spec.smooth ?? .12, kNow = slowK(0)
+    st.game = 0; window.__filmSlowUntil = 0
     const stepTo = tt => {
-      const g1 = gameT(tt), gdt = Math.max(1e-4, g1 - game)
+      const dtOut = Math.max(0, tt - cur)
+      const kT = slowK(tt) * (st.game < (window.__filmSlowUntil || 0) ? (window.__filmSlowK || .3) : 1)
+      kNow += (kT - kNow) * (1 - Math.pow(1 - (spec.ramp ?? .3), dtOut * fps))
+      const gdt = Math.max(1e-4, dtOut * kNow), g1 = st.game + gdt
       for (const a of acts) if (!a.done && a.t <= g1) { a.done = true; a.f(d) }
       if (per) per(d)
       if (spec.follow) {
@@ -93,7 +98,7 @@ export async function render(name, spec, opt = {}) {
         d.shot = { p: [F[0] + ox, F[1] + oy, gz + pp[2]], t: [F[0] + lx, F[1] + ly, gz + ll[2]], fov, clean: !!spec.clean }
       } else d.shot = shotAt(tt)
       d.frame(1, gdt)
-      cur = tt; game = g1
+      cur = tt; st.game = g1
     }
     for (let i = 0; i < N; i++) {
       if (st.stop) throw new Error('已停止')
