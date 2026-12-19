@@ -58,6 +58,9 @@ export const cues = {
   // 12-19 第五批 B2 落地（原本沒有聲音；製作人 ElevenLabs 四段，Claude 挑第 4、1、3 版隨機）：雙腳著地一聲悶響。
   // 剪開頭靜音、0.32 秒收尾、高通 35 Hz、疊一點泛音（小喇叭聽得到）、峰值 −2 dB；音量比草地腳步大約 2 dB，三段各自對齊
   heroLand: { gap: .25, pick: [{ file: '~/sfx/land_a.mp3', vol: .47, rj: .04, vj: .08 }, { file: '~/sfx/land_b.mp3', vol: .75, rj: .04, vj: .08 }, { file: '~/sfx/land_c.mp3', vol: .44, rj: .04, vj: .08 }] },
+  // 12-19 第五批 C1 採礦（製作人 ElevenLabs，製作人指定第 1 版）：礦鎬敲礦脈一下「喀鏘」，接幾顆碎石掉落；每次採礦敲兩下，每下播一次（音高已隨機 ±6%）。
+  // 高通 80 Hz、2:1 壓縮、0.65 秒收尾、峰值 −2 dB
+  'mine/hit': { file: '~/sfx/mine_hit.mp3', vol: .65, gap: .12 },
   // 12-17 21:00 第二批（製作人 ElevenLabs，製作人指定 OK 的版本，隨機播）：
   // 普通揮劍＝#1、#4；重揮劍＝#1、#3（#3 原本晚 0.1 秒才出聲，已剪掉開頭靜音）。覆蓋音效庫的 swing、swing/strong（技能共用揮劍聲也一起換新）
   swing: { gap: .06, pick: [{ file: '~/sfx/swing_a.mp3', vol: .55 }, { file: '~/sfx/swing_b.mp3', vol: .55 }] },
