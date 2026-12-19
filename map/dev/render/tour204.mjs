@@ -57,7 +57,7 @@ async function settle(d,check) {
   }
 }
 
-export async function run({from=0,count=sites.length-from,frames=240,warm=12,budget=170000}={}) {
+export async function run({from=0,count=sites.length-from,frames=240,warm=12,diagnose=false,budget=170000}={}) {
   const d=window.__dbg, q=d?.quality
   if(new URLSearchParams(window.location.search).get('mp')!=='0')throw Error('請加 mp=0，避免在多人房傳送')
   if(!d?.stream204||!d.frame||!['high','ultra','extreme'].includes(q))
@@ -70,7 +70,7 @@ export async function run({from=0,count=sites.length-from,frames=240,warm=12,bud
   const start=now(), oldSafe=window.RC_SAFE
   const origin={x:d.P.X,y:d.P.Y,head:d.P.head,yaw:d.cam.yaw,pitch:d.cam.pitch,dist:d.cam.dist}
   const out=window.__t204??={}
-  const key=[q,gl.drawingBufferWidth,gl.drawingBufferHeight,frames,warm].join('/')
+  const key=[q,gl.drawingBufferWidth,gl.drawingBufferHeight,frames,warm,diagnose].join('/')
   if(!from||out.key!==key)out.results=[]
   Object.assign(out,{key,quality:q,status:'running',next:from,error:null,hidden:document.hidden,elapsedMs:0})
   function check(){
@@ -83,6 +83,7 @@ export async function run({from=0,count=sites.length-from,frames=240,warm=12,bud
   d.manual(true)
   window.RC_SAFE=true
   try{
+    const trace=diagnose?await import('./trace188h.mjs?v=206b'):null
     for(let i=from;i<from+count;i++){
       const [id,label,x,y,yaw,pitch]=sites[i], begin=now()
       out.site=id
@@ -108,6 +109,25 @@ export async function run({from=0,count=sites.length-from,frames=240,warm=12,bud
       const prepMs=round(now()-begin)
       for(let j=0;j<frames;j++){
         check()
+        // 診斷維持每幀只讀回一次。每 30 幀讓出主執行緒，額外整理成本不計入樣本。
+        if(trace){
+          const n=Math.min(30,frames-j)
+          trace.run(n,{warm:0,split:false,diagnose:true})
+          for(const row of window.__t188h.rows){
+            row.frame+=j
+            // 批次外補上時間軸標記，供 DevTools 對照主執行緒與 GC。不要在樣本內打點。
+            if(row.ms>=20&&performance.measure){
+              const name='T206 '+id+' #'+row.frame
+              performance.measure(name,{start:row.startMs,duration:row.ms})
+              performance.clearMeasures(name)
+            }
+            rows.push(row)
+          }
+          j+=n-1
+          out.frame=j+1
+          await turn()
+          continue
+        }
         const t=now()
         d.frame(1,1/60)
         read()
@@ -122,7 +142,7 @@ export async function run({from=0,count=sites.length-from,frames=240,warm=12,bud
       if(!end.ready||end.gateSerial!==state.gateSerial||end.total!==state.total||end.failed||end.nearErrors.length||
         d.quality!==q||gl.drawingBufferWidth!==view.width||gl.drawingBufferHeight!==view.height||
         Math.hypot(d.P.X-view.x,d.P.Y-view.y)>.1)throw Error('量測中場景改變，請重測 '+id)
-      out.results[i]={id,label,view,prepMs,models:state.total,...summary(rows),rows}
+      out.results[i]={id,label,view,diagnose,prepMs,models:state.total,...summary(rows),rows}
       out.next=i+1
       out.elapsedMs=round(now()-start)
       console.info('T204',id,out.results[i].avgMs,view.x,view.y)

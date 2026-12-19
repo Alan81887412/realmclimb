@@ -105,3 +105,28 @@ test('離線巡檢的臨時位置不寫入本機，平常與線上存檔不受�
     assert.equal(writes.length,expected)
   }
 })
+
+test('T206 跨 30 幀分批仍保留全站幀號、上傳及讀回，結束還原掛鉤',async t=>{
+  const {d,gl}=setup(t)
+  const r=d.renderer
+  const upload=gl.bufferSubData=()=>{}
+  gl.getParameter=()=>null
+  gl.bindFramebuffer=()=>{}
+  r.shadowMap={render(){}}
+  r.renderBufferDirect=()=>{}
+  d.scene.children=[]
+  const frame=d.frame
+  d.frame=function(n,dt){
+    if(!d.stage188h)return frame.call(this,n,dt)
+    d.stage188h('ui')
+    d.ui188i('map',true)
+    gl.bufferSubData()
+    r.render(d.scene)
+  }
+  await run({from:8,count:1,frames:31,diagnose:true})
+  const {rows}=window.__t204.results[8]
+  assert.equal(rows.length,31)
+  assert.ok(rows.every((r,i)=>r.frame===i&&r.buffers===1&&r.reads===1&&r.calls===45&&r.painted===1))
+  assert.equal(gl.bufferSubData,upload)
+  assert.equal(d.stage188h,undefined)
+})

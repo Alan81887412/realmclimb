@@ -1,3 +1,6 @@
+import { staticShrubs } from './shadow206.mjs'
+import { skinVisibility } from './skin_visibility.mjs'
+import { grassView, shrubView, ramparts } from './visibility206.mjs'
 import { surfaces, surfaceKind } from './surfaces.mjs'
 import { landscape } from './landscape.mjs'
 // three r128。A 完整沿用原版，其他方案直接在既有材質輸出，不另建畫面緩衝。
@@ -268,6 +271,8 @@ export function createLook(
   let tier
   function quality(q) {
     tier = q
+    if ((tier === 'extreme'||tier==='ultra') && mode === 'C')shrubs.enable(tier==='ultra')
+    else shrubs.disable()
     const hq = q === 'high' || q === 'ultra' || q === 'extreme'
     const next = mode !== 'C' || !world ? 0 : hq ? 2 : q === 'mid' ? 1 : 0
     // 高以上共用材質程式，換檔仍須更新霧距。
@@ -437,13 +442,26 @@ export function createLook(
       stage.children.length = 0
     }
   }
-  // 天空在 8 km 外、只讀深度。極致先讓不透明近景寫深度，
+  // 天空在 8 km 外、只讀深度。超高和極致先讓不透明近景寫深度，
   // 再補天空，讓被城牆與地形蓋住的像素可提早跳過。透明雲、山與水仍在後。
   const skyMesh = scene.children.find(o => o.renderOrder === -10 && o.material?.uniforms?.sd)
-  function sizeHook(r) {
+  const grass=grassView(T), near=shrubView(T), heath=shrubView(T)
+  const actors=skinVisibility(T,ramparts(T))
+  let extra=false
+  const shrubs=staticShrubs(T,renderer,scene,sun,world)
+  function sizeHook(r,s,c) {
+    extra=level===2&&c===world.camera&&(tier==='ultra'||tier==='extreme')&&
+      !scene.userData.before206b&&!scene.userData.test188k
+    if(extra)actors.begin(c,globalThis.__v6)
+    if(extra&&!scene.userData.noView206)heath.update(world.cvM?.ht?.h,c,3)
+    else heath.reset()
+    if(world&&c===world.camera&&(tier==='extreme'||extra)&&!scene.userData.before206&&!scene.userData.noView206)
+      near.update(world.cvM?.sb?.h,c)
+    else near.reset()
+    if(world&&c===world.camera)grass.update(c,level===2&&!scene.userData.before206&&!scene.userData.noGrass206)
     if (skyMesh) {
       const test=scene.userData.test188k
-      skyMesh.renderOrder = tier==='extreme' && (!test || test==='after') ? 10 : -10
+      skyMesh.renderOrder = (tier==='extreme'||extra) && (!test || test==='after') ? 10 : -10
     }
     r.getDrawingBufferSize(inv.value)
     inv.value.set(1 / inv.value.x, 1 / inv.value.y)
@@ -455,10 +473,14 @@ export function createLook(
     } else
       scene.onBeforeRender = function (r, s, c, target) {
         before.call(this, r, s, c, target)
-        sizeHook(r)
+        sizeHook(r,s,c)
       }
     // 僅初次送畫時處理，涵蓋非同步載入、可見性切換、合批與角色換裝。
     renderer.renderBufferDirect = function (c, s, g, m, o, group) {
+      if(extra&&o.isSkinnedMesh&&((s===scene&&c===world.camera)||(!s&&c===sun.shadow.camera))&&
+         actors.hidden(o,c,!s))return
+      if(!s&&shrubs.handle(c,g,m,o,draw))return
+      if(level===2&&s===scene&&o.isInstancedMesh&&m.userData?.sh?.uniforms?.grassBand)grass.track(o)
       if (s !== scene || m.isMeshDepthMaterial || m.isMeshDistanceMaterial || !m.toneMapped)
         return draw.call(this, c, s, g, m, o, group)
       // 改畫質或還原 WebGL 時，three 可能已經換了一張陰影圖。
@@ -468,7 +490,7 @@ export function createLook(
         if (pixel) pixel.value = 1 / sun.shadow.mapSize.x
       }
       // 僅主鏡頭的精模。整批無交接才拿掉 discard，讓 GPU 能提早做深度測試。
-      if (tier === 'extreme' && m.rcSolidFor && g.attributes.position.count > 140000) {
+      if ((tier === 'extreme'||extra) && m.rcSolidFor && g.attributes.position.count > (extra?50000:140000)) {
         const test = scene.userData.test188k
         if (test !== 'before' && test !== 'box' && !(test === 'solid' && g.attributes.detailCut))
           m = m.rcSolidFor(g, o)
@@ -499,9 +521,12 @@ export function createLook(
       // 只在這一次 draw 內包裝，避免換裝或 T25 切畫質時把舊掛鉤帶回來。
       m.onBeforeCompile = rec.apply
       m.customProgramCacheKey = rec.lookKey
+      const n=o.count
+      if(o.isInstancedMesh)o.count=o===world?.cvM?.ht?.h?heath.limit(o):near.limit(o)
       try {
         return draw.call(this, c, s, g, m, o, group)
       } finally {
+        if(o.isInstancedMesh)o.count=n
         m.onBeforeCompile = rec.hook
         m.customProgramCacheKey = rec.key
       }
@@ -515,6 +540,11 @@ export function createLook(
     if (mode === 'A') {
       if (skyMesh) skyMesh.renderOrder = -10
       renderer.renderBufferDirect = draw
+      extra=false
+      heath.reset()
+      grass.reset()
+      near.reset()
+      shrubs.disable()
       if (Array.isArray(scene.userData.pre)) {
         const i = scene.userData.pre.indexOf(sizeHook)
         if (i >= 0) scene.userData.pre.splice(i, 1)
