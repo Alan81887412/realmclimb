@@ -27,7 +27,7 @@ test('盒測只剔除八角都在同一裁面外的剛體，含斜視、旋轉�
 })
 
 
-test('極致只收緊主畫面，鏡外建物仍投影，切回超高與高畫質使用原球測',()=>{
+test('超高和極致只收緊主畫面，鏡外建物仍投影，高畫質保留原球測',()=>{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(90,1,.1,100)
   const items=[],detail=createDetail(T,scene,items)
   const root=new T.Group(),lod=new T.LOD(),m=new T.MeshPhongMaterial()
@@ -49,7 +49,11 @@ test('極致只收緊主畫面，鏡外建物仍投影，切回超高與高畫�
   assert.equal(step('extreme',0),0)
   assert.equal(step('extreme',3),1)
   assert.equal(step('extreme',0),0)
+  assert.equal(step('ultra',0),0)
+  assert.equal(step('ultra',3),1)
+  scene.userData.before206b=true
   assert.equal(step('ultra',0),1)
+  delete scene.userData.before206b
   assert.equal(step('high',0),1)
 })
 
