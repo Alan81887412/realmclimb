@@ -469,9 +469,9 @@
  "f4_boar": {
   "wx": "clear",
   "hero": [
-   357,
-   410,
-   2.0
+   430,
+   562,
+   0.5
   ],
   "fps": 24,
   "dur": 7,
@@ -480,8 +480,8 @@
   "hsmooth": 0.06,
   "smooth": 0.2,
   "clean": true,
-  "setup": "d.scene.onBeforeRender=()=>{if(d.shot&&d.shot.clean&&window.__filmHide)window.__filmHide()};window.__dzG=0;window.__dzA=window.__dzB=window.__dzC=0;d.cbSpawnWolves(2,'boar');d.frame(12,1/24);d.lockToggle()",
-  "perframe": "d.CB.iframe=Math.max(d.CB.iframe||0,.5);if(d.CB.hp<150)d.CB.hp=500;const G=window.__film.game;for(const m of d.MOBS){if(m.sp!=='boar'||m.__dz)continue;if(m.cb.st==='strike'&&Math.hypot(m.X-d.P.X,m.Y-d.P.Y)<6.5){m.__dz=1;if(!window.__dzG){d.tryDodge();window.__filmSlowUntil=G+.6;window.__dzG=G}}}if(window.__dzG&&!window.__dzA&&G>window.__dzG+.6){window.__dzA=1;d.tryAttack()}if(window.__dzG&&!window.__dzB&&G>window.__dzG+.95){window.__dzB=1;d.tryAttack()}if(window.__dzG&&!window.__dzC&&G>window.__dzG+1.3){window.__dzC=1;d.tryAttack()}",
+  "setup": "d.scene.onBeforeRender=()=>{if(d.shot&&d.shot.clean&&window.__filmHide)window.__filmHide()};window.__dzG=0;window.__dzA=window.__dzB=window.__dzC=window.__dzD=0;d.cbSpawnWolves(2,'boar');const B=d.MOBS.filter(m=>m.sp==='boar').slice(0,2),h=d.P.head;B.forEach((m,i)=>{const r=i?13:9,a=h+(i?.55:-.1);m.X=d.P.X+Math.sin(a)*r;m.Y=d.P.Y+Math.cos(a)*r;m.hx=m.X;m.hy=m.Y});d.frame(2,1/24);d.lockToggle()",
+  "perframe": "d.CB.iframe=Math.max(d.CB.iframe||0,.5);if(d.CB.hp<150)d.CB.hp=500;const G=window.__film.game;for(const m of d.MOBS){if(m.sp!=='boar'||m.__dz)continue;if(m.cb.st==='strike'&&Math.hypot(m.X-d.P.X,m.Y-d.P.Y)<10){m.__dz=1;if(!window.__dzG){window.__dzG=G;window.__filmSlowUntil=G+.75}}}if(window.__dzG&&!window.__dzD&&G>window.__dzG+.12){window.__dzD=1;d.tryDodge()}if(window.__dzG&&!window.__dzA&&G>window.__dzG+.7){window.__dzA=1;d.tryAttack()}if(window.__dzG&&!window.__dzB&&G>window.__dzG+1.05){window.__dzB=1;d.tryAttack()}if(window.__dzG&&!window.__dzC&&G>window.__dzG+1.4){window.__dzC=1;d.tryAttack()}",
   "acts": [],
   "keys": [
    {
