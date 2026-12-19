@@ -1,3 +1,5 @@
+import { staticShrubs } from './shadow206.mjs'
+import { grassView, shrubView } from './visibility206.mjs'
 import { surfaces, surfaceKind } from './surfaces.mjs'
 import { landscape } from './landscape.mjs'
 // three r128。A 完整沿用原版，其他方案直接在既有材質輸出，不另建畫面緩衝。
@@ -268,6 +270,8 @@ export function createLook(
   let tier
   function quality(q) {
     tier = q
+    if (tier === 'extreme' && mode === 'C')shrubs.enable()
+    else shrubs.disable()
     const hq = q === 'high' || q === 'ultra' || q === 'extreme'
     const next = mode !== 'C' || !world ? 0 : hq ? 2 : q === 'mid' ? 1 : 0
     // 高以上共用材質程式，換檔仍須更新霧距。
@@ -440,7 +444,13 @@ export function createLook(
   // 天空在 8 km 外、只讀深度。極致先讓不透明近景寫深度，
   // 再補天空，讓被城牆與地形蓋住的像素可提早跳過。透明雲、山與水仍在後。
   const skyMesh = scene.children.find(o => o.renderOrder === -10 && o.material?.uniforms?.sd)
-  function sizeHook(r) {
+  const grass=grassView(T), near=shrubView(T)
+  const shrubs=staticShrubs(T,renderer,scene,sun,world)
+  function sizeHook(r,s,c) {
+    if(world&&c===world.camera&&tier==='extreme'&&!scene.userData.before206&&!scene.userData.noView206)
+      near.update(world.cvM?.sb?.h,c)
+    else near.reset()
+    if(world&&c===world.camera)grass.update(c,level===2&&!scene.userData.before206&&!scene.userData.noGrass206)
     if (skyMesh) {
       const test=scene.userData.test188k
       skyMesh.renderOrder = tier==='extreme' && (!test || test==='after') ? 10 : -10
@@ -455,10 +465,12 @@ export function createLook(
     } else
       scene.onBeforeRender = function (r, s, c, target) {
         before.call(this, r, s, c, target)
-        sizeHook(r)
+        sizeHook(r,s,c)
       }
     // 僅初次送畫時處理，涵蓋非同步載入、可見性切換、合批與角色換裝。
     renderer.renderBufferDirect = function (c, s, g, m, o, group) {
+      if(!s&&shrubs.handle(c,g,m,o,draw))return
+      if(level===2&&s===scene&&o.isInstancedMesh&&m.userData?.sh?.uniforms?.grassBand)grass.track(o)
       if (s !== scene || m.isMeshDepthMaterial || m.isMeshDistanceMaterial || !m.toneMapped)
         return draw.call(this, c, s, g, m, o, group)
       // 改畫質或還原 WebGL 時，three 可能已經換了一張陰影圖。
@@ -499,9 +511,12 @@ export function createLook(
       // 只在這一次 draw 內包裝，避免換裝或 T25 切畫質時把舊掛鉤帶回來。
       m.onBeforeCompile = rec.apply
       m.customProgramCacheKey = rec.lookKey
+      const n=o.count
+      if(o.isInstancedMesh)o.count=near.limit(o)
       try {
         return draw.call(this, c, s, g, m, o, group)
       } finally {
+        if(o.isInstancedMesh)o.count=n
         m.onBeforeCompile = rec.hook
         m.customProgramCacheKey = rec.key
       }
@@ -515,6 +530,9 @@ export function createLook(
     if (mode === 'A') {
       if (skyMesh) skyMesh.renderOrder = -10
       renderer.renderBufferDirect = draw
+      grass.reset()
+      near.reset()
+      shrubs.disable()
       if (Array.isArray(scene.userData.pre)) {
         const i = scene.userData.pre.indexOf(sizeHook)
         if (i >= 0) scene.userData.pre.splice(i, 1)
