@@ -1,0 +1,167 @@
+// 12-19 宣傳片實卡拍攝：在製作人的顯示卡上逐格渲染鏡頭，超取樣後用瀏覽器內建編碼器存成 H.264，
+// 檔案放在本網站自己的瀏覽器儲存空間（OPFS film/），之後由製作人按一次「儲存預告片素材」打包下載。
+// 只在開發者手動載入時運作，玩家不會觸發。鏡頭格式與 /home/claude/vid/shots/*.json 相同：
+// {hero:[x,y,head],fps,dur,follow,smooth,clean,setup,perframe,acts:[{t,js}],slow:[[t0,t1,k]],keys:[{t,p,look,fov}],zrel}
+const st = window.__film || (window.__film = { status: 'idle' })
+
+const ease = u => u * u * (3 - 2 * u)
+const cr = (p0, p1, p2, p3, u) => p0.map((a, i) => {
+  const b = p1[i], c = p2[i], d = p3[i], u2 = u * u, u3 = u2 * u
+  return .5 * ((2 * b) + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (-a + 3 * b - 3 * c + d) * u3)
+})
+function camAt(K, t) {
+  if (t <= K[0].t) return [K[0].p, K[0].look, K[0].fov]
+  for (let j = 0; j < K.length - 1; j++) {
+    if (K[j].t <= t && t <= K[j + 1].t) {
+      const u = ease((t - K[j].t) / (K[j + 1].t - K[j].t))
+      const a = K[Math.max(j - 1, 0)], b = K[j], c = K[j + 1], d = K[Math.min(j + 2, K.length - 1)]
+      return [cr(a.p, b.p, c.p, d.p, u), cr(a.look, b.look, c.look, d.look, u), b.fov + (c.fov - b.fov) * u]
+    }
+  }
+  const k = K[K.length - 1]; return [k.p, k.look, k.fov]
+}
+
+// CRC32（ZIP 打包用，編碼時邊寫邊算）
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0 } return t })()
+const crc32 = (crc, buf) => { crc = ~crc; for (let i = 0; i < buf.length; i++) crc = CRC[(crc ^ buf[i]) & 255] ^ (crc >>> 8); return ~crc >>> 0 }
+
+async function dir() { const root = await navigator.storage.getDirectory(); return root.getDirectoryHandle('film', { create: true }) }
+
+export function setSize(w = 1920, h = 816, ss = 2) {
+  const d = window.__dbg
+  Object.defineProperty(window, 'innerWidth', { get: () => w, configurable: true })
+  Object.defineProperty(window, 'innerHeight', { get: () => h, configurable: true })
+  Object.defineProperty(window, 'devicePixelRatio', { get: () => ss, configurable: true })
+  d.renderer.setPixelRatio(ss)
+  dispatchEvent(new Event('resize'))
+  const c = d.renderer.domElement
+  return [c.width, c.height]
+}
+
+// 渲染一個鏡頭。name：輸出檔名（不含副檔名）。回傳後 window.__film 會更新進度。
+export async function render(name, spec, opt = {}) {
+  const d = window.__dbg, fps = spec.fps || 24, N = Math.round(fps * spec.dur)
+  const W = opt.w || 1920, H = opt.h || 816, SS = opt.ss || 2, QP = opt.qp ?? 16
+  Object.assign(st, { status: 'setup', name, frame: 0, frames: N, error: null, t0: performance.now() })
+  try {
+    window.__fp = null; window.__lampOn = 0; window.__farOn = 0
+    d.manual(true)
+    const real = setSize(W, H, SS)
+    const [hx, hy, hh] = spec.hero
+    d.teleport(hx, hy); d.P.head = hh; d.cam.yaw = hh; d.frame(6, 1 / 12)
+    const g = spec.zrel === false ? 0 : d.gridH(hx, hy)
+    if (spec.setup) new Function('d', spec.setup)(d)
+    const acts = (spec.acts || []).slice().sort((a, b) => a.t - b.t).map(a => ({ t: a.t, f: new Function('d', a.js), done: false }))
+    const per = spec.perframe ? new Function('d', spec.perframe) : null
+    const SLOW = spec.slow || []
+    const dtAt = t => { for (const [a, b, k] of SLOW) if (a <= t && t < b) return k / fps; return 1 / fps }
+    const gameT = t => { let x = t; for (const [a, b, k] of SLOW) if (t > a) x -= (Math.min(t, b) - a) * (1 - k); return x }
+    const shotAt = t => { const [p, l, fov] = camAt(spec.keys, t); return { p: [p[0], p[1], p[2] + g], t: [l[0], l[1], l[2] + g], fov, clean: !!spec.clean } }
+    if (spec.follow) { d.shot = null; d.frame(6, 1 / fps) } else { d.shot = shotAt(0); d.frame(4, 1 / fps) }
+
+    const out = document.createElement('canvas'); out.width = W; out.height = H
+    const cx = out.getContext('2d', { alpha: false }); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high'
+    const fd = await dir()
+    const fh = await fd.getFileHandle(name + '.h264', { create: true })
+    const ws = await fh.createWritable()
+    let crc = 0, bytes = 0, pending = Promise.resolve(), encErr = null
+    const enc = new VideoEncoder({
+      output: chunk => { const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b); crc = crc32(crc, b); bytes += b.length; pending = pending.then(() => ws.write(b)) },
+      error: e => { encErr = e }
+    })
+    enc.configure({ codec: 'avc1.640033', width: W, height: H, framerate: fps, hardwareAcceleration: 'prefer-hardware', latencyMode: 'quality', bitrateMode: 'quantizer', avc: { format: 'annexb' } })
+    st.status = 'render'; st.canvas = real
+    let prev = -1
+    for (let i = 0; i < N; i++) {
+      if (st.stop) throw new Error('已停止')
+      if (encErr) throw encErr
+      const t = i / fps, gt = gameT(t)
+      for (const a of acts) if (!a.done && a.t <= gt) { a.done = true; a.f(d) }
+      if (per) per(d)
+      const steps = i === prev + 1 ? 1 : 2
+      if (spec.follow) {
+        const [pp, ll, fov] = camAt(spec.keys, t), P = d.P, k = spec.smooth ?? .12
+        const F = window.__fp || (window.__fp = [P.X, P.Y]); F[0] += (P.X - F[0]) * k; F[1] += (P.Y - F[1]) * k
+        const gz = d.gridH(F[0], F[1])
+        d.shot = { p: [F[0] + pp[0], F[1] + pp[1], gz + pp[2]], t: [F[0] + ll[0], F[1] + ll[1], gz + ll[2]], fov, clean: !!spec.clean }
+      } else d.shot = shotAt(t)
+      d.frame(steps, dtAt(t))
+      prev = i
+      cx.drawImage(d.renderer.domElement, 0, 0, W, H)
+      const vf = new VideoFrame(out, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) })
+      enc.encode(vf, { keyFrame: i % (fps * 2) === 0, avc: { quantizer: QP } })
+      vf.close()
+      while (enc.encodeQueueSize > 3) await new Promise(r => setTimeout(r, 2))
+      st.frame = i + 1
+      if (i % 12 === 11) await new Promise(r => setTimeout(r, 0))
+    }
+    await enc.flush(); enc.close(); await pending; await ws.close()
+    const meta = { name, fps, frames: N, w: W, h: H, ss: SS, qp: QP, bytes, crc, ms: Math.round(performance.now() - st.t0), at: new Date().toISOString() }
+    const mh = await fd.getFileHandle(name + '.json', { create: true }); const mw = await mh.createWritable(); await mw.write(JSON.stringify(meta)); await mw.close()
+    Object.assign(st, { status: 'done', meta })
+    return meta
+  } catch (e) {
+    Object.assign(st, { status: 'error', error: String(e && e.stack || e) })
+    throw e
+  }
+}
+
+export async function list() {
+  const fd = await dir(), r = []
+  for await (const [n, h] of fd.entries()) { if (h.kind === 'file') { const f = await h.getFile(); r.push([n, f.size]) } }
+  return r.sort()
+}
+export async function remove(n) { const fd = await dir(); await fd.removeEntry(n) }
+
+// 不壓縮的 ZIP（store）：檔案本身已是 H.264，直接收在一起。
+async function zipBlob() {
+  const fd = await dir(), parts = [], cen = []
+  let off = 0
+  const enc = new TextEncoder()
+  const files = []
+  for await (const [n, h] of fd.entries()) if (h.kind === 'file' && n.endsWith('.json')) files.push(n.slice(0, -5))
+  files.sort()
+  for (const base of files) {
+    const meta = JSON.parse(await (await (await fd.getFileHandle(base + '.json')).getFile()).text())
+    for (const [fname, file, crc] of [[base + '.h264', await (await fd.getFileHandle(base + '.h264')).getFile(), meta.crc], [base + '.json', await (await fd.getFileHandle(base + '.json')).getFile(), null]]) {
+      const nb = enc.encode(fname), size = file.size
+      const c = crc ?? crc32(0, new Uint8Array(await file.arrayBuffer()))
+      const lh = new DataView(new ArrayBuffer(30))
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true)
+      lh.setUint32(14, c, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true); lh.setUint16(26, nb.length, true)
+      parts.push(lh.buffer, nb, file)
+      const ch = new DataView(new ArrayBuffer(46))
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true)
+      ch.setUint32(16, c, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true); ch.setUint16(28, nb.length, true); ch.setUint32(42, off, true)
+      cen.push(ch.buffer, nb)
+      off += 30 + nb.length + size
+    }
+  }
+  const cenSize = cen.reduce((s, b) => s + (b.byteLength ?? b.length), 0)
+  const end = new DataView(new ArrayBuffer(22))
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, cen.length / 2, true); end.setUint16(10, cen.length / 2, true)
+  end.setUint32(12, cenSize, true); end.setUint32(16, off, true)
+  return new Blob([...parts, ...cen, end.buffer], { type: 'application/zip' })
+}
+
+// 製作人按一次就把 film/ 全部打包下載。
+export async function saveButton() {
+  document.getElementById('filmSave')?.remove()
+  const fl = await list()
+  const total = fl.reduce((s, [, n]) => s + n, 0)
+  const b = document.createElement('button')
+  b.id = 'filmSave'
+  b.textContent = `儲存預告片素材（${fl.filter(([n]) => n.endsWith('.h264')).length} 段，${Math.round(total / 1e6)} MB）`
+  b.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:99999;font-size:28px;padding:22px 36px;border-radius:14px;border:2px solid #f3d27a;background:#1d2733;color:#f3d27a;cursor:pointer;box-shadow:0 8px 30px #0008'
+  b.onclick = async () => {
+    b.disabled = true; b.textContent = '打包中…'
+    try {
+      const blob = await zipBlob(), url = URL.createObjectURL(blob)
+      const a = document.createElement('a'); a.href = url; a.download = '登界_預告片素材.zip'; document.body.appendChild(a); a.click(); a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 600000)
+      b.textContent = '已交給瀏覽器下載，完成後可關閉這個分頁'; st.saved = new Date().toISOString()
+    } catch (e) { b.textContent = '打包失敗：' + e.message; b.disabled = false }
+  }
+  document.body.appendChild(b)
+  return { files: fl.length, mb: Math.round(total / 1e6) }
+}
