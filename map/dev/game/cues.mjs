@@ -147,5 +147,7 @@ export const cues = {
   thunder: { gap: 1.5, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/thunder_${i}.mp3`, vol: .9 })) },
   panelOpen: { g: 'ui-open', vol: .68, gap: .12, layers: [{ g: 'ui-click', vol: .21 }] },
   panelClose: { g: 'ui-close', vol: .68, gap: .12, layers: [{ g: 'ui-click', vol: .18 }] },
-  heroDown: { g: 'jingle-fall', vol: .84, gap: 2 },
+  // 12-19 第五批 D3 主角倒下（製作人 ElevenLabs，製作人指定第 4 版）：低沉鼓聲接大提琴、豎琴往下走，2.5 秒，一開始就響。
+  // 高通 35 Hz、結尾 0.23 秒淡出、峰值 −2 dB
+  heroDown: { file: '~/sfx/hero_down.mp3', vol: .55, gap: 2 },
 }
