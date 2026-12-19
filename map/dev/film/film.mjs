@@ -54,12 +54,11 @@ export async function render(name, spec, opt = {}) {
     const acts = (spec.acts || []).slice().sort((a, b) => a.t - b.t).map(a => ({ t: a.t, f: new Function('d', a.js), done: false }))
     const per = spec.perframe ? new Function('d', spec.perframe) : null
     const SLOW = spec.slow || []
-    const dtAt = t => { for (const [a, b, k] of SLOW) if (a <= t && t < b) return k / fps; return 1 / fps }
     const gameT = t => { let x = t; for (const [a, b, k] of SLOW) if (t > a) x -= (Math.min(t, b) - a) * (1 - k); return x }
     const shotAt = t => { const [p, l, fov] = camAt(spec.keys, t); return { p: [p[0], p[1], p[2] + g], t: [l[0], l[1], l[2] + g], fov, clean: !!spec.clean } }
     if (spec.follow) { d.shot = null; d.frame(6, 1 / fps) } else { d.shot = shotAt(0); d.frame(4, 1 / fps) }
 
-    const out = document.createElement('canvas'); out.width = W; out.height = H
+    const out = document.createElement('canvas'); out.width = W; out.height = H; st.out = out
     const cx = out.getContext('2d', { alpha: false }); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high'
     const fd = await dir()
     const fh = await fd.getFileHandle(name + '.h264', { create: true })
@@ -71,32 +70,43 @@ export async function render(name, spec, opt = {}) {
     })
     enc.configure({ codec: 'avc1.640033', width: W, height: H, framerate: fps, hardwareAcceleration: 'prefer-hardware', latencyMode: 'quality', bitrateMode: 'quantizer', avc: { format: 'annexb' } })
     st.status = 'render'; st.canvas = real
-    let prev = -1
-    for (let i = 0; i < N; i++) {
-      if (st.stop) throw new Error('已停止')
-      if (encErr) throw encErr
-      const t = i / fps, gt = gameT(t)
-      for (const a of acts) if (!a.done && a.t <= gt) { a.done = true; a.f(d) }
+    // 動態模糊：每格在快門打開的時間內渲染 SUB 張再平均（SUB=1 就是一般逐格）
+    const SUB = opt.sub || 1, SHUT = opt.shutter ?? .5
+    let cur = -1 / fps, game = gameT(cur), k0 = spec.smooth ?? .12
+    const stepTo = tt => {
+      const g1 = gameT(tt), gdt = Math.max(1e-4, g1 - game)
+      for (const a of acts) if (!a.done && a.t <= g1) { a.done = true; a.f(d) }
       if (per) per(d)
-      const steps = i === prev + 1 ? 1 : 2
       if (spec.follow) {
-        const [pp, ll, fov] = camAt(spec.keys, t), P = d.P, k = spec.smooth ?? .12
+        const [pp, ll, fov] = camAt(spec.keys, tt), P = d.P
+        const k = 1 - Math.pow(1 - k0, Math.max(0, tt - cur) * fps)
         const F = window.__fp || (window.__fp = [P.X, P.Y]); F[0] += (P.X - F[0]) * k; F[1] += (P.Y - F[1]) * k
         const gz = d.gridH(F[0], F[1])
         d.shot = { p: [F[0] + pp[0], F[1] + pp[1], gz + pp[2]], t: [F[0] + ll[0], F[1] + ll[1], gz + ll[2]], fov, clean: !!spec.clean }
-      } else d.shot = shotAt(t)
-      d.frame(steps, dtAt(t))
-      prev = i
-      cx.drawImage(d.renderer.domElement, 0, 0, W, H)
+      } else d.shot = shotAt(tt)
+      d.frame(1, gdt)
+      cur = tt; game = g1
+    }
+    for (let i = 0; i < N; i++) {
+      if (st.stop) throw new Error('已停止')
+      if (encErr) throw encErr
+      for (let j = 0; j < SUB; j++) {
+        const tt = SUB === 1 ? i / fps : i / fps + ((j + .5) / SUB - .5) * SHUT / fps
+        stepTo(tt)
+        cx.globalAlpha = 1 / (j + 1)
+        cx.drawImage(d.renderer.domElement, 0, 0, W, H)
+      }
+      cx.globalAlpha = 1
       const vf = new VideoFrame(out, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) })
       enc.encode(vf, { keyFrame: i % (fps * 2) === 0, avc: { quantizer: QP } })
       vf.close()
       while (enc.encodeQueueSize > 3) await new Promise(r => setTimeout(r, 2))
       st.frame = i + 1
+      if (opt.peekAt === i) peek()
       if (i % 12 === 11) await new Promise(r => setTimeout(r, 0))
     }
     await enc.flush(); enc.close(); await pending; await ws.close()
-    const meta = { name, fps, frames: N, w: W, h: H, ss: SS, qp: QP, bytes, crc, ms: Math.round(performance.now() - st.t0), at: new Date().toISOString() }
+    const meta = { name, fps, frames: N, w: W, h: H, ss: SS, qp: QP, sub: SUB, shutter: SHUT, bytes, crc, ms: Math.round(performance.now() - st.t0), at: new Date().toISOString() }
     const mh = await fd.getFileHandle(name + '.json', { create: true }); const mw = await mh.createWritable(); await mw.write(JSON.stringify(meta)); await mw.close()
     Object.assign(st, { status: 'done', meta })
     return meta
@@ -164,4 +174,13 @@ export async function saveButton() {
   }
   document.body.appendChild(b)
   return { files: fl.length, mb: Math.round(total / 1e6) }
+}
+
+// 檢查用：把最後輸出的一格蓋在畫面最上層（截圖看構圖與畫質），再呼叫一次就收起來。
+export function peek(off) {
+  let c = document.getElementById('filmPeek')
+  if (off) { c?.remove(); return }
+  if (!st.out) return
+  if (!c) { c = document.createElement('canvas'); c.id = 'filmPeek'; c.style.cssText = 'position:fixed;left:0;top:0;width:100vw;z-index:99998;background:#000'; document.body.appendChild(c) }
+  c.width = st.out.width; c.height = st.out.height; c.getContext('2d').drawImage(st.out, 0, 0)
 }
