@@ -61,7 +61,7 @@ export function run(n=240,{warm=10,split=true,dt=1/60,diagnose=false}={}){
     uiStart=t
   }
   function traceGL(){
-    for(const name of ['texImage2D','texSubImage2D','compressedTexImage2D','compressedTexSubImage2D','texImage3D','texSubImage3D','generateMipmap','compileShader','linkProgram']){
+    for(const name of ['texImage2D','texSubImage2D','compressedTexImage2D','compressedTexSubImage2D','texImage3D','texSubImage3D','generateMipmap','compileShader','linkProgram','bufferData','bufferSubData']){
       const fn=gl[name]
       if(!fn)continue
       saved.set(name,Object.getOwnPropertyDescriptor(gl,name))
@@ -70,7 +70,10 @@ export function run(n=240,{warm=10,split=true,dt=1/60,diagnose=false}={}){
         const start=now()
         const value=fn.apply(this,args)
         if(build){row.builds++;row.buildMs+=now()-start}
-        else{
+        else if(name==='bufferData'||name==='bufferSubData'){
+          row.buffers++
+          row.bufferMs+=now()-start
+        }else{
           row.uploadMs+=now()-start
           if((name==='texImage2D'||name==='texSubImage2D')&&args.length>=9&&args[7]===gl.FLOAT)row.floatUploads++
           else row.otherUploads++
@@ -122,6 +125,12 @@ export function run(n=240,{warm=10,split=true,dt=1/60,diagnose=false}={}){
   }
   function draw(camera,scene,geometry,material,object,...args){
     if(stage==='reflection'&&!waters.has(object))change('scene')
+    if(diagnose&&!scene){
+      const start=r.info?.render.triangles
+      const result=direct.call(this,camera,scene,geometry,material,object,...args)
+      if(start!=null)row.shadowTriangles+=r.info.render.triangles-start
+      return result
+    }
     return direct.call(this,camera,scene,geometry,material,object,...args)
   }
   try{
@@ -154,13 +163,18 @@ export function run(n=240,{warm=10,split=true,dt=1/60,diagnose=false}={}){
     for(let frame=0;frame<n;frame++){
       row={frame,ms:0,update:0,cloud:0,ui:0,shadow:0,scene:0,reflection:0,post:0,
         syncMs:0,reads:0,waterDraws:0,ssr:false,mainPasses:0,shadowPasses:0,heap:performance.memory?.usedJSHeapSize??null}
-      if(diagnose)Object.assign(row,{quest:0,labels:0,map:0,painted:0,floatUploads:0,otherUploads:0,uploadMs:0,builds:0,buildMs:0})
+      if(diagnose)Object.assign(row,{quest:0,labels:0,map:0,painted:0,shadowTriangles:0,buffers:0,bufferMs:0,floatUploads:0,otherUploads:0,uploadMs:0,builds:0,buildMs:0})
       stage='update'
       wait=0
       const start=last=now()
       d.frame(1,dt)
       change(null)
       row.ms=last-start
+      if(diagnose){
+        row.triangles=r.info?.render.triangles
+        row.calls=r.info?.render.calls
+        row.heapAfter=performance.memory?.usedJSHeapSize??null
+      }
       row.syncMs=wait
       check()
       if(!row.mainPasses||!row.reads||!uiSeen)throw Error('未取得完整分段，請確認使用 T188h 版本且已進入遊戲')

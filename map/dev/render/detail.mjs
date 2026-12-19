@@ -1,3 +1,4 @@
+import { ramparts } from './visibility206.mjs'
 // 在排序完成後選擇材質，保留原本的繪製次序。只共用同一來源的貼圖和掛鉤。
 function releaseSolid() {
   this.rcSolid?.dispose()
@@ -109,6 +110,7 @@ export function createDetail(T, scene, items) {
     list = [],
     fr = new T.Frustum(),
     vp = new T.Matrix4()
+  const walls=ramparts(T)
   let tight = false, dirty = true,
     active = false
   // 只把相鄰的靜態來源收進同一層，維持 r128 主畫面和陰影的走訪次序。
@@ -228,7 +230,7 @@ export function createDetail(T, scene, items) {
       const p = parts[j],
         b = p.b
       if (!shadow) {
-        if (!fr.intersectsSphere(p.ball)) continue
+        if (!fr.intersectsSphere(p.ball)||walls.hidden(b.src.geometry,p.matrix)) continue
         if (tight) {
           const g = b.src.geometry
           if (g.attributes.position.count > 20000 && !g.attributes.position.normalized) {
@@ -269,6 +271,7 @@ export function createDetail(T, scene, items) {
     if (!enabled) return
 
     const test = scene.userData.test188k
+    walls.update(camera, quality==='mid' || scene.userData.before206 ? null : globalThis.__v6)
     tight = quality==='extreme' && test!=='before'
     if (dirty) rebuild()
     for (let i = 0; i < list.length; i++) {
