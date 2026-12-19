@@ -47,6 +47,10 @@ export function ramparts(T) {
       if(!count||g.attributes.position.normalized)return false
       if(!g.boundingBox)g.computeBoundingBox()
       box.copy(g.boundingBox).applyMatrix4(matrix).expandByScalar(.07)
+      return this.covered(box)
+    },
+    covered(box){
+      if(!count)return false
       const a=box.min,b=box.max
       const lo=axis?a.z:a.x,hi=axis?b.z:b.x
       const d=sign>0?lo-x:x-hi, far=sign>0?hi-x:x-lo
@@ -174,8 +178,8 @@ export function shrubView(T){
     }
     source=null
   }
-  function update(o,camera){
-    if(!o?.visible||o.count<18||!o.geometry.attributes.detailCut||o.geometry.attributes.position.normalized){
+  function update(o,camera,minCount=18){
+    if(!o?.visible||o.count<minCount||!o.geometry.attributes.detailCut||o.geometry.attributes.position.normalized){
       reset()
       return
     }

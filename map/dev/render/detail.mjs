@@ -272,7 +272,7 @@ export function createDetail(T, scene, items) {
 
     const test = scene.userData.test188k
     walls.update(camera, quality==='mid' || scene.userData.before206 ? null : globalThis.__v6)
-    tight = quality==='extreme' && test!=='before'
+    tight = (quality==='extreme'||(quality==='ultra'&&!scene.userData.before206b)) && test!=='before'
     if (dirty) rebuild()
     for (let i = 0; i < list.length; i++) {
       const b = list[i]
