@@ -171,6 +171,7 @@ export function run(n=240,{warm=10,split=true,dt=1/60,diagnose=false}={}){
       change(null)
       row.ms=last-start
       if(diagnose){
+        row.startMs=start
         row.triangles=r.info?.render.triangles
         row.calls=r.info?.render.calls
         row.heapAfter=performance.memory?.usedJSHeapSize??null

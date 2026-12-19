@@ -65,12 +65,28 @@
 
 從 map/ 另跑 `python3 dev/test/perf/t206_probe.py /tmp/t206 creek` 可重製正常送畫短測。加 `--submit-only` 會關閉測試分頁的光柵化，改跑 3 × 240 幀，換成 `signal --submit-only` 則量信號柱 240 幀。
 
+### 額外重跑與長幀對照
+
+第二次 3 × 240 幀隔離重跑，在第一輪第 230 幀抓到 [143.9 ms 的樣本](spike.json)。當幀 update 102.9 ms、主場景 22.7 ms、讀回 9.3 ms、UI 0.3 ms。沒有重畫小地圖、建立程式或增加貼圖。另兩輪最慢 22.6、10.2 ms。第二次最後一輪有角色進出可見範圍，浮點上傳數為 31～32，沒有對應大卡頓。
+
+另用 Chromium Tracing 的 V8、GC、User Timing 和 DevTools Timeline 重跑。逐幀對齊後，110.2 和 132.8 ms 兩幀內沒有相應長度的主執行緒 GC；102.1 ms 那幀只有 5.4 ms MinorGC。這三幀都出現在同機正在跑 Node 測試的時段。因此再將同一頁、同一鏡位分成空載、並行測試、恢復空載三組。
+
+[九輪對照](load.json) 每輪 240 幀，沿用提交隔離。前後兩組均在沒有並行 Node 測試時量。中間三輪前啟動完整 Node 測試，第三組前等待它退出。每輪記 Linux cgroup 的 nr_throttled 差值，另用 Chromium User Timing 的 ts、tts 取 d.frame 進出時的經過時間與主執行緒 CPU 時間，後者不含幀尾讀回，短區間兩種時鐘有取樣誤差。
+
+|條件|三輪最慢 ms|各輪 CPU 限流週期數|超過 33 ms 幀數合計|
+|---|---|---|---:|
+|初始空載|16.7、13.2、12.5|0、0、0|0|
+|並行測試|114.1、111.4、12.9|15、3、1|4|
+|恢復空載|182.0、34.2、184.9|0、0、0|4|
+
+恢復空載仍有大尖峰，所以 CPU 限流不能單獨解釋。最慢 184.9 ms 的主執行緒 CPU 時間約 180 ms，主場景 130.8 ms、陰影 34.7 ms、幀尾等待 3.0 ms，沒有同段主執行緒 MinorGC 或 MajorGC。另一幀 182 ms 則分散在更新、UI 和主場景。可以確認本機有不依賴光柵化的 CPU 長幀，無法從這些結果定位到單一遊戲函式，也不能斷言原始 80.5 ms 同源。實卡請同時開 Performance 錄製，以最慢標記對照 Main、GPU 和 JavaScript 堆疊，再決定是否改遊戲。
+
 ## 實卡重測
 
 依 [T204](../t204/README.md) 的三個網址參數，以獨立測試設定檔進場，第一輪先照舊跑十站。診斷會多掛量測程式，請分開跑。以下每段等上一段結束再貼。
 
 ```js
-window.tour=await import('./dev/render/tour204.mjs?v=206')
+window.tour=await import('./dev/render/tour204.mjs?v=206b')
 void tour.run().then(console.table).catch(console.error)
 ```
 
@@ -102,6 +118,6 @@ void tour.run({count:9,diagnose:true}).then(()=>{
 }).catch(console.error)
 ```
 
-`syncMs` 是幀尾等待，已含於最後階段及 `ms`。若它突出只代表 CPU 等讀回，尚不能指認哪個 GPU 通道。比較同幀 `update/ui/map/scene/shadow`、`buffers/bufferMs`、`floatUploads/otherUploads/uploadMs`、`builds/buildMs` 和 `shadowTriangles`。heap 資訊可能分桶或延遲，若同步驟堆積或懷疑 GC，需以 Chrome Performance 時間軸確認。請保留 `__t204.results[8].rows` 全部幀和前後各一站，避免只剩摘要。
+`syncMs` 是幀尾等待，已含於最後階段及 `ms`。若它突出只代表 CPU 等讀回，尚不能指認哪個 GPU 通道。比較同幀 `update/ui/map/scene/shadow`、`buffers/bufferMs`、`floatUploads/otherUploads/uploadMs`、`builds/buildMs` 和 `shadowTriangles`。heap 資訊可能分桶或延遲，若同步驟堆積或懷疑 GC，需以 Chrome Performance 時間軸確認。診斷模式另在 DevTools 的 Timings 補標 ≥20 ms 的幀，例如 `T206 creek #230`，用 `startMs` 對齊，標記在批次結束後才寫入。請保留 `__t204.results[8].rows` 全部幀和前後各一站，避免只剩摘要。
 
 本機從 map/ 執行 `python3 dev/test/perf/t206.py /tmp/t206` 會產出每一步的 1080p PNG 和 JSON。每列為模式、主面數、主繪製次數、陰影面數、寬度、GL 錯誤、與原始圖不同的像素數。

@@ -83,7 +83,7 @@ export async function run({from=0,count=sites.length-from,frames=240,warm=12,dia
   d.manual(true)
   window.RC_SAFE=true
   try{
-    const trace=diagnose?await import('./trace188h.mjs?v=206'):null
+    const trace=diagnose?await import('./trace188h.mjs?v=206b'):null
     for(let i=from;i<from+count;i++){
       const [id,label,x,y,yaw,pitch]=sites[i], begin=now()
       out.site=id
@@ -115,6 +115,12 @@ export async function run({from=0,count=sites.length-from,frames=240,warm=12,dia
           trace.run(n,{warm:0,split:false,diagnose:true})
           for(const row of window.__t188h.rows){
             row.frame+=j
+            // 批次外補上時間軸標記，供 DevTools 對照主執行緒與 GC。不要在樣本內打點。
+            if(row.ms>=20&&performance.measure){
+              const name='T206 '+id+' #'+row.frame
+              performance.measure(name,{start:row.startMs,duration:row.ms})
+              performance.clearMeasures(name)
+            }
             rows.push(row)
           }
           j+=n-1
