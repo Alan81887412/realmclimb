@@ -44,7 +44,7 @@ export async function render(name, spec, opt = {}) {
   const W = opt.w || 1920, H = opt.h || 816, SS = opt.ss || 2, QP = opt.qp ?? 16
   Object.assign(st, { status: 'setup', name, frame: 0, frames: N, error: null, t0: performance.now() })
   try {
-    window.__fp = null; window.__lampOn = 0; window.__farOn = 0
+    window.__fp = null; window.__fh = null; window.__lampOn = 0; window.__farOn = 0
     d.manual(true)
     const real = setSize(W, H, SS)
     const [hx, hy, hh] = spec.hero
@@ -82,7 +82,15 @@ export async function render(name, spec, opt = {}) {
         const k = 1 - Math.pow(1 - k0, Math.max(0, tt - cur) * fps)
         const F = window.__fp || (window.__fp = [P.X, P.Y]); F[0] += (P.X - F[0]) * k; F[1] += (P.Y - F[1]) * k
         const gz = d.gridH(F[0], F[1])
-        d.shot = { p: [F[0] + pp[0], F[1] + pp[1], gz + pp[2]], t: [F[0] + ll[0], F[1] + ll[1], gz + ll[2]], fov, clean: !!spec.clean }
+        let ox = pp[0], oy = pp[1], lx = ll[0], ly = ll[1]
+        if (spec.rel === 'head') {   // 偏移量以主角面向為準：[右, 前, 高]（越肩鏡頭）
+          const kh = 1 - Math.pow(1 - (spec.hsmooth ?? .08), Math.max(0, tt - cur) * fps)
+          if (window.__fh == null) window.__fh = P.head
+          let dh = P.head - window.__fh; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); window.__fh += dh * kh
+          const h = window.__fh, fx = Math.sin(h), fy = Math.cos(h), rx = -Math.cos(h), ry = Math.sin(h)
+          ox = rx * pp[0] + fx * pp[1]; oy = ry * pp[0] + fy * pp[1]; lx = rx * ll[0] + fx * ll[1]; ly = ry * ll[0] + fy * ll[1]
+        }
+        d.shot = { p: [F[0] + ox, F[1] + oy, gz + pp[2]], t: [F[0] + lx, F[1] + ly, gz + ll[2]], fov, clean: !!spec.clean }
       } else d.shot = shotAt(tt)
       d.frame(1, gdt)
       cur = tt; game = g1
@@ -103,6 +111,7 @@ export async function render(name, spec, opt = {}) {
       while (enc.encodeQueueSize > 3) await new Promise(r => setTimeout(r, 2))
       st.frame = i + 1
       if (opt.peekAt === i) peek()
+      if (opt.sheet && opt.sheet.includes(i)) sheetAdd(opt.sheet.indexOf(i), opt.sheet.length, i)
       if (i % 12 === 11) await new Promise(r => setTimeout(r, 0))
     }
     await enc.flush(); enc.close(); await pending; await ws.close()
@@ -184,3 +193,14 @@ export function peek(off) {
   if (!c) { c = document.createElement('canvas'); c.id = 'filmPeek'; c.style.cssText = 'position:fixed;left:0;top:0;width:100vw;z-index:99998;background:#000'; document.body.appendChild(c) }
   c.width = st.out.width; c.height = st.out.height; c.getContext('2d').drawImage(st.out, 0, 0)
 }
+
+// 檢查用縮圖表：指定的幾格排成三欄蓋在畫面上（截圖一次看整段）
+function sheetAdd(k, n, i) {
+  let c = document.getElementById('filmSheet')
+  const cols = 3, tw = 640, th = Math.round(tw * st.out.height / st.out.width), rows = Math.ceil(n / cols)
+  if (!c || k === 0) { c?.remove(); c = document.createElement('canvas'); c.id = 'filmSheet'; c.width = tw * cols; c.height = th * rows; c.style.cssText = 'position:fixed;left:0;top:0;width:100vw;z-index:99998;background:#000'; document.body.appendChild(c) }
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'
+  x.drawImage(st.out, (k % cols) * tw, Math.floor(k / cols) * th, tw, th)
+  x.fillStyle = '#ff0'; x.font = '28px sans-serif'; x.fillText(String(i), (k % cols) * tw + 8, Math.floor(k / cols) * th + 32)
+}
+export function hideSheet() { document.getElementById('filmSheet')?.remove(); document.getElementById('filmPeek')?.remove() }
