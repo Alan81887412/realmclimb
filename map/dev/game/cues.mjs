@@ -61,6 +61,9 @@ export const cues = {
   // 12-19 第五批 C1 採礦（製作人 ElevenLabs，製作人指定第 1 版）：礦鎬敲礦脈一下「喀鏘」，接幾顆碎石掉落；每次採礦敲兩下，每下播一次（音高已隨機 ±6%）。
   // 高通 80 Hz、2:1 壓縮、0.65 秒收尾、峰值 −2 dB
   'mine/hit': { file: '~/sfx/mine_hit.mp3', vol: .65, gap: .12 },
+  // 12-19 第五批 D1 按鈕點擊（每顆按鈕都會響，開面板的按鈕除外；製作人 ElevenLabs 四段，Claude 挑第 4、1 版各半）：木頭輕敲「嗒」，0.05 秒內結束。
+  // 第 2 版太低沉（小喇叭聽不到）、第 3 版幾乎只有直流偏移。高通 120 Hz（去直流與悶聲）、剪成 0.12 秒、峰值 −2 dB；呼叫端已是 .4
+  click: { gap: .03, pick: [{ file: '~/sfx/ui_click_a.mp3', vol: .6, rj: .03, vj: .06 }, { file: '~/sfx/ui_click_b.mp3', vol: .6, rj: .03, vj: .06 }] },
   // 12-17 21:00 第二批（製作人 ElevenLabs，製作人指定 OK 的版本，隨機播）：
   // 普通揮劍＝#1、#4；重揮劍＝#1、#3（#3 原本晚 0.1 秒才出聲，已剪掉開頭靜音）。覆蓋音效庫的 swing、swing/strong（技能共用揮劍聲也一起換新）
   swing: { gap: .06, pick: [{ file: '~/sfx/swing_a.mp3', vol: .55 }, { file: '~/sfx/swing_b.mp3', vol: .55 }] },
@@ -130,7 +133,7 @@ export const cues = {
   // 後製：剪開頭靜音、高通 60 Hz、3:1 壓縮（把咕嘟聲拉起來，不被拔塞子蓋過）、峰值 −2 dB
   qpot: { file: '~/sfx/potion_b.mp3', vol: .62, gap: .4 },
   potion: { file: '~/sfx/potion_a.mp3', vol: .55, gap: .6 },
-  // 12-19 第五批 C2 打造（製作人 ElevenLabs 四段，Claude 挑第 1 版先用）：四段都只有一下「鏘」加約 1 秒餘音，提示詞要的三下敲打和淬火嘶聲沒做出來
+  // 12-19 第五批 C2 打造（製作人 ElevenLabs 四段，Claude 挑第 1 版用；第二次「三下敲打＋淬火」重生成仍只有一下長餘音，不換，四段存 dev/assets_src/sfx_cand/anvil_ring_*）：四段都只有一下「鏘」加約 1 秒餘音，提示詞要的三下敲打和淬火嘶聲沒做出來
   // （淬火聲比敲擊小約 50 dB，聽不到）。第 1 版餘音收得最乾淨，當「整備完成」的回饋夠用。剪成 1.3 秒、後 0.4 秒淡出、峰值 −2 dB
   forge: { file: '~/sfx/forge.mp3', vol: .7, gap: .55 },
   bagReturn: { file: '~/sfx/coin_pickup.mp3', vol: .66, gap: .3 },   // 12-18 撿回錢袋改用製作人挑的新金幣聲
