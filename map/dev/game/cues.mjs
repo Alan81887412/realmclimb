@@ -55,6 +55,9 @@ export const cues = {
   // 12-19 第五批 B1 起跳（原本沒有聲音；製作人 ElevenLabs 四段，Claude 挑第 3、4、1 版隨機）：皮靴蹬草地加裝備輕晃。
   // 剪開頭靜音、只留 0.3 秒（後面只剩底噪）、高通 60 Hz、峰值 −2 dB；音量比照草地腳步，略大一點
   heroJump: { gap: .2, pick: [{ file: '~/sfx/jump_a.mp3', vol: .38, rj: .04, vj: .1 }, { file: '~/sfx/jump_b.mp3', vol: .43, rj: .04, vj: .1 }, { file: '~/sfx/jump_c.mp3', vol: .55, rj: .04, vj: .1 }] },
+  // 12-19 第五批 B2 落地（原本沒有聲音；製作人 ElevenLabs 四段，Claude 挑第 4、1、3 版隨機）：雙腳著地一聲悶響。
+  // 剪開頭靜音、0.32 秒收尾、高通 35 Hz、疊一點泛音（小喇叭聽得到）、峰值 −2 dB；音量比草地腳步大約 2 dB，三段各自對齊
+  heroLand: { gap: .25, pick: [{ file: '~/sfx/land_a.mp3', vol: .47, rj: .04, vj: .08 }, { file: '~/sfx/land_b.mp3', vol: .75, rj: .04, vj: .08 }, { file: '~/sfx/land_c.mp3', vol: .44, rj: .04, vj: .08 }] },
   // 12-17 21:00 第二批（製作人 ElevenLabs，製作人指定 OK 的版本，隨機播）：
   // 普通揮劍＝#1、#4；重揮劍＝#1、#3（#3 原本晚 0.1 秒才出聲，已剪掉開頭靜音）。覆蓋音效庫的 swing、swing/strong（技能共用揮劍聲也一起換新）
   swing: { gap: .06, pick: [{ file: '~/sfx/swing_a.mp3', vol: .55 }, { file: '~/sfx/swing_b.mp3', vol: .55 }] },
