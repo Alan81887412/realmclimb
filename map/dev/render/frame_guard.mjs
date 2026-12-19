@@ -253,7 +253,7 @@ export function frameGuard(renderer, sun, tiers, initial, probe) {
   document.getElementById('rcGpu').after(label)
 
   let q, dpr, plan, clock, index, skip, notified = false
-  const api = { tick, select, current:null }
+  const api = { tick, select, current:null, status:()=>({ hz:probe.hz, enabled, active:!!clock, level:index }) }
   function apply() {
     const state = api.current = plan[index]
     const s = sun.shadow

@@ -161,6 +161,22 @@ def jv(m):
     rel = m.group(1); p = MAP / rel
     return m.group(0).split("'")[0] + "'" + rel + ('?v=' + h(p) if p.exists() else '') + "'"
 s2 = re.sub(r"fetch\((?:rcVersioned\()?'(\./dev/[^'?]+?\.json)(?:\?v=[0-9a-f]+)?'", jv, s)
+# 地形資料、數學工具、橋面整平與地表混色一起失效。任務與模型版本獨立。
+def section(a,b):
+    start=s.index(a)
+    return s[start:s.index(b,start)]
+terrain = ''.join([
+    section('const SS=(a,b,x)=>','const msg=t=>'),
+    section('const CLIFF=[','function mkTex('),
+    section('function regW(','const TERRAIN_KEY='),
+    section('function buildTerrain(){'," const g=new THREE.BufferGeometry();g.setAttribute('position'"),
+    section('function planBridge(','function bridge('),
+    section('function autoBridges(','function cyl('),
+    section('const HOME0=','\n'),
+])
+signature=hashlib.sha256(terrain.encode()).hexdigest()[:16]
+s2,count=re.subn(r"const TERRAIN_KEY='[a-f0-9]+'",f"const TERRAIN_KEY='{signature}'",s2)
+if count!=1:sys.exit('找不到唯一的地形版本章')
 # 模板裡只有一份對照表，由兩個網域選擇版本章位置。配樂只改動換檔的那首。
 s2 = re.sub(r'<script type="importmap">.*?</script>',lambda _:block,s2,count=1,flags=re.S)
 # 地圖創角包沿用原來的 MD5 十碼版本章。

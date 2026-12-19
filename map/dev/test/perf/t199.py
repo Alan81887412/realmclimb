@@ -20,6 +20,11 @@ INIT = """(()=>{
  const m=window.test199={progress:[]}, now=()=>Math.round(performance.now())
  let last
  const timer=setInterval(()=>{
+   const box=document.getElementById('ccWorld')
+   if(box&&!box.hidden&&!m.ccGo&&m.creator){
+     const steps=m.worldSteps??=[],value=box.querySelector('progress').value
+     if(steps.at(-1)?.[1]!==value)steps.push([now(),value])
+   }
    const l=document.getElementById('load')
    if(l&&!l.classList.contains('out')){
      const t=['lmsg','lstats'].map(k=>document.getElementById(k)?.textContent).join(' ')
@@ -74,6 +79,13 @@ def run(ctx, port, case, out):
     p.wait_for_function('!!test199.creator',polling=100)
     print(case, '創角',p.evaluate('test199.creator'),errors[:2],flush=True)
     p.fill('#ccName','艾柏旅人')
+    if os.getenv('CHECK_CREATOR'):
+        p.wait_for_function('test199.worldSteps?.length>=2',timeout=30000)
+        p.screenshot(path=str(out/(case+'-creator.jpg')),quality=92)
+        assert p.input_value('#ccName')=='艾柏旅人'
+        p.click('#ccSpin')
+        assert p.locator('#ccSpin').evaluate("e=>e.classList.contains('on')")
+        p.click('#ccSpin')
     p.click('#ccGo')
     p.wait_for_function('!!test199.ready',polling=100)
     result=p.evaluate('''()=>({...test199,q:__dbg.quality,hq:RC_HQ,origin:[__dbg.P.X,__dbg.P.Y]})''')

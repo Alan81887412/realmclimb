@@ -21,6 +21,7 @@ export function createMobSync(room, world) {
     me = room.peerId
   const mobs = [],
     players = [],
+    yielded = [],
     peers = new Map(),
     events = []
   const self = {
@@ -45,6 +46,8 @@ export function createMobSync(room, world) {
     joined = 0,
     seq = 0,
     beat = 0,
+    lastTick = 0,
+    timer = null,
     elapsed = 0
   let lastFrame = null,
     eventNo = 0,
@@ -63,9 +66,44 @@ export function createMobSync(room, world) {
     for (const n of pending) settle(n)
   }
   if (typeof window !== 'undefined') window.addEventListener?.('pagehide', flushRewards, true)
+  // 畫面時間每幀最多累計 50 ms。主執行緒還活著但繪製延遲時，只補心跳，
+  // 不推動 AI 或重播快照。若遊戲迴圈真的停了，不能靠計時器永遠佔住主控。
+  const doc = globalThis.window?.document
+  function heartbeat(now) {
+    if (now - beat > 900 || !beat) {
+      beat = now
+      seq++
+    }
+    return [seq, +(!rejoining && now - joined >= 3000), +self.mode, +self.safe]
+  }
+  function pulse() {
+    const now = performance.now()
+    if (!connected || doc?.hidden || !room.connected() || now - lastTick >= HEARTBEAT_TIMEOUT) return
+    if (now - lastTick >= 900 && now - beat > 900) room.presence({ b72: heartbeat(now) })
+  }
+  function syncDamage() {
+    const rows = []
+    for (const m of mobs) {
+      if (!m) continue
+      m.net.follow = host !== me
+      if (m.net.mine) rows.push([m.net.id, m.net.gen, m.net.mine])
+    }
+    return rows
+  }
+  // 背景分頁的動畫會暫停。立即讓出資格，回前景後沿用接手者的帳本。
+  doc?.addEventListener('visibilitychange', () => {
+    if (!connected) return
+    if (doc.hidden) {
+      rejoining = true
+      // 最後一擊可能還沒等到下一次同步，交棒時一併交出累計傷害。
+      room.presence({ b72: null, w72: null, d72: syncDamage() })
+    } else tick(0.1)
+  })
   function disconnect() {
     if (!connected) return
     connected = false
+    if (timer !== null) window.clearInterval(timer)
+    timer = null
     rejoining = true
     if (players.length > 1 && !pending.size) waitUntil = performance.now() + HEARTBEAT_TIMEOUT
     room.presence({ b72: null, w72: null })
@@ -437,6 +475,7 @@ export function createMobSync(room, world) {
   // 收到房間心跳不代表遊戲還在更新。只讓有送遊戲心跳的人接手。
   // 三秒內若還沒有合格主控，先由最早的 peer 暫代，避免同時開房各跑一套。
   function elect(now) {
+    yielded.length = 0
     players.length = 0
     players.push(self)
     let low = me,
@@ -454,8 +493,15 @@ export function createMobSync(room, world) {
         }
         continue
       }
-      if (!Array.isArray(b) || !Array.isArray(s) || !coord(s[0]) || !coord(s[1])) continue
+      if (!Array.isArray(s) || !coord(s[0]) || !coord(s[1])) continue
+      // 撤回心跳後只讀同房同版的傷害，不參與選主、仇恨或舊快照回放。
       let a = peers.get(p.peer)
+      if (!Array.isArray(b)) {
+        // 剛進房不能把陌生背景分頁的舊傷害套到新世界。
+        if (a && now - a.present <= HEARTBEAT_TIMEOUT && b === null && pr.w72 === null && Array.isArray(pr.d72))
+          yielded.push(p)
+        continue
+      }
       if (!a) {
         a = { id: p.peer, remote: true, last: null, at: now }
         peers.set(p.peer, a)
@@ -482,9 +528,10 @@ export function createMobSync(room, world) {
     return ready || low
   }
   function tick(dt) {
-    if ((elapsed += dt) < 0.1) return
-    elapsed = 0
+    if (doc?.hidden) return
     const now = performance.now()
+    if ((elapsed += dt) < 0.1 && now - lastTick < 200) return
+    elapsed = 0
     if (pending.size && now >= waitUntil) flushRewards()
     if (!room.connected()) {
       disconnect()
@@ -496,7 +543,12 @@ export function createMobSync(room, world) {
       joined = now
       connected = true
       beat = 0
+      timer = globalThis.window?.setInterval?.(pulse, 500) ?? null
+    } else if (host === me && now - beat > HEARTBEAT_TIMEOUT) {
+      // 整個分頁凍結時連計時器也會停。恢復後先接受仍在運作的主控。
+      rejoining = true
     }
+    lastTick = now
     const next = elect(now)
     if (next !== host) {
       host = next
@@ -531,26 +583,18 @@ export function createMobSync(room, world) {
         for (const r of lastFrame) apply(r)
       }
     }
-    const dmg = [],
+    const dmg = syncDamage(),
       rows = []
-    for (const m of mobs)
-      if (m) {
-        m.net.follow = host !== me
-        if (m.net.mine) dmg.push([m.net.id, m.net.gen, m.net.mine])
-      }
     if (host === me) {
+      for (const p of yielded) ledger(p.peer, p.presence.d72)
       ledger(me, dmg)
       for (let i = 1; i < players.length; i++) ledger(players[i].id, players[i].pr.d72)
       if (players.length > 1) for (const m of mobs) if (m) rows.push(pack(m))
     }
     // b72＝心跳、進場滿三秒、戰鬥模式、安全狀態。舊版房間不讀這四個欄位。
-    if (now - beat > 900 || !beat) {
-      beat = now
-      seq++
-    }
     room.presence({
       mv: MOB_VERSION,
-      b72: [seq, +(!rejoining && now - joined >= 3000), +self.mode, +self.safe],
+      b72: heartbeat(now),
       w72: host === me ? rows : null,
       d72: dmg,
       e72: events,
