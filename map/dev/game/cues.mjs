@@ -113,8 +113,11 @@ export const cues = {
   // 開背包＝#2、#4；關背包＝#1、#3、#4（皮革背包扣環與翻蓋）。背包、裝備、商店面板用，其他面板照舊
   bagOpen: { gap: .12, pick: [1, 2].map(i => ({ file: `~/sfx/bag_open_${i}.mp3`, vol: .6, rj: .03 })) },
   bagClose: { gap: .12, pick: [1, 2, 3].map(i => ({ file: `~/sfx/bag_close_${i}.mp3`, vol: .6, rj: .03 })) },
-  qpot: { g: 'drink-a', n: 0, rate: 1.38, vol: .74, gap: .4 },
-  potion: { g: 'drink-a', n: 1, rate: .86, vol: .75, gap: .6 },
+  // 12-19 第五批 A8 喝藥水（製作人 ElevenLabs 四段，Claude 分析後挑）：治療藥水＝第 3 版（拔塞子、兩口咕嘟、0.6 秒瓶子輕碰，四段裡最分得清），
+  // 開始喝就播、長度對上 1 秒喝藥動作；速效藥水＝第 2 版（瓶子碰聲最清楚），兩種藥水聽得出不同。
+  // 後製：剪開頭靜音、高通 60 Hz、3:1 壓縮（把咕嘟聲拉起來，不被拔塞子蓋過）、峰值 −2 dB
+  qpot: { file: '~/sfx/potion_b.mp3', vol: .62, gap: .4 },
+  potion: { file: '~/sfx/potion_a.mp3', vol: .55, gap: .6 },
   forge: { g: 'forge-z', n: 0, vol: .72, gap: .55 },
   bagReturn: { file: '~/sfx/coin_pickup.mp3', vol: .66, gap: .3 },   // 12-18 撿回錢袋改用製作人挑的新金幣聲
   // 12-18 17:04 雷聲（製作人 ElevenLabs 四段，去掉前段靜音、−20 LUFS）：暴雨閃電後依距離延遲播放（weather.mjs → index.html onBolt）
