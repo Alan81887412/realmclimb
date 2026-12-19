@@ -197,7 +197,7 @@ export async function saveButton() {
     try {
       const blob = await zipBlob(), url = URL.createObjectURL(blob)
       const a = document.createElement('a'); a.href = url; a.download = '登界_預告片素材.zip'; document.body.appendChild(a); a.click(); a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 600000)
+      window.__filmZipUrl = url   // 不回收：存檔視窗可能要等好幾個小時才有人按，分頁開著時檔案都要還在
       b.textContent = '已交給瀏覽器下載，完成後可關閉這個分頁'; st.saved = new Date().toISOString()
     } catch (e) { b.textContent = '打包失敗：' + e.message; b.disabled = false }
   }
