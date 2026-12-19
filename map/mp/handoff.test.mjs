@@ -48,6 +48,7 @@ function setup(t) {
     reward(m) {
       awards.push([m.net.deathX, m.net.deathY])
     },
+    mobDie() {},
     hideTel() {},
     mobAnim() {},
   })
@@ -371,3 +372,80 @@ for (const scenario of ['正常', '繪製停頓', '整頁凍結']) {
     }
   })
 }
+
+test('命中到下一次同步之間切背景，撤回主控時帶上本世最後的傷害', t => {
+  const { m, callbacks, presence } = setup(t)
+  m.net.hit(89, 1, 0, 0, 0, 0, false)
+  m.cb.hp -= 89
+  assert.deepEqual(presence.d72, [])
+  window.document.hidden = true
+  callbacks.visibilitychange()
+  assert.equal(presence.b72, null)
+  assert.equal(presence.w72, null)
+  assert.deepEqual(presence.d72, [[100, 1, 89]])
+})
+
+test('接手只補背景玩家未入帳的傷害，不列為目標，重送與換代不再扣血', t => {
+  const { m, peer, tick, sync, presence } = setup(t)
+  peer.presence.d72 = [[100, 1, 58]]
+  tick()
+  assert.equal(m.cb.hp, 274)
+  Object.assign(peer.presence, { b72:null, w72:null, d72:[[100, 1, 89]] })
+  tick()
+  assert.equal(sync.host, 'a')
+  assert.equal(m.cb.hp, 243)
+  assert.equal(m.net.book.get('b'), 89)
+  assert.equal(m.net.near(3, 4, 0.1), false)
+  assert.deepEqual(presence.w72, [])
+  tick()
+  assert.equal(m.cb.hp, 243)
+  m.net.respawn(2)
+  m.cb.hp = 332
+  tick()
+  assert.equal(m.cb.hp, 332)
+})
+
+test('背景交棒仍排除同分頁、不同版本及非本遊戲的傷害', t => {
+  const { m, peer, tick } = setup(t)
+  Object.assign(peer.presence, { b72:null, w72:null, d72:[[100, 1, 89]] })
+  peer.sameTab = true
+  tick()
+  peer.sameTab = false
+  peer.presence.mv--
+  tick()
+  peer.presence.mv++
+  peer.presence.g = 'other'
+  tick()
+  assert.equal(m.cb.hp, 332)
+})
+
+test('從未看過有效心跳的背景玩家不能把舊傷害帶到新房', t => {
+  const { m, peer, tick } = setup(t)
+  peer.peer = 'new'
+  Object.assign(peer.presence, { b72:null, w72:null, d72:[[100, 1, 89]] })
+  tick()
+  assert.equal(m.cb.hp, 332)
+})
+
+test('僅命中一次就切到背景，回來收到隊友的死亡快照仍給一次獎勵', t => {
+  const { m, peer, callbacks, presence, awards, tick } = setup(t)
+  const row = presence.w72[0]
+  m.net.hit(89, 1, 0, 0, 0, 0, false)
+  m.cb.hp -= 89
+  window.document.hidden = true
+  callbacks.visibilitychange()
+  tick(10000)
+  row[5] = 0
+  row[6] = 6
+  row[19] = 420
+  row[20] = 240
+  row[24] = [['a', presence.d72[0][2]], ['b', 243]]
+  peer.presence.w72 = [row]
+  peer.presence.b72 = [2, 1]
+  window.document.hidden = false
+  callbacks.visibilitychange()
+  peer.presence.w72 = [row]
+  tick()
+  assert.equal(m.cb.hp, 0)
+  assert.deepEqual(awards, [[420, 240]])
+})
