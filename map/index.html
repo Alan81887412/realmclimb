@@ -629,7 +629,7 @@ function H(X,Y){
  if(X>780&&Y>890){const ax=Math.abs(X-925),dx=ax-60;const fl=ax<18?8:ax<24?7.5:8.8;
   let wall=L(fl,85+3*nz,SS(0,22,dx));if(Y>1055&&X>940&&X<995)wall=Math.min(wall,L(fl,25+Math.abs(X-967.5)/22.5*60,SS(0,10,dx)));
   const a=SS(962,985,Y);h=L(h,wall,a);if(Y<985){const ap=(1-a)*SS(900,962,Y)*(1-SS(0,45,dx));h=L(h,fl+.6,ap)}}
- {const em=edgeEm(X,Y);if(em>0)h=L(h,Math.max(edgeTop(X,Y),h+8)+3*nz,em)}
+ {const em=edgeEm(X,Y);if(em>0)h=L(h,H.old?95+3*nz:Math.max(edgeTop(X,Y),h+8)+3*nz,em)}   /* H.old：只給 SLV（擺放用坡度）算舊的 95 m 邊界山，樹、灌木、石頭位置維持不變 */
  {const d=Math.hypot(X-BELO.x,Y-BELO.y);if(d<95)h=d<52?1:d<60?L(1,10,SS(52,60,d)):L(Math.max(h,10),h,SS(60,95,d))}
  {const ins=inPoly(REED,X,Y);if(ins){const w=SS(0,25,polyEdgeD(REED,X,Y));h=L(h,.15+.05*nz,w)}
   const e=Math.hypot((X-845)/32,(Y-660)/22);if(e<1.3)h=L(h,2.6,SS(1.25,.9,e))}
@@ -675,11 +675,12 @@ function waterAt(X,Y){let s=-1e9;const o=TIDE[tide];
  return s}
 
 // ===================== 網格 =====================
-const R=2.5,NX=481,NY=441;const G=new Float32Array(NX*NY),RG=new Int8Array(NX*NY),AW=new Float32Array(NX*NY*4),AW2=new Float32Array(NX*NY*2),SL=new Float32Array(NX*NY);
+const R=2.5,NX=481,NY=441;const G=new Float32Array(NX*NY),RG=new Int8Array(NX*NY),AW=new Float32Array(NX*NY*4),AW2=new Float32Array(NX*NY*2),SL=new Float32Array(NX*NY);const SLV=new Float32Array(NX*NY);
 function gridH(X,Y){const gx=CL(X/R,0,NX-1.001),gy=CL(Y/R,0,NY-1.001);const i=gx|0,j=gy|0,fx=gx-i,fy=gy-j;const k=j*NX+i;
  return L(L(G[k],G[k+1],fx),L(G[k+NX],G[k+NX+1],fx),fy)}
 const gk=(X,Y)=>CL(Math.round(Y/R),0,NY-1)*NX+CL(Math.round(X/R),0,NX-1);
 function slopeAt(X,Y){return SL[gk(X,Y)]}
+function slopeV(X,Y){return SLV[gk(X,Y)]}   // 擺放植被、石頭用（見 buildTerrain）
 
 // ===================== 程式貼圖 =====================
 const hash=(i,j)=>{const s=Math.sin(i*127.1+j*311.7)*43758.5453;return s-Math.floor(s)};
@@ -786,7 +787,7 @@ function updateGround(){
 }
 let terrain,colNat,colZone,terrMat;
 function regW(ri,X,Y){const r=REG[ri];const d=polyEdgeD(r.poly,X,Y);if(d>15)return inPoly(r.poly,X,Y)?1:0;const t=SS(0,15,d)*.5;return inPoly(r.poly,X,Y)?.5+t:.5-t}
-const TERRAIN_KEY='1390d3687d6f61c3'
+const TERRAIN_KEY='e046381ef08b973b'
 let terrainStore, terrainBytes
 function buildTerrain(){
  colNat=new Float32Array(NX*NY*3);colZone=new Float32Array(NX*NY*3);
@@ -830,6 +831,11 @@ function buildTerrain(){
   AW2[k*2]=regW(7,X,Y);AW2[k*2+1]=regW(8,X,Y)}
  if(terrainStore)terrainStore.cache.put('grid',terrainStore.version,terrainStore.pack(layers))
  }
+ // 12-19 邊界山壓低後，擺放樹、灌木、石頭仍照舊邊界山的坡度判斷，亂數接續不變，全圖植被位置維持原樣
+ {const G0=new Map();for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const X=i*R,Y=j*R;if(edgeEm(X,Y)>0){H.old=true;G0.set(j*NX+i,H(X,Y));H.old=false}}
+  SLV.set(SL);const g0=k=>{const v=G0.get(k);return v===undefined?G[k]:v};
+  for(const k0 of G0.keys()){const j0=Math.floor(k0/NX),i0=k0-j0*NX;for(let j=Math.max(0,j0-1);j<=Math.min(NY-1,j0+1);j++)for(let i=Math.max(0,i0-1);i<=Math.min(NX-1,i0+1);i++){
+   const hx=g0(j*NX+Math.min(i+1,NX-1))-g0(j*NX+Math.max(i-1,0)),hy=g0(Math.min(j+1,NY-1)*NX+i)-g0(Math.max(j-1,0)*NX+i);SLV[j*NX+i]=Math.hypot(hx,hy)/(2*R)}}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(colNat.slice(),3));
  g.setAttribute('aw',new THREE.BufferAttribute(AW,4));g.setAttribute('aw2',new THREE.BufferAttribute(AW2,2));g.setIndex(new THREE.BufferAttribute(idx,1));g.computeVertexNormals();
  terrMat=new THREE.MeshLambertMaterial({vertexColors:true});
@@ -1432,7 +1438,7 @@ function buildObjects(){
 function onWalkway(X,Y,pad){for(const w of WALK){const dx=X-w.x,dy=Y-w.y,u=dx*w.c+dy*w.s,v=-dx*w.s+dy*w.c;if(Math.abs(u)<=w.hl+pad&&Math.abs(v)<=w.hw+pad)return true}return false}
 const TREES=[];const TREE_T={fir:{f:'tree_fir',col:0x2f5a3a},pine:{f:'tree_pine',col:0x3a6440},oak:{f:'tree_oak',col:0x6f9448},birch:{f:'tree_birch',col:0x9ab35a},dead:{f:'tree_dead',col:0x6d6052}};
 function nearRoute(x,y,m){for(const k of['ring','fall','water','sc2','sc3','sc4'])if(near(ROUTES[k].P,x,y).d<m)return true;return false}
-function okSpot(x,y,clear){const h=gridH(x,y);if(h<waterAt(x,y)+.4||slopeAt(x,y)>.7||nearRoute(x,y,clear))return null;return h}
+function okSpot(x,y,clear){const h=gridH(x,y);if(h<waterAt(x,y)+.4||slopeV(x,y)>.7||nearRoute(x,y,clear))return null;return h}
 // T168：沿用近景模型每 2% 樹高、32 方位的半徑實測值（單位為樹高的 1/400）。
 // 保留根部到分枝前的截面。闊葉 TA、枯樹 DT 截到 26%，杉 FR 的低枝從 18% 開始。
 // 上方沿用最後一段主幹，避免矮樹、跳躍和坡地把枝葉算成牆。各畫質共用，不等模型下載。
@@ -1796,7 +1802,7 @@ function placeCover(){let sd=4242;const rr=()=>{sd=(sd*16807)%2147483647;return 
  const nearTree=(x,y)=>{let m=99;const i0=Math.floor(x/8),j0=Math.floor(y/8);for(let i=i0-2;i<=i0+2;i++)for(let j=j0-2;j<=j0+2;j++){const a=TG.get(i*1000+j);if(a)for(const e of a){const d=Math.hypot(e.x-x,e.y-y);if(d<m)m=d}}return m};
  const PG=new Map();for(const[x,y,r]of PROPXY){const k=Math.floor(x/8)*1000+Math.floor(y/8);let a=PG.get(k);if(!a)PG.set(k,a=[]);a.push([x,y,r])}
  const nearProp=(x,y)=>{const i0=Math.floor(x/8),j0=Math.floor(y/8);for(let i=i0-2;i<=i0+2;i++)for(let j=j0-2;j<=j0+2;j++){const a=PG.get(i*1000+j);if(a)for(const[px,py,pr]of a)if(Math.hypot(px-x,py-y)<pr+1.6)return true}return false};
- const ok=(x,y)=>{const h=okSpot(x,y,4.6);if(h===null||Math.hypot(x-HOME0[0],y-HOME0[1])<9||slopeAt(x,y)>.45||nearTree(x,y)<1.8||nearProp(x,y)||blocked(x,y,h))return null;return h};
+ const ok=(x,y)=>{const h=okSpot(x,y,4.6);if(h===null||Math.hypot(x-HOME0[0],y-HOME0[1])<9||slopeV(x,y)>.45||nearTree(x,y)<1.8||nearProp(x,y)||blocked(x,y,h))return null;return h};
  // 一叢＝2–5 株擠在一起（灌木帶、樹叢），加少數單株；成片的地方由低頻雜訊決定
  const st=6.5;for(let gx=0;gx<1250/st;gx++)for(let gy=0;gy<1150/st;gy++){const x=gx*st+rr()*st,y=gy*st+rr()*st,r1=rr(),r2=rr();const w=W[regionIdx(x,y)];if(!w)continue;
   const pn=vn(x/34,y/34,4096)*.7+vn(x/11,y/11,4096)*.3,nt=nearTree(x,y),edge=nt>3&&nt<12?.1:0;
@@ -1983,7 +1989,7 @@ const rockLevels=[];
 function rockShape(s,detail){const g=new THREE.IcosahedronGeometry(1,detail);const p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);const f=1+.28*Math.sin(x*3.1+s*2)*Math.sin(y*2.7+s)+.18*Math.sin(z*4.3+s*3);p.setXYZ(i,x*f,y*f*.68,z*f)}g.computeVertexNormals();return g}
 function buildRocks(){seed=77;
  const list=[[],[],[]];const add=(x,y,s)=>{const h=gridH(x,y);if(h<waterAt(x,y)-.5||nearRoute(x,y,4+s*1.2))return;list[Math.floor(rnd()*3)].push([x,y,h,s]);if(s>.7)colCircle(x,y,s*.85,h+s*.55)};
- for(let i=0;i<40000&&list.flat().length<1700;i++){const x=rnd()*1200,y=rnd()*1100;const sl=slopeAt(x,y),ri=regionIdx(x,y);
+ for(let i=0;i<40000&&list.flat().length<1700;i++){const x=rnd()*1200,y=rnd()*1100;const sl=slopeV(x,y),ri=regionIdx(x,y);
   if((sl>.45&&sl<.9&&rnd()<.25)||(ri===2&&rnd()<.03)||(ri===1&&rnd()<.04)||(ri===8&&rnd()<.03))add(x,y,.4+rnd()*rnd()*3)}
  // 12-15 T30：梅朵原兩處、薩洛坡補幾顆小散石（靠坡腳、樹緣；0.6 m 以下不設碰撞）
  for(const[x,y,sz]of[[396.8,221.7,.45],[399.1,219.1,.3],[395.3,220.6,.26],[362.4,184.3,.5],[366.3,184.1,.3],[364.8,181.3,.36],[570.5,365.3,.5],[573.7,363.1,.34],[574.3,366.1,.27]]){const h=gridH(x,y);if(h>waterAt(x,y))list[2].push([x,y,h,sz])}
