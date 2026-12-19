@@ -940,8 +940,11 @@ function buildMountainModels(){
   const near={value:.3},far={value:.42};ringMats.push({uniforms:{fogK:near},k:.32},{uniforms:{fogK:far},k:.58});   /* 12-18 近環霧色 .45→.32、遠環 .7→.58：河邊、原野看過去山體只剩一片平灰，看不出綠坡和岩脊 */
   const mats=new Map();
   const tint=(src,U)=>{const key=src.uuid+(U===near?'n':'f');if(mats.has(key))return mats.get(key);const m=src.clone();m.fog=false;
-   m.onBeforeCompile=sh=>{sh.uniforms.hz={value:HORIZ};sh.uniforms.fogK=U;sh.fragmentShader='uniform vec3 hz;uniform float fogK;\n'+sh.fragmentShader.replace('#include <dithering_fragment>','gl_FragColor.rgb=mix(gl_FragColor.rgb,hz,fogK);\n#include <dithering_fragment>')};
-   m.customProgramCacheKey=()=>'mtnfog'+(U===near?'n':'f');mats.set(key,m);return m};
+   /* 12-19 製作人：山像一張圖平貼在一條線上。山腳（世界高度 -45 m 起）越低越淡入地平線色，到 170 m 恢復原本的霧，山從霧裡長出來，沒有硬邊 */
+   m.onBeforeCompile=sh=>{sh.uniforms.hz={value:HORIZ};sh.uniforms.fogK=U;
+    sh.vertexShader='varying float vMy;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvMy=(modelMatrix*vec4(transformed,1.0)).y;');
+    sh.fragmentShader='uniform vec3 hz;uniform float fogK;varying float vMy;\n'+sh.fragmentShader.replace('#include <dithering_fragment>','gl_FragColor.rgb=mix(gl_FragColor.rgb,hz,mix(fogK,.98,1.0-smoothstep(-45.0,240.0,vMy)));\n#include <dithering_fragment>')};
+   m.customProgramCacheKey=()=>'mtnfog2'+(U===near?'n':'f');mats.set(key,m);return m};
   let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
   const box=new THREE.Box3().setFromObject(sc),minY=box.min.y,len=box.max.x-box.min.x;
   const ring=(R,n,lenM,U,off)=>{for(let i=0;i<n;i++){
