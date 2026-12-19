@@ -612,12 +612,13 @@ const CP=[[560,245,6],[520,200,6],[610,290,6.5],[300,250,6],[200,150,4],[420,330
  [200,700,25],[100,800,35],[300,620,15],[250,840,32],[120,620,20],[60,700,30],
  [640,720,8],[690,850,9],[540,740,12],[530,860,20],
  [800,860,6],[920,880,10],[1000,930,30],[1000,800,8],[1060,600,15],[1060,450,20]];
-/* 12-19 製作人圈出：地圖外圍的邊界山原本頂部一律 95 m，從高處或遠處看是一道平頂藍灰色的牆、左端直直切斷。
-   改成大山塊（約 170 m 一個起伏）＋稜線細節，頂部 80～160 m 高低錯落；靠北邊出海口那端慢慢降成丘陵。只動邊界山（玩家到不了），可走範圍不變。 */
-function edgeFbm(x,y,o){let s=0,a=.5;const hs=(i,j)=>{const t=Math.sin(i*127.1+j*311.7)*43758.5453;return t-Math.floor(t)};   // 與 fbm 相同的雜訊（座標都在週期內），自己帶著才不依賴後面的貼圖區
+/* 12-19 製作人圈出兩次：地圖外圍的邊界山（地形本身抬高到 95 m）遠看被霧染成一片白白的假山，把後面做好的遠景山脈模型（MTN）擋掉下半截。
+   改成 22～42 m 的低矮山丘（至少比內側地面高 8 m），遠景山脈從山腳整座露出來；外圍背景地面也一起壓低。
+   原本靠陡坡擋人，現在改由 blocked() 的邊界判斷擋住（河谷照舊能走，源頭泉不受影響）。 */
+function edgeFbm(x,y,o){let s=0,a=.5;const hs=(i,j)=>{const t=Math.sin(i*127.1+j*311.7)*43758.5453;return t-Math.floor(t)};   // 與 fbm 相同的雜訊，自己帶著才不依賴後面的貼圖區
  for(let k=0;k<o;k++){const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);s+=a*L(L(hs(i,j),hs(i+1,j),u),L(hs(i,j+1),hs(i+1,j+1),u),v);a*=.5;x*=2;y*=2}return s}
-function edgeTop(X,Y){const a=edgeFbm(X*.0055+11,Y*.0055+3,4),b=edgeFbm(X*.016+7,Y*.016+1,3);
- return L(78,82+58*SS(.32,.68,a)+22*Math.pow(1-Math.abs(2*b-1),2),SS(60,230,Y))}
+function edgeTop(X,Y){return 22+20*SS(.3,.75,edgeFbm(X*.008+11,Y*.008+3,4))}
+function edgeEm(X,Y){let em=Math.max(SS(70,15,X)*SS(60,140,Y),SS(1095,1160,X)*SS(60,140,Y));if(X<860||X>995)em=Math.max(em,SS(1070,1100,Y));return em}
 function H(X,Y){
  let ws=0,hs=0;for(const c of CP){const d2=(X-c[0])**2+(Y-c[1])**2;const w=1/Math.pow(d2+2500,1.5);ws+=w;hs+=w*c[2]}
  const nz=noise(X,Y);let h=hs/ws+nz;
@@ -628,7 +629,7 @@ function H(X,Y){
  if(X>780&&Y>890){const ax=Math.abs(X-925),dx=ax-60;const fl=ax<18?8:ax<24?7.5:8.8;
   let wall=L(fl,85+3*nz,SS(0,22,dx));if(Y>1055&&X>940&&X<995)wall=Math.min(wall,L(fl,25+Math.abs(X-967.5)/22.5*60,SS(0,10,dx)));
   const a=SS(962,985,Y);h=L(h,wall,a);if(Y<985){const ap=(1-a)*SS(900,962,Y)*(1-SS(0,45,dx));h=L(h,fl+.6,ap)}}
- {let em=Math.max(SS(70,15,X)*SS(60,140,Y),SS(1095,1160,X)*SS(60,140,Y));if(X<860||X>995)em=Math.max(em,SS(1070,1100,Y));if(em>0)h=L(h,edgeTop(X,Y)+3*nz,em)}
+ {const em=edgeEm(X,Y);if(em>0)h=L(h,Math.max(edgeTop(X,Y),h+8)+3*nz,em)}
  {const d=Math.hypot(X-BELO.x,Y-BELO.y);if(d<95)h=d<52?1:d<60?L(1,10,SS(52,60,d)):L(Math.max(h,10),h,SS(60,95,d))}
  {const ins=inPoly(REED,X,Y);if(ins){const w=SS(0,25,polyEdgeD(REED,X,Y));h=L(h,.15+.05*nz,w)}
   const e=Math.hypot((X-845)/32,(Y-660)/22);if(e<1.3)h=L(h,2.6,SS(1.25,.9,e))}
@@ -785,7 +786,7 @@ function updateGround(){
 }
 let terrain,colNat,colZone,terrMat;
 function regW(ri,X,Y){const r=REG[ri];const d=polyEdgeD(r.poly,X,Y);if(d>15)return inPoly(r.poly,X,Y)?1:0;const t=SS(0,15,d)*.5;return inPoly(r.poly,X,Y)?.5+t:.5-t}
-const TERRAIN_KEY='42373ebb60dbfde8'
+const TERRAIN_KEY='1390d3687d6f61c3'
 let terrainStore, terrainBytes
 function buildTerrain(){
  colNat=new Float32Array(NX*NY*3);colZone=new Float32Array(NX*NY*3);
@@ -816,11 +817,11 @@ function buildTerrain(){
  const rt=[ROUTES.ring,ROUTES.fall,ROUTES.water];
  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const k=j*NX+i;const h=G[k],X=i*R,Y=j*R;
   const hx=G[j*NX+Math.min(i+1,NX-1)]-G[j*NX+Math.max(i-1,0)],hy=G[Math.min(j+1,NY-1)*NX+i]-G[Math.max(j-1,0)*NX+i];const sl=Math.hypot(hx,hy)/(2*R);SL[k]=sl;
-  const ri=RG[k];{let r=0,g=0,b=0,n=0;for(let dj=-6;dj<=6;dj+=3)for(let di=-6;di<=6;di+=3){const ii=Math.min(NX-1,Math.max(0,i+di)),jj=Math.min(NY-1,Math.max(0,j+dj)),c=GRC[RG[jj*NX+ii]+1];r+=c[0];g+=c[1];b+=c[2];n++}tmp.setRGB(r/n,g/n,b/n)}/* 區域草色在交界前後 15 m 內漸變（原本是一條硬直線） */if(ri<0||h>86)tmp.lerp(mt,.6);const v=.92+.16*fbm(X*.01,Y*.01,64,2);tmp.multiplyScalar(v);colNat.set([tmp.r,tmp.g,tmp.b],k*3);
+  const ri=RG[k];{let r=0,g=0,b=0,n=0;for(let dj=-6;dj<=6;dj+=3)for(let di=-6;di<=6;di+=3){const ii=Math.min(NX-1,Math.max(0,i+di)),jj=Math.min(NY-1,Math.max(0,j+dj)),c=GRC[RG[jj*NX+ii]+1];r+=c[0];g+=c[1];b+=c[2];n++}tmp.setRGB(r/n,g/n,b/n)}/* 區域草色在交界前後 15 m 內漸變（原本是一條硬直線） */if(h>86)tmp.lerp(mt,.6);else if(ri<0)tmp.lerp(mt,.3);const v=.92+.16*fbm(X*.01,Y*.01,64,2);tmp.multiplyScalar(v);colNat.set([tmp.r,tmp.g,tmp.b],k*3);
   rc.set(ri<0?EDGE.c:REG[ri].c);let edge=false;if(i>0&&j>0&&i<NX-1&&j<NY-1)edge=RG[k+1]!==ri||RG[k+NX]!==ri;if(edge)rc.setRGB(.15,.12,.1);colZone.set([rc.r,rc.g,rc.b],k*3);
   // 地表混合：泥土路、岩、沙、石板
   let dirt=0;for(const r of rt){const n=near(r.P,X,Y);const hw=r.w/2;dirt=Math.max(dirt,SS(hw+2.5,hw-.5,n.d))}
-  let rock=SS(.62,1.0,sl);if(ri===2)rock=Math.max(rock,SS(.55,.8,fbm(X*.02,Y*.02,64,3))*.7);if(h>86||ri<0)rock=Math.max(rock,.55);if(ri===1&&h>12)rock=Math.max(rock,.8);
+  let rock=SS(.62,1.0,sl);if(ri===2)rock=Math.max(rock,SS(.55,.8,fbm(X*.02,Y*.02,64,3))*.7);if(h>86)rock=Math.max(rock,.55);else if(ri<0)rock=Math.max(rock,.3);if(ri===1&&h>12)rock=Math.max(rock,.8);
   let sand=0;{const ws=waterAt(X,Y);if(ws>h-.4)sand=1;else{for(const r of banksAt(X,Y)){const n=near(r.P,X,Y),a=r.P[n.i],b=r.P[n.i+1];const w=L(a[3],b[3],n.t);if(n.d<w/2+9&&h<L(a[2],b[2],n.t)+2.2)sand=Math.max(sand,SS(w/2+9,w/2+2,n.d))}
    if(Y<150&&h<1.6)sand=Math.max(sand,SS(1.6,.6,h));if(Math.hypot(X-BELO.x,Y-BELO.y)<66)sand=Math.max(sand,.7)}}
   let cob=0;if(ri===0){cob=Math.max(SS(6,3,Math.abs(Y-245)),SS(6,3,Math.abs(X-575)),SS(17,14,Math.hypot(X-558,Y-232)),SS(8,6,Math.hypot(X-565,Y-255)));dirt=Math.max(dirt,.55)}
@@ -881,7 +882,7 @@ function buildTerrain(){
  // 地圖外的山與海（只是背景）
  const og=new THREE.PlaneGeometry(9000,9000,150,150);og.rotateX(-Math.PI/2);const op=og.attributes.position;
  for(let i=0;i<op.count;i++){const x=op.getX(i)+600,y=550-op.getZ(i);const dx=Math.max(0,-x,x-1200),dy=Math.max(0,y-1100);const out=Math.hypot(dx,dy);
-  let h=-60;if(out>0||y<0){h=y<-40&&x>-300&&x<1600?-6:(40+out*.12+60*fbm(x*.002+5,y*.002+5,999,4)*SS(0,400,out))*SS(-200,60,y)*(1-SS(350,900,out));if(y<0&&out<1)h=-6}op.setY(i,h)}
+  let h=-60;if(out>0||y<0){h=y<-40&&x>-300&&x<1600?-6:(28+out*.01+18*fbm(x*.002+5,y*.002+5,999,4)*SS(0,400,out))*SS(-200,60,y)*(1-SS(350,900,out));if(y<0&&out<1)h=-6}op.setY(i,h)}
  og.computeVertexNormals();const omm=new THREE.MeshLambertMaterial({color:0x7a8070});
  // 遠山（半徑 2 km）後面的地面一律淡成地平線色，霧關掉從高處看也不會露出一片灰綠平地
  omm.onBeforeCompile=sh=>{sh.uniforms.hz={value:HORIZ};sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vXZ;').replace('#include <begin_vertex>','#include <begin_vertex>\nvXZ=(modelMatrix*vec4(transformed,1.)).xz;');
@@ -1102,7 +1103,8 @@ function mcolTop(c,X,Y,cur,g){const o=mcolAt(c,X,Y);if(o===null)return g;const d
  for(let q=0;q<c.g.K;q++){const lo=d[o+q*2],hi=d[o+q*2+1];if(hi<=lo)continue;const b=c.base+hi*f;if(b>g&&b<=cur+STEP)g=b}return g}
 const MCOFF=[[.28,0],[-.28,0],[0,.28],[0,-.28]];   // 12-14 Codex #12：常數，不每次呼叫新建
 // noMob：野獸自己查碰撞時不看其他野獸（野獸之間由 mobFree／mobSep 用體型半徑處理）
-function blocked(X,Y,y,noMob,stepTop){for(const w of WALKERS)if((X-w.X)**2+(Y-w.Y)**2<(.45+PR)**2&&y<w.y+1.5)return true;const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL));if(a)for(const c of a){if(c.mesh){if(mcolBlocks(c,X,Y,y))return true;for(const[ox,oy]of MCOFF)if(mcolBlocks(c,X+ox,Y+oy,y))return true;continue}if(c.tree){if(treeHit(c,X,Y,y))return true;continue}if(y>=c.top-.3||stepTop>=c.top&&!c.circle&&c.bot===undefined||(c.bot!==undefined&&y+1.7<c.bot))continue;
+function blocked(X,Y,y,noMob,stepTop){if((X<45||X>1120||Y>1080)&&edgeEm(X,Y)>.5&&!banksAt(X,Y).length)return true;   /* 12-19 邊界山壓低後改用這裡擋人 */
+ for(const w of WALKERS)if((X-w.X)**2+(Y-w.Y)**2<(.45+PR)**2&&y<w.y+1.5)return true;const a=COLS.get(Math.floor(X/CELL)*1000+Math.floor(Y/CELL));if(a)for(const c of a){if(c.mesh){if(mcolBlocks(c,X,Y,y))return true;for(const[ox,oy]of MCOFF)if(mcolBlocks(c,X+ox,Y+oy,y))return true;continue}if(c.tree){if(treeHit(c,X,Y,y))return true;continue}if(y>=c.top-.3||stepTop>=c.top&&!c.circle&&c.bot===undefined||(c.bot!==undefined&&y+1.7<c.bot))continue;
   if(c.circle){if(Math.hypot(X-c.x,Y-c.y)<c.r+PR)return true}else{const dx=X-c.x,dy=Y-c.y,u=dx*c.c+dy*c.s,v=-dx*c.s+dy*c.c;if(Math.abs(u)<c.hl+PR&&Math.abs(v)<c.hw+PR)return true}}
  if(!noMob&&mobBlockHero(X,Y,y))return true;return false}   /* 12-15 body-col：生物身體改用膠囊（戰鬥區塊 mobBlockHero；沒量過骨架的照舊用圓 r+PR） */
 // 只篩出鄰近板面與廣場，沿用呼叫端的陣列，不量化實際落腳點。
