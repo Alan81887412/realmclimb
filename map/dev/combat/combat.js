@@ -2606,7 +2606,7 @@ function castB(c,dt){const S=c.S,id=c.id,t=c.t,T=c.T;const imp=HCLIP[S.clip]||S.
   for(let k=0;k<(T>=2?24:12);k++)later(k*.02,()=>gather(hero.position.clone().add(new THREE.Vector3(0,1.1,0)),2,S.col,1.6));for(let k=0;k<(T>=2?18:8);k++)later(k*.03,()=>burst(hero.position.clone().add(new THREE.Vector3((Math.random()-.5)*1.4,.1,(Math.random()-.5)*1.4)),1,0xbff8e8,1.5,.8,3));}rca('skillHeal',1)||sfx('perfect',.8)}   /* 12-19 A9：治癒之光換製作人 ElevenLabs 新音效（吃獸肉的回復聲另計，仍是 heal） */
  else if(id==='warcry'){CB.buff.warcry=S.dur;CB.buff.wcMul=S.mul;CB.buff.wcT=T;if(magic)magic.cast(id,P.X-600,P.y,550-P.Y,S.r);else{const g=E(P.X,P.Y,gridH(P.X,P.Y)+.1);ringFx(g,3,S.col,true);later(.08,()=>ringFx(g.clone(),3,0xffc080,true));if(T>=3)later(.16,()=>ringFx(g.clone(),3,0xff6040,true));
   dust(g.clone(),T>=2?8:4,.6,2.6,.8,0xc8a888,4)}
-  CB.shake=Math.max(CB.shake,.3*.12);punch(2);sfx('growl',1.2);sfx('down',.6)}
+  CB.shake=Math.max(CB.shake,.3*.12);punch(2);rca('heroWarcry')||(sfx('growl',1.2),sfx('down',.6))}   /* 12-19 D4：戰吼換新音效（原本借野獸低吼＋擊殺提示音） */
  else if(id==='blink'){const tg=CB.target&&CB.target.cb&&CB.target.cb.st!=='dead'&&Math.hypot(CB.target.X-P.X,CB.target.Y-P.Y)<S.range?CB.target:nearest(S.range);
   const ox=P.X,oy=P.Y,oh=P.y;if(!magic){dust(E(ox,oy,gridH(ox,oy)+.6),T>=2?6:3,.4,1.6,.6,0x4a3a6a,1.5,.7);burst(E(ox,oy,gridH(ox,oy)+.9),14,S.col,3,.35);}
   if(tg){const a=tg.head,bx=tg.X-Math.sin(a)*(bodyR(tg)+.9),by=tg.Y-Math.cos(a)*(bodyR(tg)+.9);teleport(bx,by);P.head=Math.atan2(tg.X-P.X,tg.Y-P.Y);CB.target=tg}

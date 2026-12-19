@@ -68,6 +68,9 @@ export const cues = {
   // 製作人 ElevenLabs 四段都是約 6 kHz 的小「叮」；Claude 挑第 4 版（一開始就響、0.085 秒結束、帶一點低頻比較不刺）。只用一版，讓玩家聽熟。
   // 高通 150 Hz、剪成 0.15 秒、峰值 −2 dB（高頻小聲就很明顯，音量壓低）
   heroReady: { file: '~/sfx/ready_ping.mp3', vol: .45, gap: .08 },
+  // 12-19 第五批 D4 戰吼（原本借野獸低吼＋擊殺提示音）。ElevenLabs 一句寫「先戰鼓、再跺腳鎧甲」只做出鼓聲 → 拆成兩次生成，Claude 混音、製作人確認：
+  // 第一次第 2 段的戰鼓（鼓皮打擊最清楚）在 0 秒，第二次第 4 段的「一群人跺腳＋鎧甲震動」在 0.15 秒接上（濾掉 150 Hz 以下，低音留給鼓），1.35 秒、峰值 −2 dB。不含人聲（之後男女角各自的吶喊另外做）
+  heroWarcry: { file: '~/sfx/warcry.mp3', vol: .6, gap: 1 },
   // 12-17 21:00 第二批（製作人 ElevenLabs，製作人指定 OK 的版本，隨機播）：
   // 普通揮劍＝#1、#4；重揮劍＝#1、#3（#3 原本晚 0.1 秒才出聲，已剪掉開頭靜音）。覆蓋音效庫的 swing、swing/strong（技能共用揮劍聲也一起換新）
   swing: { gap: .06, pick: [{ file: '~/sfx/swing_a.mp3', vol: .55 }, { file: '~/sfx/swing_b.mp3', vol: .55 }] },
