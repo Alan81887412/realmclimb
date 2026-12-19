@@ -1,0 +1,469 @@
+{
+ "f1_market": {
+  "wx": "clear",
+  "hero": [
+   564,
+   211,
+   1.5707963267948966
+  ],
+  "fps": 24,
+  "dur": 5,
+  "follow": true,
+  "smooth": 0.6,
+  "clean": true,
+  "setup": "d.scene.onBeforeRender=()=>{if(d.shot&&d.shot.clean&&window.__filmHide)window.__filmHide()};d.cam.yaw=Math.PI/2;d.P.head=Math.PI/2;d.frame(24,1/24)",
+  "perframe": "d.cam.yaw=Math.PI/2;d.keys.forward=true;d.keys.sprint=false",
+  "keys": [
+   {
+    "t": 0,
+    "p": [
+     -3.0,
+     -1.0,
+     1.7
+    ],
+    "look": [
+     8,
+     0,
+     1.5
+    ],
+    "fov": 50
+   },
+   {
+    "t": 5,
+    "p": [
+     -2.2,
+     -1.6,
+     1.5
+    ],
+    "look": [
+     8,
+     0.5,
+     1.6
+    ],
+    "fov": 46
+   }
+  ]
+ },
+ "f2_run": {
+  "wx": "clear",
+  "hero": [
+   420,
+   525,
+   0.5
+  ],
+  "fps": 24,
+  "dur": 5,
+  "follow": true,
+  "smooth": 0.6,
+  "clean": true,
+  "setup": "d.scene.onBeforeRender=()=>{if(d.shot&&d.shot.clean&&window.__filmHide)window.__filmHide()};d.cam.yaw=0.5;d.P.head=0.5",
+  "perframe": "d.cam.yaw=0.5;d.keys.forward=true;d.keys.sprint=true",
+  "keys": [
+   {
+    "t": 0,
+    "p": [
+     -2.32,
+     -2.38,
+     1.0
+    ],
+    "look": [
+     11.98,
+     21.95,
+     4.0
+    ],
+    "fov": 42
+   },
+   {
+    "t": 5,
+    "p": [
+     -0.54,
+     -2.67,
+     1.4
+    ],
+    "look": [
+     11.98,
+     21.95,
+     6.0
+    ],
+    "fov": 38
+   }
+  ]
+ },
+ "f3_wolves": {
+  "wx": "clear",
+  "hero": [
+   430,
+   562,
+   3.4
+  ],
+  "fps": 24,
+  "dur": 8.5,
+  "follow": true,
+  "rel": "head",
+  "hsmooth": 0.06,
+  "smooth": 0.2,
+  "clean": true,
+  "setup": "d.scene.onBeforeRender=()=>{if(d.shot&&d.shot.clean&&window.__filmHide)window.__filmHide()};d.cbSpawnWolves(3,'wolf');d.frame(12,1/24);d.lockToggle()",
+  "perframe": "d.CB.iframe=Math.max(d.CB.iframe||0,.5);if(d.CB.hp<120)d.CB.hp=400",
+  "acts": [
+   {
+    "t": 0.6,
+    "js": "d.tryAttack()"
+   },
+   {
+    "t": 0.95,
+    "js": "d.tryAttack()"
+   },
+   {
+    "t": 1.3,
+    "js": "d.tryAttack()"
+   },
+   {
+    "t": 3.1,
+    "js": "d.tryHeavy()"
+   },
+   {
+    "t": 3.8,
+    "js": "d.releaseHeavy&&d.releaseHeavy()"
+   },
+   {
+    "t": 4.9,
+    "js": "d.lockToggle();d.lockToggle()"
+   },
+   {
+    "t": 5.1,
+    "js": "d.tryAttack()"
+   },
+   {
+    "t": 5.45,
+    "js": "d.tryAttack()"
+   },
+   {
+    "t": 5.8,
+    "js": "d.tryAttack()"
+   },
+   {
+    "t": 6.8,
+    "js": "d.tryDodge()"
+   },
+   {
+    "t": 7.3,
+    "js": "d.tryAttack()"
+   }
+  ],
+  "slow": [
+   [
+    3.75,
+    5.083,
+    0.3
+   ]
+  ],
+  "keys": [
+   {
+    "t": 0,
+    "p": [
+     0.9,
+     -3.0,
+     1.9
+    ],
+    "look": [
+     0,
+     4,
+     1.0
+    ],
+    "fov": 40
+   },
+   {
+    "t": 3.6,
+    "p": [
+     1.2,
+     -2.4,
+     1.5
+    ],
+    "look": [
+     0,
+     4,
+     1.1
+    ],
+    "fov": 36
+   },
+   {
+    "t": 5.1,
+    "p": [
+     1.6,
+     -1.6,
+     1.2
+    ],
+    "look": [
+     -0.3,
+     3,
+     1.2
+    ],
+    "fov": 32
+   },
+   {
+    "t": 8.5,
+    "p": [
+     -0.6,
+     -3.4,
+     2.1
+    ],
+    "look": [
+     0,
+     4,
+     1.0
+    ],
+    "fov": 40
+   }
+  ]
+ },
+ "f5_lynx": {
+  "wx": "clear",
+  "hero": [
+   575,
+   370,
+   0.8
+  ],
+  "fps": 24,
+  "dur": 7,
+  "follow": true,
+  "smooth": 0.2,
+  "clean": true,
+  "setup": "d.scene.onBeforeRender=()=>{if(d.shot&&d.shot.clean&&window.__filmHide)window.__filmHide()};window.__demo.lynx(true,d.P.X+7,d.P.Y+7);d.frame(30,1/24);d.lockToggle()",
+  "perframe": "d.CB.iframe=Math.max(d.CB.iframe||0,.5);if(d.CB.hp<150)d.CB.hp=500",
+  "acts": [
+   {
+    "t": 0.8,
+    "js": "d.tryAttack()"
+   },
+   {
+    "t": 1.15,
+    "js": "d.tryAttack()"
+   },
+   {
+    "t": 1.5,
+    "js": "d.tryAttack()"
+   },
+   {
+    "t": 3.2,
+    "js": "d.tryHeavy()"
+   },
+   {
+    "t": 3.9,
+    "js": "d.releaseHeavy&&d.releaseHeavy()"
+   },
+   {
+    "t": 4.6,
+    "js": "d.tryAttack()"
+   },
+   {
+    "t": 4.95,
+    "js": "d.tryAttack()"
+   },
+   {
+    "t": 5.3,
+    "js": "d.tryDodge()"
+   },
+   {
+    "t": 5.9,
+    "js": "d.tryAttack()"
+   },
+   {
+    "t": 6.25,
+    "js": "d.tryAttack()"
+   },
+   {
+    "t": 6.6,
+    "js": "d.tryAttack()"
+   }
+  ],
+  "keys": [
+   {
+    "t": 0,
+    "p": [
+     1.0,
+     -3.2,
+     1.8
+    ],
+    "look": [
+     0,
+     5,
+     1.0
+    ],
+    "fov": 40
+   },
+   {
+    "t": 3.7,
+    "p": [
+     1.3,
+     -2.5,
+     1.4
+    ],
+    "look": [
+     0,
+     5,
+     1.2
+    ],
+    "fov": 36
+   },
+   {
+    "t": 5.2,
+    "p": [
+     1.7,
+     -1.7,
+     1.15
+    ],
+    "look": [
+     -0.3,
+     4,
+     1.3
+    ],
+    "fov": 32
+   },
+   {
+    "t": 7,
+    "p": [
+     -0.8,
+     -3.4,
+     2.0
+    ],
+    "look": [
+     0,
+     5,
+     1.0
+    ],
+    "fov": 40
+   }
+  ],
+  "rel": "head",
+  "hsmooth": 0.06,
+  "slow": [
+   [
+    3.85,
+    5.183,
+    0.3
+   ]
+  ]
+ },
+ "f6_signal": {
+  "wx": "clear",
+  "hero": [
+   585,
+   357.5,
+   3.141592653589793
+  ],
+  "fps": 24,
+  "dur": 7,
+  "clean": true,
+  "setup": "d.scene.onBeforeRender=()=>{if(d.shot&&d.shot.clean&&window.__filmHide)window.__filmHide()};d.sig.SIGL&&d.sig.SIGL.set(0,true);d.sig.FARL&&d.sig.FARL.set(0,true)",
+  "acts": [
+   {
+    "t": 1.2,
+    "js": "window.__lampOn=1;d.sig.SIGL.set(1);d.sig.SIGL.flash(1)"
+   },
+   {
+    "t": 3.6,
+    "js": "window.__farOn=1;d.sig.FARL&&(d.sig.FARL.set(.9),d.sig.FARL.flash(.9))"
+   }
+  ],
+  "keys": [
+   {
+    "t": 0,
+    "p": [
+     592.0,
+     357.5,
+     1.3
+    ],
+    "look": [
+     585,
+     352.5,
+     5.0
+    ],
+    "fov": 44
+   },
+   {
+    "t": 3.5,
+    "p": [
+     594.5,
+     352.5,
+     2.6
+    ],
+    "look": [
+     585,
+     353.5,
+     6.0
+    ],
+    "fov": 42
+   },
+   {
+    "t": 7,
+    "p": [
+     596.5,
+     345.5,
+     6.0
+    ],
+    "look": [
+     583,
+     357,
+     7.0
+    ],
+    "fov": 40
+   }
+  ],
+  "perframe": "if(window.__lampOn&&d.sig.SIGL)d.sig.SIGL.set(1);if(window.__farOn&&d.sig.FARL)d.sig.FARL.set(.9)"
+ },
+ "f7_tower": {
+  "wx": "clear",
+  "hero": [
+   440,
+   545,
+   0.505
+  ],
+  "fps": 24,
+  "dur": 8,
+  "keys": [
+   {
+    "t": 0,
+    "p": [
+     437.535,
+     543.849,
+     0.5
+    ],
+    "look": [
+     1544,
+     2538,
+     390
+    ],
+    "fov": 45
+   },
+   {
+    "t": 4,
+    "p": [
+     437.848,
+     542.762,
+     2.2
+    ],
+    "look": [
+     1544,
+     2538,
+     300
+    ],
+    "fov": 38
+   },
+   {
+    "t": 8,
+    "p": [
+     437.647,
+     541.16,
+     5.5
+    ],
+    "look": [
+     1544,
+     2538,
+     230
+    ],
+    "fov": 30
+   }
+  ]
+ }
+}

@@ -204,3 +204,11 @@ function sheetAdd(k, n, i) {
   x.fillStyle = '#ff0'; x.font = '28px sans-serif'; x.fillText(String(i), (k % cols) * tw + 8, Math.floor(k / cols) * th + 32)
 }
 export function hideSheet() { document.getElementById('filmSheet')?.remove(); document.getElementById('filmPeek')?.remove() }
+
+// 依名稱拍 shots.json 裡的鏡頭（預設：每格 4 張動態模糊、快門 0.35、QP 18）
+export async function shot(name, opt = {}) {
+  const all = await (await fetch('./dev/film/shots.json?r=' + Date.now())).json()
+  const spec = all[name]
+  if (!spec) throw new Error('沒有這個鏡頭：' + name)
+  return render(name, spec, Object.assign({ sub: 4, shutter: .35, qp: 18 }, spec.render || {}, opt))
+}
