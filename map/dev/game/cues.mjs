@@ -25,6 +25,10 @@ export const cues = {
   'growl/tiger/roar': { file: '~/sfx/lynx_roar.mp3', vol: .9, gap: 3 },
   // 灰狼撲咬＝第 2 版（從低吼直接接咬合，吼聲最長、最有壓迫感）。灰狼出招預備時播
   wolfBite: { file: '~/sfx/wolf_bite.mp3', vol: .75, gap: .8 },
+  // 12-19 第五批 A1 翻滾閃避（製作人 ElevenLabs 第二次生成；第一次四段都只有一聲悶響、沒有翻滾感，製作人退件）：
+  // 第 1 版為主（破風→著地→草地摩擦最完整）7 成、第 4 版（著地最厚）3 成。剪掉開頭靜音，讓著地聲對上翻滾第 0.15 秒肩膀碰地；
+  // 0.61 秒收尾（遊戲裡翻滾 0.56 秒）。後製：高通 80 Hz、2:1 壓縮、峰值 −2 dB。只用在翻滾，快閃、後跳、解除鎖定仍是原本的布料聲
+  heroRoll: { gap: .2, pick: [{ file: '~/sfx/dodge_roll_a.mp3', vol: .6, w: 7, rj: .04, vj: .1 }, { file: '~/sfx/dodge_roll_b.mp3', vol: .6, w: 3, rj: .04, vj: .1 }] },
   // 12-17 21:00 第二批（製作人 ElevenLabs，製作人指定 OK 的版本，隨機播）：
   // 普通揮劍＝#1、#4；重揮劍＝#1、#3（#3 原本晚 0.1 秒才出聲，已剪掉開頭靜音）。覆蓋音效庫的 swing、swing/strong（技能共用揮劍聲也一起換新）
   swing: { gap: .06, pick: [{ file: '~/sfx/swing_a.mp3', vol: .55 }, { file: '~/sfx/swing_b.mp3', vol: .55 }] },
