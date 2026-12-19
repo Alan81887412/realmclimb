@@ -148,8 +148,10 @@ export const cues = {
   /* 12-18 製作人 ElevenLabs：第二幕開水門（齒輪、鐵鍊、石頭摩擦）。第 1 段較厚重為主、第 3 段帶低頻摩擦為變化；等第二幕主線接上觸發 */
   gate_open: { gap: 4, pick: [1, 2].map(i => ({ file: `~/sfx/gate_open_${i}.mp3`, vol: .85 })) },
   thunder: { gap: 1.5, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/thunder_${i}.mp3`, vol: .9 })) },
-  panelOpen: { g: 'ui-open', vol: .68, gap: .12, layers: [{ g: 'ui-click', vol: .21 }] },
-  panelClose: { g: 'ui-close', vol: .68, gap: .12, layers: [{ g: 'ui-click', vol: .18 }] },
+  // 12-19 第五批 D5 技能窗、能力值窗、任務日誌的開與關（製作人 ElevenLabs 開、關各四段，製作人要多種輪流以免聽膩 → 四段都用、隨機播）：
+  // 開＝皮革書封輕響＋翻一頁，關＝厚書闔上一聲悶響。剪掉開頭 0.08 秒靜音、高通 100 Hz、2:1 壓縮、0.5 秒收尾、峰值 −2 dB；開的四段響度不同，音量各自對齊
+  panelOpen: { gap: .12, pick: [[1, .8], [2, .72], [3, .95], [4, .65]].map(([i, v]) => ({ file: `~/sfx/panel_open_${i}.mp3`, vol: v, rj: .03 })) },
+  panelClose: { gap: .12, pick: [1, 2, 3, 4].map(i => ({ file: `~/sfx/panel_close_${i}.mp3`, vol: .6, rj: .03 })) },
   // 12-19 第五批 D3 主角倒下（製作人 ElevenLabs，製作人指定第 4 版）：低沉鼓聲接大提琴、豎琴往下走，2.5 秒，一開始就響。
   // 高通 35 Hz、結尾 0.23 秒淡出、峰值 −2 dB
   heroDown: { file: '~/sfx/hero_down.mp3', vol: .55, gap: 2 },
