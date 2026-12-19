@@ -132,7 +132,7 @@ export const cues = {
   potion: { file: '~/sfx/potion_a.mp3', vol: .55, gap: .6 },
   // 12-19 第五批 C2 打造（製作人 ElevenLabs 四段，Claude 挑第 1 版先用）：四段都只有一下「鏘」加約 1 秒餘音，提示詞要的三下敲打和淬火嘶聲沒做出來
   // （淬火聲比敲擊小約 50 dB，聽不到）。第 1 版餘音收得最乾淨，當「整備完成」的回饋夠用。剪成 1.3 秒、後 0.4 秒淡出、峰值 −2 dB
-  forge: { file: '~/sfx/forge.mp3', vol: .5, gap: .55 },
+  forge: { file: '~/sfx/forge.mp3', vol: .7, gap: .55 },
   bagReturn: { file: '~/sfx/coin_pickup.mp3', vol: .66, gap: .3 },   // 12-18 撿回錢袋改用製作人挑的新金幣聲
   // 12-18 17:04 雷聲（製作人 ElevenLabs 四段，去掉前段靜音、−20 LUFS）：暴雨閃電後依距離延遲播放（weather.mjs → index.html onBolt）
   /* 12-18 製作人 ElevenLabs：第二幕開水門（齒輪、鐵鍊、石頭摩擦）。第 1 段較厚重為主、第 3 段帶低頻摩擦為變化；等第二幕主線接上觸發 */
