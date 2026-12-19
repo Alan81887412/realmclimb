@@ -39,6 +39,9 @@ export const cues = {
   // 後製：高通 30 Hz、2:1 壓縮、峰值 −2 dB。dry：不受 focus() 影響（其他聲音同時短暫變悶）
   // 製作人 13:35：完美閃避、精準格擋都用這一種（精準格擋另加 A2 格擋聲當碰撞聲），A4 不做
   heroPerfect: { gap: .3, dry: true, pick: [{ file: '~/sfx/perfect_a.mp3', vol: .7 }, { file: '~/sfx/perfect_b.mp3', vol: .7 }] },
+  // 12-19 第五批 A5 破防（製作人 ElevenLabs 第三次「擬音：劍被打開、劍在手中晃、往後踉蹌」第 4 版；製作人：四段裡最好，但還不是很像破防 → 先暫用）
+  // 原檔先有 0.2 秒漸強才「鏘」，破防是被打中的瞬間，剪掉讓「鏘」在 0.04 秒就到。後製：高通 60 Hz、2:1 壓縮、峰值 −2 dB
+  heroGuardBreak: { file: '~/sfx/guard_break.mp3', vol: .5, gap: .3 },
   // 12-17 21:00 第二批（製作人 ElevenLabs，製作人指定 OK 的版本，隨機播）：
   // 普通揮劍＝#1、#4；重揮劍＝#1、#3（#3 原本晚 0.1 秒才出聲，已剪掉開頭靜音）。覆蓋音效庫的 swing、swing/strong（技能共用揮劍聲也一起換新）
   swing: { gap: .06, pick: [{ file: '~/sfx/swing_a.mp3', vol: .55 }, { file: '~/sfx/swing_b.mp3', vol: .55 }] },
