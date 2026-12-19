@@ -44,7 +44,7 @@ export async function render(name, spec, opt = {}) {
   const W = opt.w || 1920, H = opt.h || 816, SS = opt.ss || 2, QP = opt.qp ?? 16
   Object.assign(st, { status: 'setup', name, frame: 0, frames: N, error: null, t0: performance.now() })
   try {
-    window.__fp = null; window.__fh = null; window.__lampOn = 0; window.__farOn = 0
+    window.__fp = null; window.__fh = null; window.__fb = 0; window.__lampOn = 0; window.__farOn = 0
     d.manual(true)
     const real = setSize(W, H, SS)
     const [hx, hy, hh] = spec.hero
@@ -95,7 +95,22 @@ export async function render(name, spec, opt = {}) {
           const h = window.__fh, fx = Math.sin(h), fy = Math.cos(h), rx = -Math.cos(h), ry = Math.sin(h)
           ox = rx * pp[0] + fx * pp[1]; oy = ry * pp[0] + fy * pp[1]; lx = rx * ll[0] + fx * ll[1]; ly = ry * ll[0] + fy * ll[1]
         }
-        d.shot = { p: [F[0] + ox, F[1] + oy, gz + pp[2]], t: [F[0] + lx, F[1] + ly, gz + ll[2]], fov, clean: !!spec.clean }
+        let lift = 0
+        if (spec.avoid) {   // 有怪物擋在鏡頭和主角之間時，鏡頭平滑升高越過牠（像攝影師舉高機器）
+          const cx0 = F[0] + ox, cy0 = F[1] + oy, vx = P.X - cx0, vy = P.Y - cy0, L2 = vx * vx + vy * vy || 1
+          let block = 0
+          for (const m of d.MOBS || []) {
+            if (!m.g || !m.g.visible || (m.cb && m.cb.st === 'dead')) continue
+            const t = ((m.X - cx0) * vx + (m.Y - cy0) * vy) / L2
+            if (t < -.15 || t > .9) continue
+            const dd = Math.hypot(m.X - (cx0 + vx * t), m.Y - (cy0 + vy * t))
+            block = Math.max(block, 1 - dd / (spec.avoid.r || 1.9))
+          }
+          const kb = 1 - Math.pow(1 - (spec.avoid.k || .12), Math.max(0, tt - cur) * fps)
+          window.__fb = (window.__fb || 0) + (Math.max(0, block) - (window.__fb || 0)) * kb
+          lift = window.__fb * (spec.avoid.up || 2.4)
+        }
+        d.shot = { p: [F[0] + ox, F[1] + oy, gz + pp[2] + lift], t: [F[0] + lx, F[1] + ly, gz + ll[2] + lift * .35], fov, clean: !!spec.clean }
       } else d.shot = shotAt(tt)
       d.frame(1, gdt)
       cur = tt; st.game = g1
